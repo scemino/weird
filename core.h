@@ -27,13 +27,13 @@ const float flt_min = -3.40282347e+38F;
 #define CLAMP(i, v, x) (MAX(MIN(v, x), i))
 
 /// @brief Convert kilobytes to bytes.
-#define KB(n) (((u64)(n)) << 10)
+#define KB(n) (((uint64_t)(n)) << 10)
 /// @brief Convert megabytes to bytes.
-#define MB(n) (((u64)(n)) << 20)
+#define MB(n) (((uint64_t)(n)) << 20)
 /// @brief Convert gigabytes to bytes.
-#define GB(n) (((u64)(n)) << 30)
+#define GB(n) (((uint64_t)(n)) << 30)
 /// @brief Convert terabytes to bytes.
-#define TB(n) (((u64)(n)) << 40)
+#define TB(n) (((uint64_t)(n)) << 40)
 
 /// @brief Get the alignment of a type.
 #if _MSC_VER

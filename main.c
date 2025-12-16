@@ -5,10 +5,25 @@
 
 #include "core.h"
 #include "arena.h"
+#include "keys.c"
+#include "keys.h"
 #include "map.c"
 #include "map.h"
 #include "ngobject.h"
 #include "ngobject.c"
+#define CSTR_IMPLEMENTATION
+#include "cstr.h"
+#define DIR_IMPLEMENTATION
+#ifdef WIN32
+#define DIR_WINDOWS
+#else
+#define DIR_POSIX
+#endif
+#include "dir.h"
+#include "ngpath.h"
+#include "ngpath.c"
+#include "ngpack.h"
+#include "ngpack.c"
 
 static void dump(ng_value_t *value) {
   switch (value->type) {
@@ -60,28 +75,26 @@ static void dump(ng_value_t *value) {
   }
 }
 
-int main(int argc, char **argv) {
-  arena_t *arena = arena_init(6 * 1024);
-  ng_value_t *ng_null_value = ng_null(arena);
-  ng_value_t *ng_int_value = ng_int(arena, 42);
-  ng_value_t *ng_string_value = NG_STR(arena, "Hello, World!");
-  ng_value_t *ng_float_value = ng_float(arena, 3.14f);
-  ng_value_t *ng_array_value = ng_array(arena);
-  ng_array_t *array = ng_arr(ng_array_value);
-  ng_arr_append(arena, array, ng_int_value);
-  ng_arr_append(arena, array, ng_string_value);
-  ng_arr_append(arena, array, ng_float_value);
+static void ng_pack_list(ng_pack* pack) {
+    map_iter_t iter = map_iter(pack->files);
+    const char *key;
+    while ((key = map_next(&pack->files, &iter))) {
+        ng_pack_file_info* info = (ng_pack_file_info*)map_get(&pack->files,
+        key); printf("%s -> (%u, %u)\n", key, info->offset, info->len);
+    }
+}
 
-  ng_value_t *dict = ng_dictionary(arena);
-  ng_dict_set(arena, &dict->value.dictionary, "null_value", ng_null_value);
-  ng_dict_set(arena, &dict->value.dictionary, "null_value", ng_null_value);
-  ng_dict_set(arena, &dict->value.dictionary, "int_value", ng_int_value);
-  ng_dict_set(arena, &dict->value.dictionary, "string_value", ng_string_value);
-  ng_dict_set(arena, &dict->value.dictionary, "float_value", ng_float_value);
-  ng_dict_set(arena, &dict->value.dictionary, "array_value", ng_array_value);
-  
-  printf("Dictionary contents:\n");
-  dump(dict);
+int main(int argc, char **argv) {
+  arena_t *arena = arena_init(MB(6));
+
+  if(argc < 2) {
+      printf("Usage: %s <path to ggpack files>\n", argv[0]);
+      return 1;
+  }
+  ng_packs *packs = ng_packs_init(arena, argv[1]);
+  ng_pack_data data = ng_packs_read(arena, packs, "Defines.dinky");
+//   ng_pack_data data = ng_packs_read_yack(arena, packs, "BarPirates.yack");
+  printf("%s", (const char*)data.data);
 
   return 0;
 }
