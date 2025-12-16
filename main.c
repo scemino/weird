@@ -24,6 +24,10 @@
 #include "ngpath.c"
 #include "ngpack.h"
 #include "ngpack.c"
+#include "yack.h"
+#include "yack.c"
+#include "yack_to_str.h"
+#include "yack_to_str.c"
 
 static void dump(ng_value_t *value) {
   switch (value->type) {
@@ -92,9 +96,17 @@ int main(int argc, char **argv) {
       return 1;
   }
   ng_packs *packs = ng_packs_init(arena, argv[1]);
-  ng_pack_data data = ng_packs_read(arena, packs, "Defines.dinky");
-//   ng_pack_data data = ng_packs_read_yack(arena, packs, "BarPirates.yack");
-  printf("%s", (const char*)data.data);
+//   ng_pack_data data = ng_packs_read(arena, packs, "Defines.dinky");
+  ng_pack_data data = ng_packs_read_yack(arena, packs, "BarPirates.yack");
+  if(data.size == 0) {
+      printf("Failed to read BarPirates.yack from ggpack files in %s\n", argv[1]);
+      return 1;
+  }
+  
+  yack_t yack={0};
+  yack_parse(data, &yack);
+  const char* yack_content = yack_to_str(&yack);
+  printf("%s", yack_content);
 
   return 0;
 }
