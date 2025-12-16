@@ -1,0 +1,5 @@
+weird
+weird.dSYM/
+*.log
+*.tmp
+.DS_Store

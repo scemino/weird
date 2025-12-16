@@ -1,0 +1,95 @@
+/// @file arena.h
+/// @brief Memory arena for efficient memory allocation.
+
+#define ARENA_HEADER_SIZE 128
+
+typedef struct arena_t arena_t;
+/// @brief A simple memory arena for efficient memory allocation.
+struct arena_t {
+  uint8_t *memory;       /// Pointer to the memory block.
+  uint32_t offset;       /// Current offset in the memory block.
+  uint32_t base_offset;  /// Base offset for the current arena in a linked list.
+  uint32_t size;         /// Total size of the memory block.
+  arena_t *current; /// Pointer to the current arena in use.
+  arena_t *prev;    /// Pointer to the previous arena in the linked list (if any).
+};
+
+/// @brief Initialize a memory arena.
+/// @param size Size of the memory arena in bytes.
+/// @return Pointer to the initialized arena.
+static arena_t *arena_init(uint32_t size) {
+  uint8_t *memory = (uint8_t *)malloc(size);
+  NG_ASSERT(memory && "Failed to allocate memory for arena");
+  arena_t *arena = (arena_t *)memory;
+  arena->memory = memory + ARENA_HEADER_SIZE;
+  arena->offset = ARENA_HEADER_SIZE;
+  arena->size = size;
+  arena->current = arena;
+  arena->prev = 0;
+  arena->base_offset = 0;
+  return arena;
+}
+
+/// @brief Allocate memory from the arena.
+/// @param arena Pointer to the arena to allocate from.
+/// @param size Size of the memory to allocate in bytes.
+/// @param alignment Alignment requirement for the allocation.
+/// @return Pointer to the allocated memory.
+static void *arena_alloc(arena_t *arena, uint32_t size, uint32_t alignment) {
+  arena_t *current = arena->current;
+  uint32_t current_offset = current->offset;
+  uint32_t aligned_offset = (current_offset + (alignment - 1)) & ~(alignment - 1);
+
+  if ((aligned_offset + size) > current->size) {
+    uint64_t new_size = current->size;
+    if ((size + ARENA_HEADER_SIZE) > new_size) {
+      new_size = size + ARENA_HEADER_SIZE;
+    }
+    arena_t *new_arena = arena_init(new_size);
+    new_arena->offset += size;
+    new_arena->prev = arena->current;
+    arena->current = new_arena;
+    aligned_offset = ARENA_HEADER_SIZE;
+    new_arena->base_offset = current->base_offset + current->size;
+  } else {
+    current->offset = aligned_offset + size;
+  }
+  return (void *)(arena->current->memory + aligned_offset);
+}
+
+/// @brief Get the current position in the arena.
+/// @param arena Pointer to the arena.
+/// @return Current position as a 64-bit unsigned integer.
+static uint64_t arena_pos(arena_t *arena) {
+  arena_t *current = arena->current;
+  uint64_t pos = current->base_offset + current->offset;
+  return pos;
+}
+
+/// @brief Restore the arena to a previous position.
+/// @param arena Pointer to the arena.
+/// @param pos Position to restore to.
+static void arena_restore(arena_t *arena, uint64_t pos) {
+  arena_t *current = arena->current;
+  while (current) {
+    if (pos >= current->base_offset && pos < (current->base_offset + current->size)) {
+      current->offset = (uint32_t)(pos - current->base_offset);
+      arena->current = current;
+      return;
+    }
+    arena_t *prev = current->prev;
+    free(current);
+    current = prev;
+  }
+}
+
+/// @brief Reset the arena, making all previously allocated memory available again.
+/// @param arena Pointer to the arena to reset.
+static void arena_reset(arena_t *arena) { arena_restore(arena, ARENA_HEADER_SIZE); }
+
+/// @brief Allocate a single object from the arena.
+#define ARENA_ALLOC(arena, type) (type *)arena_alloc(arena, sizeof(type), AlignOf(type))
+/// @brief Allocate an array from the arena.
+#define ARENA_ALLOC_ARRAY(arena, type, count) (type *)arena_alloc(arena, sizeof(type) * (count), AlignOf(type))
+/// @brief Allocate and zero-initialize an array from the arena.
+#define ARENA_ZALLOC_ARRAY(arena, type, count) (type *)memset(arena_alloc(arena, sizeof(type) * (count), AlignOf(type)), 0, sizeof(type) * (count))
