@@ -21,6 +21,11 @@ struct ng_value_t {
   ng_value_value value;
 };
 
+typedef struct ng_dict_iter_t {
+    ng_dictionary_t* dictionary;
+    map_iter_t iter;
+} ng_dict_iter_t;
+
 ng_value_t *ng_null(arena_t *arena) {
   ng_value_t *value = ARENA_ALLOC(arena, ng_value_t);
   value->type = NGNull;
@@ -59,17 +64,139 @@ ng_value_t *ng_array(arena_t *arena) {
 }
 
 ng_array_t *ng_arr(ng_value_t *value) {
-    NG_ASSERT(value->type == NGArray);
-    return &value->value.array;
+  NG_ASSERT(value->type == NGArray);
+  return &value->value.array;
+}
+
+void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t *value) {
+  ng_value_t *data = ARENA_ALLOC_ARRAY(arena, ng_value_t, arr->size + 1);
+  memcpy(data, arr->data, sizeof(ng_value_t) * arr->size);
+  arr->data = data;
+  arr->data[arr->size] = *value;
+  arr->size++;
+}
+
+uint32_t ng_arr_count(ng_array_t *arr) { return arr->size; }
+
+ng_value_t *ng_arr_v(ng_array_t *arr, uint32_t index) {
+  NG_ASSERT(index < arr->size);
+  return &arr->data[index];
+}
+
+ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index) {
+  ng_value_t *value = &arr->data[index];
+  if (value && value->type == NGDictionary) {
+    return ng_dict(value);
+  }
+  return 0;
+}
+
+const char *ng_arr_str(ng_array_t *arr, uint32_t index) {
+  ng_value_t *value = &arr->data[index];
+  if (value && value->type == NGString) {
+    return (const char *)value->value.string.data;
+  }
+  return 0;
+}
+
+int ng_arr_int(ng_array_t *arr, uint32_t index) {
+  ng_value_t *value = &arr->data[index];
+  if (value && value->type == NGInteger) {
+    return value->value.integer;
+  }
+  return 0;
+}
+
+float ng_arr_float(ng_array_t *arr, uint32_t index) {
+  ng_value_t *value = &arr->data[index];
+  if (value && value->type == NGFloat) {
+    return value->value.fvalue;
+  }
+  return 0.0f;
 }
 
 ng_value_t *ng_dictionary(arena_t *arena) {
   ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
   new_value->type = NGDictionary;
+  map_init(&new_value->value.dictionary);
   return new_value;
 }
 
 ng_dictionary_t *ng_dict(ng_value_t *value) {
-    NG_ASSERT(value->type == NGDictionary);
-    return &value->value.dictionary;
+  NG_ASSERT(value->type == NGDictionary);
+  return &value->value.dictionary;
+}
+
+void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key,
+                 ng_value_t *value) {
+  (void)arena;
+  map_set(dict, key, value);
+}
+
+ng_value_t *ng_dict_get(ng_dictionary_t *dict, const char *key) {
+  return *map_get(dict, key);
+}
+
+const char *ng_dict_str(ng_dictionary_t *dict, const char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGString) {
+    return (const char *)value->value.string.data;
+  }
+  return 0;
+}
+
+ng_array_t *ng_dict_arr(ng_dictionary_t *dict, const char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGArray) {
+    return ng_arr(value);
+  }
+  return 0;
+}
+
+ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index) {
+  ng_value_t *value = &arr->data[index];
+  if (value && value->type == NGArray) {
+    return ng_arr(value);
+  }
+  return 0;
+}
+
+int ng_dict_int(ng_dictionary_t *dict, const char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGInteger) {
+    return value->value.integer;
+  }
+  return 0;
+}
+
+ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, const char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGArray) {
+    return ng_arr(value);
+  }
+  return 0;
+}
+
+float ng_dict_float(ng_dictionary_t *dict, const char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGFloat) {
+    return value->value.fvalue;
+  }
+  return 0.0f;
+}
+
+ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, const char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGDictionary) {
+    return ng_dict(value);
+  }
+  return 0;
+}
+
+ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
+    return (ng_dict_iter_t){dict, map_iter(dict)};
+}
+
+const char *ng_dict_next(ng_dict_iter_t* iter) {
+    return map_next(iter->dictionary, &iter->iter);
 }
