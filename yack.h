@@ -1,11 +1,6 @@
 #define NG_MAX_STRINGS      1200
 #define NG_MAX_STATEMENTS   2048
 
-typedef struct stream_t {
-    ng_pack_data data;
-    int pos;
-} stream_t;
-
 enum yack_opcode_t
 {
     NONE = 0,

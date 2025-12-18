@@ -1,15 +1,4 @@
-static stream_t stream_init(ng_pack_data data) {
-  return (stream_t){.data = data, .pos = 0};
-}
-
 static void stream_seek(stream_t *s, int pos) { s->pos = pos; }
-
-static uint32_t read_uint32(stream_t *s) {
-  assert(s->pos < s->data.size);
-  uint32_t result = *(uint32_t *)(s->data.data + s->pos);
-  s->pos += 4;
-  return result;
-}
 
 static int32_t read_int32(stream_t *s) {
   assert(s->pos < s->data.size);
@@ -23,13 +12,6 @@ static uint8_t read_uint8(stream_t *s) {
   uint8_t result = *(uint8_t *)(s->data.data + s->pos);
   s->pos++;
   return result;
-}
-
-static const char *read_string(stream_t *s) {
-  assert(s->pos < s->data.size);
-  const char *ptr = (const char *)(s->data.data + s->pos);
-  s->pos += strlen(ptr) + 1;
-  return ptr;
 }
 
 const char *yack_get_str(const yack_t *yack, int index) {

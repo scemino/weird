@@ -870,7 +870,7 @@ int cstri_find( struct cstri_t* cstri, char const* str, char const* find, int st
 
 
 int cstri_rfind( struct cstri_t* cstri, char const* str, char const* find, int start ) { 
-    (void) cstri, str, find, start;
+    (void) cstri, (void)str, (void)find, (void)start;
     // todo
     return -1;
 }
