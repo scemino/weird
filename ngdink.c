@@ -77,7 +77,7 @@ static void _dink_parse_func(ng_pack_data data, dink_t* dink) {
 				func->param_default_count = ((t>>8) & 0xFF);
 				func->local_count = ((t>>16) & 0xFF);
 				func->uses_upvars = ((t>>24) & 0xFF);
-				func->num_const = read_uint32(&s);
+				uint32_t num_const = read_uint32(&s);
 				if(func->param_default_count>0) {
 					NG_ASSERT(func->param_default_count<MAX_PARAM_DEFAULTS);
 					for (size_t i = 0; i < func->param_default_count; i++) {
@@ -196,7 +196,7 @@ const char* _dink_type_to_str(uint32_t type) {
 const char* dink_func_tostr(uint32_t index, dink_t* dink) {
 	dink_func_t* func = &dink->funcs.data[index];
 	const char* result = cstr("");
-	result = cstr_cat(result, cstr_format("const: %u, locals: %u, param_count: %u, param_def_count: %u, uses_upvars: %s\n", func->num_const, func->local_count, func->param_count, func->param_default_count, func->uses_upvars?"true":"false"));
+	result = cstr_cat(result, cstr_format("const: %u, locals: %u, param_count: %u, param_def_count: %u, uses_upvars: %s\n", func->consts.count, func->local_count, func->param_count, func->param_default_count, func->uses_upvars?"true":"false"));
 	for (uint32_t i = 0; i < func->param_defaults.count; i++) {
 		uint32_t def = func->param_defaults.data[i];
 		result = cstr_cat(result, cstr_format("default %02u %08x\n", i, def));

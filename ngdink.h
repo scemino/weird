@@ -136,7 +136,6 @@ typedef struct dink_func_t {
 	uint8_t param_default_count;
 	uint8_t local_count;
 	uint8_t uses_upvars;
-	uint32_t num_const;
 	dink_strings_t strings;
 	line_infos_t line_infos;
 	dink_consts_t consts;

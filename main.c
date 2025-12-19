@@ -47,30 +47,6 @@ dink_inst_t opcode(enum dink_opcode_t op, uint32_t operand1, uint32_t operand2) 
 }
 
 int main(int argc, char **argv) {
-  // if(argc < 2) {
-  //     printf("Usage: %s <path to ggpack files>\n", argv[0]);
-  //     return 1;
-  // }
-  // ng_packs *packs = ng_packs_init(arena, argv[1]);
-//   ng_pack_data data = ng_packs_read(arena, packs, "Defines.dinky");
-  // ng_pack_data data = ng_packs_read_yack(arena, packs, "BarPirates.yack");
-  // if(data.size == 0) {
-  //     printf("Failed to read BarPirates.yack from ggpack files in %s\n", argv[1]);
-  //     return 1;
-  // }
-  // yack_t yack={0};
-  // yack_parse(data, &yack);
-  // const char* yack_content = yack_to_str(&yack);
-  // printf("%s", yack_content);
-
-  // ng_pack_data data = ng_packs_read(arena, packs, "Weird.dink");
-  // dink_t* dink = dink_parse(arena, data);
-  // for(uint32_t i=0; i<dink->funcs.count; i++) {
-  //   dink_func_t* func = &dink->funcs.data[i];
-  //     printf("%s", cstr_format("%s: %s (%s)", func->script_name, func->name, func->uid));
-  //     printf("%s", dink_func_tostr(i, dink));
-  // }
-
   arena_t *arena = arena_init(MB(6));
   // declare strings
   dink_strings_t strings;
@@ -79,7 +55,14 @@ int main(int argc, char **argv) {
   strings.data[2] = (dink_string_t){(uint8_t*)"Hello ", 6};
   strings.data[3] = (dink_string_t){(uint8_t*)"world!", 6};
   strings.count = 4;
-  line_infos_t line_infos = {0};
+  line_infos_t line_infos;
+  line_infos.count = 2;
+  line_infos.data[0].from = 0;
+  line_infos.data[0].to = 2;
+  line_infos.data[0].line = 1;
+  line_infos.data[1].from = 2;
+  line_infos.data[1].to = 7;
+  line_infos.data[1].line = 2;
   // declares constants
   dink_consts_t consts;
   consts.count = 4;
@@ -96,7 +79,7 @@ int main(int argc, char **argv) {
   memcpy(insts.data, opcodes, sizeof(opcodes));
   insts.count = sizeof(opcodes) / sizeof(opcodes[0]);
   // declare function
-  dink_func_t func = (dink_func_t){"WTWJOQFQEYBKUFVB","main","Boot.dinky",0,0,0,0,consts.count,strings,line_infos,consts,insts};
+  dink_func_t func = (dink_func_t){"WTWJOQFQEYBKUFVB","main","Boot.dinky",0,0,0,0,strings,line_infos,consts,insts};
   
   dink_vm_t vm={0};
   vm_run_function(arena, &vm, &func);
