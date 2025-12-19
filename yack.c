@@ -221,7 +221,7 @@ void yack_parse(ng_pack_data data, yack_t *yack) {
   uint32_t count = read_uint32(&s);
   assert(count < NG_MAX_STRINGS);
   for (uint32_t i = 0; i < count; i++) {
-    yack->strings[yack->num_strings] = read_string(&s);
+    yack->strings[yack->num_strings] = read_string(&s).data;
     yack->num_strings++;
   }
   stream_seek(&s, 8);

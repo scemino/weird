@@ -95,6 +95,16 @@ typedef struct dink_consts_t {
 	uint32_t count;
 } dink_consts_t;
 
+typedef struct dink_string_t {
+	uint8_t* data;
+	uint32_t size;
+} dink_string_t;
+
+typedef struct dink_strings_t {
+	dink_string_t data[MAX_STRINGS];
+	uint32_t count;
+} dink_strings_t;
+
 typedef struct dink_inst_t {
 	enum dink_opcode_t opcode;
 	uint32_t param1;
@@ -127,7 +137,7 @@ typedef struct dink_func_t {
 	uint8_t local_count;
 	uint8_t uses_upvars;
 	uint32_t num_const;
-	ng_pack_data strings;
+	dink_strings_t strings;
 	line_infos_t line_infos;
 	dink_consts_t consts;
 	dink_insts_t insts;

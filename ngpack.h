@@ -8,7 +8,7 @@ typedef struct ng_range {
 } ng_range;
 
 typedef struct ng_pack_data {
-    const void* data;
+    uint8_t* data;
     uint32_t size;
 } ng_pack_data;
 

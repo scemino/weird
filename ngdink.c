@@ -21,11 +21,12 @@ static uint16_t read_uint16(stream_t *s) {
   return result;
 }
 
-static const char *read_string(stream_t *s) {
+static dink_string_t read_string(stream_t *s) {
   assert(s->pos < s->data.size);
-  const char *ptr = (const char *)(s->data.data + s->pos);
-  s->pos += strlen(ptr) + 1;
-  return ptr;
+  uint8_t *ptr = s->data.data + s->pos;
+  uint32_t len = strlen((const char*)ptr);
+  s->pos +=  len + 1;
+  return (dink_string_t){ptr, len};
 }
 
 static const char* _dink_const_tostr(dink_func_t* func, dink_const_t* local) {
@@ -38,9 +39,7 @@ static const char* _dink_const_tostr(dink_func_t* func, dink_const_t* local) {
 			// float
 			return cstr_format("%f", local->fvalue);
 		case 0x204: {
-			stream_t s = stream_init(func->strings);
-			s.pos = local->value;
-			return read_string(&s);
+			return func->strings.data[local->value].data;
 		}
 		default:
 			NG_ASSERT(false);
@@ -70,9 +69,9 @@ static void _dink_parse_func(ng_pack_data data, dink_t* dink) {
 			case 0x16F94B62: { // functions
 				uint32_t len = read_uint32(&s);
 				uint32_t end = s.pos + len;
-				func->uid = read_string(&s);
-				func->name = read_string(&s);
-				func->script_name = read_string(&s);
+				func->uid = read_string(&s).data;
+				func->name = read_string(&s).data;
+				func->script_name = read_string(&s).data;
 				uint32_t t = read_uint32(&s);
 				func->param_count = (t & 0xFF);
 				func->param_default_count = ((t>>8) & 0xFF);
@@ -90,10 +89,14 @@ static void _dink_parse_func(ng_pack_data data, dink_t* dink) {
 			}
 			case 0x983f1cfa: { // strings
 				uint32_t len = read_uint32(&s);
-				func->strings = (ng_pack_data){
-					.data = s.data.data + s.pos,
-					.size = len
-				};
+				uint32_t end = s.pos + len;
+				// func->strings = (ng_pack_data){
+				// 	.data = s.data.data + s.pos,
+				// 	.size = len
+				// };
+				while(s.pos<end) {
+					func->strings.data[func->strings.count++] = read_string(&s);
+				}
 				s.pos+=len;
 				break;
 			}
