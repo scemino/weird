@@ -127,8 +127,7 @@ ng_dictionary_t *ng_dict(ng_value_t *value) {
   return &value->value.dictionary;
 }
 
-void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key,
-                 ng_value_t *value) {
+void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key, ng_value_t *value) {
   (void)arena;
   map_set(dict, key, value);
 }

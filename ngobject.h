@@ -4,14 +4,14 @@ typedef map_t(ng_value_t *) ng_dictionary_t;
 typedef struct ng_string_t ng_string_t;
 typedef struct ng_dict_iter_t ng_dict_iter_t;
 
-enum ng_value_type {
+typedef enum ng_value_type {
   NGNull,
   NGString,
   NGInteger,
   NGFloat,
   NGDictionary,
   NGArray,
-};
+} ng_value_type;
 
 ng_value_t *ng_null(arena_t *arena);
 ng_value_t *ng_int(arena_t *arena, int value);

@@ -21,12 +21,12 @@ static uint16_t read_uint16(stream_t *s) {
   return result;
 }
 
-static dink_string_t read_string(stream_t *s) {
+static const char* read_string(stream_t *s) {
   assert(s->pos < s->data.size);
   uint8_t *ptr = s->data.data + s->pos;
   uint32_t len = strlen((const char*)ptr);
   s->pos +=  len + 1;
-  return (dink_string_t){ptr, len};
+  return (const char*)ptr;
 }
 
 static const char* _dink_const_tostr(dink_func_t* func, dink_const_t* local) {
@@ -39,7 +39,7 @@ static const char* _dink_const_tostr(dink_func_t* func, dink_const_t* local) {
 			// float
 			return cstr_format("%f", local->fvalue);
 		case 0x204: {
-			return func->strings.data[local->value].data;
+			return (const char*)(func->strings.data + local->value);
 		}
 		default:
 			NG_ASSERT(false);
@@ -69,9 +69,9 @@ static void _dink_parse_func(ng_pack_data data, dink_t* dink) {
 			case 0x16F94B62: { // functions
 				uint32_t len = read_uint32(&s);
 				uint32_t end = s.pos + len;
-				func->uid = read_string(&s).data;
-				func->name = read_string(&s).data;
-				func->script_name = read_string(&s).data;
+				func->uid = read_string(&s);
+				func->name = read_string(&s);
+				func->script_name = read_string(&s);
 				uint32_t t = read_uint32(&s);
 				func->param_count = (t & 0xFF);
 				func->param_default_count = ((t>>8) & 0xFF);
@@ -89,14 +89,10 @@ static void _dink_parse_func(ng_pack_data data, dink_t* dink) {
 			}
 			case 0x983f1cfa: { // strings
 				uint32_t len = read_uint32(&s);
-				uint32_t end = s.pos + len;
-				// func->strings = (ng_pack_data){
-				// 	.data = s.data.data + s.pos,
-				// 	.size = len
-				// };
-				while(s.pos<end) {
-					func->strings.data[func->strings.count++] = read_string(&s);
-				}
+				func->strings = (ng_pack_data){
+					.data = s.data.data + s.pos,
+					.size = len
+				};
 				s.pos+=len;
 				break;
 			}
@@ -391,7 +387,7 @@ const char* dink_func_tostr(uint32_t index, dink_t* dink) {
                 result = cstr_format("%sBREAKPOINT %u\n", result, inst->param3);
 				break;
 			case OP_NEW_ARRAY:
-                result = cstr_format("%sNEW_ARRAY %u\n", result, inst->param3);
+                result = cstr_format("%sNEW_ARRAY %s\n", result, _dink_const_str(func, inst->param3));
 				break;
 			case OP_NEW_TABLE:
                 result = cstr_format("%sNEW_TABLE %u\n", result, inst->param3);
