@@ -42,3 +42,6 @@ ng_array_t *ng_dict_arr(ng_dictionary_t *dict, const char *key);
 ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, const char *key);
 ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict);
 const char *ng_dict_next(ng_dict_iter_t *iter);
+
+int ng_equals(ng_value_t* a, ng_value_t* b);
+int ng_compare(ng_value_t* a, ng_value_t* b);

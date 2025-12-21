@@ -127,8 +127,8 @@ static void _dink_parse_func(ng_pack_data data, dink_t* dink) {
 				while(s.pos<end) {
 					NG_ASSERT(func->insts.count<MAX_INSTS);
 					uint32_t inst = read_uint32(&s);
-					uint32_t param1 = inst>> 7;
-					uint32_t param2 = inst>>0x0F;
+					uint32_t param1 = (inst>> 7) & 0x0F;
+					uint32_t param2 = (inst>>0x0F) & 0x0F;
 					uint32_t param3 = inst>>0x17;
 					enum dink_opcode_t op = (enum dink_opcode_t)(inst & 0x3F);
 					func->insts.data[func->insts.count++] = (dink_inst_t){

@@ -199,3 +199,47 @@ ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
 const char *ng_dict_next(ng_dict_iter_t* iter) {
     return map_next(iter->dictionary, &iter->iter);
 }
+
+int ng_equals(ng_value_t* a, ng_value_t* b) {
+  if (a->type != b->type) {
+    return 0;
+  }
+  switch (a->type) {
+    case NGNull:
+      return 1;
+    case NGInteger:
+      return a->value.integer == b->value.integer;
+    case NGFloat:
+      return a->value.fvalue == b->value.fvalue;
+    case NGString:
+      return a->value.string.size == b->value.string.size &&
+             memcmp(a->value.string.data, b->value.string.data, a->value.string.size) == 0;
+    default:
+      NG_ASSERT(0 && "Equality not implemented for this type");
+      return 0;
+  }
+}
+
+int ng_compare(ng_value_t* a, ng_value_t* b) {
+  int result = b->type - a->type;
+  if (result != 0) {
+    return result;
+  }
+  switch (a->type) {
+    case NGNull:
+      return 0;
+    case NGInteger:
+      return b->value.integer - a->value.integer;
+    case NGFloat:
+      return (int)(b->value.fvalue - a->value.fvalue);
+    case NGString:
+      result = b->value.string.size - a->value.string.size;
+      if (result != 0) {
+        return result;
+      }
+      return memcmp(b->value.string.data, a->value.string.data, a->value.string.size);
+    default:
+      NG_ASSERT(0 && "Compare not implemented for this type");
+      return 0;
+  }
+}
