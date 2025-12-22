@@ -8,12 +8,18 @@ typedef struct ng_array_t {
   uint32_t size;
 } ng_array_t;
 
+typedef struct ng_point_t {
+  int x;
+  int y;
+} ng_point_t;
+
 typedef union ng_value_value {
   float fvalue;
   int integer;
   ng_string_t string;
   ng_array_t array;
   ng_dictionary_t dictionary;
+  ng_point_t point;
 } ng_value_value;
 
 struct ng_value_t {
@@ -39,7 +45,7 @@ ng_value_t *ng_float(arena_t *arena, float value) {
   return new_value;
 }
 
-ng_value_t *ng_int(arena_t *arena, int value) {
+ng_value_t *ng_integer(arena_t *arena, int value) {
   ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
   new_value->type = NGInteger;
   new_value->value.integer = value;
@@ -122,6 +128,29 @@ ng_value_t *ng_dictionary(arena_t *arena) {
   return new_value;
 }
 
+ng_value_t *ng_point(arena_t *arena, int x, int y) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGPoint;
+  new_value->value.point.x = x;
+  new_value->value.point.y = y;
+  return new_value;
+}
+
+ng_string_t ng_str(ng_value_t *value) {
+  NG_ASSERT(value->type == NGString);
+  return value->value.string;
+}
+
+int ng_int(ng_value_t *value) {
+  NG_ASSERT(value->type == NGInteger);
+  return value->value.integer;
+}
+
+float ng_flt(ng_value_t *value) {
+  NG_ASSERT(value->type == NGFloat);
+  return value->value.fvalue;
+}
+
 ng_dictionary_t *ng_dict(ng_value_t *value) {
   NG_ASSERT(value->type == NGDictionary);
   return &value->value.dictionary;
@@ -136,12 +165,12 @@ ng_value_t *ng_dict_get(ng_dictionary_t *dict, const char *key) {
   return *map_get(dict, key);
 }
 
-const char *ng_dict_str(ng_dictionary_t *dict, const char *key) {
+ng_string_t ng_dict_str(ng_dictionary_t *dict, const char *key) {
   ng_value_t *value = ng_dict_get(dict, key);
   if (value && value->type == NGString) {
-    return (const char *)value->value.string.data;
+    return value->value.string;
   }
-  return 0;
+  return (ng_string_t){0};
 }
 
 ng_array_t *ng_dict_arr(ng_dictionary_t *dict, const char *key) {

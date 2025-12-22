@@ -11,16 +11,23 @@ typedef enum ng_value_type {
   NGFloat,
   NGDictionary,
   NGArray,
+  NGPoint,
+  NGFunction,
 } ng_value_type;
 
 ng_value_t *ng_null(arena_t *arena);
-ng_value_t *ng_int(arena_t *arena, int value);
+ng_value_t *ng_integer(arena_t *arena, int value);
 ng_value_t *ng_string(arena_t *arena, const uint8_t *str, uint32_t size);
 ng_value_t *ng_float(arena_t *arena, float value);
 ng_value_t *ng_array(arena_t *arena);
 ng_value_t *ng_dictionary(arena_t *arena);
+ng_value_t *ng_point(arena_t *arena, int x, int y);
 
 #define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, strlen(str))
+
+ng_string_t ng_str(ng_value_t *value);
+int ng_int(ng_value_t *value);
+float ng_flt(ng_value_t *value);
 
 ng_array_t *ng_arr(ng_value_t *value);
 void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t *value);
@@ -35,7 +42,7 @@ ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index);
 ng_dictionary_t *ng_dict(ng_value_t *value);
 void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key, ng_value_t *value);
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, const char *key);
-const char *ng_dict_str(ng_dictionary_t *dict, const char *key);
+ng_string_t ng_dict_str(ng_dictionary_t *dict, const char *key);
 int ng_dict_int(ng_dictionary_t *dict, const char *key);
 float ng_dict_float(ng_dictionary_t *dict, const char *key);
 ng_array_t *ng_dict_arr(ng_dictionary_t *dict, const char *key);

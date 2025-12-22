@@ -1,0 +1,1 @@
+void corelib_init(dink_vm_t *vm);

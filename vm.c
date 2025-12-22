@@ -7,7 +7,7 @@ static void dump(ng_value_t *value) {
     printf("%d", value->value.integer);
     break;
   case NGString:
-    printf("%.*s", value->value.string.size, value->value.string.data);
+    printf("\"%.*s\"", value->value.string.size, value->value.string.data);
     break;
   case NGFloat:
     printf("%f", value->value.fvalue);
@@ -35,7 +35,7 @@ static void dump(ng_value_t *value) {
     const char *key;
     while ((key = ng_dict_next(&iter))) {
       ng_value_t *val = ng_dict_get(dict, key);
-      printf("  %s: ", key);
+      printf("  \"%s\": ", key);
       dump(val);
       printf(",\n");
     }
@@ -68,28 +68,6 @@ static ng_value_t *_vm_get(dink_vm_t *vm, int32_t idx) {
   }
 }
 
-static void cmdPrint(dink_vm_t *vm, uint32_t num_params) {
-  for (uint32_t i = 0; i < num_params; i++) {
-    ng_value_t *param1 = vm->stack.data[--vm->stack.count];
-    dump(param1);
-  }
-  printf("\n");
-}
-
-static void cmdDumpFunc(dink_vm_t *vm, uint32_t num_params) {
-  ng_value_t *p = _vm_get(vm, 0);
-  dump(p);
-  printf("(");
-  for (size_t i = 0; i < num_params; i++) {
-    p = _vm_get(vm, -i - 1);
-    dump(p);
-    if (i < num_params - 1) {
-      printf(", ");
-    }
-  }
-  printf(")\n");
-}
-
 static void log(const char *format, ...) {
 #if 0
   va_list args;
@@ -109,7 +87,7 @@ static ng_value_t *_vm_pop(dink_vm_t *vm) {
   return vm->stack.data[--vm->stack.count];
 }
 
-static void _vm_push(dink_vm_t *vm, ng_value_t *value) {
+void vm_push(dink_vm_t *vm, ng_value_t *value) {
   NG_ASSERT(vm->stack.count < MAX_STACK && "Stack overflow");
   vm->stack.data[vm->stack.count++] = value;
 }
@@ -145,9 +123,31 @@ static const char *opcode_names[] = {
 dink_vm_t *vm_init(arena_t *arena) {
   dink_vm_t *vm = ARENA_ALLOC(arena, dink_vm_t);
   memset(vm, 0, sizeof(dink_vm_t));
+  vm->arena = arena;
   vm->root_table = ng_dictionary(arena);
   vm->table = vm->root_table;
   return vm;
+}
+
+void vm_add_native_func(dink_vm_t* vm, const char* name, int32_t num_params, cmdNativeFunc func) {
+  vm->nat_funcs.data[vm->nat_funcs.count++] = (dink_nat_func_t){func, ng_str(NG_STR(vm->arena, name)), num_params, num_params};
+}
+
+static int str_equals(ng_string_t a, ng_string_t b) {
+  if (a.size != b.size) {
+    return 0;
+  }
+  return memcmp(a.data, b.data, a.size) == 0;
+}
+
+static dink_nat_func_t *_vm_find_func(dink_vm_t* vm, ng_string_t name) {
+  for (uint32_t j = 0; j < vm->nat_funcs.count; j++)
+  {
+    if(str_equals(vm->nat_funcs.data[j].name, name)) {
+      return &vm->nat_funcs.data[j];
+    }
+  }
+  return 0;
 }
 
 void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
@@ -160,11 +160,11 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       dink_const_t *c = &func->consts.data[inst->param3];
       if (c->type == 0x204) {
         const char *str = _vm_get_str(func, c->value);
-        _vm_push(vm, ng_string(arena, str, strlen(str)));
+        vm_push(vm, ng_string(arena, str, strlen(str)));
       } else if (c->type == 0x102) {
-        _vm_push(vm, ng_int(arena, c->value));
+        vm_push(vm, ng_integer(arena, c->value));
       } else if (c->type == 0x103) {
-        _vm_push(vm, ng_float(arena, c->fvalue));
+        vm_push(vm, ng_float(arena, c->fvalue));
       } else {
         NG_ASSERT(0 && "Unsupported constant type");
       }
@@ -174,15 +174,15 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
     case OP_PUSH_VAR: {
       dink_const_t *c = &func->consts.data[inst->param3];
       const char *str = _vm_get_str(func, c->value);
-      _vm_push(vm, ng_string(arena, str, strlen(str)));
+      vm_push(vm, ng_string(arena, str, strlen(str)));
       break;
     }
     case OP_PUSH_LOCAL: {
       dink_const_t *c = &vm->locals.data[inst->param3];
       if(c->type == 0x102) {
-        _vm_push(vm, ng_int(arena, c->value));
+        vm_push(vm, ng_integer(arena, c->value));
       } else if(c->type == 0x103) {
-        _vm_push(vm, ng_float(arena, c->fvalue));
+        vm_push(vm, ng_float(arena, c->fvalue));
       } else {
         NG_ASSERT(0 && "Unsupported local variable type");
       }
@@ -191,25 +191,37 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
     case OP_CALL: {
       ng_value_t *func_name = _vm_pop(vm);
       // NG_ASSERT(0 && "Function not implemented");
-      cmdDumpFunc(vm, inst->param3);
+      // cmdDumpFunc(vm, inst->param3);
+      dink_nat_func_t* nat_func = _vm_find_func(vm, ng_str(func_name));
+      if(!nat_func) {
+        nat_func = _vm_find_func(vm, ng_str(NG_STR(arena, "dumpvar")));
+      }
+      if(nat_func) {
+        nat_func->func(vm, inst->param3);
+      }
+      }
       break;
     case OP_FCALL: {
       ng_value_t *func_name = _vm_pop(vm);
-      if (!strcmp(func_name->value.string.data, "print")) {
-        cmdPrint(vm, inst->param1);
-      } else {
+      
         // NG_ASSERT(0 && "Function not implemented");
-        cmdDumpFunc(vm, inst->param3);
+        // cmdDumpFunc(vm, inst->param3);
+        dink_nat_func_t* nat_func = _vm_find_func(vm, ng_str(func_name));
+        if(!nat_func) {
+        nat_func = _vm_find_func(vm, ng_str(NG_STR(arena,"dumpvar")));
+      }
+      if(nat_func) {
+        nat_func->func(vm, inst->param3);
       }
       // TODO: push result
-      _vm_push(vm, ng_null(arena));
+      // vm_push(vm, ng_null(arena));
       break;
     }
     case OP_NEW_TABLE: {
       if (inst->param1 == 0) {
         ng_value_t *value = ng_dictionary(arena);
         vm->table = ng_dict(value);
-        _vm_push(vm, value);
+        vm_push(vm, value);
       }
       break;
     }
@@ -221,7 +233,7 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       for (uint32_t i = 0; i < c->value; i++) {
         ng_arr_append(arena, arr, _vm_pop(vm));
       }
-      _vm_push(vm, value);
+      vm_push(vm, value);
       break;
     }
     case OP_NEW_SLOT: {
@@ -279,16 +291,16 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       break;
     }
     case OP_DUP_TOP: {
-      _vm_push(vm, _vm_get(vm, -1));
+      vm_push(vm, _vm_get(vm, -1));
       break;
     }
     case OP_PUSH_NULL: {
-      _vm_push(vm, ng_null(arena));
+      vm_push(vm, ng_null(arena));
       break;
     }
     case OP_PUSH_GLOBAL: {
       // TODO: OP_PUSH_GLOBAL
-      _vm_push(vm, ng_null(arena));
+      vm_push(vm, ng_null(arena));
       break;
     }
     case OP_RETURN: {
@@ -313,7 +325,7 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
         ng_value_t *a = _vm_pop(vm);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for ADD");
-        _vm_push(vm, ng_int(arena, a->value.integer + b->value.integer));
+        vm_push(vm, ng_integer(arena, a->value.integer + b->value.integer));
         break;
       }
       case 0x39: { // SUB
@@ -321,7 +333,7 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
         ng_value_t *a = _vm_pop(vm);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for SUB");
-        _vm_push(vm, ng_int(arena, a->value.integer - b->value.integer));
+        vm_push(vm, ng_integer(arena, a->value.integer - b->value.integer));
         break;
       }
       case 0x3A: { // MUL
@@ -331,11 +343,11 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
         //           "Invalid types for MUL");
         uint32_t type = (a->type | b->type);
         if(type == NGInteger) {
-          _vm_push(vm, ng_int(arena, a->value.integer * b->value.integer));
+          vm_push(vm, ng_integer(arena, a->value.integer * b->value.integer));
         } else if((type == NGFloat) || (type == (NGInteger | NGFloat))) {
           float af = (a->type == NGFloat) ? a->value.fvalue : (float)a->value.integer;
           float bf = (b->type == NGFloat) ? b->value.fvalue : (float)b->value.integer;
-          _vm_push(vm, ng_float(arena, af * bf));
+          vm_push(vm, ng_float(arena, af * bf));
         } else {
           NG_ASSERT(0 && "Invalid types for MUL");
         }
@@ -346,7 +358,7 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
         ng_value_t *a = _vm_pop(vm);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for DIV");
-        _vm_push(vm, ng_int(arena, a->value.integer / b->value.integer));
+        vm_push(vm, ng_integer(arena, a->value.integer / b->value.integer));
         break;
       }
       case 0x3C: { // <<
@@ -354,7 +366,7 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
         ng_value_t *a = _vm_pop(vm);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for <<");
-        _vm_push(vm, ng_int(arena, a->value.integer << b->value.integer));
+        vm_push(vm, ng_integer(arena, a->value.integer << b->value.integer));
         break;
       }
       case 0x3D: { // >>
@@ -362,7 +374,7 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
         ng_value_t *a = _vm_pop(vm);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for >>");
-        _vm_push(vm, ng_int(arena, a->value.integer >> b->value.integer));
+        vm_push(vm, ng_integer(arena, a->value.integer >> b->value.integer));
         break;
       }
       case 0x3E: { // mod
@@ -370,19 +382,19 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
         ng_value_t *a = _vm_pop(vm);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for mod");
-        _vm_push(vm, ng_int(arena, a->value.integer % b->value.integer));
+        vm_push(vm, ng_integer(arena, a->value.integer % b->value.integer));
         break;
       }
       case 0x3F: { // compare
         ng_value_t *b = _vm_pop(vm);
         ng_value_t *a = _vm_pop(vm);
-        _vm_push(vm, ng_int(arena, ng_compare(a, b) ? 1 : 0));
+        vm_push(vm, ng_integer(arena, ng_compare(a, b) ? 1 : 0));
         break;
       }
       case 0x40: { // ==
         ng_value_t *b = _vm_pop(vm);
         ng_value_t *a = _vm_pop(vm);
-        _vm_push(vm, ng_int(arena, ng_equals(a, b) ? 1 : 0));
+        vm_push(vm, ng_integer(arena, ng_equals(a, b) ? 1 : 0));
         break;
       }
       default:
@@ -394,7 +406,7 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       // TODO: OP_PUSH_FUNCTION
       dink_const_t *c = _vm_get_const(func, inst->param3);
       const char *slot_key = _vm_get_str(func, c->value);
-      _vm_push(vm, ng_string(arena, slot_key, strlen(slot_key)));
+      vm_push(vm, ng_string(arena, slot_key, strlen(slot_key)));
       break;
     }
     case OP_TERNARY: {
@@ -402,8 +414,8 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       dink_const_t *c2 = _vm_get_const(func, inst->param2);
       NG_ASSERT(c1->type == 0x204 && c2->type == 0x204);
       ng_value_t *cond = _vm_pop(vm);
-      const char* str = _vm_get_str(func, ng_equals(cond, ng_int(arena, 1)) ? c1->value : c2->value);
-      _vm_push(vm, ng_string(arena, str, strlen(str)));
+      const char* str = _vm_get_str(func, ng_equals(cond, ng_integer(arena, 1)) ? c1->value : c2->value);
+      vm_push(vm, ng_string(arena, str, strlen(str)));
       break;
     }
     default:
@@ -411,4 +423,3 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
     }
     }
   }
-}

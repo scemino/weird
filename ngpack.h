@@ -41,4 +41,5 @@ ng_pack_data ng_packs_read_raw(ng_packs* packs, const char* entry, ng_pack_data 
 ng_pack_data ng_packs_read_yack(arena_t *arena, ng_packs* packs, const char* entry);
 ng_pack_data ng_packs_read_yack_buf(ng_packs* packs, const char* entry, ng_pack_data buffer);
 // read data as a json value from the given entry from a set of packs.
-ng_value_t* ng_packs_read_dict(ng_packs* packs, const char* entry, ng_pack_data buffer);
+ng_value_t* ng_packs_read_dict(arena_t *arena, ng_packs* packs, const char* entry);
+ng_value_t* ng_packs_read_dict_buf(ng_packs* packs, const char* entry, ng_pack_data buffer);

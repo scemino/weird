@@ -76,10 +76,11 @@ static ng_value_t *ng_pack_read_value(_ng_pack *pack) {
   case NG_PACK_STRING:
     pack->current++;
     const char* str = _ng_pack_read_str(pack);
-    return NG_STR(pack->arena, str);
+    // TODO: chnage this code to return ng_string with size
+    return ng_string(pack->arena, str, strlen(str)+1);
   case NG_PACK_INTEGER:
     pack->current++;
-    return ng_int(pack->arena, atol(_ng_pack_read_str(pack)));
+    return ng_integer(pack->arena, atol(_ng_pack_read_str(pack)));
   case NG_PACK_FLOAT:
     pack->current++;
     return ng_float(pack->arena, atof(_ng_pack_read_str(pack)));
@@ -157,11 +158,11 @@ static void _ng_pack_init(arena_t *arena, const char *path, ng_pack *pack) {
 
   for (uint32_t i = 0; i < ng_arr_count(jFiles); i++) {
     ng_dictionary_t *jFile = ng_arr_dict(jFiles, i);
-    const char *filename = ng_dict_str(jFile, "filename");
+    ng_string_t filename = ng_dict_str(jFile, "filename");
     uint32_t offset = (uint32_t)ng_dict_int(jFile, "offset");
     uint32_t size = (uint32_t)ng_dict_int(jFile, "size");
     ng_pack_file_info info = {.offset = offset, .len = size};
-    map_set(&pack->files, filename, info);
+    map_set(&pack->files, filename.data, info);
   }
 
   //ng_free_tracked(data);
@@ -316,8 +317,13 @@ ng_pack_data ng_packs_read_yack_buf(ng_packs *packs, const char *entry,
   return (ng_pack_data){.data = NULL, .size = 0};
 }
 
-ng_value_t *ng_packs_read_dict(ng_packs *packs, const char *entry,
-                               ng_pack_data buf) {
+ng_value_t *ng_packs_read_dict(arena_t *arena, ng_packs *packs, const char *entry) {
+  ng_pack_file_info info = ng_packs_entry(packs, entry);
+  ng_pack_data data = (ng_pack_data){.data = ARENA_ALLOC_ARRAY(arena, uint8_t, info.len), .size = info.len};
+  return ng_packs_read_dict_buf(packs, entry, data);
+}
+
+ng_value_t *ng_packs_read_dict_buf(ng_packs *packs, const char *entry, ng_pack_data buf) {
   for (int i = 0; i < packs->num_packs; i++) {
     ng_pack *pack = &packs->packs[i];
     ng_value_t *value = ng_pack_read_dict(pack, entry, buf);

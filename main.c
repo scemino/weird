@@ -17,6 +17,15 @@ dink_func_t *dink_get_func(dink_t *dink, const char *filename, const char *name,
   return 0;
 }
 
+static void ng_pack_list(ng_pack *pack) {
+  map_iter_t iter = map_iter(pack->files);
+  const char *key;
+  while ((key = map_next(&pack->files, &iter))) {
+    ng_pack_file_info *info = (ng_pack_file_info *)map_get(&pack->files, key);
+    printf("'%s' -> (%u, %u)\n", key, info->offset, info->len);
+  }
+}
+
 int main(int argc, char **argv) {
   arena_t *arena = arena_init(MB(6));
   if (argc == 2) {
@@ -24,18 +33,34 @@ int main(int argc, char **argv) {
     ng_packs *packs = ng_packs_init(arena, argv[1]);
     ng_pack_data data = ng_packs_read(arena, packs, "Weird.dink");
     dink_t *dink = dink_parse(arena, data);
-    dink_func_t *func2 =
-        dink_get_func(dink, "LogoScreen.dinky", 0, "JTABEBMVKITXKIAT");
+
+    // for (size_t i = 0; i < packs->num_packs; i++) {
+    //   ng_pack_list(&packs->packs[i]);
+    // }
+
+    // ng_value_t* wimpy_json = ng_packs_read_dict(arena, packs, "LogoScreen0-hd.json");
+    // dump(wimpy_json);
+    // dink_func_t *func = dink_get_func(dink, "LogoScreen.dinky", 0, "JTABEBMVKITXKIAT");
+    dink_func_t *func = dink_get_func(dink, "LogoScreen.dinky", "show", 0);
+    if (!func) {
+      fprintf(stderr, "Function not found\n");
+      return 1;
+    }
+    dink_func_t *func2 = dink_get_func(dink, "LogoScreen.dinky", 0, "JTABEBMVKITXKIAT");
     if (!func2) {
       fprintf(stderr, "Function not found\n");
       return 1;
     }
     dink_vm_t *vm = vm_init(arena);
+    stdlib_init(vm);
+    corelib_init(vm);
+    gamelib_init(vm);
+    vm_run_function(arena, vm, func);
     vm_run_function(arena, vm, func2);
     return 0;
   }
 
-  // execute function from hand-written opcodes
+  // execute function from hardcoded opcodes
 
   // declare strings
   ng_pack_data strings;
