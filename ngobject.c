@@ -20,6 +20,8 @@ typedef union ng_value_value {
   ng_array_t array;
   ng_dictionary_t dictionary;
   ng_point_t point;
+  dink_func_t* function;
+  dink_nat_func_t* nat_function;
 } ng_value_value;
 
 struct ng_value_t {
@@ -137,23 +139,33 @@ ng_value_t *ng_point(arena_t *arena, int x, int y) {
 }
 
 ng_string_t ng_str(ng_value_t *value) {
-  NG_ASSERT(value->type == NGString);
+  if(!value || value->type != NGString) return (ng_string_t){0, 0};
   return value->value.string;
 }
 
 int ng_int(ng_value_t *value) {
-  NG_ASSERT(value->type == NGInteger);
+  if(!value || value->type != NGInteger) return 0;
   return value->value.integer;
 }
 
 float ng_flt(ng_value_t *value) {
-  NG_ASSERT(value->type == NGFloat);
+  if(!value || value->type != NGFloat) return 0;
   return value->value.fvalue;
 }
 
 ng_dictionary_t *ng_dict(ng_value_t *value) {
-  NG_ASSERT(value->type == NGDictionary);
+  if(!value || value->type != NGDictionary) return 0;
   return &value->value.dictionary;
+}
+
+dink_func_t* ng_func(ng_value_t *value) {
+  if(!value || value->type != NGFunction) return 0;
+  return value->value.function;
+}
+
+dink_nat_func_t* ng_nat_func(ng_value_t* value) {
+  if(!value || value->type != NGNatFunction) return 0;
+  return value->value.nat_function;
 }
 
 void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key, ng_value_t *value) {
@@ -162,7 +174,9 @@ void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key, ng_valu
 }
 
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, const char *key) {
-  return *map_get(dict, key);
+  ng_value_t ** ptr =map_get(dict, key);
+  if(ptr==0) return 0;
+  return *ptr;
 }
 
 ng_string_t ng_dict_str(ng_dictionary_t *dict, const char *key) {
@@ -271,4 +285,20 @@ int ng_compare(ng_value_t* a, ng_value_t* b) {
       NG_ASSERT(0 && "Compare not implemented for this type");
       return 0;
   }
+}
+
+ng_value_t* ng_function(arena_t* arena, dink_func_t* func) {
+  NG_ASSERT(func && "Function must not be NULL");
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGFunction;
+  new_value->value.function = func;
+  return new_value; 
+}
+
+ng_value_t* ng_nat_function(arena_t* arena, dink_nat_func_t* nat_func) {
+  NG_ASSERT(nat_func && "Native function must not be NULL");
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGNatFunction;
+  new_value->value.nat_function = nat_func;
+  return new_value; 
 }

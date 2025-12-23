@@ -29,34 +29,36 @@ static void ng_pack_list(ng_pack *pack) {
 int main(int argc, char **argv) {
   arena_t *arena = arena_init(MB(6));
   if (argc == 2) {
-    // execute $root$ function from LogoScreen.dinky
+    // execute $root$ and show functions from LogoScreen.dinky
     ng_packs *packs = ng_packs_init(arena, argv[1]);
     ng_pack_data data = ng_packs_read(arena, packs, "Weird.dink");
     dink_t *dink = dink_parse(arena, data);
 
-    // for (size_t i = 0; i < packs->num_packs; i++) {
-    //   ng_pack_list(&packs->packs[i]);
-    // }
-
-    // ng_value_t* wimpy_json = ng_packs_read_dict(arena, packs, "LogoScreen0-hd.json");
-    // dump(wimpy_json);
-    // dink_func_t *func = dink_get_func(dink, "LogoScreen.dinky", 0, "JTABEBMVKITXKIAT");
-    dink_func_t *func = dink_get_func(dink, "LogoScreen.dinky", "show", 0);
-    if (!func) {
+    dink_func_t *roomhelpers_defineRoom = dink_get_func(dink, "RoomHelpers.dinky", "_defineRoom", 0);
+    dink_func_t *logo_root = dink_get_func(dink, "LogoScreen.dinky", "$root$", 0);
+    dink_func_t *logo_show = dink_get_func(dink, "LogoScreen.dinky", 0, "YBMNLVVLTDSITYQX");
+    dink_func_t *logo_thread_lambda = dink_get_func(dink, "LogoScreen.dinky", 0, "JTABEBMVKITXKIAT");
+    dink_func_t *logo_enter = dink_get_func(dink, "LogoScreen.dinky", 0, "DLBVSDONHHPLKWZX");
+    dink_func_t *logo_exit = dink_get_func(dink, "LogoScreen.dinky", 0, "RJVQTZLRQMMEAKBH");
+    if (!roomhelpers_defineRoom || !logo_root || !logo_show || !logo_thread_lambda || !logo_enter || !logo_exit) {
       fprintf(stderr, "Function not found\n");
       return 1;
     }
-    dink_func_t *func2 = dink_get_func(dink, "LogoScreen.dinky", 0, "JTABEBMVKITXKIAT");
-    if (!func2) {
-      fprintf(stderr, "Function not found\n");
-      return 1;
-    }
+    ng_value_t *_r_master_room_list = ng_array(arena);
     dink_vm_t *vm = vm_init(arena);
     stdlib_init(vm);
     corelib_init(vm);
+    roomlib_init(vm);
     gamelib_init(vm);
-    vm_run_function(arena, vm, func);
-    vm_run_function(arena, vm, func2);
+    vmlib_init(vm);
+    ng_dict_set(arena, ng_dict(vm->root_table), "_defineRoom", ng_function(vm->arena, roomhelpers_defineRoom));
+    ng_dict_set(arena, ng_dict(vm->root_table), "YBMNLVVLTDSITYQX", ng_function(vm->arena, logo_show));
+    ng_dict_set(arena, ng_dict(vm->root_table), "DLBVSDONHHPLKWZX", ng_function(vm->arena, logo_enter));
+    ng_dict_set(arena, ng_dict(vm->root_table), "RJVQTZLRQMMEAKBH", ng_function(vm->arena, logo_exit));
+    ng_dict_set(arena, ng_dict(vm->root_table), "JTABEBMVKITXKIAT", ng_function(vm->arena, logo_thread_lambda));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_r_master_room_list", _r_master_room_list);
+    vm_run_function(arena, vm, logo_root);
+    vm_run_function(arena, vm, logo_show);
     return 0;
   }
 
@@ -64,35 +66,30 @@ int main(int argc, char **argv) {
 
   // declare strings
   ng_pack_data strings;
-  strings.data =
-      "LogoScreen\0_music_pool\0monkeyisland\0cliff\02\0_no_save\01\0_no_"
-      "jump\0show\0YBMNLVVLTDSITYQX\0enter\0DLBVSDONHHPLKWZX\0exit\0RJVQTZLRQMM"
-      "EAKBH\0logoTerribleToybox\0logoLucasfilm\0logoDevolver\0logoFMOD\0_"
-      "defineRoom\0";
-  strings.size = 198;
+  strings.size = 0;
   line_infos_t line_infos;
   line_infos.count = 0;
   // declares constants
   dink_consts_t consts;
   consts.count = 18;
-  consts.data[0] = (dink_const_t){0x204, 0};    // LogoScreen
-  consts.data[1] = (dink_const_t){0x204, 11};   // _music_pool
-  consts.data[2] = (dink_const_t){0x204, 23};   // monkeyisland
-  consts.data[3] = (dink_const_t){0x204, 36};   // cliff
-  consts.data[4] = (dink_const_t){0x102, 2};    // 2
-  consts.data[5] = (dink_const_t){0x204, 53};   // _no_save
-  consts.data[6] = (dink_const_t){0x102, 1};    // 1
-  consts.data[7] = (dink_const_t){0x204, 64};   // _no_jump
-  consts.data[8] = (dink_const_t){0x204, 72};   // show
-  consts.data[9] = (dink_const_t){0x204, 77};   // YBMNLVVLTDSITYQX
-  consts.data[10] = (dink_const_t){0x204, 92};  // enter
-  consts.data[11] = (dink_const_t){0x204, 98};  // DLBVSDONHHPLKWZX
-  consts.data[12] = (dink_const_t){0x204, 114}; // exit
-  consts.data[13] = (dink_const_t){0x204, 119}; // RJVQTZLRQMMEAKBH
-  consts.data[14] = (dink_const_t){0x204, 150}; // logoLucasfilm
-  consts.data[15] = (dink_const_t){0x204, 163}; // logoDevolver
-  consts.data[16] = (dink_const_t){0x204, 176}; // logoFMOD
-  consts.data[17] = (dink_const_t){0x204, 184}; // _defineRoom
+  consts.data[0] = NG_STR(arena, "LogoScreen");
+  consts.data[1] = NG_STR(arena, "_music_pool");
+  consts.data[2] = NG_STR(arena, "monkeyisland");
+  consts.data[3] = NG_STR(arena, "cliff");
+  consts.data[4] = ng_integer(arena, 2);
+  consts.data[5] = NG_STR(arena, "_no_save");
+  consts.data[6] = ng_integer(arena, 1);
+  consts.data[7] = NG_STR(arena, "_no_jump");
+  consts.data[8] = NG_STR(arena, "show");
+  consts.data[9] = NG_STR(arena, "YBMNLVVLTDSITYQX");
+  consts.data[10] = NG_STR(arena, "enter");
+  consts.data[11] = NG_STR(arena, "DLBVSDONHHPLKWZX");
+  consts.data[12] = NG_STR(arena, "exit");
+  consts.data[13] = NG_STR(arena, "RJVQTZLRQMMEAKBH");
+  consts.data[14] = NG_STR(arena, "logoTerribleToybox");
+  consts.data[15] = NG_STR(arena, "logoLucasfilm");
+  consts.data[16] = NG_STR(arena, "logoFMOD");
+  consts.data[17] = NG_STR(arena, "_defineRoom");
   // declare opcodes
   dink_inst_t opcodes[] = {
       opcode(OP_PUSH_CONST, 0, 0, 0), opcode(OP_NEW_TABLE, 0, 0, 0),

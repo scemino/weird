@@ -77,7 +77,7 @@ static ng_value_t *ng_pack_read_value(_ng_pack *pack) {
     pack->current++;
     const char* str = _ng_pack_read_str(pack);
     // TODO: chnage this code to return ng_string with size
-    return ng_string(pack->arena, str, strlen(str)+1);
+    return ng_string(pack->arena, (const uint8_t *)str, strlen(str)+1);
   case NG_PACK_INTEGER:
     pack->current++;
     return ng_integer(pack->arena, atol(_ng_pack_read_str(pack)));
@@ -162,7 +162,7 @@ static void _ng_pack_init(arena_t *arena, const char *path, ng_pack *pack) {
     uint32_t offset = (uint32_t)ng_dict_int(jFile, "offset");
     uint32_t size = (uint32_t)ng_dict_int(jFile, "size");
     ng_pack_file_info info = {.offset = offset, .len = size};
-    map_set(&pack->files, filename.data, info);
+    map_set(&pack->files, (char*)filename.data, info);
   }
 
   //ng_free_tracked(data);

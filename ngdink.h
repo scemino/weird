@@ -82,16 +82,8 @@ typedef struct line_infos_t {
 	uint32_t count;
 } line_infos_t;
 
-typedef struct dink_const_t {
-	uint32_t type;
-	union{
-    	uint32_t value;
-		float fvalue;
-	};
-} dink_const_t;
-
 typedef struct dink_consts_t {
-	dink_const_t data[MAX_CONSTS];
+	ng_value_t* data[MAX_CONSTS];
 	uint32_t count;
 } dink_consts_t;
 

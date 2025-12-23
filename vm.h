@@ -20,7 +20,7 @@ typedef struct dink_vm_t {
   dink_consts_t locals;
   arena_t* arena;
   ng_value_t *root_table;
-  ng_dictionary_t *table;
+  ng_value_t *table;
   struct 
   {
     dink_nat_func_t data[MAX_NAT_FUNCS];

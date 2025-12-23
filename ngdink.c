@@ -29,17 +29,17 @@ static const char* read_string(stream_t *s) {
   return (const char*)ptr;
 }
 
-static const char* _dink_const_tostr(dink_func_t* func, dink_const_t* local) {
+static const char* _dink_const_tostr(dink_func_t* func, ng_value_t* local) {
 	switch (local->type)
 	{
-		case 0x102:
+		case NGInteger:
 			// int
-			return cstr_format("%d", (int32_t)local->value);
-		case 0x103:
+			return cstr_format("%d", ng_int(local));
+		case NGFloat:
 			// float
-			return cstr_format("%f", local->fvalue);
-		case 0x204: {
-			return (const char*)(func->strings.data + local->value);
+			return cstr_format("%g", ng_flt(local));
+		case NGString: {
+			return (const char*)ng_str(local).data;
 		}
 		default:
 			NG_ASSERT(false);
@@ -49,10 +49,10 @@ static const char* _dink_const_tostr(dink_func_t* func, dink_const_t* local) {
 
 static const char* _dink_const_str(dink_func_t* func, uint32_t i) {
 	if (i >= func->consts.count) return cstr_format("Invalid const: %u", i);
-    return _dink_const_tostr(func, &func->consts.data[i]);
+    return _dink_const_tostr(func, func->consts.data[i]);
 }
 
-static void _dink_parse_func(ng_pack_data data, dink_t* dink) {
+static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_t* dink) {
 	NG_ASSERT(dink->funcs.count<MAX_FUNCS);
 	dink_func_t* func = &dink->funcs.data[dink->funcs.count++];
 	stream_t s = stream_init(data);
@@ -114,10 +114,22 @@ static void _dink_parse_func(ng_pack_data data, dink_t* dink) {
 				uint32_t end = s.pos + len;
 				while(s.pos<end) {
 					NG_ASSERT(func->consts.count<MAX_CONSTS);
-					func->consts.data[func->consts.count++] = (dink_const_t) {
-						.type = read_uint32(&s),
-						.value = read_uint32(&s),
-					};
+					uint32_t type = read_uint32(&s);
+					uint32_t value = read_uint32(&s);
+					switch(type) {
+						case 0x102:
+						func->consts.data[func->consts.count++] = ng_integer(arena, (int32_t)value);
+						break;
+						case 0x103:
+						func->consts.data[func->consts.count++] = ng_float(arena, *(float*)(uint32_t*)(&value));
+						break;
+						case 0x204:
+						func->consts.data[func->consts.count++] = NG_STR(arena, (const char*)(func->strings.data + value));
+						break;
+						default:
+						NG_ASSERT(0 && "Unknown const type");
+						break;
+					}
 				}
 				break;
 			}
@@ -127,8 +139,8 @@ static void _dink_parse_func(ng_pack_data data, dink_t* dink) {
 				while(s.pos<end) {
 					NG_ASSERT(func->insts.count<MAX_INSTS);
 					uint32_t inst = read_uint32(&s);
-					uint32_t param1 = (inst>> 7) & 0x0F;
-					uint32_t param2 = (inst>>0x0F) & 0x0F;
+					uint32_t param1 = (inst>> 7);
+					uint32_t param2 = (inst>>0x0F);
 					uint32_t param3 = inst>>0x17;
 					enum dink_opcode_t op = (enum dink_opcode_t)(inst & 0x3F);
 					func->insts.data[func->insts.count++] = (dink_inst_t){
@@ -160,7 +172,7 @@ dink_t* dink_parse(arena_t* arena, ng_pack_data data) {
 		return 0;
 	uint32_t dataLength = read_uint32(&s);
 	ng_pack_data func_data = {.data = s.data.data + s.pos, .size = dataLength};
-	_dink_parse_func(func_data, dink);
+	_dink_parse_func(arena, func_data, dink);
 	s.pos += dataLength;
   }
   return dink;
@@ -176,13 +188,13 @@ uint32_t _dink_get_line(dink_func_t* func, uint32_t inst_index) {
 	return 0xFFFFFFFF;
 }
 
-const char* _dink_type_to_str(uint32_t type) {
+const char* _dink_type_to_str(ng_value_type type) {
 	switch(type) {
-		case 0x102:
+		case NGInteger:
 			return "int";
-		case 0x103:
+		case NGFloat:
 			return "float";
-		case 0x204: 
+		case NGString: 
 			return "string";
 		default:
 			return cstr_format("type %x", type);
@@ -199,7 +211,7 @@ const char* dink_func_tostr(uint32_t index, dink_t* dink) {
 	}
 	
 	for(uint32_t i=0; i<func->consts.count; i++) {
-		dink_const_t* local = &func->consts.data[i];
+		ng_value_t* local = func->consts.data[i];
 		result = cstr_cat(result, cstr_format("const %02u %s %s\n", i, _dink_type_to_str(local->type), _dink_const_tostr(func, local)));
 	}
 	uint32_t last_line = 0xFFFFFFFF;
