@@ -68,7 +68,7 @@ static ng_value_t *_vm_get(dink_vm_t *vm, int32_t idx) {
   }
 }
 
-static void log(const char *format, ...) {
+static void ng_log(const char *format, ...) {
 #if 1
   va_list args;
   va_start(args, format);
@@ -178,7 +178,7 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
   printf("\nrun function: %s %s\n", func->name, func->script_name);
   for (size_t i = 0; i < func->insts.count; i++) {
     dink_inst_t *inst = &func->insts.data[i];
-    log("op: %s\n", opcode_names[inst->opcode]);
+    ng_log("op: %s\n", opcode_names[inst->opcode]);
     switch (inst->opcode) {
     case OP_PUSH_CONST: {
       ng_value_t *v = func->consts.data[inst->param3];

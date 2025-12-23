@@ -20,6 +20,10 @@
 #define DIR_POSIX
 #endif
 #include "dir.h"
+
+#define SOKOL_NO_ENTRY
+#include "sokol.c"
+
 #include "ngpath.h"
 #include "ngpath.c"
 #include "ngpack.h"

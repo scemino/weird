@@ -1,5 +1,7 @@
 #include "nglib.h"
 
+const char* pack_path = 0;
+
 dink_inst_t opcode(enum dink_opcode_t op, uint32_t operand1, uint32_t operand2,
                    uint32_t operand3) {
   return (dink_inst_t){op, operand1, operand2, operand3};
@@ -14,11 +16,13 @@ static void ng_pack_list(ng_pack *pack) {
   }
 }
 
-int main(int argc, char **argv) {
-  arena_t *arena = arena_init(MB(6));
-  if (argc == 2) {
+sg_pass_action pass_action;
+
+static void app_init(void) {
+    arena_t *arena = arena_init(MB(6));
+
     // execute $root$ and show functions from LogoScreen.dinky
-    ng_packs *packs = ng_packs_init(arena, argv[1]);
+    ng_packs *packs = ng_packs_init(arena, pack_path);
     ng_pack_data data = ng_packs_read(arena, packs, "Weird.dink");
     dink_t *dink = dink_parse(arena, data);
 
@@ -67,6 +71,35 @@ int main(int argc, char **argv) {
                                    consts,
                                    insts};
     vm_run_function(arena, vm, &define_all_rooms_func);
+
+    sg_setup(&(sg_desc){
+        .environment = sglue_environment(),
+        .logger.func = slog_func,
+    });
+    pass_action = (sg_pass_action) {
+        .colors[0] = {
+            .load_action = SG_LOADACTION_CLEAR,
+            .clear_value = { 1.0f, 0.0f, 0.0f, 1.0f }
+        }
+    };
+}
+
+static void app_frame(void) {
+    float g = pass_action.colors[0].clear_value.g + 0.01f;
+    pass_action.colors[0].clear_value.g = (g > 1.0f) ? 0.0f : g;
+    sg_begin_pass(&(sg_pass){ .action = pass_action, .swapchain = sglue_swapchain() });
+    sg_end_pass();
+    sg_commit();
+}
+
+int main(int argc, char **argv) {
+  if (argc == 2) {
+    pack_path = argv[1];
+    sapp_desc desc = sokol_main(argc, argv);
+    desc.window_title = "Weird";
+    desc.init_cb = app_init;
+    desc.frame_cb = app_frame;
+    _sapp_macos_run(&desc);
     return 0;
   }
   fprintf(stderr, "Usage: %s <packfile>\n", argv[0]);
