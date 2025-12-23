@@ -21,6 +21,7 @@ typedef struct dink_vm_t {
   arena_t* arena;
   ng_value_t *root_table;
   ng_value_t *table;
+  dink_t *dink;
   struct 
   {
     dink_nat_func_t data[MAX_NAT_FUNCS];
@@ -28,7 +29,7 @@ typedef struct dink_vm_t {
   } nat_funcs;
 } dink_vm_t;
 
-dink_vm_t *vm_init(arena_t *arena);
+dink_vm_t *vm_init(arena_t *arena, dink_t* dink);
 void vm_push(dink_vm_t *vm, ng_value_t *value);
 void vm_add_native_func(dink_vm_t* vm, const char* name, int32_t num_params, cmdNativeFunc func);
 void vm_run_function(arena_t* arena, dink_vm_t* vm, dink_func_t* func);

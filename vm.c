@@ -121,12 +121,13 @@ static const char *opcode_names[] = {
     "UNKNOWN",
 };
 
-dink_vm_t *vm_init(arena_t *arena) {
+dink_vm_t *vm_init(arena_t *arena, dink_t* dink) {
   dink_vm_t *vm = ARENA_ALLOC(arena, dink_vm_t);
   memset(vm, 0, sizeof(dink_vm_t));
   vm->arena = arena;
   vm->root_table = ng_dictionary(arena);
   vm->table = vm->root_table;
+  vm->dink = dink;
   return vm;
 }
 
@@ -158,6 +159,18 @@ static dink_func_t *_vm_find_table_func(dink_vm_t* vm, const char* name) {
 
 static int _vm_get_jump_amount(dink_inst_t *inst) {
   return (int)((inst->param1 & 0xFFFF) - 0x7FFF);
+}
+
+static dink_func_t *dink_get_func(dink_t *dink, const char *filename, const char *name,
+                           const char *uid) {
+  for (uint32_t i = 0; i < dink->funcs.count; i++) {
+    if (!strcmp(dink->funcs.data[i].script_name, filename) &&
+        (name == 0 || !strcmp(dink->funcs.data[i].name, name)) &&
+        (uid == 0 || !strcmp(dink->funcs.data[i].uid, uid))) {
+      return &dink->funcs.data[i];
+    }
+  }
+  return 0;
 }
 
 void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
@@ -203,7 +216,6 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
     }
     case OP_CALL: {
       ng_value_t *v_func = _vm_pop(vm);
-      //dink_func_t * table_func = _vm_find_table_func(vm, ng_str(func_name));
       dink_func_t * table_func = ng_func(v_func);
       if(table_func) {
         uint32_t stack_count = vm->stack.count;
@@ -492,9 +504,8 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       memcpy(slot_key, slot_str_key.data, slot_str_key.size);
       slot_key[slot_str_key.size] = '\0';
 
-      ng_dictionary_t* root_table = ng_dict(vm->root_table);
-      ng_value_t * func2 = ng_dict_get(root_table, slot_key);
-      vm_push(vm, func2);
+      dink_func_t *func2 = dink_get_func(vm->dink, func->script_name, 0, slot_key);
+      vm_push(vm, ng_function(vm->arena, func2));
       break;
     }
     case OP_TERNARY: {
