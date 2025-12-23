@@ -3,7 +3,6 @@
 const char* pack_path = 0;
 static struct {
     sg_pass_action pass_action;
-    sg_image img;
     sg_sampler smp;
     sgl_pipeline pip;
     ng_spritesheet spritesheet;
@@ -52,7 +51,6 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "_defineRoom", ng_function(vm->arena, roomhelpers_defineRoom));
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_master_room_list", _r_master_room_list);
     vm_run_function(arena, vm, logo_root);
-    // vm_run_function(arena, vm, logo_show);
 
   line_infos_t line_infos;
   line_infos.count = 0;
@@ -83,7 +81,6 @@ static void app_init(void) {
                                    line_infos,
                                    consts,
                                    insts};
-    vm_run_function(arena, vm, &define_all_rooms_func);
 
     // setup sokol gfx
     sg_setup(&(sg_desc){
@@ -97,12 +94,10 @@ static void app_init(void) {
 
     // load texture
     ng_pack_data logo_data = ng_packs_read(arena, packs, "LogoScreen0-hd.ktxbz");
-    state.img = sg_alloc_image();
-    ng_load_ktx_data(logo_data, "LogoScreen0-hd.ktxbz", state.img);
-
     ng_value_t *j_spritesheet = ng_packs_read_dict(arena, packs, "LogoScreen0-hd.json");
     ng_dictionary_t *j_spritesheet_obj = ng_dict(j_spritesheet);
     _ng_read_spritesheet(j_spritesheet_obj, &state.spritesheet);
+    ng_load_ktx_data(logo_data, "LogoScreen0-hd.ktxbz", state.spritesheet.image);
     state.tt_logo = ng_ss_get(&state.spritesheet, "ttlogo");
 
     // and sampler
@@ -125,6 +120,26 @@ static void app_init(void) {
             .clear_value = { 0.0f, 0.0f, 0.0f, 1.0f }
         }
     };
+
+    vm_run_function(arena, vm, &define_all_rooms_func);
+    vm_run_function(arena, vm, logo_show);
+}
+
+static void gfx_draw_sprite(sg_image img, ng_spritesheet_image* sprite) {
+  sgl_texture(img, state.smp);
+
+  sg_image_desc desc = sg_query_image_desc(img);
+  float tx0 = (float)(sprite->frame.pos.x) / desc.width;
+  float ty0 = (float)(sprite->frame.pos.y) / desc.height;
+  float tx1 = tx0 + (float)(sprite->frame.size.x) / desc.width;
+  float ty1 = ty0 + (float)(sprite->frame.size.y) / desc.height;
+  
+  sgl_begin_quads();
+  sgl_v2f_t2f( -1.0f, -1.0f,  tx0, ty1);
+  sgl_v2f_t2f(  1.0f, -1.0f,  tx1, ty1);
+  sgl_v2f_t2f(  1.0f,  1.0f,  tx1, ty0);
+  sgl_v2f_t2f( -1.0f,  1.0f,  tx0, ty0);
+  sgl_end();
 }
 
 static void app_frame(void) {
@@ -135,20 +150,11 @@ static void app_frame(void) {
     sgl_defaults();
     sgl_load_pipeline(state.pip);
     sgl_enable_texture();
-    sgl_texture(state.img, state.smp);
 
-    sg_image_desc desc = sg_query_image_desc(state.img);
-    float tx0 = (float)(state.tt_logo->frame.pos.x) / desc.width;
-    float ty0 = (float)(state.tt_logo->frame.pos.y) / desc.height;
-    float tx1 = tx0 + (float)(state.tt_logo->frame.size.x) / desc.width;
-    float ty1 = ty0 + (float)(state.tt_logo->frame.size.y) / desc.height;
-
-    sgl_begin_quads();
-    sgl_v2f_t2f( -1.0f, -1.0f,  tx0, ty1);
-    sgl_v2f_t2f(  1.0f, -1.0f,  tx1, ty1);
-    sgl_v2f_t2f(  1.0f,  1.0f,  tx1, ty0);
-    sgl_v2f_t2f( -1.0f,  1.0f,  tx0, ty0);
-    sgl_end();
+    ng_room *room = scene_get_room();
+    if(state.tt_logo) {
+      gfx_draw_sprite(state.spritesheet.image, state.tt_logo);
+    }
 
     // render
     sg_begin_pass(&(sg_pass){ .action = state.pass_action, .swapchain = sglue_swapchain() });

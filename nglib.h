@@ -34,6 +34,8 @@
 #pragma clang diagnostic pop
 #endif
 
+#include "vec.h"
+#include "vec.c"
 #include "ngpath.h"
 #include "ngpath.c"
 #include "ngpack.h"
@@ -44,6 +46,11 @@
 #include "yack.c"
 #include "yack_to_str.h"
 #include "yack_to_str.c"
+#include "ktx.h"
+#include "room.h"
+#include "room.c"
+#include "scene.h"
+#include "scene.c"
 #include "vm.h"
 #include "vm.c"
 #include "corelib.h"
@@ -52,9 +59,6 @@
 #include "stdlib.c"
 #include "gamelib.h"
 #include "gamelib.c"
-#include "ktx.h"
-#include "room.h"
-#include "room.c"
 #include "roomlib.h"
 #include "roomlib.c"
 #include "vmlib.h"

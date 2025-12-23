@@ -58,7 +58,7 @@ static ng_value_type _vm_get_type(dink_vm_t *vm, int32_t idx) {
   }
 }
 
-static ng_value_t *_vm_get(dink_vm_t *vm, int32_t idx) {
+ng_value_t *vm_get(dink_vm_t *vm, int32_t idx) {
   if (idx > 0) {
     NG_ASSERT(idx - 1 < vm->stack.count);
     return vm->stack.data[idx - 1];
@@ -66,6 +66,12 @@ static ng_value_t *_vm_get(dink_vm_t *vm, int32_t idx) {
     NG_ASSERT(((int)(vm->stack.count) + idx) >= 0);
     return vm->stack.data[vm->stack.count + idx];
   }
+}
+
+ng_room *vm_get_room(dink_vm_t *vm, int32_t idx) {
+  ng_dictionary_t* table = ng_dict(vm_get(vm, idx));
+  uint32_t id = ng_dict_int(table, "_id");
+  return ng_room_from_id(id);
 }
 
 static void ng_log(const char *format, ...) {
@@ -317,7 +323,7 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       break;
     }
     case OP_DUP_TOP: {
-      vm_push(vm, _vm_get(vm, -1));
+      vm_push(vm, vm_get(vm, -1));
       break;
     }
     case OP_PUSH_NULL: {
