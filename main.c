@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
     dink_func_t *logo_root = dink_get_func(dink, "LogoScreen.dinky", "$root$", 0);
     dink_func_t *logo_show = dink_get_func(dink, "LogoScreen.dinky", "show", 0);
     ng_value_t *_r_master_room_list = ng_array(arena);
-    dink_vm_t *vm = vm_init(arena, dink);
+    dink_vm_t *vm = vm_init(arena, packs, dink);
     stdlib_init(vm);
     corelib_init(vm);
     roomlib_init(vm);
@@ -35,7 +35,38 @@ int main(int argc, char **argv) {
     ng_dict_set(arena, ng_dict(vm->root_table), "_defineRoom", ng_function(vm->arena, roomhelpers_defineRoom));
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_master_room_list", _r_master_room_list);
     vm_run_function(arena, vm, logo_root);
-    vm_run_function(arena, vm, logo_show);
+    // vm_run_function(arena, vm, logo_show);
+
+  line_infos_t line_infos;
+  line_infos.count = 0;
+  // declares constants
+  dink_consts_t consts;
+  consts.data[0] = NG_STR(arena, "LogoScreen");
+  consts.data[1] = NG_STR(arena, "defineRoom");
+  consts.count = 2;
+  
+  // declare opcodes
+  dink_inst_t opcodes[] = {
+      opcode(OP_PUSH_VAR, 0, 0, 0), opcode(OP_PUSH_VAR, 0, 0, 1),
+      opcode(OP_CALL, 0, 0, 2),
+      opcode(OP_RETURN, 0, 0, 0)};
+  // and instructions
+  dink_insts_t insts;
+  memcpy(insts.data, opcodes, sizeof(opcodes));
+  insts.count = sizeof(opcodes) / sizeof(opcodes[0]);
+  // declare function
+  dink_func_t define_all_rooms_func = (dink_func_t){"HPRENMAYZUKWCGNG",
+                                   "defineAllRooms",
+                                   "DefineRooms.dinky",
+                                   0,
+                                   0,
+                                   0,
+                                   0,
+                                   (ng_pack_data){0, 0},
+                                   line_infos,
+                                   consts,
+                                   insts};
+    vm_run_function(arena, vm, &define_all_rooms_func);
     return 0;
   }
   fprintf(stderr, "Usage: %s <packfile>\n", argv[0]);

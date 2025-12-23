@@ -38,6 +38,8 @@
 #include "stdlib.c"
 #include "gamelib.h"
 #include "gamelib.c"
+#include "room.h"
+#include "room.c"
 #include "roomlib.h"
 #include "roomlib.c"
 #include "vmlib.h"

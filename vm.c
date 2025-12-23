@@ -121,13 +121,14 @@ static const char *opcode_names[] = {
     "UNKNOWN",
 };
 
-dink_vm_t *vm_init(arena_t *arena, dink_t* dink) {
+dink_vm_t *vm_init(arena_t *arena, ng_packs *packs, dink_t* dink) {
   dink_vm_t *vm = ARENA_ALLOC(arena, dink_vm_t);
   memset(vm, 0, sizeof(dink_vm_t));
   vm->arena = arena;
   vm->root_table = ng_dictionary(arena);
   vm->table = vm->root_table;
   vm->dink = dink;
+  vm->packs = packs;
   return vm;
 }
 
