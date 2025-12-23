@@ -16,8 +16,6 @@ typedef struct ng_spritesheet_image {
     struct ng_rect frame;
     struct ng_rect spriteSourceSize;
     struct ng_ivec2 sourceSize;
-    // sg_image image;
-    // sg_sampler smp;
 } ng_spritesheet_image;
 
 typedef struct ng_spritesheet_images {
@@ -27,8 +25,6 @@ typedef struct ng_spritesheet_images {
 
 typedef struct ng_spritesheet {
     ng_spritesheet_images images;
-    // sg_image image;
-    // sg_sampler smp;
 } ng_spritesheet;
 
 typedef struct ng_spritesheets {

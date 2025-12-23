@@ -24,6 +24,16 @@
 #define SOKOL_NO_ENTRY
 #include "sokol.c"
 
+#define STB_IMAGE_IMPLEMENTATION
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunused-function"
+#endif
+#include "libs/stb/stb_image.h"
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+
 #include "ngpath.h"
 #include "ngpath.c"
 #include "ngpack.h"
@@ -42,6 +52,7 @@
 #include "stdlib.c"
 #include "gamelib.h"
 #include "gamelib.c"
+#include "ktx.h"
 #include "room.h"
 #include "room.c"
 #include "roomlib.h"

@@ -1,6 +1,14 @@
 #include "nglib.h"
 
 const char* pack_path = 0;
+static struct {
+    sg_pass_action pass_action;
+    sg_image img;
+    sg_sampler smp;
+    sgl_pipeline pip;
+    ng_spritesheet spritesheet;
+    ng_spritesheet_image* tt_logo;
+} state;
 
 dink_inst_t opcode(enum dink_opcode_t op, uint32_t operand1, uint32_t operand2,
                    uint32_t operand3) {
@@ -16,7 +24,12 @@ static void ng_pack_list(ng_pack *pack) {
   }
 }
 
-sg_pass_action pass_action;
+static ng_spritesheet_image *ng_ss_get(ng_spritesheet* spritesheet, const char* name) {
+  for (size_t i = 0; i < spritesheet->images.count; i++) {
+    if(!strcmp(spritesheet->images.data[i].name.data, name)) return &spritesheet->images.data[i];
+  }
+  return 0;
+} 
 
 static void app_init(void) {
     arena_t *arena = arena_init(MB(6));
@@ -72,22 +85,74 @@ static void app_init(void) {
                                    insts};
     vm_run_function(arena, vm, &define_all_rooms_func);
 
+    // setup sokol gfx
     sg_setup(&(sg_desc){
         .environment = sglue_environment(),
         .logger.func = slog_func,
     });
-    pass_action = (sg_pass_action) {
+    // setup sokol-gl
+    sgl_setup(&(sgl_desc_t){
+        .logger.func = slog_func,
+    });
+
+    // load texture
+    ng_pack_data logo_data = ng_packs_read(arena, packs, "LogoScreen0-hd.ktxbz");
+    state.img = sg_alloc_image();
+    ng_load_ktx_data(logo_data, "LogoScreen0-hd.ktxbz", state.img);
+
+    ng_value_t *j_spritesheet = ng_packs_read_dict(arena, packs, "LogoScreen0-hd.json");
+    ng_dictionary_t *j_spritesheet_obj = ng_dict(j_spritesheet);
+    _ng_read_spritesheet(j_spritesheet_obj, &state.spritesheet);
+    state.tt_logo = ng_ss_get(&state.spritesheet, "ttlogo");
+
+    // and sampler
+    state.smp = sg_make_sampler(&(sg_sampler_desc){
+        .min_filter = SG_FILTER_NEAREST,
+        .mag_filter = SG_FILTER_NEAREST,
+    });
+
+    state.pip = sgl_make_pipeline(&(sg_pipeline_desc){
+        .colors[0].blend = {
+            .enabled = true,
+            .src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
+            .dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA
+        }
+    });
+
+    state.pass_action = (sg_pass_action) {
         .colors[0] = {
             .load_action = SG_LOADACTION_CLEAR,
-            .clear_value = { 1.0f, 0.0f, 0.0f, 1.0f }
+            .clear_value = { 0.0f, 0.0f, 0.0f, 1.0f }
         }
     };
 }
 
 static void app_frame(void) {
-    float g = pass_action.colors[0].clear_value.g + 0.01f;
-    pass_action.colors[0].clear_value.g = (g > 1.0f) ? 0.0f : g;
-    sg_begin_pass(&(sg_pass){ .action = pass_action, .swapchain = sglue_swapchain() });
+    const int dw = sapp_width();
+    const int dh = sapp_height();
+    
+    sgl_viewport(0, 0, dw, dh, true);
+    sgl_defaults();
+    sgl_load_pipeline(state.pip);
+    sgl_enable_texture();
+    sgl_texture(state.img, state.smp);
+
+    sg_image_desc desc = sg_query_image_desc(state.img);
+    float tx0 = (float)(state.tt_logo->frame.pos.x) / desc.width;
+    float ty0 = (float)(state.tt_logo->frame.pos.y) / desc.height;
+    float tx1 = tx0 + (float)(state.tt_logo->frame.size.x) / desc.width;
+    float ty1 = ty0 + (float)(state.tt_logo->frame.size.y) / desc.height;
+
+    sgl_begin_quads();
+    sgl_v2f_t2f( -1.0f, -1.0f,  tx0, ty1);
+    sgl_v2f_t2f(  1.0f, -1.0f,  tx1, ty1);
+    sgl_v2f_t2f(  1.0f,  1.0f,  tx1, ty0);
+    sgl_v2f_t2f( -1.0f,  1.0f,  tx0, ty0);
+    sgl_end();
+
+    // render
+    sg_begin_pass(&(sg_pass){ .action = state.pass_action, .swapchain = sglue_swapchain() });
+    sgl_draw();
     sg_end_pass();
     sg_commit();
 }

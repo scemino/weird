@@ -19,72 +19,64 @@ static void _ng_spritesheet_read_image(ng_spritesheet_image *spritesheet, ng_dic
   _ng_read_spritesheet_size(j_sourceSize, &spritesheet->sourceSize);
 }
 
-// static void ng_load_ktx_data(ng_pack_data data, const char *label, sg_image image) {
-//   /* the file data has been fetched, since we provided a big-enough
-//   buffer we can be sure that all data has been loaded here
-//   */
-//   const uint8_t ktx1Identifier[12] = {0xAB, 0x4B, 0x54, 0x58, 0x20, 0x31,
-//                                 0x31, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A};
-//   int size = 0;
-//   char *ptr = (char *)(data.data);
-//   if (strncmp((char *)ktx1Identifier, ptr, 12)) {
-//     ptr = stbi_zlib_decode_noheader_malloc(ptr + 2, (int)(data.size), &size);
-//   } else {
-//     size = (int)data.size;
-//   }
-//   struct KTXTextureHeader *header = (struct KTXTextureHeader *)ptr;
-//   ptr = (char *)ptr + sizeof(struct KTXTextureHeader);
-//   bool isKTX1 =
-//       strncmp((char *)ktx1Identifier, (char *)header->identifier, 12) == 0;
-//   if (isKTX1) {
-//     assert(header->glInternalFormat == 0x8E8C);
-//     size_t kvBytesRead = 0;
-//     while (kvBytesRead < header->bytesOfKeyValueData) {
-//       uint32_t kvCount = *(uint32_t *)ptr;
-//       ptr += 4;
-//       // Align to 4 bytes boundary.
-//       if (kvCount & 0x03)
-//         kvCount = (kvCount + 0x04) & (uint8_t)~0x03;
-//       ptr += kvCount;
-//     }
+static void ng_load_ktx_data(ng_pack_data data, const char *label, sg_image image) {
+  /* the file data has been fetched, since we provided a big-enough
+  buffer we can be sure that all data has been loaded here
+  */
+  const uint8_t ktx1Identifier[12] = {0xAB, 0x4B, 0x54, 0x58, 0x20, 0x31,
+                                0x31, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A};
+  int size = 0;
+  char *ptr = (char *)(data.data);
+  if (strncmp((char *)ktx1Identifier, ptr, 12)) {
+    ptr = stbi_zlib_decode_noheader_malloc(ptr + 2, (int)(data.size), &size);
+  } else {
+    size = (int)data.size;
+  }
+  KTXTextureHeader *header = (KTXTextureHeader *)ptr;
+  ptr = (char *)ptr + sizeof(KTXTextureHeader);
+  bool isKTX1 =strncmp((char *)ktx1Identifier, (char *)header->identifier, 12) == 0;
+  if (isKTX1) {
+    assert(header->glInternalFormat == 0x8E8C);
+    size_t kvBytesRead = 0;
+    while (kvBytesRead < header->bytesOfKeyValueData) {
+      uint32_t kvCount = *(uint32_t *)ptr;
+      ptr += 4;
+      // Align to 4 bytes boundary.
+      if (kvCount & 0x03)
+        kvCount = (kvCount + 0x04) & (uint8_t)~0x03;
+      ptr += kvCount;
+    }
 
-//     sg_image_data img_data;
-//     for (uint32_t mip_index = 0; mip_index < header->numberOfMipmapLevels;
-//          mip_index++) {
-//       // The first four bytes of each mipmap level holds the size of the level
-//       // image data.
-//       uint32_t levelSizeInBytes = *(uint32_t *)ptr;
-//       ptr += 4;
-//       // But this size must also align to a four byte boundary.
-//       if (levelSizeInBytes & 0x03)
-//         levelSizeInBytes = (levelSizeInBytes + 0x04) & 0x03;
+    sg_image_data img_data = {0};
+    for (uint32_t mip_index = 0; mip_index < header->numberOfMipmapLevels; mip_index++) {
+      // The first four bytes of each mipmap level holds the size of the level
+      // image data.
+      uint32_t levelSizeInBytes = *(uint32_t *)ptr;
+      ptr += 4;
+      // But this size must also align to a four byte boundary.
+      if (levelSizeInBytes & 0x03)
+        levelSizeInBytes = (levelSizeInBytes + 0x04) & 0x03;
 
-//       img_data.subimage[0][mip_index] =
-//           (sg_range){.ptr = ptr, .size = (size_t)(levelSizeInBytes)};
-//       ptr += levelSizeInBytes;
-//     }
+      img_data.subimage[0][mip_index] = (sg_range){.ptr = ptr, .size = (size_t)(levelSizeInBytes)};
+      ptr += levelSizeInBytes;
+    }
 
-//     sg_init_image(image, &(sg_image_desc){
-//                              .width = (int)(header->pixelWidth),
-//                              .height = (int)(header->pixelHeight),
-//                              .num_mipmaps = (int)(header->numberOfMipmapLevels),
-//                              .pixel_format = SG_PIXELFORMAT_BC7_RGBA,
-//                              .data = img_data,
-//                              .label = label});
-//   }
-// }
+    sg_init_image(image, &(sg_image_desc){
+                             .width = (int)(header->pixelWidth),
+                             .height = (int)(header->pixelHeight),
+                             .num_mipmaps = (int)(header->numberOfMipmapLevels),
+                             .pixel_format = SG_PIXELFORMAT_BC7_RGBA,
+                             .data = img_data,
+                             .label = label});
+  }
+}
 
-// void ng_load_ktx(arena_t* arena, ng_packs *packs, const char *entry, sg_image image) {
-//   ng_pack_data data = ng_packs_read(arena, packs, entry);
-//   ng_load_ktx_data(data, entry, image);
-// }
+void ng_load_ktx(arena_t* arena, ng_packs *packs, const char *entry, sg_image image) {
+  ng_pack_data data = ng_packs_read(arena, packs, entry);
+  ng_load_ktx_data(data, entry, image);
+}
 
 static void _ng_read_spritesheet(ng_dictionary_t *j_spritesheet, ng_spritesheet *spritesheet) {
-//   spritesheet->image = sg_alloc_image();
-//   spritesheet->smp = sg_alloc_sampler();
-//   sg_init_sampler(spritesheet->smp,
-//                   &(sg_sampler_desc){.min_filter = SG_FILTER_LINEAR,
-//                                      .mag_filter = SG_FILTER_LINEAR});
   spritesheet->images.count = 0;
   ng_dictionary_t *j_frames = ng_dict_dict(j_spritesheet, "frames");
   ng_dict_iter_t iter = ng_dict_iter(j_frames);
@@ -95,8 +87,6 @@ static void _ng_read_spritesheet(ng_dictionary_t *j_spritesheet, ng_spritesheet 
     ng_spritesheet_image* image = &spritesheet->images.data[spritesheet->images.count++];
     image->name.data = (uint8_t*)key;
     image->name.size = strlen(key);
-    // image->image = spritesheet->image;
-    // image->smp = spritesheet->smp;
     _ng_spritesheet_read_image(image, j_frame);
   }
 }
