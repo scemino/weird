@@ -1,0 +1,1 @@
+void gfx_draw_sprite(ng_image* sprite, ng_fvec2 pos, float alpha);

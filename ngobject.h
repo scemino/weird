@@ -29,6 +29,7 @@ ng_value_t *ng_point(arena_t *arena, int x, int y);
 ng_value_t* ng_function(arena_t* arena, dink_func_t* func);
 ng_value_t* ng_nat_function(arena_t* arena, dink_nat_func_t* nat_func);
 
+#define NG_STRING(str) (ng_string_t){(const uint8_t *)str, strlen(str)}
 #define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, strlen(str))
 
 
@@ -43,7 +44,7 @@ void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t *value);
 uint32_t ng_arr_count(ng_array_t *arr);
 ng_value_t *ng_arr_v(ng_array_t *arr, uint32_t index);
 ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index);
-const char *ng_arr_str(ng_array_t *arr, uint32_t index);
+ng_string_t ng_arr_str(ng_array_t *arr, uint32_t index);
 int ng_arr_int(ng_array_t *arr, uint32_t index);
 float ng_arr_float(ng_array_t *arr, uint32_t index);
 ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index);

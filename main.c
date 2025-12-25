@@ -1,12 +1,17 @@
 #include "nglib.h"
 
 const char* pack_path = 0;
+
 static struct {
     sg_pass_action pass_action;
-    sg_sampler smp;
     sgl_pipeline pip;
-    ng_spritesheet spritesheet;
-    ng_spritesheet_image* tt_logo;
+    ng_image* tt_logo;
+    ng_motor tt_logo_motor;
+    ng_image* lucasfilm;
+    ng_motor lucasfilm_motor;
+    ng_image* devolver;
+    ng_motor devolver_motor;
+    uint64_t last_time;
 } state;
 
 dink_inst_t opcode(enum dink_opcode_t op, uint32_t operand1, uint32_t operand2,
@@ -14,35 +19,19 @@ dink_inst_t opcode(enum dink_opcode_t op, uint32_t operand1, uint32_t operand2,
   return (dink_inst_t){op, operand1, operand2, operand3};
 }
 
-static void ng_pack_list(ng_pack *pack) {
-  map_iter_t iter = map_iter(pack->files);
-  const char *key;
-  while ((key = map_next(&pack->files, &iter))) {
-    ng_pack_file_info *info = (ng_pack_file_info *)map_get(&pack->files, key);
-    printf("'%s' -> (%u, %u)\n", key, info->offset, info->len);
-  }
-}
-
-static ng_spritesheet_image *ng_ss_get(ng_spritesheet* spritesheet, const char* name) {
-  for (size_t i = 0; i < spritesheet->images.count; i++) {
-    if(!strcmp(spritesheet->images.data[i].name.data, name)) return &spritesheet->images.data[i];
-  }
-  return 0;
-} 
-
 static void app_init(void) {
     arena_t *arena = arena_init(MB(6));
 
     // execute $root$ and show functions from LogoScreen.dinky
-    ng_packs *packs = ng_packs_init(arena, pack_path);
-    ng_pack_data data = ng_packs_read(arena, packs, "Weird.dink");
+    ng_packs_init(arena, pack_path);
+    ng_pack_data data = ng_packs_read(arena, "Weird.dink");
     dink_t *dink = dink_parse(arena, data);
 
     dink_func_t *roomhelpers_defineRoom = dink_get_func(dink, "RoomHelpers.dinky", "_defineRoom", 0);
     dink_func_t *logo_root = dink_get_func(dink, "LogoScreen.dinky", "$root$", 0);
     dink_func_t *logo_show = dink_get_func(dink, "LogoScreen.dinky", "show", 0);
     ng_value_t *_r_master_room_list = ng_array(arena);
-    dink_vm_t *vm = vm_init(arena, packs, dink);
+    dink_vm_t *vm = vm_init(arena, dink);
     stdlib_init(vm);
     corelib_init(vm);
     roomlib_init(vm);
@@ -82,6 +71,8 @@ static void app_init(void) {
                                    consts,
                                    insts};
 
+
+    stm_setup();
     // setup sokol gfx
     sg_setup(&(sg_desc){
         .environment = sglue_environment(),
@@ -92,19 +83,13 @@ static void app_init(void) {
         .logger.func = slog_func,
     });
 
-    // load texture
-    ng_pack_data logo_data = ng_packs_read(arena, packs, "LogoScreen0-hd.ktxbz");
-    ng_value_t *j_spritesheet = ng_packs_read_dict(arena, packs, "LogoScreen0-hd.json");
-    ng_dictionary_t *j_spritesheet_obj = ng_dict(j_spritesheet);
-    _ng_read_spritesheet(j_spritesheet_obj, &state.spritesheet);
-    ng_load_ktx_data(logo_data, "LogoScreen0-hd.ktxbz", state.spritesheet.image);
-    state.tt_logo = ng_ss_get(&state.spritesheet, "ttlogo");
-
-    // and sampler
-    state.smp = sg_make_sampler(&(sg_sampler_desc){
-        .min_filter = SG_FILTER_NEAREST,
-        .mag_filter = SG_FILTER_NEAREST,
-    });
+    // load sprite
+    state.tt_logo = _room_get_image(arena, NG_STRING("LogoScreen"), NG_STRING("ttlogo"));
+    state.devolver = _room_get_image(arena, NG_STRING("LogoScreen"), NG_STRING("devolver"));
+    state.lucasfilm = _room_get_image(arena, NG_STRING("LogoScreen"), NG_STRING("lucasfilm"));
+    ng_motor_alpha_from_to(&state.devolver_motor, 0.0f, 1.0f, 3.0f);
+    ng_motor_alpha_from_to(&state.lucasfilm_motor, 0.0f, 1.0f, 4.0f);
+    ng_motor_alpha_from_to(&state.tt_logo_motor, 1.0f, 0.0f, 5.0f);
 
     state.pip = sgl_make_pipeline(&(sg_pipeline_desc){
         .colors[0].blend = {
@@ -121,39 +106,29 @@ static void app_init(void) {
         }
     };
 
+    gfx_init();
     vm_run_function(arena, vm, &define_all_rooms_func);
     vm_run_function(arena, vm, logo_show);
 }
 
-static void gfx_draw_sprite(sg_image img, ng_spritesheet_image* sprite) {
-  sgl_texture(img, state.smp);
-
-  sg_image_desc desc = sg_query_image_desc(img);
-  float tx0 = (float)(sprite->frame.pos.x) / desc.width;
-  float ty0 = (float)(sprite->frame.pos.y) / desc.height;
-  float tx1 = tx0 + (float)(sprite->frame.size.x) / desc.width;
-  float ty1 = ty0 + (float)(sprite->frame.size.y) / desc.height;
-  
-  sgl_begin_quads();
-  sgl_v2f_t2f( -1.0f, -1.0f,  tx0, ty1);
-  sgl_v2f_t2f(  1.0f, -1.0f,  tx1, ty1);
-  sgl_v2f_t2f(  1.0f,  1.0f,  tx1, ty0);
-  sgl_v2f_t2f( -1.0f,  1.0f,  tx0, ty0);
-  sgl_end();
-}
-
 static void app_frame(void) {
+    double frame_time_s = stm_sec(stm_laptime(&state.last_time));
+
     const int dw = sapp_width();
     const int dh = sapp_height();
     
-    sgl_viewport(0, 0, dw, dh, true);
+    sgl_viewport(0, 0, dw, dh, false);
     sgl_defaults();
     sgl_load_pipeline(state.pip);
     sgl_enable_texture();
+    sgl_matrix_mode_projection();
+    sgl_ortho(0.0f, (float)1560, (float)960, 0.0f, -1.0f, 1.0f);
 
     ng_room *room = scene_get_room();
     if(state.tt_logo) {
-      gfx_draw_sprite(state.spritesheet.image, state.tt_logo);
+      gfx_draw_sprite(state.tt_logo, (ng_fvec2){764.f, 500.f}, state.tt_logo_motor.alpha);
+      gfx_draw_sprite(state.lucasfilm, (ng_fvec2){764.f, 500.f}, state.lucasfilm_motor.alpha);
+      gfx_draw_sprite(state.devolver, (ng_fvec2){764.f, 500.f}, state.devolver_motor.alpha);
     }
 
     // render
@@ -161,6 +136,10 @@ static void app_frame(void) {
     sgl_draw();
     sg_end_pass();
     sg_commit();
+
+    ng_motor_update(&state.tt_logo_motor, frame_time_s);
+    ng_motor_update(&state.lucasfilm_motor, frame_time_s);
+    ng_motor_update(&state.devolver_motor, frame_time_s);
 }
 
 int main(int argc, char **argv) {

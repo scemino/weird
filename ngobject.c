@@ -99,12 +99,12 @@ ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index) {
   return 0;
 }
 
-const char *ng_arr_str(ng_array_t *arr, uint32_t index) {
+ng_string_t ng_arr_str(ng_array_t *arr, uint32_t index) {
   ng_value_t *value = &arr->data[index];
   if (value && value->type == NGString) {
-    return (const char *)value->value.string.data;
+    return value->value.string;
   }
-  return 0;
+  return (ng_string_t){0, 0};
 }
 
 int ng_arr_int(ng_array_t *arr, uint32_t index) {

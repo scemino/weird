@@ -20,3 +20,13 @@ ng_room* scene_get_room(void) {
 //     _ng_push_objects(5, camera);
 //   }
 // }
+
+void scene_enter_room(arena_t *arena, uint32_t room_id) {
+    ng_room* room = ng_room_from_id(room_id);
+    NG_ASSERT(room && "Invalid room id in scene_enter_room");
+    if(scene_state.room) {
+        ng_room_exit(scene_state.room);
+    }
+
+    ng_room_enter(arena, scene_state.room);
+}

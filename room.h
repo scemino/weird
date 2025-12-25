@@ -3,53 +3,12 @@
 #define MAX_OBJECTS_BY_LAYER    (200)
 #define MAX_ANIMS               (254)
 #define MAX_ANIMS_BY_OBJ        (32)
-#define MAX_SPRITESHEETS        (8)
-#define MAX_SPRITESHEET_IMAGES  (254)
 
 typedef struct ng_id {
     uint32_t start;
     uint32_t end;
     uint32_t next_id;
 } ng_id;
-
-typedef struct ng_ivec2 {
-    int x;
-    int y;
-} ng_ivec2;
-
-typedef struct ng_fvec2 {
-    float x;
-    float y;
-} ng_fvec2;
-
-typedef struct ng_rect {
-    struct ng_ivec2 pos;
-    struct ng_ivec2 size;
-} ng_rect;
-
-typedef struct ng_spritesheet_image {
-    ng_string_t name;
-    struct ng_rect frame;
-    struct ng_rect spriteSourceSize;
-    struct ng_ivec2 sourceSize;
-} ng_spritesheet_image;
-
-typedef vec_t(ng_spritesheet_image*) vec_image_ptr_t;
-
-typedef struct ng_spritesheet_images {
-    ng_spritesheet_image data[MAX_SPRITESHEET_IMAGES];
-    uint8_t count;
-} ng_spritesheet_images;
-
-typedef struct ng_spritesheet {
-    ng_spritesheet_images images;
-    sg_image image;
-} ng_spritesheet;
-
-typedef struct ng_spritesheets {
-    ng_spritesheet data[MAX_SPRITESHEETS];
-    uint8_t count;
-} ng_spritesheets;
 
 typedef enum ng_object_type {
     OT_OBJECT,
@@ -77,16 +36,16 @@ typedef struct ng_object_spine {
     // sspine_vec2 iktarget_pos;
 } ng_object_spine;
 
-typedef struct ng_anim {
-    vec_image_ptr_t frames;
-    ng_string_t name;
-    bool loop;
-} ng_anim;
+// typedef struct ng_anim {
+//     vec_image_ptr_t frames;
+//     ng_string_t name;
+//     bool loop;
+// } ng_anim;
 
-typedef struct ng_anims {
-    ng_anim data[MAX_ANIMS];
-    uint8_t count;
-} ng_anims;
+// typedef struct ng_anims {
+//     ng_anim data[MAX_ANIMS];
+//     uint8_t count;
+// } ng_anims;
 
 typedef struct ng_anim_id {
     uint8_t index;
@@ -166,34 +125,38 @@ typedef struct ng_object_ids {
     uint8_t count;
 } ng_object_ids;
 
-typedef struct ng_layer {
-	bool valid;
-    ng_object_ids obj_ids;
-    vec_image_ptr_t images;
-    ng_fvec2 parallax;
-	ng_fvec2 offset;
-    int zsort;
-	ng_string_t fit;
-    bool visible;
-} ng_layer;
-
 typedef struct ng_objects {
     ng_object data[MAX_OBJECTS];
     uint8_t count;
 } ng_objects;
 
+typedef struct ng_image {
+    sg_image img;
+    ng_spritesheet_image* ss_img;
+    struct ng_image* next;
+} ng_image;
+
 typedef struct ng_room {
+    uint32_t id;
+    ng_string_t key;
     ng_string_t name;
-    vec_image_ptr_t background;
-    ng_spritesheets spritesheets;
+    ng_string_t sheet;
+    ng_string_t background1;
+    ng_string_t background2;
     ng_ivec2 room_size;
     ng_ivec2 room_source_size;
-    ng_layer layers[MAX_LAYERS];
+    ng_object_ids layer_objs[MAX_LAYERS];
+    bool layer_visible[MAX_LAYERS];
+    ng_fvec2 layer_parallax[MAX_LAYERS];
+    ng_fvec2 layer_offset[MAX_LAYERS];
+    ng_image* layer_images[MAX_LAYERS];
     ng_objects objects;
-    ng_anims anims;
     ng_value_t *table;
 } ng_room;
 
-ng_room* ng_room_read(arena_t *arena, ng_packs *packs, ng_string_t room_name);
+ng_room* ng_room_read(arena_t *arena, ng_string_t room_name);
+void ng_room_create_objects(ng_room *room);
 ng_id* ng_room_next_id();
 ng_room* ng_room_from_id(uint32_t id);
+void ng_room_enter(arena_t *arena, ng_room* room);
+void ng_room_exit(ng_room* room);
