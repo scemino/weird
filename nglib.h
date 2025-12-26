@@ -65,6 +65,8 @@
 #include "gamelib.c"
 #include "roomlib.h"
 #include "roomlib.c"
+#include "entitylib.h"
+#include "entitylib.c"
 #include "vmlib.h"
 #include "vmlib.c"
 #include "gfx.h"

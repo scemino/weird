@@ -48,28 +48,28 @@ static void dump(ng_value_t *value) {
   }
 }
 
-static ng_value_type _vm_get_type(dink_vm_t *vm, int32_t idx) {
+static ng_value_type _vm_get_type(dink_thread_t *thread, int32_t idx) {
   if (idx > 0) {
-    NG_ASSERT(idx - 1 < vm->stack.count);
-    return vm->stack.data[idx - 1]->type;
+    NG_ASSERT(idx - 1 < thread->stack.count);
+    return thread->stack.data[idx - 1]->type;
   } else {
-    NG_ASSERT(vm->stack.count - idx >= 0);
-    return vm->stack.data[vm->stack.count - idx]->type;
+    NG_ASSERT(thread->stack.count - idx >= 0);
+    return thread->stack.data[thread->stack.count - idx]->type;
   }
 }
 
-ng_value_t *vm_get(dink_vm_t *vm, int32_t idx) {
+ng_value_t *vm_get(dink_thread_t *thread, int32_t idx) {
   if (idx > 0) {
-    NG_ASSERT(idx - 1 < vm->stack.count);
-    return vm->stack.data[idx - 1];
+    NG_ASSERT(idx - 1 < thread->stack.count);
+    return thread->stack.data[idx - 1];
   } else {
-    NG_ASSERT(((int)(vm->stack.count) + idx) >= 0);
-    return vm->stack.data[vm->stack.count + idx];
+    NG_ASSERT(((int)(thread->stack.count) + idx) >= 0);
+    return thread->stack.data[thread->stack.count + idx];
   }
 }
 
-ng_room *vm_get_room(dink_vm_t *vm, int32_t idx) {
-  ng_dictionary_t* table = ng_dict(vm_get(vm, idx));
+ng_room *vm_get_room(dink_thread_t *thread, int32_t idx) {
+  ng_dictionary_t* table = ng_dict(vm_get(thread, idx));
   uint32_t id = ng_dict_int(table, "_id");
   return ng_room_from_id(id);
 }
@@ -88,15 +88,15 @@ static const char *_vm_get_str(dink_func_t *func, uint32_t offset) {
   return (const char *)func->strings.data + offset;
 }
 
-static ng_value_t *_vm_pop(dink_vm_t *vm) {
-  NG_ASSERT(vm->stack.count > 0 && "Stack underflow");
-  return vm->stack.data[--vm->stack.count];
+static ng_value_t *_vm_pop(dink_thread_t *thread) {
+  NG_ASSERT(thread->stack.count > 0 && "Stack underflow");
+  return thread->stack.data[--thread->stack.count];
 }
 
-void vm_push(dink_vm_t *vm, ng_value_t *value) {
-  NG_ASSERT(vm->stack.count < MAX_STACK && "Stack overflow");
+void vm_push(dink_thread_t *thread, ng_value_t *value) {
+  NG_ASSERT(thread->stack.count < MAX_STACK && "Stack overflow");
   NG_ASSERT(value && "Value must not be NULL");
-  vm->stack.data[vm->stack.count++] = value;
+  thread->stack.data[thread->stack.count++] = value;
 }
 
 static ng_value_t *_vm_get_const(dink_func_t *func, uint32_t index) {
@@ -179,15 +179,17 @@ static dink_func_t *dink_get_func(dink_t *dink, const char *filename, const char
   return 0;
 }
 
-void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
+void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
+  thread->func = func;
   printf("\nrun function: %s %s\n", func->name, func->script_name);
-  for (size_t i = 0; i < func->insts.count; i++) {
-    dink_inst_t *inst = &func->insts.data[i];
+  while (thread->state == RUNNING && thread->pc < func->insts.count) {
+    NG_ASSERT(thread->pc >= 0 && thread->pc < func->insts.count);
+    dink_inst_t *inst = &func->insts.data[thread->pc];
     ng_log("op: %s\n", opcode_names[inst->opcode]);
     switch (inst->opcode) {
     case OP_PUSH_CONST: {
       ng_value_t *v = func->consts.data[inst->param3];
-      vm_push(vm, v);
+      vm_push(thread, v);
       break;
     }
     case OP_PUSH_VAR: {
@@ -196,18 +198,19 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       char* slot_key = ARENA_ALLOC_ARRAY(arena, char, slot_str_key.size + 1);
       memcpy(slot_key, slot_str_key.data, slot_str_key.size);
       slot_key[slot_str_key.size] = '\0';
-      ng_value_t *var_value = ng_dict_get(ng_dict(vm->root_table), slot_key);
+      ng_value_t *var_value = ng_dict_get(ng_dict(thread->vm->root_table), slot_key);
+      if(!var_value) var_value = ng_dict_get(ng_dict(thread->vm->table), slot_key);
       if(var_value) {
-        vm_push(vm, var_value);
+        vm_push(thread, var_value);
       } else {
-        dink_func_t * table_func = _vm_find_table_func(vm, slot_key);
+        dink_func_t * table_func = _vm_find_table_func(thread->vm, slot_key);
         if(table_func) {
-          vm_push(vm, ng_function(arena, table_func));
+          vm_push(thread, ng_function(arena, table_func));
         } else {
           ng_string_t str_var_name = ng_str(var_name);
-          dink_nat_func_t *nat_func = _vm_find_func(vm, str_var_name);
+          dink_nat_func_t *nat_func = _vm_find_func(thread->vm, str_var_name);
           if(nat_func) {
-            vm_push(vm, ng_nat_function(arena, nat_func));
+            vm_push(thread, ng_nat_function(arena, nat_func));
           } else {
             NG_ASSERT(0 && "Variable not found");
           }
@@ -216,51 +219,55 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       break;
     }
     case OP_PUSH_LOCAL: {
-      ng_value_t *local = vm->locals.data[inst->param3];
-      vm_push(vm, local);
+      ng_value_t *local = thread->locals.data[inst->param3];
+      vm_push(thread, local);
       break;
     }
     case OP_CALL: {
-      ng_value_t *v_func = _vm_pop(vm);
+      ng_value_t *v_func = _vm_pop(thread);
       dink_func_t * table_func = ng_func(v_func);
       if(table_func) {
-        uint32_t stack_count = vm->stack.count;
-        vm->locals.count = table_func->local_count;
-        vm->locals.data[0] = ng_function(arena, func);
+        uint32_t old_pc = thread->pc;
+        thread->call_stack.data[thread->call_stack.count++] = thread->func;
+        thread->func = table_func;
+        uint32_t stack_count = thread->stack.count;
+        thread->locals.count = table_func->local_count;
+        thread->locals.data[0] = ng_function(arena, func);
         for(uint32_t i = 0; i<inst->param3; i++) {
-          vm->locals.data[inst->param3 - i] = _vm_pop(vm);
+          thread->locals.data[inst->param3 - i] = _vm_pop(thread);
         }
-        vm_run_function(arena, vm, table_func);
-        vm->stack.count = stack_count;
+        thread->pc = 0;
+        vm_run_function(arena, thread, table_func);
+        thread->pc = old_pc;
+        thread->func = thread->call_stack.data[--thread->call_stack.count];
+        thread->stack.count = stack_count;
       } else {
       dink_nat_func_t* nat_func = ng_nat_func(v_func);
       if(!nat_func) {
-        nat_func = _vm_find_func(vm, ng_str(NG_STR(arena, "dumpvar")));
+        nat_func = _vm_find_func(thread->vm, ng_str(NG_STR(arena, "dumpvar")));
       }
       if(nat_func) {
-        nat_func->func(vm, inst->param3);
+        nat_func->func(thread, inst->param3);
       }
       }
     }
       break;
     case OP_FCALL: {
-      ng_value_t *func = _vm_pop(vm);
+      ng_value_t *func = _vm_pop(thread);
       dink_nat_func_t* nat_func = ng_nat_func(func);
       if(!nat_func) {
-        nat_func = _vm_find_func(vm, ng_str(NG_STR(arena,"dumpvar")));
+        nat_func = _vm_find_func(thread->vm, ng_str(NG_STR(arena,"dumpvar")));
       }
       if(nat_func) {
-        nat_func->func(vm, inst->param3);
+        nat_func->func(thread, inst->param3);
       }
-      // TODO: push result
-      // vm_push(vm, ng_null(arena));
       break;
     }
     case OP_NEW_TABLE: {
       if (inst->param3 == 0) {
         ng_value_t *value = ng_dictionary(arena);
-        vm->table = value;
-        vm_push(vm, value);
+        thread->vm->table = value;
+        vm_push(thread, value);
       }
       break;
     }
@@ -270,9 +277,9 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       ng_value_t *v = _vm_get_const(func, inst->param3);
       NG_ASSERT(v->type == NGInteger && "Invalid type for array length");
       for (uint32_t i = 0; i < ng_int(v); i++) {
-        ng_arr_append(arena, arr, _vm_pop(vm));
+        ng_arr_append(arena, arr, _vm_pop(thread));
       }
-      vm_push(vm, value);
+      vm_push(thread, value);
       break;
     }
     case OP_NEW_SLOT: {
@@ -281,17 +288,18 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       char* slot_key = ARENA_ALLOC_ARRAY(arena, char, slot_str_key.size + 1);
       memcpy(slot_key, slot_str_key.data, slot_str_key.size);
       slot_key[slot_str_key.size] = '\0';
-      ng_value_t *slot_value = _vm_pop(vm);
-      ng_value_t *table_value = _vm_pop(vm);
+      ng_value_t *slot_value = _vm_pop(thread);
+      ng_value_t *table_value = _vm_pop(thread);
       NG_ASSERT(table_value->type == NGDictionary && "Invalid type for table");
       ng_dictionary_t *table = ng_dict(table_value);
       ng_dict_set(arena, table, slot_key, slot_value);
+      ng_log("set slot: %s\n", slot_key);
       break;
     }
     case OP_NEW_THIS_SLOT: {
-      ng_string_t key = ng_str(_vm_pop(vm));
-      ng_value_t *value = _vm_pop(vm);
-      ng_dictionary_t *table = ng_dict(vm->root_table);
+      ng_string_t key = ng_str(_vm_pop(thread));
+      ng_value_t *value = _vm_pop(thread);
+      ng_dictionary_t *table = ng_dict(thread->vm->root_table);
       char* slot_key = ARENA_ALLOC_ARRAY(arena, char, key.size + 1);
       memcpy(slot_key, key.data, key.size);
       slot_key[key.size] = '\0';
@@ -305,28 +313,28 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       char* slot_key = ARENA_ALLOC_ARRAY(arena, char, slot_str_key.size + 1);
       memcpy(slot_key, slot_str_key.data, slot_str_key.size);
       slot_key[slot_str_key.size] = '\0';
-      ng_dictionary_t *table = ng_dict(vm->root_table);
-      ng_dict_set(arena, table, slot_key, _vm_pop(vm));
+      ng_dictionary_t *table = ng_dict(thread->vm->root_table);
+      ng_dict_set(arena, table, slot_key, _vm_pop(thread));
       break;
     }
     case OP_STORE_LOCAL: {
-      vm->locals.data[inst->param3] = _vm_pop(vm);
+      thread->locals.data[inst->param3] = _vm_pop(thread);
       break;
     }
     case OP_SET_LOCAL: {
-      vm->locals.data[inst->param2] = func->consts.data[inst->param3];
+      thread->locals.data[inst->param2] = func->consts.data[inst->param3];
       break;
     }
     case OP_NULL_LOCAL: {
-      vm->locals.data[inst->param3] = ng_null(arena);
+      thread->locals.data[inst->param3] = ng_null(arena);
       break;
     }
     case OP_DUP_TOP: {
-      vm_push(vm, vm_get(vm, -1));
+      vm_push(thread, vm_get(thread, -1));
       break;
     }
     case OP_PUSH_NULL: {
-      vm_push(vm, ng_null(arena));
+      vm_push(thread, ng_null(arena));
       break;
     }
     case OP_PUSH_GLOBAL: {
@@ -337,20 +345,20 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       char* slot_key = ARENA_ALLOC_ARRAY(arena, char, global_name.size + 1);
       memcpy(slot_key, global_name.data, global_name.size);
       slot_key[global_name.size] = '\0';
-      ng_value_t *global_value = ng_dict_get(ng_dict(vm->root_table), slot_key);
+      ng_value_t *global_value = ng_dict_get(ng_dict(thread->vm->root_table), slot_key);
       NG_ASSERT(global_value && "Global not found");
-      vm_push(vm, global_value);
+      vm_push(thread, global_value);
       break;
     }
     case OP_RETURN: {
       if(inst->param3) {
-        ng_value_t* ret_value = _vm_pop(vm);
-        vm_push(vm, ret_value);
+        ng_value_t* ret_value = _vm_pop(thread);
+        vm_push(thread, ret_value);
       }
       break;
     }
     case OP_POP: {
-      _vm_pop(vm);
+      _vm_pop(thread);
       break;
     }
     case OP_JUMP_TOPTRUE:
@@ -359,25 +367,25 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       NG_ASSERT(0 && "Jump not implemented");
       break;
     case OP_JUMP_FALSE: {
-      ng_value_t *cond = _vm_pop(vm);
+      ng_value_t *cond = _vm_pop(thread);
       int jumpAmount = _vm_get_jump_amount(inst);
       if (!ng_equals(cond, ng_integer(arena, 1))) {
-        i += jumpAmount;
+        thread->pc += jumpAmount;
       }
       break;
     }
     case OP_JUMP_TRUE: {
-      ng_value_t *cond = _vm_pop(vm);
+      ng_value_t *cond = _vm_pop(thread);
       int jumpAmount = _vm_get_jump_amount(inst);
       if (ng_equals(cond, ng_integer(arena, 1))) {
-        i += jumpAmount;
+        thread->pc += jumpAmount;
       }
       break;
     }
     case OP_STORE_INDEXED: {
-      ng_value_t *index = _vm_pop(vm);
-      ng_value_t *table_value = _vm_pop(vm);
-      ng_value_t *slot_value = _vm_pop(vm);
+      ng_value_t *index = _vm_pop(thread);
+      ng_value_t *table_value = _vm_pop(thread);
+      ng_value_t *slot_value = _vm_pop(thread);
       NG_ASSERT(table_value->type == NGDictionary && "Invalid type for table");
       NG_ASSERT(index->type == NGString && "Invalid type for index");
       ng_dictionary_t *table = ng_dict(table_value);
@@ -388,8 +396,8 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       break;
     }
     case OP_ITERATEKV: {
-      int n = ng_int(vm->locals.data[inst->param3]);
-      ng_value_t *v_table = _vm_pop(vm);
+      int n = ng_int(thread->locals.data[inst->param3]);
+      ng_value_t *v_table = _vm_pop(thread);
       ng_dictionary_t *table = ng_dict(v_table);
       NG_ASSERT(table && "Invalid type for table in ITERATEKV");
       ng_dict_iter_t iter = ng_dict_iter(table);
@@ -397,106 +405,106 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       int j = 0;
       while ((j++) <= n && (key = ng_dict_next(&iter))) {
       }
-      vm->locals.data[inst->param3] = ng_integer(arena, j - 1);
+      thread->locals.data[inst->param3] = ng_integer(arena, j - 1);
       if(key) {
         ng_value_t *val = ng_dict_get(table, key);
-        vm_push(vm, ng_string(arena, (const uint8_t *)key, (uint32_t)strlen(key)));
-        vm_push(vm, val);
+        vm_push(thread, ng_string(arena, (const uint8_t *)key, (uint32_t)strlen(key)));
+        vm_push(thread, val);
       } else {
         int jumpAmount = _vm_get_jump_amount(inst);
-        i += jumpAmount;
+        thread->pc += jumpAmount;
       }
       break;
     }
     case OP_MATH: {
       switch (inst->param3) {
       case 0x38: { // ADD
-        ng_value_t *b = _vm_pop(vm);
-        ng_value_t *a = _vm_pop(vm);
+        ng_value_t *b = _vm_pop(thread);
+        ng_value_t *a = _vm_pop(thread);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for ADD");
-        vm_push(vm, ng_integer(arena, a->value.integer + b->value.integer));
+        vm_push(thread, ng_integer(arena, a->value.integer + b->value.integer));
         break;
       }
       case 0x39: { // SUB
-        ng_value_t *b = _vm_pop(vm);
-        ng_value_t *a = _vm_pop(vm);
+        ng_value_t *b = _vm_pop(thread);
+        ng_value_t *a = _vm_pop(thread);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for SUB");
-        vm_push(vm, ng_integer(arena, a->value.integer - b->value.integer));
+        vm_push(thread, ng_integer(arena, a->value.integer - b->value.integer));
         break;
       }
       case 0x3A: { // MUL
-        ng_value_t *b = _vm_pop(vm);
-        ng_value_t *a = _vm_pop(vm);
+        ng_value_t *b = _vm_pop(thread);
+        ng_value_t *a = _vm_pop(thread);
         // NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
         //           "Invalid types for MUL");
         uint32_t type = (a->type | b->type);
         if(type == NGInteger) {
-          vm_push(vm, ng_integer(arena, a->value.integer * b->value.integer));
+          vm_push(thread, ng_integer(arena, a->value.integer * b->value.integer));
         } else if((type == NGFloat) || (type == (NGInteger | NGFloat))) {
           float af = (a->type == NGFloat) ? a->value.fvalue : (float)a->value.integer;
           float bf = (b->type == NGFloat) ? b->value.fvalue : (float)b->value.integer;
-          vm_push(vm, ng_float(arena, af * bf));
+          vm_push(thread, ng_float(arena, af * bf));
         } else {
           NG_ASSERT(0 && "Invalid types for MUL");
         }
         break;
       }
       case 0x3B: { // DIV
-        ng_value_t *b = _vm_pop(vm);
-        ng_value_t *a = _vm_pop(vm);
+        ng_value_t *b = _vm_pop(thread);
+        ng_value_t *a = _vm_pop(thread);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for DIV");
-        vm_push(vm, ng_integer(arena, a->value.integer / b->value.integer));
+        vm_push(thread, ng_integer(arena, a->value.integer / b->value.integer));
         break;
       }
       case 0x3C: { // <<
-        ng_value_t *b = _vm_pop(vm);
-        ng_value_t *a = _vm_pop(vm);
+        ng_value_t *b = _vm_pop(thread);
+        ng_value_t *a = _vm_pop(thread);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for <<");
-        vm_push(vm, ng_integer(arena, a->value.integer << b->value.integer));
+        vm_push(thread, ng_integer(arena, a->value.integer << b->value.integer));
         break;
       }
       case 0x3D: { // >>
-        ng_value_t *b = _vm_pop(vm);
-        ng_value_t *a = _vm_pop(vm);
+        ng_value_t *b = _vm_pop(thread);
+        ng_value_t *a = _vm_pop(thread);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for >>");
-        vm_push(vm, ng_integer(arena, a->value.integer >> b->value.integer));
+        vm_push(thread, ng_integer(arena, a->value.integer >> b->value.integer));
         break;
       }
       case 0x3E: { // mod
-        ng_value_t *b = _vm_pop(vm);
-        ng_value_t *a = _vm_pop(vm);
+        ng_value_t *b = _vm_pop(thread);
+        ng_value_t *a = _vm_pop(thread);
         NG_ASSERT(a->type == NGInteger && b->type == NGInteger &&
                   "Invalid types for mod");
-        vm_push(vm, ng_integer(arena, a->value.integer % b->value.integer));
+        vm_push(thread, ng_integer(arena, a->value.integer % b->value.integer));
         break;
       }
       case 0x3F: { // compare
-        ng_value_t *b = _vm_pop(vm);
-        ng_value_t *a = _vm_pop(vm);
-        vm_push(vm, ng_integer(arena, ng_compare(a, b) ? 1 : 0));
+        ng_value_t *b = _vm_pop(thread);
+        ng_value_t *a = _vm_pop(thread);
+        vm_push(thread, ng_integer(arena, ng_compare(a, b) ? 1 : 0));
         break;
       }
       case 0x40: { // ==
-        ng_value_t *b = _vm_pop(vm);
-        ng_value_t *a = _vm_pop(vm);
-        vm_push(vm, ng_integer(arena, ng_equals(a, b) ? 1 : 0));
+        ng_value_t *b = _vm_pop(thread);
+        ng_value_t *a = _vm_pop(thread);
+        vm_push(thread, ng_integer(arena, ng_equals(a, b) ? 1 : 0));
         break;
       }
       case 0x47: { // in
-        ng_value_t *v_table = _vm_pop(vm);
-        ng_value_t *v_str = _vm_pop(vm);
+        ng_value_t *v_table = _vm_pop(thread);
+        ng_value_t *v_str = _vm_pop(thread);
         ng_dictionary_t *table = ng_dict(v_table);
         ng_string_t str_key = ng_str(v_str);
         char* slot_key = ARENA_ALLOC_ARRAY(arena, char, str_key.size + 1);
         memcpy(slot_key, str_key.data, str_key.size);
         slot_key[str_key.size] = '\0';
         ng_value_t *slot_value = ng_dict_get(table, slot_key);
-        vm_push(vm, slot_value ? ng_integer(arena, 1) : ng_integer(arena, 0));
+        vm_push(thread, slot_value ? ng_integer(arena, 1) : ng_integer(arena, 0));
         break;
       }
       default:
@@ -510,8 +518,8 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       memcpy(slot_key, slot_str_key.data, slot_str_key.size);
       slot_key[slot_str_key.size] = '\0';
 
-      dink_func_t *func2 = dink_get_func(vm->dink, func->script_name, 0, slot_key);
-      vm_push(vm, ng_function(vm->arena, func2));
+      dink_func_t *func2 = dink_get_func(thread->vm->dink, func->script_name, 0, slot_key);
+      vm_push(thread, ng_function(thread->vm->arena, func2));
       break;
     }
     case OP_TERNARY: {
@@ -519,12 +527,39 @@ void vm_run_function(arena_t *arena, dink_vm_t *vm, dink_func_t *func) {
       ng_value_t *v2 = _vm_get_const(func, inst->param2);
       NG_ASSERT(v1->type == NGString && v2->type == NGString &&
                 "Invalid type for ternary strings");
-      ng_value_t *cond = _vm_pop(vm);
-      vm_push(vm, ng_equals(cond, ng_integer(arena, 1)) ? v1 : v2);
+      ng_value_t *cond = _vm_pop(thread);
+      vm_push(thread, ng_equals(cond, ng_integer(arena, 1)) ? v1 : v2);
       break;
     }
     default:
       NG_ASSERT(0 && "opcode not implemented");
     }
+    thread->pc++;
+    }
+    if(thread->pc >= func->insts.count) {
+      thread->state = DEAD;
     }
   }
+
+  dink_thread_t* vm_new_thread(dink_vm_t *vm) {
+    dink_thread_t* thread = &vm->threads.data[vm->threads.count++];
+    memset(thread, 0, sizeof(dink_thread_t));
+    thread->vm = vm;
+    thread->state = RUNNING;
+    return thread;
+  }
+
+void vm_run_threads(dink_vm_t *vm, float frame_time_s) {
+  for (size_t i = 0; i < vm->threads.count; i++) {
+    dink_thread_t* thread = &vm->threads.data[i];
+    if(thread->state == PAUSED) {
+        thread->break_time -= (float)frame_time_s;
+        if(thread->break_time <= 0.0f) {
+            thread->break_time = 0.f;
+            thread->state = RUNNING;
+        }
+    } else if(thread->state == RUNNING) {
+        vm_run_function(vm->arena, thread, thread->func);
+    }
+  }
+}

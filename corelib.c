@@ -1,9 +1,9 @@
-static int32_t cmdDump(dink_vm_t *vm, uint32_t num_params) {
-  ng_value_t *p = vm_get(vm, 0);
+static int32_t cmdDump(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *p = vm_get(thread, 0);
   dump(p);
   printf("(");
   for (size_t i = 0; i < num_params; i++) {
-    p = vm_get(vm, -i - 1);
+    p = vm_get(thread, -i - 1);
     dump(p);
     if (i < num_params - 1) {
       printf(", ");
@@ -13,13 +13,13 @@ static int32_t cmdDump(dink_vm_t *vm, uint32_t num_params) {
   return 0;
 }
 
-static int32_t cmdRootTable(dink_vm_t *vm, uint32_t num_params) {
-  vm_push(vm, vm->root_table);
+static int32_t cmdRootTable(dink_thread_t *thread, uint32_t num_params) {
+  vm_push(thread, thread->vm->root_table);
   return 1;
 }
 
-static int32_t cmdSizeof(dink_vm_t *vm, uint32_t num_params) {
-  ng_value_t *p = vm_get(vm, -1);
+static int32_t cmdSizeof(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *p = vm_get(thread, -1);
   int result;
   switch(p->type) {
     case NGArray:
@@ -37,14 +37,14 @@ static int32_t cmdSizeof(dink_vm_t *vm, uint32_t num_params) {
       result = 0;
       break;
   }
-  vm_push(vm, ng_integer(vm->arena, result));
+  vm_push(thread, ng_integer(thread->vm->arena, result));
   return 1;
 }
 
-static int32_t cmdPoint(dink_vm_t *vm, uint32_t num_params) {
-  ng_value_t *x = vm_get(vm, -1);
-  ng_value_t *y = vm_get(vm, -2);
-  vm_push(vm, ng_point(vm->arena, ng_int(x), ng_int(y)));
+static int32_t cmdPoint(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *x = vm_get(thread, -1);
+  ng_value_t *y = vm_get(thread, -2);
+  vm_push(thread, ng_point(thread->vm->arena, ng_int(x), ng_int(y)));
   return 1;
 }
 

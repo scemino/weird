@@ -1,12 +1,12 @@
-static int32_t cmdInCutscene(dink_vm_t *vm, uint32_t num_params) {
+static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdInCutscene
-  vm_push(vm, ng_integer(vm->arena, 0));
+  vm_push(thread, ng_integer(thread->vm->arena, 0));
   return 1;
 }
 
-static int32_t cmdInYack(dink_vm_t *vm, uint32_t num_params) {
+static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdInYack
-  vm_push(vm, ng_integer(vm->arena, 0));
+  vm_push(thread, ng_integer(thread->vm->arena, 0));
   return 1;
 }
 

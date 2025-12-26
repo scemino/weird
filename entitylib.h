@@ -1,0 +1,1 @@
+void entitylib_init(dink_vm_t *vm);
