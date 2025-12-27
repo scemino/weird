@@ -29,7 +29,7 @@ ng_value_t *ng_point(arena_t *arena, int x, int y);
 ng_value_t* ng_function(arena_t* arena, dink_func_t* func);
 ng_value_t* ng_nat_function(arena_t* arena, dink_nat_func_t* nat_func);
 
-#define NG_STRING(str) (ng_string_t){(const uint8_t *)str, strlen(str)}
+#define NG_STRING(str) (ng_string_t){(uint8_t *)str, strlen(str)}
 #define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, strlen(str))
 
 

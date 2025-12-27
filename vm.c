@@ -59,19 +59,20 @@ static ng_value_type _vm_get_type(dink_thread_t *thread, int32_t idx) {
 }
 
 ng_value_t *vm_get(dink_thread_t *thread, int32_t idx) {
-  if (idx > 0) {
-    NG_ASSERT(idx - 1 < thread->stack.count);
-    return thread->stack.data[idx - 1];
-  } else {
-    NG_ASSERT(((int)(thread->stack.count) + idx) >= 0);
-    return thread->stack.data[thread->stack.count + idx];
-  }
+  NG_ASSERT(((int)(thread->stack.count) + idx) >= 0);
+  return thread->stack.data[thread->stack.count + idx];
 }
 
 ng_room *vm_get_room(dink_thread_t *thread, int32_t idx) {
   ng_dictionary_t* table = ng_dict(vm_get(thread, idx));
   uint32_t id = ng_dict_int(table, "_id");
   return ng_room_from_id(id);
+}
+
+entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx) {
+  ng_dictionary_t* table = ng_dict(vm_get(thread, idx));
+  uint32_t id = ng_dict_int(table, "_id");
+  return ntt_from_id(id);
 }
 
 static void ng_log(const char *format, ...) {
@@ -247,6 +248,9 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
         nat_func = _vm_find_func(thread->vm, ng_str(NG_STR(arena, "dumpvar")));
       }
       if(nat_func) {
+        for(uint32_t i = 0; i<inst->param3; i++) {
+          _vm_pop(thread);
+        }
         nat_func->func(thread, inst->param3);
       }
       }
@@ -255,12 +259,11 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
     case OP_FCALL: {
       ng_value_t *func = _vm_pop(thread);
       dink_nat_func_t* nat_func = ng_nat_func(func);
-      if(!nat_func) {
-        nat_func = _vm_find_func(thread->vm, ng_str(NG_STR(arena,"dumpvar")));
+      NG_ASSERT(nat_func && "Native function expected");
+      for(uint32_t i = 0; i<inst->param3; i++) {
+        _vm_pop(thread);
       }
-      if(nat_func) {
-        nat_func->func(thread, inst->param3);
-      }
+      nat_func->func(thread, inst->param3);
       break;
     }
     case OP_NEW_TABLE: {

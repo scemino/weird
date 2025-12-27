@@ -33,7 +33,7 @@ static ng_ivec2 _ng_parse_vec(ng_string_t str) {
   return (ng_ivec2){x, y};
 }
 
-static ng_fvec2 _ng_parse_fvec(ng_string_t str) {
+ng_fvec2 ng_parse_fvec(ng_string_t str) {
   if (!str.size)
     return (ng_fvec2){0, 0};
   float x, y;
@@ -127,59 +127,7 @@ static void _ng_read_layer(ng_room* room, ng_dictionary_t *j_layer, uint32_t i) 
   room->layer_visible[i] = 1;
 }
 
-static bool _ng_object_bool(ng_dictionary_t *j_obj, const char *name) {
-  return ng_dict_get(j_obj, name) != 0;
-}
-
-static ng_object_type _ng_object_get_type(ng_dictionary_t *j_obj) {
-  if (_ng_object_bool(j_obj, "prop"))
-    return OT_PROP;
-  if (_ng_object_bool(j_obj, "spot"))
-    return OT_SPOT;
-  if (_ng_object_bool(j_obj, "emitter"))
-    return OT_EMITTER;
-  if (_ng_object_bool(j_obj, "trigger"))
-    return OT_TRIGGER;
-  return OT_OBJECT;
-}
-
-static void _ng_object_init(ng_object *obj) {
-  switch (obj->type) {
-  case OT_OBJECT:
-    obj->obj.anims.count = 0;
-    break;
-  case OT_PROP:
-    obj->prop.anims.count = 0;
-    break;
-  case OT_SPOT:
-  case OT_EMITTER:
-  case OT_TRIGGER:
-  default:
-    break;
-  }
-  obj->visible = true;
-}
-
-static void _ng_read_rect(ng_string_t value, ng_hotspot *rect) {
-  sscanf(value.data, "((%d,%d),(%d,%d),(%d,%d),(%d,%d))", &rect->top_left.x,
-         &rect->top_left.y, &rect->bottom_left.x, &rect->bottom_left.y,
-         &rect->bottom_right.x, &rect->bottom_right.y, &rect->top_right.x,
-         &rect->top_right.y);
-}
-
-static int sort_object(const void *o1, const void *o2) {
-  const ng_object_id * id1 = (const ng_object_id *)o1;
-  const ng_object_id * id2 = (const ng_object_id *)o2;
-  const ng_object * obj1 = &room_state.room->objects.data[id1->index];
-  const ng_object * obj2 = &room_state.room->objects.data[id2->index];
-  int result = obj2->zsort - obj1->zsort;
-  if(result != 0) {
-    return result;    
-  }
-  return obj2->index - obj1->index;
-}
-
-static ng_image *_room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
+ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
   for (int n = 0; n < 9; n++) {
     const char *spritesheet_name = cstr_format("%.*s%d-hd.json", (int)sheet.size, sheet.data, n);
     ng_value_t *j_spritesheet = ng_packs_read_dict(arena, spritesheet_name);
@@ -210,34 +158,33 @@ void _ng_image_add(ng_image *image1, ng_image *image2) {
 }
 
 void ng_room_create_images(arena_t *arena, ng_room *room) {
-  // load sprite sheet
-  // ng_string_t sheet = room->sheet;
-  // for (int i = 0; i < 9; i++) {
-  //   const char *spritesheet_name = cstr_format("%.*s%d-hd.json", (int)sheet.size, sheet.data, i);
-  //   ng_value_t *j_spritesheet = ng_packs_read_dict(arena, spritesheet_name);
-  //   if (!j_spritesheet)
-  //     break;
-
-  //   ng_dictionary_t *j_spritesheet_obj = ng_dict(j_spritesheet);
-  //   ng_spritesheet *spritesheet = ng_read_spritesheet(j_spritesheet_obj);
-
-  //   // load texture
-  //   ng_load_ktx(arena, cstr_format("%.*s%d-hd.ktxbz", (int)sheet.size, sheet.data, i), spritesheet->image);
-  // }
-
-  room->layer_images[5] = _room_get_image(arena, room->sheet, room->background1);
+  room->layer_images[5] = room_get_image(arena, room->sheet, room->background1);
   if(room->background2.size) {
-    _ng_image_add(room->layer_images[5], _room_get_image(arena, room->sheet, room->background2));
+    _ng_image_add(room->layer_images[5], room_get_image(arena, room->sheet, room->background2));
   }
 }
 
-void ng_room_create_objects(ng_room *room) {
-  // TODO:
+void ng_room_create_objects(arena_t *arena, ng_room *room) {
+  ng_dictionary_t* j_room_obj = ng_dict(room->j_room);
+  ng_array_t *j_objects = ng_dict_arr(j_room_obj, "objects");
+  uint32_t objs_count = ng_arr_count(j_objects);
+  NG_ASSERT(objs_count<MAX_OBJECTS);
+  for (uint32_t i = 0; i < objs_count; i++) {
+    ng_dictionary_t *j_object = ng_arr_dict(j_objects, i);
+    int layer = ng_dict_int(j_object, "layer") + 5;
+    NG_ASSERT(layer>=0 && layer<MAX_LAYERS);
+    ng_string_t key = ng_dict_str(j_object, "name");
+    entity_t *obj = ntt_new_from_table(key, j_object, room->sheet);
+    //ng_dict_set(arena, j_object, "_id", ng_integer(arena, obj->id));
+    ntt_set_room(obj, room);
+    room->entities.data[room->entities.count++] = obj;
+  }
 }
 
 ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   ng_room *room = &room_state.rooms.data[room_state.rooms.count++];
   room->key = room_name;
+  room->sheet = room_name;
   room_state.room = room;
   room->layer_visible[5] = 1;
 
@@ -245,6 +192,7 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   sprintf(name, "%.*s.wimpy", (int)room_name.size, room_name.data);
 
   ng_value_t *j_room = ng_packs_read_dict(arena, name);
+  room->j_room = j_room;
   ng_dictionary_t *j_room_obj = ng_dict(j_room);
 
   room->name = ng_dict_str(j_room_obj, "name");
@@ -302,7 +250,43 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
 
 void ng_room_enter(arena_t *arena, ng_room* room) {
   ng_room_create_images(arena, room);
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    ntt_create_images(arena, room->entities.data[i]);
+  }
 }
 
 void ng_room_exit(ng_room* room) {
+}
+
+void _ng_room_add_to_render_list(ng_image* image) {
+  ng_image* render_list = room_state.room->render_list;
+  if(!render_list) {
+    room_state.room->render_list = image;
+    return;
+  }
+  ng_image* curr = render_list;
+  while(curr->next) {
+    curr = curr->next;
+  }
+  curr->next = image;
+}
+
+void ng_room_update(ng_room* room, float elapsed_s) {
+  if(!room)
+    return;
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* entity = room->entities.data[i];
+    ng_motor_update(&entity->alpha_motor, elapsed_s);
+    entity->color.a = entity->alpha_motor.alpha;
+  }
+}
+
+void ng_room_render(ng_room* room) {
+  if(!room)
+    return;
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* entity = room->entities.data[i];
+    ng_image* image = entity->sprite;
+    gfx_draw_sprite(image, entity->pos, entity->color.a);
+  }
 }

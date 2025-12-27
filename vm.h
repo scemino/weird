@@ -67,5 +67,6 @@ void vm_add_native_func(dink_vm_t* vm, const char* name, int32_t num_params, cmd
 void vm_run_function(arena_t* arena, dink_thread_t *thread, dink_func_t* func);
 ng_value_t *vm_get(dink_thread_t *thread, int32_t idx);
 ng_room *vm_get_room(dink_thread_t *thread, int32_t idx);
+entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx);
 dink_thread_t* vm_new_thread(dink_vm_t *vm);
 void vm_run_threads(dink_vm_t *vm, float elapsed_s);
