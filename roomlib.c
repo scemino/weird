@@ -46,7 +46,7 @@ static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
 }
 
 void roomlib_init() {
-    vm_add_native_func("defineRoom", 1, cmdDefineRoom);
-    vm_add_native_func("enterRoom", 1, cmdEnterRoom);
-    vm_add_native_func("cameraFollow", 1, cmdCameraFollow);
+    vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
+    vm_add_native_func("enterRoom", 1, 1, cmdEnterRoom);
+    vm_add_native_func("cameraFollow", 1, 1, cmdCameraFollow);
 }

@@ -16,6 +16,6 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
 }
 
 void vmlib_init() {
-    vm_add_native_func("startthread", 0x63, cmdStartThread);
-    vm_add_native_func("breaktime", 1, cmdBreakTime);
+    vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
+    vm_add_native_func("breaktime", 1, 1, cmdBreakTime);
 }

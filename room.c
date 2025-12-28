@@ -240,11 +240,15 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
     ntt_create_images(arena, room->entities.data[i]);
   }
 
+  thread->state = RUNNING;
+  thread->pc = 0;
   vm_push(thread, room->table);
   vm_push(thread, ng_integer(arena, 2));
   call_func(thread, func, 2, 0);
 
   // TODO: actors
+  thread->state = RUNNING;
+  thread->pc = 0;
   vm_push(thread, room->table);
   vm_push(thread, ng_integer(arena, 3));
   call_func(thread, func, 2, 0);

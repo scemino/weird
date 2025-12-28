@@ -69,7 +69,7 @@ typedef struct ng_room ng_room;
 dink_vm_t *vm_init(arena_t *arena, dink_t* dink);
 void vm_push(dink_thread_t *thread, ng_value_t *value);
 void vm_push_null(dink_thread_t *thread);
-void vm_add_native_func(const char* name, int32_t num_params, cmdNativeFunc func);
+void vm_add_native_func(const char* name, int32_t min_params, int32_t max_params, cmdNativeFunc func);
 void vm_run_function(arena_t* arena, dink_thread_t *thread, dink_func_t* func);
 ng_value_t *vm_get(dink_thread_t *thread, int32_t idx);
 ng_room *vm_get_room(dink_thread_t *thread, int32_t idx);

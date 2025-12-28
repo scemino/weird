@@ -10,6 +10,6 @@ static int32_t cmdPlaySound(dink_thread_t *thread, uint32_t num_params) {
 }
 
 void soundlib_init() {
-    vm_add_native_func("defineSound", 1, cmdDefineSound);
-    vm_add_native_func("playSound", 1, cmdPlaySound);
+    vm_add_native_func("defineSound", 1, 1, cmdDefineSound);
+    vm_add_native_func("playSound", 1, 1, cmdPlaySound);
 }

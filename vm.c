@@ -157,8 +157,8 @@ dink_vm_t *vm_init(arena_t *arena, dink_t* dink) {
   return vm;
 }
 
-void vm_add_native_func(const char* name, int32_t num_params, cmdNativeFunc func) {
-  state_vm.vm->nat_funcs.data[state_vm.vm->nat_funcs.count++] = (dink_nat_func_t){func, ng_str(NG_STR(state_vm.vm->arena, name)), num_params, num_params};
+void vm_add_native_func(const char* name, int32_t min_params, int32_t max_params, cmdNativeFunc func) {
+  state_vm.vm->nat_funcs.data[state_vm.vm->nat_funcs.count++] = (dink_nat_func_t){func, ng_str(NG_STR(state_vm.vm->arena, name)), min_params, max_params};
 }
 
 static int str_equals(ng_string_t a, ng_string_t b) {
@@ -547,13 +547,30 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
       case 0x3F: { // compare
         ng_value_t *b = _vm_pop(thread);
         ng_value_t *a = _vm_pop(thread);
-        vm_push(thread, ng_integer(arena, ng_compare(a, b) ? 1 : 0));
+        vm_push(thread, ng_integer(arena, ng_compare(a, b)));
         break;
       }
       case 0x40: { // ==
         ng_value_t *b = _vm_pop(thread);
         ng_value_t *a = _vm_pop(thread);
         vm_push(thread, ng_integer(arena, ng_equals(a, b) ? 1 : 0));
+        break;
+      }
+      case 0x45: { // & ?
+        ng_value_t *b = _vm_pop(thread);
+        ng_value_t *a = _vm_pop(thread);
+        int i_a, i_b;
+        if(a->type == NGFloat) {
+          i_a = (int)ng_flt(a);
+        } else {
+          i_a = ng_int(a);
+        }
+        if(b->type == NGFloat) {
+          i_b = (int)ng_flt(b);
+        } else {
+          i_b = ng_int(b);
+        }
+        vm_push(thread, ng_integer(arena, i_a & i_b));
         break;
       }
       case 0x47: { // in
