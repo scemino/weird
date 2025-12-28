@@ -163,6 +163,7 @@ static void _ng_pack_init(arena_t *arena, const char *path, ng_pack *pack) {
 
   for (uint32_t i = 0; i < ng_arr_count(jFiles); i++) {
     ng_dictionary_t *jFile = ng_arr_dict(jFiles, i);
+    NG_ASSERT(jFile);
     ng_string_t filename = ng_dict_str(jFile, "filename");
     uint32_t offset = (uint32_t)ng_dict_int(jFile, "offset");
     uint32_t size = (uint32_t)ng_dict_int(jFile, "size");

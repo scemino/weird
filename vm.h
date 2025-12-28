@@ -50,6 +50,10 @@ typedef struct dink_vm_t {
   arena_t* arena;
   ng_value_t *root_table;
   ng_value_t *table;
+  struct {
+    ng_value_t* data[100];
+    uint8_t count;
+  } tables;
   dink_t *dink;
   struct 
   {

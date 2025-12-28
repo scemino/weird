@@ -124,6 +124,7 @@ typedef struct dink_func_t {
 	dink_insts_t insts;
 	dink_unknown_t unknown;
 	dink_param_defaults_t param_defaults;
+	uint32_t expect_return;
 } dink_func_t;
 
 typedef struct dink_funcs_t {

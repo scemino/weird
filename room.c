@@ -287,6 +287,8 @@ void ng_room_render(ng_room* room) {
   for (uint32_t i = 0; i < room->entities.count; i++) {
     entity_t* entity = room->entities.data[i];
     ng_image* image = entity->sprite;
+    if(!image)
+      continue;
     gfx_draw_sprite(image, entity->pos, entity->color.a);
   }
 }

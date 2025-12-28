@@ -42,5 +42,5 @@ void stdlib_init(dink_vm_t *vm) {
     vm_add_native_func(vm, "is_array", 1, cmdIsArray);
     vm_add_native_func(vm, "is_function", 1, cmdIsFunction);
     vm_add_native_func(vm, "gametime", 0, cmdGametime);
-    vm_add_native_func(vm, "arrayappend", 0, cmdArrayAppend);
+    vm_add_native_func(vm, "arrayappend", 2, cmdArrayAppend);
 }

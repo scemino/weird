@@ -8,10 +8,12 @@ typedef struct ng_array_t {
   uint32_t size;
 } ng_array_t;
 
-typedef struct ng_point_t {
-  int x;
-  int y;
-} ng_point_t;
+typedef map_t(ng_value_t *) ng_map_t;
+
+typedef struct ng_dictionary_t {
+  ng_map_t map;
+  // ng_value_t* parent_table;
+} ng_dictionary_t;
 
 typedef union ng_value_value {
   float fvalue;
@@ -153,6 +155,11 @@ float ng_flt(ng_value_t *value) {
   return value->value.fvalue;
 }
 
+ng_point_t ng_pt(ng_value_t *value) {
+  if(!value || value->type != NGPoint) return (ng_point_t){0, 0};
+  return value->value.point;
+}
+
 ng_dictionary_t *ng_dict(ng_value_t *value) {
   if(!value || value->type != NGDictionary) return 0;
   return &value->value.dictionary;
@@ -170,11 +177,11 @@ dink_nat_func_t* ng_nat_func(ng_value_t* value) {
 
 void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key, ng_value_t *value) {
   (void)arena;
-  map_set(dict, key, value);
+  map_set(&dict->map, key, value);
 }
 
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, const char *key) {
-  ng_value_t ** ptr =map_get(dict, key);
+  ng_value_t ** ptr =map_get(&dict->map, key);
   if(ptr==0) return 0;
   return *ptr;
 }
@@ -240,7 +247,7 @@ ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
 }
 
 const char *ng_dict_next(ng_dict_iter_t* iter) {
-    return map_next(iter->dictionary, &iter->iter);
+    return map_next(&iter->dictionary->map, &iter->iter);
 }
 
 int ng_equals(ng_value_t* a, ng_value_t* b) {

@@ -48,9 +48,23 @@ static int32_t cmdPoint(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdPointx(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *p = vm_get(thread, 0);
+  vm_push(thread, ng_integer(thread->vm->arena, ng_pt(p).x));
+  return 1;
+}
+
+static int32_t cmdPointy(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *p = vm_get(thread, 0);
+  vm_push(thread, ng_integer(thread->vm->arena, ng_pt(p).y));
+  return 1;
+}
+
 void corelib_init(dink_vm_t *vm) {
   vm_add_native_func(vm, "dumpvar", 1, cmdDump);
   vm_add_native_func(vm, "roottable", 0, cmdRootTable);
   vm_add_native_func(vm, "point", 2, cmdPoint);
+  vm_add_native_func(vm, "pointx", 1, cmdPointx);
+  vm_add_native_func(vm, "pointy", 1, cmdPointy);
   vm_add_native_func(vm, "sizeof", 1, cmdSizeof);
 }

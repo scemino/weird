@@ -1,4 +1,4 @@
-#define MAX_SPRITESHEETS        (8)
+#define MAX_SPRITESHEETS        (80)
 
 static struct ng_spritesheets {
     ng_spritesheet data[MAX_SPRITESHEETS];

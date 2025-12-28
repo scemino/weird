@@ -1,8 +1,13 @@
 typedef struct ng_array_t ng_array_t;
 typedef struct ng_value_t ng_value_t;
-typedef map_t(ng_value_t *) ng_dictionary_t;
+typedef struct ng_dictionary_t ng_dictionary_t;
 typedef struct ng_string_t ng_string_t;
 typedef struct ng_dict_iter_t ng_dict_iter_t;
+
+typedef struct ng_point_t {
+  int x;
+  int y;
+} ng_point_t;
 
 typedef enum ng_value_type {
   NGNull,
@@ -36,6 +41,7 @@ ng_value_t* ng_nat_function(arena_t* arena, dink_nat_func_t* nat_func);
 ng_string_t ng_str(ng_value_t *value);
 int ng_int(ng_value_t *value);
 float ng_flt(ng_value_t *value);
+ng_point_t ng_pt(ng_value_t *value);
 dink_func_t* ng_func(ng_value_t* value);
 dink_nat_func_t* ng_nat_func(ng_value_t* value);
 

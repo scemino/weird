@@ -36,10 +36,15 @@ entity_t* ntt_from_id(uint32_t id) {
 
 void ntt_create_images(arena_t* arena, entity_t* entity) {
     ng_array_t *j_animations = ng_dict_arr(entity->j_obj, "animations");
+    if(!ng_arr_count(j_animations))
+        return;
     ng_dictionary_t *j_animation = ng_dict(ng_arr_v(j_animations, 0));
     ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
     ng_fvec2 pos = ng_parse_fvec(ng_dict_str(entity->j_obj, "pos"));
-    ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
-    entity->sprite = room_get_image(arena, entity->sheet, j_frame);
+    // TODO: WIP, improve this
+    if(ng_arr_count(j_frames)) {
+        ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
+        entity->sprite = room_get_image(arena, entity->sheet, j_frame);
+    }
     entity->pos = pos;
 }

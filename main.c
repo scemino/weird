@@ -9,7 +9,7 @@ static struct {
     dink_vm_t *vm;
     arena_t* arena;
     dink_thread_t* thread;
-    dink_func_t *logo_show;
+    dink_func_t *scrapbook_open;
     bool start;
 } state;
 
@@ -27,10 +27,11 @@ static void app_init(void) {
     ng_pack_data data = ng_packs_read(arena, "Weird.dink");
     dink_t *dink = dink_parse(arena, data);
 
+    dink_func_t *roomhelpers_defineObject = dink_get_func(dink, "ObjectHelpers.dinky", "_defineObject", 0);
     dink_func_t *roomhelpers_defineRoom = dink_get_func(dink, "RoomHelpers.dinky", "_defineRoom", 0);
-    dink_func_t *logo_root = dink_get_func(dink, "LogoScreen.dinky", "$root$", 0);
-    dink_func_t *logo_show = dink_get_func(dink, "LogoScreen.dinky", "show", 0);
-    state.logo_show = logo_show;  
+    dink_func_t *scrapbook_root = dink_get_func(dink, "Scrapbook.dinky", "$root$", 0);
+    dink_func_t *scrapbook_open = dink_get_func(dink, "Scrapbook.dinky", "open", 0);
+    state.scrapbook_open = scrapbook_open;  
     ng_value_t *_r_master_room_list = ng_array(arena);
     dink_vm_t *vm = vm_init(arena, dink);
     state.vm = vm;
@@ -40,24 +41,25 @@ static void app_init(void) {
     gamelib_init(vm);
     vmlib_init(vm);
     entitylib_init(vm);
+    ng_dict_set(arena, ng_dict(vm->root_table), "_defineObject", ng_function(vm->arena, roomhelpers_defineObject));
     ng_dict_set(arena, ng_dict(vm->root_table), "_defineRoom", ng_function(vm->arena, roomhelpers_defineRoom));
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_master_room_list", _r_master_room_list);
 
     dink_thread_t *thread = vm_new_thread(vm);
-    vm_run_function(arena, thread, logo_root);
+    vm_run_function(arena, thread, scrapbook_root);
 
     line_infos_t line_infos;
     line_infos.count = 0;
     // declares constants
     dink_consts_t consts;
-    consts.data[0] = NG_STR(arena, "LogoScreen");
+    consts.data[0] = NG_STR(arena, "Scrapbook");
     consts.data[1] = NG_STR(arena, "defineRoom");
     consts.count = 2;
 
     // declare opcodes
     dink_inst_t opcodes[] = {
         opcode(OP_PUSH_VAR, 0, 0, 0), opcode(OP_PUSH_VAR, 0, 0, 1),
-        opcode(OP_CALL, 0, 0, 2),
+        opcode(OP_CALL, 0, 0, 1),
         opcode(OP_RETURN, 0, 0, 0)};
     // and instructions
     dink_insts_t insts;
@@ -106,8 +108,8 @@ static void app_init(void) {
     thread->state = RUNNING;
     thread->pc = 0;
     vm_run_function(arena, thread, &define_all_rooms_func);
-    ng_value_t *logoScreen = ng_dict_get(ng_dict(vm->root_table), "LogoScreen");
-    thread->vm->table = logoScreen;
+    ng_value_t *scrapbook = ng_dict_get(ng_dict(vm->root_table), "Scrapbook");
+    thread->vm->table = scrapbook;
     state.thread = thread;
 }
 
@@ -119,12 +121,14 @@ static void app_event(const sapp_event* event) {
                 if(!state.start) {
                     state.thread->state = RUNNING;
                     state.thread->pc = 0;
-                    vm_run_function(state.arena, state.thread, state.logo_show);
+                    vm_run_function(state.arena, state.thread, state.scrapbook_open);
                     state.start = true;
                 }
                 break;
             case SAPP_KEYCODE_ESCAPE:
                 sapp_request_quit();
+                break;
+            default:
                 break;
         }
     }
