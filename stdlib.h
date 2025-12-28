@@ -1,1 +1,1 @@
-void stdlib_init(dink_vm_t *vm);
+void stdlib_init();

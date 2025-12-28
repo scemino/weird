@@ -29,6 +29,7 @@ static void _ng_spritesheet_read_image(ng_spritesheet_image *spritesheet, ng_dic
 ng_spritesheet * ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
     NG_ASSERT(ng_spritesheets.count<MAX_SPRITESHEETS);
     ng_spritesheet *spritesheet = &ng_spritesheets.data[ng_spritesheets.count++];
+    // spritesheet->name = NG_STRING(state_vm.vm->arena, sheet);
     spritesheet->image = sg_alloc_image();
     spritesheet->images.count = 0;
     ng_dictionary_t *j_frames = ng_dict_dict(j_spritesheet, "frames");

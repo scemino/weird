@@ -1,1 +1,1 @@
-void vmlib_init(dink_vm_t *vm);
+void vmlib_init();

@@ -10,7 +10,7 @@ static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
-void gamelib_init(dink_vm_t *vm) {
-    vm_add_native_func(vm, "inCutscene", 0, cmdInCutscene);
-    vm_add_native_func(vm, "inYack", 0, cmdInYack);
+void gamelib_init() {
+    vm_add_native_func("inCutscene", 0, cmdInCutscene);
+    vm_add_native_func("inYack", 0, cmdInYack);
 }

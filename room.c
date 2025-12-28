@@ -224,35 +224,30 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
     _ng_read_layer(room, j_layer, zsort+5);
   }
 
-  // // objects
-  // ng_array_t *j_objects = ng_dict_arr(j_room_obj, "objects");
-  // uint32_t objs_count = ng_arr_count(j_objects);
-  // NG_ASSERT(objs_count<MAX_OBJECTS);
-  // for (uint32_t i = 0; i < objs_count; i++) {
-  //   ng_dictionary_t *j_object = ng_arr_dict(j_objects, i);
-  //   const int layer = ng_dict_int(j_object, "layer") + 5;
-  //   NG_ASSERT(layer>=0 && layer<MAX_LAYERS);
-  //   ng_object* pObj = &room->objects.data[i];
-  //   _ng_object_read(room, packs, pObj, j_object);
-  //   uint32_t layer_obj_count = room->layers[layer].obj_ids.count;
-  //   NG_ASSERT(layer_obj_count<MAX_OBJECTS_BY_LAYER);
-  //   pObj->index = i;
-  //   room->layers[layer].obj_ids.data[layer_obj_count].index = i;
-  //   room->layers[layer].obj_ids.count++;
-  // }
-  // room->objects.count = objs_count;
-
-  // for (int i = 0; i < MAX_LAYERS; i++) {
-  //   qsort(room->layers[i].obj_ids.data, room->layers[i].obj_ids.count, sizeof(ng_object_id), sort_object);
-  // }
+  // TODO: objects
   return room;
 }
 
 void ng_room_enter(arena_t *arena, ng_room* room) {
+  dink_thread_t* thread = vm_new_thread();
+  dink_func_t * func =_vm_find_table_func("_receiveEnterRoom");
+  vm_push(thread, room->table);
+  vm_push(thread, ng_integer(arena, 1));
+  call_func(thread, func, 2, 0);
+  
   ng_room_create_images(arena, room);
   for (uint32_t i = 0; i < room->entities.count; i++) {
     ntt_create_images(arena, room->entities.data[i]);
   }
+
+  vm_push(thread, room->table);
+  vm_push(thread, ng_integer(arena, 2));
+  call_func(thread, func, 2, 0);
+
+  // TODO: actors
+  vm_push(thread, room->table);
+  vm_push(thread, ng_integer(arena, 3));
+  call_func(thread, func, 2, 0);
 }
 
 void ng_room_exit(ng_room* room) {
@@ -284,6 +279,9 @@ void ng_room_update(ng_room* room, float elapsed_s) {
 void ng_room_render(ng_room* room) {
   if(!room)
     return;
+  sgl_matrix_mode_projection();
+  sgl_ortho(0.0f, (float)room->room_size.x, (float)room->room_size.y, 0.0f, -1.0f, 1.0f);
+
   for (uint32_t i = 0; i < room->entities.count; i++) {
     entity_t* entity = room->entities.data[i];
     ng_image* image = entity->sprite;

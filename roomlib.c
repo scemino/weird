@@ -1,6 +1,5 @@
 static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *table = vm_get(thread, 0);
-  dump(table);
   ng_string_t sheet = ng_dict_str(ng_dict(table), "_sheet");
   ng_room* room  = ng_room_read(thread->vm->arena, sheet);
   room->table = table;
@@ -41,7 +40,13 @@ static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-void roomlib_init(dink_vm_t *vm) {
-    vm_add_native_func(vm, "defineRoom", 1, cmdDefineRoom);
-    vm_add_native_func(vm, "enterRoom", 1, cmdEnterRoom);
+static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
+  // TODO:
+  return 0;
+}
+
+void roomlib_init() {
+    vm_add_native_func("defineRoom", 1, cmdDefineRoom);
+    vm_add_native_func("enterRoom", 1, cmdEnterRoom);
+    vm_add_native_func("cameraFollow", 1, cmdCameraFollow);
 }

@@ -16,7 +16,7 @@ static int32_t cmdObjectAlphaFromTo(dink_thread_t *thread, uint32_t num_params) 
   return 0;
 }
 
-void entitylib_init(dink_vm_t *vm) {
-    vm_add_native_func(vm, "objectAlpha", 2, cmdObjectAlpha);
-    vm_add_native_func(vm, "objectAlphaFromTo", 5, cmdObjectAlphaFromTo);
+void entitylib_init() {
+    vm_add_native_func("objectAlpha", 2, cmdObjectAlpha);
+    vm_add_native_func("objectAlphaFromTo", 5, cmdObjectAlphaFromTo);
 }

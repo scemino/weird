@@ -1,1 +1,1 @@
-void roomlib_init(dink_vm_t *vm);
+void roomlib_init();

@@ -29,6 +29,7 @@ typedef struct ng_spritesheet_images {
 
 typedef struct ng_spritesheet {
     ng_spritesheet_images images;
+    const char* name;
     sg_image image;
 } ng_spritesheet;
 

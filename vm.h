@@ -26,6 +26,7 @@ typedef enum dink_thread_state_t {
 } dink_thread_state_t;
 
 typedef struct dink_thread_t {
+  uint32_t id;
   dink_vm_t* vm;
   dink_func_t* func;
   dink_callstack_t call_stack;
@@ -67,10 +68,11 @@ typedef struct ng_room ng_room;
 
 dink_vm_t *vm_init(arena_t *arena, dink_t* dink);
 void vm_push(dink_thread_t *thread, ng_value_t *value);
-void vm_add_native_func(dink_vm_t* vm, const char* name, int32_t num_params, cmdNativeFunc func);
+void vm_push_null(dink_thread_t *thread);
+void vm_add_native_func(const char* name, int32_t num_params, cmdNativeFunc func);
 void vm_run_function(arena_t* arena, dink_thread_t *thread, dink_func_t* func);
 ng_value_t *vm_get(dink_thread_t *thread, int32_t idx);
 ng_room *vm_get_room(dink_thread_t *thread, int32_t idx);
 entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx);
-dink_thread_t* vm_new_thread(dink_vm_t *vm);
-void vm_run_threads(dink_vm_t *vm, float elapsed_s);
+dink_thread_t* vm_new_thread();
+void vm_run_threads(float elapsed_s);

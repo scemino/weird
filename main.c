@@ -29,23 +29,32 @@ static void app_init(void) {
 
     dink_func_t *roomhelpers_defineObject = dink_get_func(dink, "ObjectHelpers.dinky", "_defineObject", 0);
     dink_func_t *roomhelpers_defineRoom = dink_get_func(dink, "RoomHelpers.dinky", "_defineRoom", 0);
+    dink_func_t *roomhelpers_receiveEnterRoom = dink_get_func(dink, "RoomHelpers.dinky", "_receiveEnterRoom", 0);
     dink_func_t *scrapbook_root = dink_get_func(dink, "Scrapbook.dinky", "$root$", 0);
-    dink_func_t *scrapbook_open = dink_get_func(dink, "Scrapbook.dinky", "open", 0);
+    dink_func_t *scrapbook_open = dink_get_func(dink, "Scrapbook.dinky", 0, "AYXMUJMXUPDGXDNX");
+    dink_func_t *helpers_closeupsAllowed = dink_get_func(dink, "Helpers.dinky", "closeupsAllowed", 0);
+    dink_func_t *helpers_root = dink_get_func(dink, "Helpers.dinky", "$root$", 0);
+    dink_func_t *defineSounds2_root = dink_get_func(dink, "DefineSounds2.dinky", "$root$", 0);
     state.scrapbook_open = scrapbook_open;  
     ng_value_t *_r_master_room_list = ng_array(arena);
     dink_vm_t *vm = vm_init(arena, dink);
     state.vm = vm;
-    stdlib_init(vm);
-    corelib_init(vm);
-    roomlib_init(vm);
-    gamelib_init(vm);
-    vmlib_init(vm);
-    entitylib_init(vm);
+    stdlib_init();
+    corelib_init();
+    roomlib_init();
+    gamelib_init();
+    vmlib_init();
+    entitylib_init();
+    soundlib_init();
     ng_dict_set(arena, ng_dict(vm->root_table), "_defineObject", ng_function(vm->arena, roomhelpers_defineObject));
     ng_dict_set(arena, ng_dict(vm->root_table), "_defineRoom", ng_function(vm->arena, roomhelpers_defineRoom));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_receiveEnterRoom", ng_function(vm->arena, roomhelpers_receiveEnterRoom));
+    ng_dict_set(arena, ng_dict(vm->root_table), "closeupsAllowed", ng_function(vm->arena, helpers_closeupsAllowed));
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_master_room_list", _r_master_room_list);
+    ng_dict_set(arena, ng_dict(vm->root_table), "currentRoom", ng_null(arena));
+    ng_dict_set(arena, ng_dict(vm->root_table), "selectedActor", ng_null(arena));
 
-    dink_thread_t *thread = vm_new_thread(vm);
+    dink_thread_t *thread = vm_new_thread();
     vm_run_function(arena, thread, scrapbook_root);
 
     line_infos_t line_infos;
@@ -69,7 +78,6 @@ static void app_init(void) {
     dink_func_t define_all_rooms_func = (dink_func_t){"HPRENMAYZUKWCGNG",
                                     "defineAllRooms",
                                     "DefineRooms.dinky",
-                                    0,
                                     0,
                                     0,
                                     0,
@@ -107,10 +115,17 @@ static void app_init(void) {
     gfx_init();
     thread->state = RUNNING;
     thread->pc = 0;
+    vm_run_function(arena, thread, defineSounds2_root);
+    thread->state = RUNNING;
+    thread->pc = 0;
+    vm_run_function(arena, thread, helpers_root);
+    thread->state = RUNNING;
+    thread->pc = 0;
     vm_run_function(arena, thread, &define_all_rooms_func);
     ng_value_t *scrapbook = ng_dict_get(ng_dict(vm->root_table), "Scrapbook");
     thread->vm->table = scrapbook;
     state.thread = thread;
+    ng_dict_set(arena, ng_dict(vm->root_table), "currentRoom", scrapbook);
 }
 
 static void app_event(const sapp_event* event) {
@@ -144,9 +159,7 @@ static void app_frame(void) {
     sgl_defaults();
     sgl_load_pipeline(state.pip);
     sgl_enable_texture();
-    sgl_matrix_mode_projection();
-    sgl_ortho(0.0f, (float)1560, (float)960, 0.0f, -1.0f, 1.0f);
-
+    
     ng_room *room = scene_get_room();
     ng_room_render(room);
 
@@ -158,7 +171,7 @@ static void app_frame(void) {
 
     ng_room_update(room, frame_time_s);
 
-    vm_run_threads(state.vm, frame_time_s);
+    vm_run_threads(frame_time_s);
 }
 
 int main(int argc, char **argv) {

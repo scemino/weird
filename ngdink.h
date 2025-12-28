@@ -115,7 +115,6 @@ typedef struct dink_func_t {
 	const char* name;
 	const char* script_name;
 	uint8_t param_count;
-	uint8_t param_default_count;
 	uint8_t local_count;
 	uint8_t uses_upvars;
 	ng_pack_data strings;

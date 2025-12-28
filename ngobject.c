@@ -288,6 +288,8 @@ int ng_compare(ng_value_t* a, ng_value_t* b) {
         return result;
       }
       return memcmp(b->value.string.data, a->value.string.data, a->value.string.size);
+    case NGDictionary:
+      return a == b ? 0 : 1;
     default:
       NG_ASSERT(0 && "Compare not implemented for this type");
       return 0;
