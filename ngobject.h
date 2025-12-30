@@ -19,6 +19,7 @@ typedef enum ng_value_type {
   NGPoint,
   NGFunction,
   NGNatFunction,
+  NGNatPtr
 } ng_value_type;
 
 typedef struct dink_func_t dink_func_t;
@@ -29,10 +30,12 @@ ng_value_t *ng_integer(arena_t *arena, int value);
 ng_value_t *ng_string(arena_t *arena, const uint8_t *str, uint32_t size);
 ng_value_t *ng_float(arena_t *arena, float value);
 ng_value_t *ng_array(arena_t *arena);
+ng_value_t *ng_array_with_size(arena_t *arena, uint32_t size);
 ng_value_t *ng_dictionary(arena_t *arena);
 ng_value_t *ng_point(arena_t *arena, int x, int y);
 ng_value_t* ng_function(arena_t* arena, dink_func_t* func);
 ng_value_t* ng_nat_function(arena_t* arena, dink_nat_func_t* nat_func);
+ng_value_t *ng_pointer(arena_t *arena, void *ptr);
 
 #define NG_STRING(str) (ng_string_t){(uint8_t *)str, strlen(str)}
 #define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, strlen(str))
@@ -44,6 +47,7 @@ float ng_flt(ng_value_t *value);
 ng_point_t ng_pt(ng_value_t *value);
 dink_func_t* ng_func(ng_value_t* value);
 dink_nat_func_t* ng_nat_func(ng_value_t* value);
+void *ng_ptr(ng_value_t *value);
 
 ng_array_t *ng_arr(ng_value_t *value);
 void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t *value);

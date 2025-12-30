@@ -166,6 +166,8 @@ void ng_room_create_images(arena_t *arena, ng_room *room) {
 
 void ng_room_create_objects(arena_t *arena, ng_room *room) {
   ng_dictionary_t* j_room_obj = ng_dict(room->j_room);
+  if(!j_room_obj)
+    return;
   ng_array_t *j_objects = ng_dict_arr(j_room_obj, "objects");
   uint32_t objs_count = ng_arr_count(j_objects);
   NG_ASSERT(objs_count<MAX_OBJECTS);
@@ -187,6 +189,9 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   room->sheet = room_name;
   room_state.room = room;
   room->layer_visible[5] = 1;
+
+  if(room_name.size == 4 && !strncmp((char*)room_name.data, "Void", 4))
+    return room;
 
   char name[64];
   sprintf(name, "%.*s.wimpy", (int)room_name.size, room_name.data);

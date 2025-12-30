@@ -1,4 +1,4 @@
-#define MAX_STACK     (1000)
+#define MAX_STACK     (3000)
 #define MAX_NAT_FUNCS (100)
 #define MAX_THREADS   (100)
 

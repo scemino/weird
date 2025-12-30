@@ -8,6 +8,16 @@ static int32_t cmdStartThread(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdStopThread(dink_thread_t *thread, uint32_t num_params) {
+  uint32_t id = ng_int(vm_get(thread, 0));
+  dink_thread_t *thread2 = vm_get_thread(id);
+  if(thread2) {
+    thread2->state = DEAD;
+  }
+  vm_push_null(thread);
+  return 0;
+}
+
 static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *time = vm_get(thread, 0);
   thread->state = PAUSED;
@@ -15,7 +25,15 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
+  // TODO:
+  vm_push_null(thread);
+  return 1;
+}
+
 void vmlib_init() {
     vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
+    vm_add_native_func("stopthread", 1, 1, cmdStopThread);
     vm_add_native_func("breaktime", 1, 1, cmdBreakTime);
+    vm_add_native_func("gameprop", 1, 3, cmdGameProp);
 }

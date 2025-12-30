@@ -24,6 +24,7 @@ typedef union ng_value_value {
   ng_point_t point;
   dink_func_t* function;
   dink_nat_func_t* nat_function;
+  void* nat_ptr;
 } ng_value_value;
 
 struct ng_value_t {
@@ -70,6 +71,14 @@ ng_value_t *ng_array(arena_t *arena) {
   new_value->type = NGArray;
   new_value->value.array.size = 0;
   new_value->value.array.data = 0;
+  return new_value;
+}
+
+ng_value_t *ng_array_with_size(arena_t *arena, uint32_t size) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGArray;
+  new_value->value.array.size = size;
+  new_value->value.array.data = ARENA_ALLOC_ARRAY(arena, ng_value_t, size);
   return new_value;
 }
 
@@ -173,6 +182,11 @@ dink_func_t* ng_func(ng_value_t *value) {
 dink_nat_func_t* ng_nat_func(ng_value_t* value) {
   if(!value || value->type != NGNatFunction) return 0;
   return value->value.nat_function;
+}
+
+void *ng_ptr(ng_value_t *value) {
+  if(!value || value->type != NGNatPtr) return 0;
+  return value->value.nat_ptr;
 }
 
 void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key, ng_value_t *value) {
@@ -309,5 +323,13 @@ ng_value_t* ng_nat_function(arena_t* arena, dink_nat_func_t* nat_func) {
   ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
   new_value->type = NGNatFunction;
   new_value->value.nat_function = nat_func;
+  return new_value; 
+}
+
+ng_value_t *ng_pointer(arena_t *arena, void *ptr) {
+  NG_ASSERT(ptr && "Pointer must not be NULL");
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGNatPtr;
+  new_value->value.nat_ptr = ptr;
   return new_value; 
 }

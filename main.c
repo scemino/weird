@@ -31,10 +31,14 @@ static void app_init(void) {
     dink_func_t *roomhelpers_defineRoom = dink_get_func(dink, "RoomHelpers.dinky", "_defineRoom", 0);
     dink_func_t *roomhelpers_receiveEnterRoom = dink_get_func(dink, "RoomHelpers.dinky", "_receiveEnterRoom", 0);
     dink_func_t *scrapbook_root = dink_get_func(dink, "Scrapbook.dinky", "$root$", 0);
-    dink_func_t *scrapbook_open = dink_get_func(dink, "Scrapbook.dinky", 0, "AYXMUJMXUPDGXDNX");
+    dink_func_t *inventoryui_root = dink_get_func(dink, "InventoryUI.dinky", "$root$", 0);
+    dink_func_t *scrapbook_open = dink_get_func(dink, "Scrapbook.dinky", 0, "FLRABNETMKVTWFJP");
     dink_func_t *helpers_closeupsAllowed = dink_get_func(dink, "Helpers.dinky", "closeupsAllowed", 0);
     dink_func_t *helpers_root = dink_get_func(dink, "Helpers.dinky", "$root$", 0);
+    dink_func_t *helpers_showInventoryIcon = dink_get_func(dink, "Helpers.dinky", "showInventoryIcon", 0);
     dink_func_t *defineSounds2_root = dink_get_func(dink, "DefineSounds2.dinky", "$root$", 0);
+    dink_func_t *helpers_startCloseup = dink_get_func(dink, "Helpers.dinky", "startCloseup", 0);
+    dink_func_t *inventoryui_closeInventory = dink_get_func(dink, "InventoryUI.dinky", "closeInventory", 0);
     state.scrapbook_open = scrapbook_open;  
     ng_value_t *_r_master_room_list = ng_array(arena);
     dink_vm_t *vm = vm_init(arena, dink);
@@ -46,16 +50,23 @@ static void app_init(void) {
     vmlib_init();
     entitylib_init();
     soundlib_init();
+    imagelib_init();
     ng_dict_set(arena, ng_dict(vm->root_table), "_defineObject", ng_function(vm->arena, roomhelpers_defineObject));
     ng_dict_set(arena, ng_dict(vm->root_table), "_defineRoom", ng_function(vm->arena, roomhelpers_defineRoom));
     ng_dict_set(arena, ng_dict(vm->root_table), "_receiveEnterRoom", ng_function(vm->arena, roomhelpers_receiveEnterRoom));
     ng_dict_set(arena, ng_dict(vm->root_table), "closeupsAllowed", ng_function(vm->arena, helpers_closeupsAllowed));
+    ng_dict_set(arena, ng_dict(vm->root_table), "startCloseup", ng_function(vm->arena, helpers_startCloseup));
+    ng_dict_set(arena, ng_dict(vm->root_table), "closeInventory", ng_function(vm->arena, inventoryui_closeInventory));
+    ng_dict_set(arena, ng_dict(vm->root_table), "showInventoryIcon", ng_function(vm->arena, helpers_showInventoryIcon));
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_master_room_list", _r_master_room_list);
     ng_dict_set(arena, ng_dict(vm->root_table), "currentRoom", ng_null(arena));
     ng_dict_set(arena, ng_dict(vm->root_table), "selectedActor", ng_null(arena));
 
     dink_thread_t *thread = vm_new_thread();
     vm_run_function(arena, thread, scrapbook_root);
+    thread->state = RUNNING;
+    thread->pc = 0;
+    vm_run_function(arena, thread, inventoryui_root);
 
     line_infos_t line_infos;
     line_infos.count = 0;
@@ -116,9 +127,23 @@ static void app_init(void) {
     thread->state = RUNNING;
     thread->pc = 0;
     vm_run_function(arena, thread, defineSounds2_root);
-    thread->state = RUNNING;
-    thread->pc = 0;
-    vm_run_function(arena, thread, helpers_root);
+    
+    ng_dict_set(arena, ng_dict(vm->root_table), "PLATFORM", ng_integer(arena, 2));
+    ng_dict_set(arena, ng_dict(vm->root_table), "TEST_BRANCH", ng_integer(arena, 0));
+    ng_dict_set(arena, ng_dict(vm->root_table), "RESTARTING_GAME", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(arena, 640));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(arena, 480));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_r_image_inventory", ng_null(arena));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_r_image_inventory_hover", ng_null(arena));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_r_image_inventory_btn_prompt", ng_null(arena));
+    // for (uint32_t i = 0; i < dink->funcs.count; i++) {
+    //     if (!strcmp(dink->funcs.data[i].name, "$root$")) {
+    //         dink_func_t* f =  &dink->funcs.data[i];
+    //         thread->state = RUNNING;
+    //         thread->pc = 0;
+    //         vm_run_function(arena, thread, f);
+    //     }
+    // }
     thread->state = RUNNING;
     thread->pc = 0;
     vm_run_function(arena, thread, &define_all_rooms_func);

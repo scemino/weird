@@ -1,0 +1,1 @@
+void imagelib_init();

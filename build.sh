@@ -1,1 +1,1 @@
-clang main.m -g -o weird -DSOKOL_METAL -Ilibs/sokol -Ilibs/sokol/util -framework Foundation -framework AudioToolbox -framework AVFoundation -framework Metal -framework MetalKit -framework QuartzCore -framework Cocoa
+clang main.m -g -o weird -DSOKOL_METAL -Ilibs/tiny-re -Ilibs/sokol -Ilibs/sokol/util -framework Foundation -framework AudioToolbox -framework AVFoundation -framework Metal -framework MetalKit -framework QuartzCore -framework Cocoa
