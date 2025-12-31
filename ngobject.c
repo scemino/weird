@@ -98,7 +98,7 @@ void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t *value) {
 uint32_t ng_arr_count(ng_array_t *arr) { return arr == 0 ? 0 : arr->size; }
 
 ng_value_t *ng_arr_v(ng_array_t *arr, uint32_t index) {
-  NG_ASSERT(index < arr->size);
+  NG_ASSERT(index < arr->size && "Array index out of bounds");
   return &arr->data[index];
 }
 

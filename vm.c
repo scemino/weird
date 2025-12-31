@@ -268,9 +268,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
     case OP_PUSH_VAR: {
       ng_value_t *var_name = func->consts.data[inst->param3];
       ng_string_t slot_str_key = ng_str(var_name);
-      char* slot_key = ARENA_ALLOC_ARRAY(arena, char, slot_str_key.size + 1);
-      memcpy(slot_key, slot_str_key.data, slot_str_key.size);
-      slot_key[slot_str_key.size] = '\0';
+      char* slot_key = to_cstr(slot_str_key);
       ng_value_t *var_value = vm_get_var(thread, slot_key);
       if(var_value) {
         vm_push(thread, var_value);
@@ -342,9 +340,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
     case OP_NEW_SLOT: {
       ng_value_t *v = _vm_get_const(func, inst->param3);
       ng_string_t slot_str_key = ng_str(v);
-      char* slot_key = ARENA_ALLOC_ARRAY(arena, char, slot_str_key.size + 1);
-      memcpy(slot_key, slot_str_key.data, slot_str_key.size);
-      slot_key[slot_str_key.size] = '\0';
+      char* slot_key = to_cstr(slot_str_key);
       ng_value_t *slot_value = _vm_pop(thread);
       ng_value_t *table_value = _vm_pop(thread);
       NG_ASSERT(table_value->type == NGDictionary && "Invalid type for table");
@@ -357,9 +353,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
       ng_string_t key = ng_str(_vm_pop(thread));
       ng_value_t *value = _vm_pop(thread);
       ng_dictionary_t *table = ng_dict(thread->vm->root_table);
-      char* slot_key = ARENA_ALLOC_ARRAY(arena, char, key.size + 1);
-      memcpy(slot_key, key.data, key.size);
-      slot_key[key.size] = '\0';
+      char* slot_key = to_cstr(key);
       ng_dict_set(arena, table, slot_key, value);
       break;
     }
@@ -367,9 +361,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
       ng_value_t *v = _vm_get_const(func, inst->param3);
       NG_ASSERT(v->type == NGString && "Invalid type for slot key");
       ng_string_t slot_str_key = ng_str(v);
-      char* slot_key = ARENA_ALLOC_ARRAY(arena, char, slot_str_key.size + 1);
-      memcpy(slot_key, slot_str_key.data, slot_str_key.size);
-      slot_key[slot_str_key.size] = '\0';
+      char* slot_key = to_cstr(slot_str_key);
       ng_dictionary_t *table = ng_dict(thread->vm->root_table);
       ng_dict_set(arena, table, slot_key, _vm_pop(thread));
       break;
@@ -468,12 +460,31 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
       break;
     }
     case OP_INDEX: {
-      ng_value_t *index = func->consts.data[inst->param3];
+      ng_value_t *index = (inst->param1 & 2) ? func->consts.data[inst->param3] : _vm_pop(thread);
       ng_value_t *value = _vm_pop(thread);
-      NG_ASSERT(value->type == NGDictionary && "Invalid type for table");
-      ng_dictionary_t *dict = ng_dict(value);
-      ng_string_t key = ng_str(index);
-      vm_push(thread, ng_dict_get(dict, to_cstr(key)));
+      if(value->type == NGDictionary && index->type == NGString) {
+        ng_dictionary_t *dict = ng_dict(value);
+        ng_string_t key = ng_str(index);
+        ng_value_t* val = ng_dict_get(dict, to_cstr(key));
+        if(!val) {
+          val = ng_null(arena);
+        }
+        vm_push(thread, val);
+      } else if(value->type == NGArray && index->type == NGInteger) {
+        ng_array_t *arr = ng_arr(value);
+        int idx = ng_int(index);
+        NG_ASSERT(idx >= 0 && "Array index out of bounds");
+        vm_push(thread, ng_arr_v(arr, idx));
+      } else if(value->type == NGString && index->type == NGInteger) {
+        ng_string_t arr = ng_str(value);
+        int idx = ng_int(index);
+        NG_ASSERT(idx >= 0 && "Array index out of bounds");
+        NG_ASSERT((idx < arr.size) && "Array index out of bounds");
+        vm_push(thread, ng_string(arena, arr.data + idx, 1));
+      } else {
+        NG_ASSERT(0 && "Invalid types for INDEX");
+      }
+      
       break;
     }
     case OP_STORE_INDEXED: {
@@ -483,9 +494,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
       NG_ASSERT(table_value->type == NGDictionary && "Invalid type for table");
       NG_ASSERT(index->type == NGString && "Invalid type for index");
       ng_dictionary_t *table = ng_dict(table_value);
-      char* slot_key = ARENA_ALLOC_ARRAY(arena, char, index->value.string.size + 1);
-      memcpy(slot_key, index->value.string.data, index->value.string.size);
-      slot_key[index->value.string.size] = '\0';
+      char* slot_key = to_cstr(ng_str(index));
       ng_dict_set(arena, table, slot_key, slot_value);
       break;
     }
@@ -640,15 +649,34 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
         break;
       }
       case 0x47: { // in
-        ng_value_t *v_table = _vm_pop(thread);
+        ng_value_t *value = _vm_pop(thread);
         ng_value_t *v_str = _vm_pop(thread);
-        ng_dictionary_t *table = ng_dict(v_table);
-        ng_string_t str_key = ng_str(v_str);
-        char* slot_key = ARENA_ALLOC_ARRAY(arena, char, str_key.size + 1);
-        memcpy(slot_key, str_key.data, str_key.size);
-        slot_key[str_key.size] = '\0';
-        ng_value_t *slot_value = ng_dict_get(table, slot_key);
-        vm_push(thread, slot_value ? ng_integer(arena, 1) : ng_integer(arena, 0));
+        if(value->type == NGDictionary) {
+          ng_dictionary_t *table = ng_dict(value);
+          ng_string_t str_key = ng_str(v_str);
+          char* slot_key = to_cstr(str_key);
+          ng_value_t *slot_value = ng_dict_get(table, slot_key);
+          vm_push(thread, slot_value ? ng_integer(arena, 1) : ng_integer(arena, 0));
+        } else if(value->type == NGArray) {
+          ng_array_t *arr = ng_arr(value);
+          ng_string_t str_key = ng_str(v_str);
+          char* slot_key = to_cstr(str_key);
+          int found = 0;
+          for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
+            ng_value_t *elem = ng_arr_v(arr, i);
+            if(elem->type == NGString) {
+              ng_string_t elem_str = ng_str(elem);
+              if(elem_str.size == str_key.size && memcmp(elem_str.data, str_key.data, str_key.size) == 0) {
+                found = 1;
+                break;
+              }
+            }
+          }
+          vm_push(thread, found ? ng_integer(arena, 1) : ng_integer(arena, 0));
+        } else {
+          NG_ASSERT(0 && "Invalid types for IN operation");
+        }
+        
         break;
       }
       default:
@@ -658,10 +686,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_t *func) {
     }
     case OP_PUSH_FUNCTION: {
       ng_string_t slot_str_key = ng_str(_vm_get_const(func, inst->param3));
-      char* slot_key = ARENA_ALLOC_ARRAY(arena, char, slot_str_key.size + 1);
-      memcpy(slot_key, slot_str_key.data, slot_str_key.size);
-      slot_key[slot_str_key.size] = '\0';
-
+      char* slot_key = to_cstr(slot_str_key);
       dink_func_t *func2 = dink_get_func(thread->vm->dink, func->script_name, 0, slot_key);
       vm_push(thread, ng_function(thread->vm->arena, func2));
       break;

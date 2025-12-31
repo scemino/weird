@@ -60,6 +60,11 @@ static int32_t cmdPointy(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdError(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdError
+  return 0;
+}
+
 void corelib_init() {
   vm_add_native_func("dumpvar", 1, 1, cmdDump);
   vm_add_native_func("roottable", 0, 0, cmdRootTable);
@@ -67,4 +72,5 @@ void corelib_init() {
   vm_add_native_func("pointx", 1, 1, cmdPointx);
   vm_add_native_func("pointy", 1, 1, cmdPointy);
   vm_add_native_func("sizeof", 1, 1, cmdSizeof);
+  vm_add_native_func("error", 1, 0x63, cmdError);
 }

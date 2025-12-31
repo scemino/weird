@@ -136,14 +136,14 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_image_inventory", ng_null(arena));
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_image_inventory_hover", ng_null(arena));
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_image_inventory_btn_prompt", ng_null(arena));
-    // for (uint32_t i = 0; i < dink->funcs.count; i++) {
-    //     if (!strcmp(dink->funcs.data[i].name, "$root$")) {
-    //         dink_func_t* f =  &dink->funcs.data[i];
-    //         thread->state = RUNNING;
-    //         thread->pc = 0;
-    //         vm_run_function(arena, thread, f);
-    //     }
-    // }
+    for (uint32_t i = 0; i < dink->funcs.count; i++) {
+        if (!strcmp(dink->funcs.data[i].name, "$root$")) {
+            dink_func_t* f =  &dink->funcs.data[i];
+            thread->state = RUNNING;
+            thread->pc = 0;
+            vm_run_function(arena, thread, f);
+        }
+    }
     thread->state = RUNNING;
     thread->pc = 0;
     vm_run_function(arena, thread, &define_all_rooms_func);

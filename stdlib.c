@@ -51,6 +51,10 @@ static int32_t cmdArray(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_value_t *v = vm_get(thread, 1);
+  if(v_arr->type != NGArray) {
+    dump(v_arr);
+    NG_ASSERT(0 && "First parameter must be an array");
+  }
   ng_array_t *arr = ng_arr(v_arr);
   ng_arr_append(thread->vm->arena, arr, v);
   return 0;
@@ -133,8 +137,13 @@ static int32_t cmdGetPrivatePref(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdRegexCompile(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t pattern = ng_str(vm_get(thread, 0));
   char* c_pattern = to_cstr(pattern);
-  re_t re = re_compile(c_pattern);
-  vm_push(thread, ng_pointer(thread->vm->arena, re));
+  const char* err = 0;
+  size_t compiled_size = pm_expsize(c_pattern, &err);
+  pm_Regex* regex = malloc(compiled_size);  
+  if (!pm_compile(regex, compiled_size, c_pattern)) {  
+    NG_ASSERT(0 && "Failed to compile");
+  }
+  vm_push(thread, ng_pointer(thread->vm->arena, regex));
   return 1;
 }
 
@@ -142,15 +151,72 @@ static int32_t cmdRegexCapture(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t* a = vm_get(thread, 0);
   ng_string_t s = ng_str(vm_get(thread, 1));
   char* text = to_cstr(s);
-  re_t re = ng_ptr(a);
-  // TODO:
-  vm_push_null(thread);
+  pm_Regex* regex = ng_ptr(a);
+  
+  int num_groups = pm_getgroups(regex);
+  pm_Group* capture_groups = malloc(sizeof(pm_Group) * num_groups);  
+  memset(capture_groups, 0, sizeof(pm_Group) * num_groups);  
+
+  ng_value_t *v_array = ng_array(thread->vm->arena);
+  ng_array_t* arr = ng_arr(v_array);
+  pm_match(regex, text, 0, capture_groups, num_groups, 0);
+  for (int i = 1; i < num_groups; i++) {  
+    ng_string_t str = (ng_string_t){s.data + capture_groups[i].start, capture_groups[i].length};
+    ng_arr_append(thread->vm->arena, arr, ng_string(thread->vm->arena, str.data, str.size));
+  }
+  free(capture_groups);
+  
+  vm_push(thread, v_array);
   return 1;
 }
 
 static int32_t cmdRegexFree(dink_thread_t *thread, uint32_t num_params) {
-  re_t re = ng_ptr(vm_get(thread, 0));
+  pm_Regex* regex = ng_ptr(vm_get(thread, 0));
+  free(regex);
   return 0;
+}
+
+static int32_t cmdRandomSeed(dink_thread_t *thread, uint32_t num_params) {
+  if(num_params == 0) {
+    rnd_set_seed();
+  } else if(num_params == 1) {
+    rnd_set_seed1(ng_int(vm_get(thread, 0)));
+  } else {
+    NG_ASSERT(0 && "Invalid number of parameters for randomseed");
+  }
+  return 0;
+}
+
+static int32_t cmdRandom(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* min = vm_get(thread, 0);
+  ng_value_t* max = vm_get(thread, 1);
+  if(min->type == NGInteger && max->type == NGInteger) {
+    int i_min = ng_int(min);
+    int i_max = ng_int(max);
+    vm_push(thread, ng_integer(thread->vm->arena, rnd_random_rng(i_min, i_max)));
+  } else if(min->type == NGFloat && max->type == NGFloat) {
+    int f_min = ng_flt(min);
+    int f_max = ng_flt(max);
+    vm_push(thread, ng_float(thread->vm->arena, rnd_random_rngf(f_min, f_max)));
+  } else {
+    NG_ASSERT(0 && "Invalid types for random");
+  }
+  return 1;
+}
+
+static int32_t cmdStrStartsWith(dink_thread_t *thread, uint32_t num_params) {
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  ng_string_t prefix = ng_str(vm_get(thread, 1));
+  if (str.size < prefix.size) {
+    vm_push(thread, ng_integer(thread->vm->arena, 0));
+    return 1;
+  }
+  if (memcmp(str.data, prefix.data, prefix.size) == 0) {
+    vm_push(thread, ng_integer(thread->vm->arena, 1));
+  } else {
+    vm_push(thread, ng_integer(thread->vm->arena, 0));
+  }
+  return 1;
 }
 
 void stdlib_init() {
@@ -172,4 +238,7 @@ void stdlib_init() {
     vm_add_native_func("regexcompile", 1, 1, cmdRegexCompile);
     vm_add_native_func("regexcapture", 2, 2, cmdRegexCapture);
     vm_add_native_func("regexfree", 1, 1, cmdRegexFree);
+    vm_add_native_func("random", 2, 2, cmdRandom);
+    vm_add_native_func("randomseed", 0, 1, cmdRandomSeed);
+    vm_add_native_func("strstartswith", 2, 2, cmdStrStartsWith);
 }
