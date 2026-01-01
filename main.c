@@ -39,6 +39,10 @@ static void app_init(void) {
     dink_func_t *defineSounds2_root = dink_get_func(dink, "DefineSounds2.dinky", "$root$", 0);
     dink_func_t *helpers_startCloseup = dink_get_func(dink, "Helpers.dinky", "startCloseup", 0);
     dink_func_t *inventoryui_closeInventory = dink_get_func(dink, "InventoryUI.dinky", "closeInventory", 0);
+    dink_func_t *systemhelpers_root = dink_get_func(dink, "SystemHelpers.dinky", "$root$", 0);
+    dink_func_t *systemhelpers_main = dink_get_func(dink, "SystemHelpers.dinky", "_main", 0);
+    dink_func_t *boot_root = dink_get_func(dink, "Boot.dinky", "$root$", 0);
+    dink_func_t *boot_main = dink_get_func(dink, "Boot.dinky", "main", 0);
     state.scrapbook_open = scrapbook_open;  
     ng_value_t *_r_master_room_list = ng_array(arena);
     dink_vm_t *vm = vm_init(arena, dink);
@@ -51,22 +55,21 @@ static void app_init(void) {
     entitylib_init();
     soundlib_init();
     imagelib_init();
-    ng_dict_set(arena, ng_dict(vm->root_table), "_defineObject", ng_function(vm->arena, roomhelpers_defineObject));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_defineRoom", ng_function(vm->arena, roomhelpers_defineRoom));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_receiveEnterRoom", ng_function(vm->arena, roomhelpers_receiveEnterRoom));
-    ng_dict_set(arena, ng_dict(vm->root_table), "closeupsAllowed", ng_function(vm->arena, helpers_closeupsAllowed));
-    ng_dict_set(arena, ng_dict(vm->root_table), "startCloseup", ng_function(vm->arena, helpers_startCloseup));
-    ng_dict_set(arena, ng_dict(vm->root_table), "closeInventory", ng_function(vm->arena, inventoryui_closeInventory));
-    ng_dict_set(arena, ng_dict(vm->root_table), "showInventoryIcon", ng_function(vm->arena, helpers_showInventoryIcon));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_defineObject", ng_function(vm->arena, vm_closure(arena, roomhelpers_defineObject, 0)));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_defineRoom", ng_function(vm->arena, vm_closure(arena, roomhelpers_defineRoom, 0)));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_receiveEnterRoom", ng_function(vm->arena, vm_closure(arena, roomhelpers_receiveEnterRoom, 0)));
+    ng_dict_set(arena, ng_dict(vm->root_table), "closeupsAllowed", ng_function(vm->arena, vm_closure(arena, helpers_closeupsAllowed, 0)));
+    ng_dict_set(arena, ng_dict(vm->root_table), "startCloseup", ng_function(vm->arena, vm_closure(arena, helpers_startCloseup, 0)));
+    ng_dict_set(arena, ng_dict(vm->root_table), "closeInventory", ng_function(vm->arena, vm_closure(arena, inventoryui_closeInventory, 0)));
+    ng_dict_set(arena, ng_dict(vm->root_table), "showInventoryIcon", ng_function(vm->arena, vm_closure(arena, helpers_showInventoryIcon, 0)));
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_master_room_list", _r_master_room_list);
     ng_dict_set(arena, ng_dict(vm->root_table), "currentRoom", ng_null(arena));
     ng_dict_set(arena, ng_dict(vm->root_table), "selectedActor", ng_null(arena));
 
     dink_thread_t *thread = vm_new_thread();
-    vm_run_function(arena, thread, scrapbook_root);
+    vm_run_function(arena, thread, vm_closure(arena, scrapbook_root, 0));
     thread->state = RUNNING;
-    thread->pc = 0;
-    vm_run_function(arena, thread, inventoryui_root);
+    vm_run_function(arena, thread, vm_closure(arena, inventoryui_root, 0));
 
     line_infos_t line_infos;
     line_infos.count = 0;
@@ -125,8 +128,7 @@ static void app_init(void) {
 
     gfx_init();
     thread->state = RUNNING;
-    thread->pc = 0;
-    vm_run_function(arena, thread, defineSounds2_root);
+    vm_run_function(arena, thread, vm_closure(arena, defineSounds2_root, 0));
     
     ng_dict_set(arena, ng_dict(vm->root_table), "PLATFORM", ng_integer(arena, 2));
     ng_dict_set(arena, ng_dict(vm->root_table), "TEST_BRANCH", ng_integer(arena, 0));
@@ -136,17 +138,16 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_image_inventory", ng_null(arena));
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_image_inventory_hover", ng_null(arena));
     ng_dict_set(arena, ng_dict(vm->root_table), "_r_image_inventory_btn_prompt", ng_null(arena));
+
     for (uint32_t i = 0; i < dink->funcs.count; i++) {
         if (!strcmp(dink->funcs.data[i].name, "$root$")) {
             dink_func_t* f =  &dink->funcs.data[i];
             thread->state = RUNNING;
-            thread->pc = 0;
-            vm_run_function(arena, thread, f);
+            vm_run_function(arena, thread, vm_closure(arena, f, 0));
         }
     }
     thread->state = RUNNING;
-    thread->pc = 0;
-    vm_run_function(arena, thread, &define_all_rooms_func);
+    vm_run_function(arena, thread, vm_closure(arena, &define_all_rooms_func, 0));
     ng_value_t *scrapbook = ng_dict_get(ng_dict(vm->root_table), "Scrapbook");
     thread->vm->table = scrapbook;
     state.thread = thread;
@@ -160,8 +161,7 @@ static void app_event(const sapp_event* event) {
             case SAPP_KEYCODE_R:
                 if(!state.start) {
                     state.thread->state = RUNNING;
-                    state.thread->pc = 0;
-                    vm_run_function(state.arena, state.thread, state.scrapbook_open);
+                    vm_run_function(state.arena, state.thread, vm_closure(state.arena, state.scrapbook_open, 0));
                     state.start = true;
                 }
                 break;

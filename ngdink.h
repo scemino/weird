@@ -123,8 +123,15 @@ typedef struct dink_func_t {
 	dink_insts_t insts;
 	dink_unknown_t unknown;
 	dink_param_defaults_t param_defaults;
-	uint32_t expect_return;
 } dink_func_t;
+
+typedef struct dink_func_closure_t {
+	dink_consts_t locals;
+	uint32_t expect_return;
+	dink_func_t* func;
+	dink_func_closure_t* parent_closure;
+  	uint32_t pc;
+} dink_func_closure_t;
 
 typedef struct dink_funcs_t {
 	dink_func_t data[MAX_FUNCS];

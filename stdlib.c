@@ -25,10 +25,10 @@ static int32_t cmdIsPoint(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdIsFunction(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *p = vm_get(thread, 0);
   if(num_params==1) {
-    vm_push(thread, ng_integer(thread->vm->arena, (p->type == NGFunction)?1:0));
+    vm_push(thread, ng_integer(thread->vm->arena, (p->type == NGClosure)?1:0));
   } else if(num_params==2) {
     int num_params_to_test = ng_int(vm_get(thread, 1));
-    vm_push(thread, ng_integer(thread->vm->arena, (p->type == NGFunction && p->value.function->param_count == num_params_to_test)?1:0));
+    vm_push(thread, ng_integer(thread->vm->arena, (p->type == NGClosure && p->value.function->func->param_count == num_params_to_test)?1:0));
   } else {
     NG_ASSERT(0 && "Invalid number of parameters");
   }
@@ -52,7 +52,7 @@ static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_value_t *v = vm_get(thread, 1);
   if(v_arr->type != NGArray) {
-    dump(v_arr);
+    dump(thread->vm->root_table);
     NG_ASSERT(0 && "First parameter must be an array");
   }
   ng_array_t *arr = ng_arr(v_arr);
@@ -87,7 +87,7 @@ static int32_t cmdStrFind(dink_thread_t *thread, uint32_t num_params) {
     if(!p) {
       vm_push_null(thread);
     } else {
-      vm_push(thread->vm->arena, ng_integer(thread->vm->arena, p - s1.data));
+      vm_push(thread, ng_integer(thread->vm->arena, p - s1.data));
     }
   }
   return 1;
@@ -143,6 +143,7 @@ static int32_t cmdRegexCompile(dink_thread_t *thread, uint32_t num_params) {
   if (!pm_compile(regex, compiled_size, c_pattern)) {  
     NG_ASSERT(0 && "Failed to compile");
   }
+  printf("ptr: 0x%p, pattern: %s\n", regex, c_pattern);
   vm_push(thread, ng_pointer(thread->vm->arena, regex));
   return 1;
 }
@@ -219,6 +220,29 @@ static int32_t cmdStrStartsWith(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdStrEndsWith(dink_thread_t *thread, uint32_t num_params) {
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  ng_string_t suffix = ng_str(vm_get(thread, 1));
+  if (str.size < suffix.size) {
+    vm_push(thread, ng_integer(thread->vm->arena, 0));
+    return 1;
+  }
+  if (memcmp(str.data + str.size - suffix.size, suffix.data, suffix.size) == 0) {
+    vm_push(thread, ng_integer(thread->vm->arena, 1));
+  } else {
+    vm_push(thread, ng_integer(thread->vm->arena, 0));
+  }
+  return 1;
+}
+
+static int32_t cmdClamp(dink_thread_t *thread, uint32_t num_params) {
+  float a = ng_flt(vm_get(thread, 0));
+  float b = ng_flt(vm_get(thread, 1));
+  float c = ng_flt(vm_get(thread, 2));
+  vm_push(thread, ng_float(thread->vm->arena, CLAMP(a,b,c)));
+  return 1;
+}
+
 void stdlib_init() {
     vm_add_native_func("is_string", 1, 1, cmdIsString);
     vm_add_native_func("is_table", 1, 1, cmdIsTable);
@@ -241,4 +265,6 @@ void stdlib_init() {
     vm_add_native_func("random", 2, 2, cmdRandom);
     vm_add_native_func("randomseed", 0, 1, cmdRandomSeed);
     vm_add_native_func("strstartswith", 2, 2, cmdStrStartsWith);
+    vm_add_native_func("strendswith", 2, 2, cmdStrEndsWith);
+    vm_add_native_func("clamp", 3, 3, cmdClamp);
 }

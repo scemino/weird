@@ -235,7 +235,7 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
 
 void ng_room_enter(arena_t *arena, ng_room* room) {
   dink_thread_t* thread = vm_new_thread();
-  dink_func_t * func =_vm_find_table_func("_receiveEnterRoom");
+  dink_func_closure_t * func =_vm_find_table_func("_receiveEnterRoom");
   vm_push(thread, room->table);
   vm_push(thread, ng_integer(arena, 1));
   call_func(thread, func, 2, 0);
@@ -246,14 +246,13 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   }
 
   thread->state = RUNNING;
-  thread->pc = 0;
+  func->pc = 0;
   vm_push(thread, room->table);
   vm_push(thread, ng_integer(arena, 2));
   call_func(thread, func, 2, 0);
 
   // TODO: actors
   thread->state = RUNNING;
-  thread->pc = 0;
   vm_push(thread, room->table);
   vm_push(thread, ng_integer(arena, 3));
   call_func(thread, func, 2, 0);

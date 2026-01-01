@@ -60,8 +60,17 @@ static int32_t cmdPointy(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
+  for (size_t i = 0; i < num_params; i++) {
+    dump(vm_get(thread, i));
+  }
+  return 0;
+}
+
 static int32_t cmdError(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdError
+  for (size_t i = 0; i < num_params; i++) {
+    dump(vm_get(thread, i));
+  }
   return 0;
 }
 
@@ -73,4 +82,5 @@ void corelib_init() {
   vm_add_native_func("pointy", 1, 1, cmdPointy);
   vm_add_native_func("sizeof", 1, 1, cmdSizeof);
   vm_add_native_func("error", 1, 0x63, cmdError);
+  vm_add_native_func("print", 1, 0x63, cmdPrint);
 }

@@ -2,7 +2,7 @@ static int32_t cmdStartThread(dink_thread_t *thread, uint32_t num_params) {
   dink_thread_t *new_thread = vm_new_thread();
   new_thread->vm = thread->vm;
   ng_value_t *v_func = vm_get(thread, 0);
-  dink_func_t * func = ng_func(v_func);
+  dink_func_closure_t * func = ng_func(v_func);
   vm_run_function(thread->vm->arena, new_thread, func);
   vm_push(thread, ng_integer(thread->vm->arena, new_thread->id));
   return 1;

@@ -22,7 +22,7 @@ typedef union ng_value_value {
   ng_array_t array;
   ng_dictionary_t dictionary;
   ng_point_t point;
-  dink_func_t* function;
+  dink_func_closure_t* function;
   dink_nat_func_t* nat_function;
   void* nat_ptr;
 } ng_value_value;
@@ -174,8 +174,8 @@ ng_dictionary_t *ng_dict(ng_value_t *value) {
   return &value->value.dictionary;
 }
 
-dink_func_t* ng_func(ng_value_t *value) {
-  if(!value || value->type != NGFunction) return 0;
+dink_func_closure_t* ng_func(ng_value_t *value) {
+  if(!value || value->type != NGClosure) return 0;
   return value->value.function;
 }
 
@@ -310,10 +310,10 @@ int ng_compare(ng_value_t* a, ng_value_t* b) {
   }
 }
 
-ng_value_t* ng_function(arena_t* arena, dink_func_t* func) {
+ng_value_t* ng_function(arena_t* arena, dink_func_closure_t* func) {
   NG_ASSERT(func && "Function must not be NULL");
   ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
-  new_value->type = NGFunction;
+  new_value->type = NGClosure;
   new_value->value.function = func;
   return new_value; 
 }
