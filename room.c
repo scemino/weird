@@ -1,4 +1,4 @@
-#define MAX_ROOMS (100)
+#define MAX_ROOMS (300)
 typedef struct ng_rooms {
   ng_room data[MAX_ROOMS];
   uint32_t count;
@@ -14,11 +14,30 @@ ng_id* ng_room_next_id() {
     return &room_state.next_room_id;
 }
 
-ng_room* ng_room_from_id(uint32_t id) {
+ng_room* ng_room_by_id(uint32_t id) {
   for (uint32_t i = 0; i < room_state.rooms.count; i++) {
     ng_dictionary_t* table = ng_dict(room_state.rooms.data[i].table);
     ng_value_t* v_id = ng_dict_get(table, "_id");
     if(v_id && v_id->type == NGInteger && ng_int(v_id) == id) {
+      return &room_state.rooms.data[i]; 
+    }
+  }
+  return 0;
+}
+
+ng_room* ng_room_by_name(ng_string_t name) {
+  for (uint32_t i = 0; i < room_state.rooms.count; i++) {
+    ng_string_t key = room_state.rooms.data[i].key;
+    if(key.size == name.size && !memcmp(key.data, name.data, name.size)) {
+      return &room_state.rooms.data[i]; 
+    }
+  }
+  return 0;
+}
+
+ng_room* ng_room_by_table(ng_value_t* table) {
+  for (uint32_t i = 0; i < room_state.rooms.count; i++) {
+    if(room_state.rooms.data[i].table == table) {
       return &room_state.rooms.data[i]; 
     }
   }
@@ -116,6 +135,7 @@ static ng_fvec2 _ng_read_parallax(ng_dictionary_t *j_layer) {
 }
 
 static void _ng_read_layer(ng_room* room, ng_dictionary_t *j_layer, uint32_t i) {
+  NG_ASSERT(i < MAX_LAYERS);
   ng_value_t *j_name = ng_dict_get(j_layer, "name");
   // _ng_read_images(room, j_name, &layer->images);
   room->layer_parallax[i] = _ng_read_parallax(j_layer);
@@ -176,14 +196,16 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
     int layer = ng_dict_int(j_object, "layer") + 5;
     NG_ASSERT(layer>=0 && layer<MAX_LAYERS);
     ng_string_t key = ng_dict_str(j_object, "name");
-    entity_t *obj = ntt_new_from_table(key, j_object, room->sheet);
+    entity_t *obj = ntt_new_from_table(key, ng_arr_v(j_objects, i), room->sheet);
     //ng_dict_set(arena, j_object, "_id", ng_integer(arena, obj->id));
     ntt_set_room(obj, room);
+    NG_ASSERT(room->entities.count<MAX_OBJECTS);
     room->entities.data[room->entities.count++] = obj;
   }
 }
 
 ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
+  NG_ASSERT(room_state.rooms.count < MAX_ROOMS);
   ng_room *room = &room_state.rooms.data[room_state.rooms.count++];
   room->key = room_name;
   room->sheet = room_name;
@@ -218,7 +240,7 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   }
   ng_string_t room_size = ng_dict_str(j_room_obj, "room_size");
   if (!room_size.size)
-    return 0;
+    return room;
   room->room_size = _ng_parse_vec(room_size);
 
   // layers

@@ -1,6 +1,7 @@
 #define MAX_STACK     (3000)
 #define MAX_NAT_FUNCS (100)
 #define MAX_THREADS   (100)
+#define MAX_CALLSTACK (100)
 
 struct dink_thread_t;
 typedef int32_t (*cmdNativeFunc)(struct dink_thread_t *thread, uint32_t num_params);
@@ -34,6 +35,10 @@ typedef struct dink_thread_t {
     ng_value_t *data[MAX_STACK];
     uint32_t count;
   } stack;
+  struct {
+    dink_func_closure_t* data[MAX_CALLSTACK];
+    uint32_t count;
+  } callstack;
   dink_thread_state_t state;
 
   float break_time;
@@ -48,10 +53,10 @@ typedef struct dink_vm_t {
   arena_t* arena;
   ng_value_t *root_table;
   ng_value_t *table;
-  struct {
-    ng_value_t* data[100];
-    uint8_t count;
-  } tables;
+  // struct {
+  //   ng_value_t* data[100];
+  //   uint8_t count;
+  // } tables;
   dink_t *dink;
   struct 
   {

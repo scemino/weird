@@ -243,7 +243,88 @@ static int32_t cmdClamp(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdAbs(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* a = vm_get(thread, 0);
+  if(a->type == NGInteger) {
+    vm_push(thread, ng_integer(thread->vm->arena, abs(ng_int(a))));
+  } else if(a->type == NGFloat) {
+    vm_push(thread, ng_float(thread->vm->arena, fabs(ng_flt(a))));
+  } else {
+    NG_ASSERT(0 && "Invalid type for abs");
+  }
+  return 1;
+}
+
+static int32_t cmdMin(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* a = vm_get(thread, 0);
+  ng_value_t* b = vm_get(thread, 1);
+  if(a->type == NGFloat) {
+    vm_push(thread, ng_float(thread->vm->arena, MIN(ng_flt(a), ng_flt(b))));
+  } else {
+    NG_ASSERT(0 && "Invalid type for abs");
+  }
+  return 1;
+}
+
+static int32_t cmdMax(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* a = vm_get(thread, 0);
+  ng_value_t* b = vm_get(thread, 1);
+  if(a->type == NGFloat) {
+    vm_push(thread, ng_float(thread->vm->arena, MAX(ng_flt(a), ng_flt(b))));
+  } else {
+    NG_ASSERT(0 && "Invalid type for abs");
+  }
+  return 1;
+}
+
+static int32_t cmdLerp(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* a = vm_get(thread, 0);
+  ng_value_t* b = vm_get(thread, 1);
+  ng_value_t* c = vm_get(thread, 2);
+  if(a->type == NGFloat) {
+    vm_push(thread, ng_float(thread->vm->arena, lerp_float(ng_flt(a), ng_flt(b), ng_flt(c))));
+  } else {
+    NG_ASSERT(0 && "Invalid type for abs");
+  }
+  return 1;
+}
+
+static int32_t cmdSin(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* a = vm_get(thread, 0);
+  if(a->type == NGFloat) {
+    vm_push(thread, ng_float(thread->vm->arena, sinf(ng_flt(a))));
+  } else {
+    NG_ASSERT(0 && "Invalid type for sin");
+  }
+  return 1;
+}
+
+static int32_t cmdCos(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* a = vm_get(thread, 0);
+  if(a->type == NGFloat) {
+    vm_push(thread, ng_float(thread->vm->arena, cosf(ng_flt(a))));
+  } else {
+    NG_ASSERT(0 && "Invalid type for cos");
+  }
+  return 1;
+}
+
+static int32_t cmdPow(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* a = vm_get(thread, 0);
+  ng_value_t* b = vm_get(thread, 1);
+  if(a->type == NGFloat) {
+    vm_push(thread, ng_float(thread->vm->arena, powf(ng_flt(a), ng_flt(b))));
+  } else {
+    NG_ASSERT(0 && "Invalid type for pow");
+  }
+  return 1;
+}
+
 void stdlib_init() {
+    vm_add_native_func("abs", 1, 1, cmdAbs);
+    vm_add_native_func("min", 2, 2, cmdMin);
+    vm_add_native_func("max", 2, 2, cmdMax);
+    vm_add_native_func("lerp", 3, 3, cmdLerp);
     vm_add_native_func("is_string", 1, 1, cmdIsString);
     vm_add_native_func("is_table", 1, 1, cmdIsTable);
     vm_add_native_func("is_array", 1, 1, cmdIsArray);
@@ -267,4 +348,7 @@ void stdlib_init() {
     vm_add_native_func("strstartswith", 2, 2, cmdStrStartsWith);
     vm_add_native_func("strendswith", 2, 2, cmdStrEndsWith);
     vm_add_native_func("clamp", 3, 3, cmdClamp);
+    vm_add_native_func("sin", 1, 1, cmdSin);
+    vm_add_native_func("cos", 1, 1, cmdCos);
+    vm_add_native_func("pow", 2, 2, cmdPow);
 }

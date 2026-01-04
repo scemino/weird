@@ -1,6 +1,5 @@
 #define MAX_LAYERS              (11)
-#define MAX_OBJECTS             (200)
-#define MAX_OBJECTS_BY_LAYER    (200)
+#define MAX_OBJECTS             (400)
 #define MAX_ANIMS               (254)
 #define MAX_ANIMS_BY_OBJ        (32)
 
@@ -43,7 +42,9 @@ typedef struct ng_room {
 ng_room* ng_room_read(arena_t *arena, ng_string_t room_name);
 void ng_room_create_objects(arena_t *arena, ng_room *room);
 ng_id* ng_room_next_id();
-ng_room* ng_room_from_id(uint32_t id);
+ng_room* ng_room_by_id(uint32_t id);
+ng_room* ng_room_by_name(ng_string_t name);
+ng_room* ng_room_by_table(ng_value_t* table);
 void ng_room_enter(arena_t *arena, ng_room* room);
 void ng_room_exit(ng_room* room);
 ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);

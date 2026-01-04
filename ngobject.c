@@ -8,11 +8,15 @@ typedef struct ng_array_t {
   uint32_t size;
 } ng_array_t;
 
-typedef map_t(ng_value_t *) ng_map_t;
+typedef struct ng_map_t {
+  char* key;
+  ng_value_t * value;
+} ng_map_t;
 
 typedef struct ng_dictionary_t {
-  ng_map_t map;
-  // ng_value_t* parent_table;
+  ng_map_t* map;
+  ng_value_t* parent_table;
+  ng_value_t* delegate_table;
 } ng_dictionary_t;
 
 typedef union ng_value_value {
@@ -34,7 +38,7 @@ struct ng_value_t {
 
 typedef struct ng_dict_iter_t {
     ng_dictionary_t* dictionary;
-    map_iter_t iter;
+    size_t index;
 } ng_dict_iter_t;
 
 ng_value_t *ng_null(arena_t *arena) {
@@ -137,7 +141,7 @@ float ng_arr_float(ng_array_t *arr, uint32_t index) {
 ng_value_t *ng_dictionary(arena_t *arena) {
   ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
   new_value->type = NGDictionary;
-  map_init(&new_value->value.dictionary);
+  memset(&new_value->value.dictionary, 0, sizeof(new_value->value.dictionary));
   return new_value;
 }
 
@@ -191,16 +195,16 @@ void *ng_ptr(ng_value_t *value) {
 
 void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key, ng_value_t *value) {
   (void)arena;
-  map_set(&dict->map, key, value);
+  shput(dict->map, key, value);
 }
 
-ng_value_t *ng_dict_get(ng_dictionary_t *dict, const char *key) {
-  ng_value_t ** ptr =map_get(&dict->map, key);
-  if(ptr==0) return 0;
-  return *ptr;
+ng_value_t *ng_dict_get(ng_dictionary_t *dict, char *key) {
+  ptrdiff_t index = shgeti(dict->map, key);
+  if(index==-1) return 0;
+  return dict->map[index].value;
 }
 
-ng_string_t ng_dict_str(ng_dictionary_t *dict, const char *key) {
+ng_string_t ng_dict_str(ng_dictionary_t *dict, char *key) {
   ng_value_t *value = ng_dict_get(dict, key);
   if (value && value->type == NGString) {
     return value->value.string;
@@ -208,7 +212,7 @@ ng_string_t ng_dict_str(ng_dictionary_t *dict, const char *key) {
   return (ng_string_t){0};
 }
 
-ng_array_t *ng_dict_arr(ng_dictionary_t *dict, const char *key) {
+ng_array_t *ng_dict_arr(ng_dictionary_t *dict, char *key) {
   ng_value_t *value = ng_dict_get(dict, key);
   if (value && value->type == NGArray) {
     return ng_arr(value);
@@ -224,7 +228,7 @@ ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index) {
   return 0;
 }
 
-int ng_dict_int(ng_dictionary_t *dict, const char *key) {
+int ng_dict_int(ng_dictionary_t *dict, char *key) {
   ng_value_t *value = ng_dict_get(dict, key);
   if (value && value->type == NGInteger) {
     return value->value.integer;
@@ -232,7 +236,7 @@ int ng_dict_int(ng_dictionary_t *dict, const char *key) {
   return 0;
 }
 
-ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, const char *key) {
+ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, char *key) {
   ng_value_t *value = ng_dict_get(dict, key);
   if (value && value->type == NGArray) {
     return ng_arr(value);
@@ -240,7 +244,7 @@ ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, const char *key) {
   return 0;
 }
 
-float ng_dict_float(ng_dictionary_t *dict, const char *key) {
+float ng_dict_float(ng_dictionary_t *dict, char *key) {
   ng_value_t *value = ng_dict_get(dict, key);
   if (value && value->type == NGFloat) {
     return value->value.fvalue;
@@ -248,7 +252,7 @@ float ng_dict_float(ng_dictionary_t *dict, const char *key) {
   return 0.0f;
 }
 
-ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, const char *key) {
+ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, char *key) {
   ng_value_t *value = ng_dict_get(dict, key);
   if (value && value->type == NGDictionary) {
     return ng_dict(value);
@@ -257,11 +261,17 @@ ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, const char *key) {
 }
 
 ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
-    return (ng_dict_iter_t){dict, map_iter(dict)};
+    return (ng_dict_iter_t){dict, 0};
 }
 
-const char *ng_dict_next(ng_dict_iter_t* iter) {
-    return map_next(&iter->dictionary->map, &iter->iter);
+char *ng_dict_next(ng_dict_iter_t* iter) {
+    size_t len = hmlen(iter->dictionary->map);
+    if(iter->index >= len) {
+        return 0;
+    }
+    char* key = iter->dictionary->map[iter->index].key;
+    iter->index++;
+    return key;
 }
 
 int ng_equals(ng_value_t* a, ng_value_t* b) {

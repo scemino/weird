@@ -17,12 +17,15 @@ typedef struct ng_pack_file_info {
     uint32_t len;
 } ng_pack_file_info;
 
-typedef map_t(ng_pack_file_info) map_ng_pack_file_info_t;
+typedef struct map_ng_pack_file_info_t {
+    char* key;
+    ng_pack_file_info value;
+} map_ng_pack_file_info_t;
 
 typedef struct ng_pack {
     arena_t* arena;
     FILE* file;
-    map_ng_pack_file_info_t files;
+    map_ng_pack_file_info_t* files;
 } ng_pack;
 
 // initialize packs from a given directory.

@@ -9,7 +9,27 @@ static int32_t cmdPlaySound(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdSoundParam(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdSoundParam  
+  vm_push_null(thread);
+  return 1;
+}
+
+static int32_t cmdSoundListenerAt(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdSoundListenerAt
+  return 0;
+}
+
+static int32_t cmdStopSound(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdStopSound
+  vm_push_null(thread);
+  return 1;
+}
+
 void soundlib_init() {
     vm_add_native_func("defineSound", 1, 1, cmdDefineSound);
-    vm_add_native_func("playSound", 1, 1, cmdPlaySound);
+    vm_add_native_func("playSound", 1, 3, cmdPlaySound);
+    vm_add_native_func("soundParam", 3, 4, cmdSoundParam);
+    vm_add_native_func("soundListenerAt", 1, 2, cmdSoundListenerAt);
+    vm_add_native_func("stopSound", 1, 1, cmdStopSound);
 }

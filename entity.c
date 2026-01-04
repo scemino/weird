@@ -1,14 +1,16 @@
+#define MAX_ENTITIES (1024*10)
 static struct {
-    entity_t data[1024];
+    entity_t data[MAX_ENTITIES];
     uint32_t count;
-} entities;
+} entities = {0, 0};
 
-entity_t *ntt_new_from_table(ng_string_t key, ng_dictionary_t* j_obj, ng_string_t sheet) {
+entity_t *ntt_new_from_table(ng_string_t key, ng_value_t* table, ng_string_t sheet) {
+    NG_ASSERT(entities.count < MAX_ENTITIES);
     entity_t *entity = &entities.data[entities.count++];
     entity->id = entities.count-1; // TODO: change this simple id assignment
-    entity->j_obj = j_obj;
+    entity->table = table;
     entity->key = key;
-    entity->layer = ng_dict_int(j_obj, "layer");
+    entity->layer = ng_dict_int(ng_dict(table), "layer");
     entity->sheet = sheet;
     return entity;
 }
@@ -35,12 +37,12 @@ entity_t* ntt_from_id(uint32_t id) {
 }
 
 void ntt_create_images(arena_t* arena, entity_t* entity) {
-    ng_array_t *j_animations = ng_dict_arr(entity->j_obj, "animations");
+    ng_array_t *j_animations = ng_dict_arr(entity->table, "animations");
     if(!ng_arr_count(j_animations))
         return;
     ng_dictionary_t *j_animation = ng_dict(ng_arr_v(j_animations, 0));
     ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
-    ng_fvec2 pos = ng_parse_fvec(ng_dict_str(entity->j_obj, "pos"));
+    ng_fvec2 pos = ng_parse_fvec(ng_dict_str(entity->table, "pos"));
     // TODO: WIP, improve this
     if(ng_arr_count(j_frames)) {
         ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));

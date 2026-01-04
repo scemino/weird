@@ -11,8 +11,23 @@ static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGetLanguage(dink_thread_t *thread, uint32_t num_params) {
-  // TODO:
+  // TODO: cmdGetLanguage
   vm_push(thread, NG_STR(thread->vm->arena, "en"));
+  return 1;
+}
+
+static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdInputState
+  if(num_params) {
+    return 0;
+  }
+  vm_push_null(thread);
+  return 1;
+}
+
+static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdStringToKey
+  vm_push_null(thread);
   return 1;
 }
 
@@ -20,4 +35,6 @@ void gamelib_init() {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
     vm_add_native_func("getLanguage", 0, 0, cmdGetLanguage);
+    vm_add_native_func("inputState", 0, 1, cmdInputState);
+    vm_add_native_func("stringToKey", 1, 1, cmdStringToKey);
 }

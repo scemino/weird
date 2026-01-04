@@ -34,7 +34,7 @@ ng_spritesheet * ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
     spritesheet->images.count = 0;
     ng_dictionary_t *j_frames = ng_dict_dict(j_spritesheet, "frames");
     ng_dict_iter_t iter = ng_dict_iter(j_frames);
-    const char *key;
+    char *key;
     while((key = ng_dict_next(&iter))) {
         ng_dictionary_t *j_frame = ng_dict_dict(j_frames, key);
         NG_ASSERT(spritesheet->images.count<MAX_SPRITESHEET_IMAGES);

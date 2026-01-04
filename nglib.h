@@ -7,8 +7,8 @@
 #include "arena.h"
 #include "keys.c"
 #include "keys.h"
-#include "map.c"
-#include "map.h"
+#define STB_DS_IMPLEMENTATION
+#include "stb_ds.h"
 #include "ngobject.h"
 #include "ngobject.c"
 #define CSTR_IMPLEMENTATION

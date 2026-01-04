@@ -71,6 +71,14 @@ static int32_t cmdError(dink_thread_t *thread, uint32_t num_params) {
   for (size_t i = 0; i < num_params; i++) {
     dump(vm_get(thread, i));
   }
+  exit(-1);
+  return 0;
+}
+
+static int32_t cmdSetDelegate(dink_thread_t *thread, uint32_t num_params) {
+  ng_dictionary_t* table1 = ng_dict(vm_get(thread, 0));
+  ng_value_t* table2 = ng_dict(vm_get(thread, 1));
+  table1->delegate_table = table2;
   return 0;
 }
 
@@ -83,4 +91,5 @@ void corelib_init() {
   vm_add_native_func("sizeof", 1, 1, cmdSizeof);
   vm_add_native_func("error", 1, 0x63, cmdError);
   vm_add_native_func("print", 1, 0x63, cmdPrint);
+  vm_add_native_func("setdelegate", 2, 2, cmdSetDelegate);
 }

@@ -22,7 +22,7 @@ ng_room* scene_get_room(void) {
 // }
 
 void scene_enter_room(arena_t *arena, uint32_t room_id) {
-    ng_room* room = ng_room_from_id(room_id);
+    ng_room* room = ng_room_by_id(room_id);
     NG_ASSERT(room && "Invalid room id in scene_enter_room");
     if(scene_state.room) {
         ng_room_exit(scene_state.room);

@@ -1,6 +1,9 @@
 static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *table = vm_get(thread, 0);
   ng_string_t sheet = ng_dict_str(ng_dict(table), "_sheet");
+  if(!memcmp(sheet.data, "Inventory", 9)) {
+    int tmp=42;
+  }
   ng_room* room  = ng_room_read(thread->vm->arena, sheet);
   room->table = table;
 
@@ -13,7 +16,7 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
   // set key
   ng_dict_set(thread->vm->arena, ng_dict(table), "_key", ng_string(thread->vm->arena, room->key.data, room->key.size));
 
-  ng_room_create_objects(thread->vm->arena, room);
+  //ng_room_create_objects(thread->vm->arena, room);
   for (size_t i = 0; i < room->entities.count; i++)
   {
     entity_t* entity = room->entities.data[i];
@@ -35,6 +38,7 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdEnterRoom
   ng_room *room = vm_get_room(thread, 0);
+  NG_ASSERT(room && "Invalid room");
   ng_room_enter(thread->vm->arena, room);
   scene_set_room(room);
   return 0;
@@ -45,8 +49,44 @@ static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdFindRoom(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* v = vm_get(thread, 0);
+  ng_room* room = 0;
+  if(v->type == NGString) {
+    room = ng_room_by_name(ng_str(v));
+  } else if(v->type == NGInteger) {
+    room = ng_room_by_id(ng_int(v));
+  } else if(v->type == NGDictionary) {
+    room = ng_room_by_table(v);
+  } else {
+    NG_ASSERT(0 && "Invalid room identifier type");
+  }
+  if(room) {
+    vm_push(thread, room->table);
+  } else {
+    vm_push_null(thread);
+  }
+  return 1;
+}
+
+static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
+  ng_room *room = vm_get_room(thread, 0);
+  ng_value_t * v_arr = ng_array(thread->vm->arena);
+  if(room) {
+    // TODO get current room
+    ng_array_t *arr = ng_arr(v_arr);
+    for (uint32_t i = 0; i < room->entities.count; i++) {
+      ng_arr_append(thread->vm->arena, arr, room->entities.data[i]->table);
+    }
+  }
+  vm_push(thread, v_arr);
+  return 1;
+}
+
 void roomlib_init() {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 1, cmdEnterRoom);
     vm_add_native_func("cameraFollow", 1, 1, cmdCameraFollow);
+    vm_add_native_func("findRoom", 1, 1, cmdFindRoom);
+    vm_add_native_func("findAllObjects", 1, 1, cmdFindAllObjects);
 }

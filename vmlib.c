@@ -31,9 +31,19 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdPrintlog(dink_thread_t *thread, uint32_t num_params) {
+  // TODO:
+  for (size_t i = 0; i < num_params; i++) {
+    dump(vm_get(thread, i));
+  }
+  
+  return 0;
+}
+
 void vmlib_init() {
     vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
     vm_add_native_func("stopthread", 1, 1, cmdStopThread);
     vm_add_native_func("breaktime", 1, 1, cmdBreakTime);
     vm_add_native_func("gameprop", 1, 3, cmdGameProp);
+    vm_add_native_func("printlog", 1, 0x63, cmdPrintlog);
 }

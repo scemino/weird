@@ -1,7 +1,3 @@
-static float lerp(float min, float max, float t) {
-  return min + t * (max - min);
-}
-
 void ng_motor_alpha_from_to(ng_motor* motor, float from_alpha, float to_alpha, float duration) {
   motor->from_alpha = from_alpha;
   motor->to_alpha = to_alpha;
@@ -17,5 +13,5 @@ void ng_motor_update(ng_motor* motor, float elapsed) {
     motor->elapsed = motor->duration;
     motor->enabled = false;
   }
-  motor->alpha = lerp(motor->from_alpha, motor->to_alpha, motor->elapsed / motor->duration);
+  motor->alpha = lerp_float(motor->from_alpha, motor->to_alpha, motor->elapsed / motor->duration);
 }
