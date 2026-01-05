@@ -31,10 +31,22 @@ static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdStartYack
+  return 0;
+}
+
+static int32_t cmdDefineAchievement(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdDefineAchievement
+  return 0;
+}
+
 void gamelib_init() {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
     vm_add_native_func("getLanguage", 0, 0, cmdGetLanguage);
     vm_add_native_func("inputState", 0, 1, cmdInputState);
     vm_add_native_func("stringToKey", 1, 1, cmdStringToKey);
+    vm_add_native_func("startYack", 1, 3, cmdStartYack);
+    vm_add_native_func("defineAchievement", 2, 2, cmdDefineAchievement);
 }

@@ -1,5 +1,5 @@
 #define MAX_STACK     (3000)
-#define MAX_NAT_FUNCS (100)
+#define MAX_NAT_FUNCS (200)
 #define MAX_THREADS   (100)
 #define MAX_CALLSTACK (100)
 
@@ -53,10 +53,6 @@ typedef struct dink_vm_t {
   arena_t* arena;
   ng_value_t *root_table;
   ng_value_t *table;
-  // struct {
-  //   ng_value_t* data[100];
-  //   uint8_t count;
-  // } tables;
   dink_t *dink;
   struct 
   {

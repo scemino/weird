@@ -85,6 +85,9 @@ ng_room *vm_get_room(dink_thread_t *thread, int32_t idx) {
 
 entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx) {
   ng_dictionary_t* table = ng_dict(vm_get(thread, idx));
+  if(!table) {
+    return 0;
+  }
   uint32_t id = ng_dict_int(table, "_id");
   return ntt_from_id(id);
 }
@@ -172,6 +175,7 @@ dink_vm_t *vm_init(arena_t *arena, dink_t* dink) {
 }
 
 void vm_add_native_func(const char* name, int32_t min_params, int32_t max_params, cmdNativeFunc func) {
+  NG_ASSERT(state_vm.vm->nat_funcs.count < MAX_NAT_FUNCS && "Native function limit reached");
   state_vm.vm->nat_funcs.data[state_vm.vm->nat_funcs.count++] = (dink_nat_func_t){func, ng_str(NG_STR(state_vm.vm->arena, name)), min_params, max_params};
 }
 
@@ -248,6 +252,7 @@ dink_func_closure_t* clone_closure(arena_t* arena, dink_func_closure_t* original
 }
 
 void call_func(dink_thread_t *thread, dink_func_closure_t *original_func, uint32_t num_params, uint32_t expect_return) {
+  NG_ASSERT(thread->callstack.count < MAX_CALLSTACK && "Callstack limit reached");
   thread->callstack.data[thread->callstack.count++] = thread->func;
   dink_func_closure_t* func = clone_closure(state_vm.vm->arena, original_func);
   thread->func = func;
@@ -533,7 +538,15 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
         ng_string_t key = ng_str(index);
         ng_value_t* val = ng_dict_get(dict, to_cstr(key));
         if(!val) {
-          val = ng_null(arena);
+          if(dict->delegate_table) {
+            ng_value_t* delegate_val = ng_dict_get(ng_dict(dict->delegate_table), to_cstr(key));
+            if(delegate_val) {
+              val = delegate_val;
+            }
+          }
+          if(!val) {
+            val = ng_null(arena);
+          }
         }
         vm_push(thread, val);
       } else if(value->type == NGArray && index->type == NGInteger) {
@@ -647,6 +660,12 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
           float af = (a->type == NGFloat) ? a->value.fvalue : (float)a->value.integer;
           float bf = (b->type == NGFloat) ? b->value.fvalue : (float)b->value.integer;
           vm_push(thread, ng_float(arena, af * bf));
+        } else if(type == (NGPoint | NGFloat)) {
+          float afx = (a->type == NGFloat) ? a->value.fvalue : (float)a->value.point.x;
+          float afy = (a->type == NGFloat) ? a->value.fvalue : (float)a->value.point.y;
+          float bfx = (b->type == NGFloat) ? b->value.fvalue : (float)b->value.point.x;
+          float bfy = (b->type == NGFloat) ? b->value.fvalue : (float)b->value.point.y;
+          vm_push(thread, ng_point(arena, afx * bfx, afy * bfy));
         } else {
           NG_ASSERT(0 && "Invalid types for MUL");
         }
@@ -854,6 +873,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
   }
 
 dink_thread_t* vm_new_thread() {
+  NG_ASSERT(state_vm.vm->threads.count < MAX_THREADS && "Thread limit reached");
   dink_thread_t* thread = &state_vm.vm->threads.data[state_vm.vm->threads.count++];
   memset(thread, 0, sizeof(dink_thread_t));
   thread->vm = state_vm.vm;
@@ -863,7 +883,6 @@ dink_thread_t* vm_new_thread() {
 }
 
 dink_thread_t* vm_get_thread(uint32_t id) {
-  //dink_thread_t* thread = &state_vm.vm->threads.data[state_vm.vm->threads.count++];
   for (uint32_t i = 0; i < state_vm.vm->threads.count; i++) {
     dink_thread_t* thread = &state_vm.vm->threads.data[i];
     if(thread->id == id) {

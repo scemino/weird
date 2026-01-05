@@ -77,7 +77,7 @@ static int32_t cmdError(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdSetDelegate(dink_thread_t *thread, uint32_t num_params) {
   ng_dictionary_t* table1 = ng_dict(vm_get(thread, 0));
-  ng_value_t* table2 = ng_dict(vm_get(thread, 1));
+  ng_value_t* table2 = vm_get(thread, 1);
   table1->delegate_table = table2;
   return 0;
 }

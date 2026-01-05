@@ -15,6 +15,14 @@ entity_t *ntt_new_from_table(ng_string_t key, ng_value_t* table, ng_string_t she
     return entity;
 }
 
+entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename) {
+    NG_ASSERT(entities.count < MAX_ENTITIES);
+    entity_t *entity = &entities.data[entities.count++];
+    entity->id = entities.count-1; // TODO: change this simple id assignment
+    entity->key = key;
+    return entity;
+}
+
 void ntt_set_room(entity_t* entity, ng_room* room) {
     if(entity->room == room) 
         return;

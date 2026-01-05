@@ -21,9 +21,13 @@ typedef struct entity_t {
     color_t color;
     ng_image* sprite;
     ng_fvec2 pos;
+    uint8_t use_walkbox_set;
+    uint8_t hidden;
+    uint8_t touchable;
 } entity_t;
 
 entity_t *ntt_new_from_table(ng_string_t key, ng_value_t* j_obj, ng_string_t sheet);
+entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename);
 entity_t* ntt_from_id(uint32_t id);
 void ntt_set_room(entity_t* entity, ng_room* room);
 void ntt_create_images(arena_t* arena, entity_t* entity);

@@ -141,7 +141,9 @@ float ng_arr_float(ng_array_t *arr, uint32_t index) {
 ng_value_t *ng_dictionary(arena_t *arena) {
   ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
   new_value->type = NGDictionary;
-  memset(&new_value->value.dictionary, 0, sizeof(new_value->value.dictionary));
+  new_value->value.dictionary.map = 0;
+  new_value->value.dictionary.parent_table = 0;
+  new_value->value.dictionary.delegate_table = 0;
   return new_value;
 }
 
@@ -201,6 +203,11 @@ void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key, ng_valu
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, char *key) {
   ptrdiff_t index = shgeti(dict->map, key);
   if(index==-1) return 0;
+  return dict->map[index].value;
+}
+
+ng_value_t *ng_dict_get_i(ng_dictionary_t *dict, uint32_t index) {
+  if(index >= hmlen(dict->map)) return 0;
   return dict->map[index].value;
 }
 

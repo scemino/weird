@@ -4,6 +4,12 @@ static int32_t cmdIsString(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdIsNumber(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *p = vm_get(thread, 0);
+  vm_push(thread, ng_integer(thread->vm->arena, (p->type == NGInteger || p->type == NGFloat)?1:0));
+  return 1;
+}
+
 static int32_t cmdIsTable(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *p = vm_get(thread, 0);
   vm_push(thread, ng_integer(thread->vm->arena, (p->type == NGDictionary)?1:0));
@@ -58,6 +64,44 @@ static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
   ng_array_t *arr = ng_arr(v_arr);
   ng_arr_append(thread->vm->arena, arr, v);
   return 0;
+}
+
+static void swap_value(ng_value_t **a, ng_value_t **b) { ng_value_t* tmp = *a; *a = *b; *b = tmp; }
+
+static int32_t cmdArrayshuffle(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *v_arr = vm_get(thread, 0);
+  ng_array_t *arr = ng_arr(v_arr);
+  ng_value_t *v_new_arr = ng_array_with_size(thread->vm->arena, ng_arr_count(arr));
+  ng_array_t *new_arr = ng_arr(v_new_arr);
+  if (ng_arr_count(arr) > 1) {
+		for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
+			uint32_t j = rnd_random(ng_arr_count(arr) - 1);
+			swap_value(&arr->data[j], &arr->data[i]);
+      new_arr->data[i] = arr->data[i];
+		}
+	}
+  vm_push(thread, v_new_arr);
+  return 1;
+}
+
+static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *v_arr = vm_get(thread, 0);
+  ng_array_t *arr = ng_arr(v_arr);
+  int size = ng_int(vm_get(thread, 1));
+  ng_value_t *v = num_params == 3 ? vm_get(thread, 2) : ng_null(thread->vm->arena);
+  
+  ng_value_t *v_new_arr = ng_array_with_size(thread->vm->arena, size);
+  ng_array_t *new_arr = ng_arr(v_new_arr);
+  uint32_t i;
+  for (i = 0; i < size; i++) {
+    new_arr->data[i] = arr->data[i];
+  }
+  
+  for (;i < size; i++) {
+    new_arr->data[i] = *v;
+  }
+  vm_push(thread, v_new_arr);
+  return 1;
 }
 
 static int32_t cmdGetUserPref(dink_thread_t *thread, uint32_t num_params) {
@@ -205,6 +249,34 @@ static int32_t cmdRandom(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdRandomFrom(dink_thread_t *thread, uint32_t num_params) {
+  if(num_params==1) {
+    ng_value_t* v = vm_get(thread, 0);
+    switch(v->type) {
+      case NGArray: {
+        ng_array_t* arr = ng_arr(v);
+        uint32_t index = rnd_random(num_params-1);
+        vm_push(thread, ng_arr_v(arr, index));
+        return 1;
+      }
+      case NGDictionary: {
+        ng_dictionary_t* table = ng_dict(v);
+        uint32_t index = rnd_random(num_params-1);
+        vm_push(thread, ng_dict_get_i(table, index));
+        return 1;
+      }
+      default:
+        NG_ASSERT(0 && "Invalid type for randomfrom");
+        return 0;
+    }
+  } else {
+    NG_ASSERT(num_params && "Invalid number of parameters for randomfrom");
+    uint32_t index = rnd_random(num_params-1);
+    vm_push(thread, vm_get(thread, index));
+    return 1;
+  }
+}
+
 static int32_t cmdStrStartsWith(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t str = ng_str(vm_get(thread, 0));
   ng_string_t prefix = ng_str(vm_get(thread, 1));
@@ -232,6 +304,19 @@ static int32_t cmdStrEndsWith(dink_thread_t *thread, uint32_t num_params) {
   } else {
     vm_push(thread, ng_integer(thread->vm->arena, 0));
   }
+  return 1;
+}
+
+static int32_t cmdStrUpper(dink_thread_t *thread, uint32_t num_params) {
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  ng_value_t *new_value = ARENA_ALLOC(thread->vm->arena, ng_value_t);
+  new_value->type = NGString;
+  new_value->value.string.data = ARENA_ALLOC_ARRAY(thread->vm->arena, uint8_t, str.size);
+  new_value->value.string.size = str.size;
+  for (size_t i = 0; i < str.size; i++) {
+    new_value->value.string.data[i] = toupper(str.data[i]);
+  }
+  vm_push(thread, new_value);
   return 1;
 }
 
@@ -330,9 +415,12 @@ void stdlib_init() {
     vm_add_native_func("is_array", 1, 1, cmdIsArray);
     vm_add_native_func("is_point", 1, 1, cmdIsPoint);
     vm_add_native_func("is_function", 1, 2, cmdIsFunction);
+    vm_add_native_func("is_number", 1, 1, cmdIsNumber);
     vm_add_native_func("gametime", 0, 0, cmdGametime);
     vm_add_native_func("array", 1, 2, cmdArray);
     vm_add_native_func("arrayappend", 2, 2, cmdArrayAppend);
+    vm_add_native_func("arrayshuffle", 1, 1, cmdArrayshuffle);
+    vm_add_native_func("arrayresize", 2, 3, cmdArrayResize);
     vm_add_native_func("getuserpref", 1, 2, cmdGetUserPref);
     vm_add_native_func("setuserpref", 2, 2, cmdSetUserPref);
     vm_add_native_func("hasuserpref", 1, 1, cmdHasUserPref);
@@ -344,9 +432,11 @@ void stdlib_init() {
     vm_add_native_func("regexcapture", 2, 2, cmdRegexCapture);
     vm_add_native_func("regexfree", 1, 1, cmdRegexFree);
     vm_add_native_func("random", 2, 2, cmdRandom);
+    vm_add_native_func("randomfrom", 1, 0x63, cmdRandomFrom);
     vm_add_native_func("randomseed", 0, 1, cmdRandomSeed);
     vm_add_native_func("strstartswith", 2, 2, cmdStrStartsWith);
     vm_add_native_func("strendswith", 2, 2, cmdStrEndsWith);
+    vm_add_native_func("strupper", 1, 1, cmdStrUpper);
     vm_add_native_func("clamp", 3, 3, cmdClamp);
     vm_add_native_func("sin", 1, 1, cmdSin);
     vm_add_native_func("cos", 1, 1, cmdCos);
