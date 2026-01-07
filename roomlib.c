@@ -1,9 +1,6 @@
 static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *table = vm_get(thread, 0);
   ng_string_t sheet = ng_dict_str(ng_dict(table), "_sheet");
-  if(!memcmp(sheet.data, "Inventory", 9)) {
-    int tmp=42;
-  }
   ng_room* room  = ng_room_read(thread->vm->arena, sheet);
   room->table = table;
 
@@ -16,13 +13,10 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
   // set key
   ng_dict_set(thread->vm->arena, ng_dict(table), "_key", ng_string(thread->vm->arena, room->key.data, room->key.size));
 
-  //ng_room_create_objects(thread->vm->arena, room);
-  for (size_t i = 0; i < room->entities.count; i++)
-  {
+  ng_room_create_objects(thread->vm->arena, room);
+  for (size_t i = 0; i < room->entities.count; i++) {
     entity_t* entity = room->entities.data[i];
-    char* slot_key = ARENA_ALLOC_ARRAY(thread->vm->arena, char, entity->key.size + 1);
-    memcpy(slot_key, entity->key.data, entity->key.size);
-    slot_key[entity->key.size] = '\0';
+    char* slot_key = to_cstr(entity->key);
     ng_dictionary_t* entity_table = ng_dict_dict(ng_dict(table), slot_key);
     if(!entity_table) {
       ng_value_t *entity_table_v = ng_dictionary(thread->vm->arena);
@@ -40,6 +34,7 @@ static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_room *room = vm_get_room(thread, 0);
   NG_ASSERT(room && "Invalid room");
   ng_room_enter(thread->vm->arena, room);
+  ng_log("Back to function %s %s\n", thread->func->func->script_name, thread->func->func->name);
   scene_set_room(room);
   return 0;
 }

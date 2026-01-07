@@ -35,11 +35,17 @@ static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdImageAlpha(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdImageAlpha
+  return 0;
+}
+
 void imagelib_init() {
     vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
     vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
     vm_add_native_func("createImage", 0, 4, cmdCreateImage);
     vm_add_native_func("imageColor", 2, 2, cmdImageColor);
     vm_add_native_func("imageSort", 1, 2, cmdImageSort);
+    vm_add_native_func("imageAlpha", 2, 2, cmdImageAlpha);
     vm_add_native_func("createButton", 4, 4, cmdCreateButton);
 }

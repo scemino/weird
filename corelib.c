@@ -64,6 +64,7 @@ static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
   for (size_t i = 0; i < num_params; i++) {
     dump(vm_get(thread, i));
   }
+  printf("\n");
   return 0;
 }
 

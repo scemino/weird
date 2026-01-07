@@ -3,6 +3,10 @@ static int32_t cmdStartThread(dink_thread_t *thread, uint32_t num_params) {
   new_thread->vm = thread->vm;
   ng_value_t *v_func = vm_get(thread, 0);
   dink_func_closure_t * func = ng_func(v_func);
+  func->table = ng_dict_get(ng_dict(thread->vm->root_table), "currentRoom");
+  for (size_t i = 1; i < num_params; i++) {
+    vm_push(thread, vm_get(thread, i));
+  }
   vm_run_function(thread->vm->arena, new_thread, func);
   vm_push(thread, ng_integer(thread->vm->arena, new_thread->id));
   return 1;
@@ -21,6 +25,7 @@ static int32_t cmdStopThread(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *time = vm_get(thread, 0);
   thread->state = PAUSED;
+  thread->break_kind = BK_TIME;
   thread->break_time = ng_flt(time);
   return 0;
 }
@@ -32,11 +37,36 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdPrintlog(dink_thread_t *thread, uint32_t num_params) {
-  // TODO:
-  for (size_t i = 0; i < num_params; i++) {
+  printf("#%d", ng_int(vm_get(thread, 0)));
+  for (size_t i = 1; i < num_params; i++) {
     dump(vm_get(thread, i));
   }
+  printf("\n");
   
+  return 0;
+}
+
+static int32_t cmdWalkboxSettings(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdWalkboxSettings
+  return 0;
+}
+
+static int32_t cmdBreakHere(dink_thread_t *thread, uint32_t num_params) {
+  int frames = 1;
+  if(num_params==1) {
+    frames = ng_int(vm_get(thread, 0));
+  }
+  thread->state = PAUSED;
+  thread->break_kind = BK_FRAMES;
+  thread->break_frames = frames;
+  return 0;
+}
+
+static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) {
+  dink_thread_t* t = vm_get_thread(ng_int(vm_get(thread, 0)));
+  if(thread->state != DEAD) {
+    thread->state = (t->state == DEAD) ? RUNNING : PAUSED;
+  }
   return 0;
 }
 
@@ -46,4 +76,7 @@ void vmlib_init() {
     vm_add_native_func("breaktime", 1, 1, cmdBreakTime);
     vm_add_native_func("gameprop", 1, 3, cmdGameProp);
     vm_add_native_func("printlog", 1, 0x63, cmdPrintlog);
+    vm_add_native_func("walkboxSettings", 1, 1, cmdWalkboxSettings);
+    vm_add_native_func("breakhere", 0, 1, cmdBreakHere);
+    vm_add_native_func("breakwhilerunning", 1, 1, cmdBreakWhileRunning);
 }

@@ -106,6 +106,11 @@ ng_value_t *ng_arr_v(ng_array_t *arr, uint32_t index) {
   return &arr->data[index];
 }
 
+void ng_arr_set_v(ng_array_t *arr, uint32_t index, ng_value_t* value) {
+  NG_ASSERT(index < arr->size && "Array index out of bounds");
+  arr->data[index] = *value;
+}
+
 ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index) {
   ng_value_t *value = &arr->data[index];
   if (value && value->type == NGDictionary) {

@@ -54,6 +54,7 @@ ng_array_t *ng_arr(ng_value_t *value);
 void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t *value);
 uint32_t ng_arr_count(ng_array_t *arr);
 ng_value_t *ng_arr_v(ng_array_t *arr, uint32_t index);
+void ng_arr_set_v(ng_array_t *arr, uint32_t index, ng_value_t* value);
 ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index);
 ng_string_t ng_arr_str(ng_array_t *arr, uint32_t index);
 int ng_arr_int(ng_array_t *arr, uint32_t index);

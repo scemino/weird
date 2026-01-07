@@ -146,6 +146,11 @@ static int32_t cmdEntityUseLighting(dink_thread_t *thread, uint32_t num_params) 
   return 0;
 }
 
+static int32_t cmdSetSelectedActor(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdSetSelectedActor
+  return 0;
+}
+
 static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t key = ng_str(vm_get(thread, 0));
   ng_value_t* table = vm_get(thread, 1);
@@ -207,4 +212,5 @@ void entitylib_init() {
     vm_add_native_func("actorHotspot", 3, 3, cmdEntityHotspot);
     vm_add_native_func("actorUseWalkboxSet", 2, 2, cmdActorUseWalkboxSet);
     vm_add_native_func("actorUseLighting", 2, 2, cmdEntityUseLighting);
+    vm_add_native_func("setSelectedActor", 1, 1, cmdSetSelectedActor);
 }

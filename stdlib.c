@@ -84,6 +84,43 @@ static int32_t cmdArrayshuffle(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static void arr_remove_at(ng_array_t *arr, uint32_t index) {
+  if(index >= 0 && index < ng_arr_count(arr)) {
+    memmove(&arr->data[index], &arr->data[index + 1], (ng_arr_count(arr) - index - 1) * sizeof(ng_value_t *));
+    arr->size--;
+  }
+}
+
+static int32_t cmdArrayRemoveFirst(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *v_arr = vm_get(thread, 0);
+  ng_array_t *arr = ng_arr(v_arr);
+  uint32_t count = ng_arr_count(arr);
+  if(count==0) {
+    vm_push_null(thread);
+    return 1;
+  }
+  ng_value_t* v = ng_arr_v(arr, 0);
+  arr_remove_at(arr, 0);
+  vm_push(thread, v);
+  return 1;
+}
+
+static int32_t cmdArrayFindRemove(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *v_arr = vm_get(thread, 0);
+  ng_value_t *v = vm_get(thread, 1);
+  ng_array_t *arr = ng_arr(v_arr);
+  uint32_t count = ng_arr_count(arr);
+  for (uint32_t i = 0; i < count; i++) {
+    if(ng_arr_v(arr, i) == v) {
+      arr_remove_at(arr, i);
+      vm_push(thread, ng_integer(thread->vm->arena, 1));
+      return 1;
+    }
+  }
+  vm_push(thread, ng_integer(thread->vm->arena, 0));
+  return 1;
+}
+
 static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_array_t *arr = ng_arr(v_arr);
@@ -106,7 +143,17 @@ static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdGetUserPref(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdGetUserPref
-  vm_push_null(thread);
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  printf("getuserpref(%.*s) -> ", (int)str.size, str.data);
+  if(num_params == 2) {
+    ng_value_t* v=vm_get(thread, 1);
+    dump(v);
+    printf("\n");
+    vm_push(thread, v);
+  } else {
+    printf("null\n");
+    vm_push_null(thread);
+  }
   return 1;
 }
 
@@ -229,7 +276,8 @@ static int32_t cmdRandomSeed(dink_thread_t *thread, uint32_t num_params) {
   } else {
     NG_ASSERT(0 && "Invalid number of parameters for randomseed");
   }
-  return 0;
+  vm_push(thread, ng_integer(thread->vm->arena, rnd_get_seed()));
+  return 1;
 }
 
 static int32_t cmdRandom(dink_thread_t *thread, uint32_t num_params) {
@@ -405,6 +453,72 @@ static int32_t cmdPow(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
+  // ng_string_t fmt = ng_str(vm_get(thread, 0));
+  ng_value_t* fmt = vm_get(thread, 0);
+  // TODO: cmdFormat
+  vm_push(thread, fmt);
+  return 1;
+}
+
+static int32_t cmdLoadTsv(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdLoadTsv
+  ng_value_t* array = ng_array(thread->vm->arena);
+  vm_push(thread, array);
+  return 1;
+}
+
+static int32_t cmdSystemTime(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* t = ng_integer(thread->vm->arena, (int)time(NULL));
+  vm_push(thread, t);
+  return 1;
+}
+
+static int32_t cmdStrTime(dink_thread_t *thread, uint32_t num_params) {
+  const char* format = "%F";
+  int t = time(0);
+  if(num_params == 1) {
+    ng_value_t* v = vm_get(thread, 0);
+    if(v->type == NGInteger) {
+      t = ng_int(v);
+    } else if(v-> type == NGString) {
+      format = to_cstr(ng_str(v));
+    } else {
+      NG_ASSERT(0 && "Invalid type for strtime");
+    }
+  } else if(num_params == 2) {
+    ng_value_t* v1 = vm_get(thread, 0);
+    ng_value_t* v2 = vm_get(thread, 1);
+    t = ng_int(v1);
+    format = to_cstr(ng_str(v2));
+  } else {
+    NG_ASSERT(0 && "Invalid number of parameters for strtime");
+  }
+  //size_t strftime (char* ptr, size_t maxsize, const char* format,                 const struct tm* timeptr );
+  char buf[128];
+  strftime(buf, 128, format, localtime((time_t*)&t));
+  ng_value_t* str = NG_STR(thread->vm->arena, buf);
+  vm_push(thread, str);
+  return 1;
+}
+
+static int32_t cmdAppendFile(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdAppendFile
+  return 0;
+}
+
+static int32_t cmdArrayCount(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* array = vm_get(thread, 0);
+  if(array->type == NGNull) {
+    vm_push(thread, ng_integer(thread->vm->arena, 0));
+  } else if(array->type == NGArray) {
+    vm_push(thread, ng_integer(thread->vm->arena, ng_arr_count(ng_arr(array))));
+  } else {
+    NG_ASSERT(0 && "Invalid type for arraycount");
+  }
+  return 1;
+}
+
 void stdlib_init() {
     vm_add_native_func("abs", 1, 1, cmdAbs);
     vm_add_native_func("min", 2, 2, cmdMin);
@@ -421,6 +535,8 @@ void stdlib_init() {
     vm_add_native_func("arrayappend", 2, 2, cmdArrayAppend);
     vm_add_native_func("arrayshuffle", 1, 1, cmdArrayshuffle);
     vm_add_native_func("arrayresize", 2, 3, cmdArrayResize);
+    vm_add_native_func("arrayremovefirst", 1, 1, cmdArrayRemoveFirst);
+    vm_add_native_func("arrayfindremove", 2, 2, cmdArrayFindRemove);
     vm_add_native_func("getuserpref", 1, 2, cmdGetUserPref);
     vm_add_native_func("setuserpref", 2, 2, cmdSetUserPref);
     vm_add_native_func("hasuserpref", 1, 1, cmdHasUserPref);
@@ -441,4 +557,10 @@ void stdlib_init() {
     vm_add_native_func("sin", 1, 1, cmdSin);
     vm_add_native_func("cos", 1, 1, cmdCos);
     vm_add_native_func("pow", 2, 2, cmdPow);
+    vm_add_native_func("format", 1, 0x63, cmdFormat);
+    vm_add_native_func("loadtsv", 1, 1, cmdLoadTsv);
+    vm_add_native_func("systemtime", 0, 0, cmdSystemTime);
+    vm_add_native_func("strtime", 0, 2, cmdStrTime);
+    vm_add_native_func("appendfile", 2, 2, cmdAppendFile);
+    vm_add_native_func("arraycount", 1, 1, cmdArrayCount);
 }

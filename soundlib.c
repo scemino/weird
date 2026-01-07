@@ -6,7 +6,8 @@ static int32_t cmdDefineSound(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdPlaySound(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdPlaySound
-  return 0;
+  vm_push(thread, ng_integer(state_vm.vm->arena, 0));
+  return 1;
 }
 
 static int32_t cmdSoundParam(dink_thread_t *thread, uint32_t num_params) {

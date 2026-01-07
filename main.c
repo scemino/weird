@@ -8,7 +8,7 @@ static struct {
     uint64_t last_time;
     arena_t* arena;
     dink_thread_t* thread;
-    dink_func_t *scrapbook_open;
+    dink_func_t *system_helpers_main;
     bool start;
 } state;
 
@@ -27,9 +27,7 @@ static void app_init(void) {
     dink_t *dink = dink_parse(arena, data);
 
     dink_func_t *boot_root = dink_get_func(dink, "Boot.dinky", "$root$", 0);
-    dink_func_t *system_helpers_main = dink_get_func(dink, "SystemHelpers.dinky", "_main", 0);
-    dink_func_t *scrapbook_open = dink_get_func(dink, "Scrapbook.dinky", 0, "FLRABNETMKVTWFJP");
-    state.scrapbook_open = scrapbook_open;  
+    state.system_helpers_main = dink_get_func(dink, "SystemHelpers.dinky", "_main", 0);
 
     dink_vm_t *vm = vm_init(arena, dink);
     stdlib_init();
@@ -86,22 +84,16 @@ static void app_init(void) {
             dink_func_t* f =  &dink->funcs.data[i];
             thread->state = RUNNING;
             thread->vm->table = thread->vm->root_table;
-            vm_run_function(arena, thread, vm_closure(arena, f, 0));
+            vm_run_function(arena, thread, vm_closure(arena, f, 0, 0));
         }
     }
     
     thread->state = RUNNING;
     thread->vm->table = thread->vm->root_table;
-    vm_run_function(arena, thread, vm_closure(arena, boot_root, 0));
-
-    thread->state = RUNNING;
-    thread->vm->table = thread->vm->root_table;
-    vm_run_function(arena, thread, vm_closure(arena, system_helpers_main, 0));
-
-    ng_value_t *scrapbook = ng_dict_get(ng_dict(vm->root_table), "Scrapbook");
-    thread->vm->table = scrapbook;
+    vm_run_function(arena, thread, vm_closure(arena, boot_root, 0, 0));
     state.thread = thread;
-    ng_dict_set(arena, ng_dict(vm->root_table), "currentRoom", scrapbook);
+
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_room_enters", ng_integer(arena, 1));
 }
 
 static void app_event(const sapp_event* event) {
@@ -111,7 +103,8 @@ static void app_event(const sapp_event* event) {
             case SAPP_KEYCODE_R:
                 if(!state.start) {
                     state.thread->state = RUNNING;
-                    vm_run_function(state.arena, state.thread, vm_closure(state.arena, state.scrapbook_open, 0));
+                    state.thread->vm->table = state.thread->vm->root_table;
+                    vm_run_function(state.arena, state.thread, vm_closure(state.arena, state.system_helpers_main, 0, 0));
                     state.start = true;
                 }
                 break;

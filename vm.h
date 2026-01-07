@@ -26,6 +26,11 @@ typedef enum dink_thread_state_t {
   PAUSED
 } dink_thread_state_t;
 
+typedef enum break_kind_t {
+  BK_TIME,
+  BK_FRAMES
+} break_kind_t;
+
 typedef struct dink_thread_t {
   uint32_t id;
   dink_vm_t* vm;
@@ -42,6 +47,8 @@ typedef struct dink_thread_t {
   dink_thread_state_t state;
 
   float break_time;
+  int break_frames;
+  break_kind_t break_kind;
 } dink_thread_t;
 
 typedef struct dink_threads_t {
@@ -74,4 +81,4 @@ ng_room *vm_get_room(dink_thread_t *thread, int32_t idx);
 entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx);
 dink_thread_t* vm_new_thread();
 void vm_run_threads(float elapsed_s);
-dink_func_closure_t* vm_closure(arena_t *arena, dink_func_t* func, dink_func_closure_t* parent_closure);
+dink_func_closure_t* vm_closure(arena_t *arena, dink_func_t* func, dink_func_closure_t* parent_closure, ng_value_t* table);
