@@ -2,24 +2,32 @@
 static struct {
     entity_t data[MAX_ENTITIES];
     uint32_t count;
-} entities = {0, 0};
+    ng_id object_id;
+    ng_id actor_id;
+} entities = {{0}, 0, (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80}, (ng_id){0x4c4b40, 0x7fffffff, 0x4c4b40}};
 
 entity_t *ntt_new_from_table(ng_string_t key, ng_value_t* table, ng_string_t sheet) {
     NG_ASSERT(entities.count < MAX_ENTITIES);
     entity_t *entity = &entities.data[entities.count++];
-    entity->id = entities.count-1; // TODO: change this simple id assignment
+    memset(entity, 0, sizeof(entity_t));
+    NG_ASSERT(entities.object_id.next_id < entities.object_id.end);
+    entity->id = entities.object_id.next_id; // TODO: change this simple id assignment
     entity->table = table;
     entity->key = key;
     entity->layer = ng_dict_int(ng_dict(table), "layer");
     entity->sheet = sheet;
+    entities.object_id.next_id++;
     return entity;
 }
 
 entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename) {
     NG_ASSERT(entities.count < MAX_ENTITIES);
     entity_t *entity = &entities.data[entities.count++];
-    entity->id = entities.count-1; // TODO: change this simple id assignment
+    memset(entity, 0, sizeof(entity_t));
+    NG_ASSERT(entities.actor_id.next_id < entities.actor_id.end);
+    entity->id = entities.actor_id.next_id; // TODO: change this simple id assignment
     entity->key = key;
+    entities.actor_id.next_id++;
     return entity;
 }
 
@@ -36,19 +44,26 @@ void ntt_set_room(entity_t* entity, ng_room* room) {
 }
 
 entity_t* ntt_from_id(uint32_t id) {
-  for (uint32_t i = 0; i < entities.count; i++) {
-    if(entities.data[i].id == id) {
-        return &entities.data[i];
+    if((id >= entities.object_id.start && id < entities.object_id.end) || (id >= entities.actor_id.start && id < entities.actor_id.end)) {
+        for (uint32_t i = 0; i < entities.count; i++) {
+            if(entities.data[i].id == id) {
+                return &entities.data[i];
+            }
+        }
     }
-  }
-  return 0;
+    NG_ASSERT(0 && "Invalid entity id");
+    return 0;
 }
 
 void ntt_create_images(arena_t* arena, entity_t* entity) {
     ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->table), "animations");
-    if(!ng_arr_count(j_animations))
+    if(!ng_arr_count(j_animations)) {
+        ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
+        dump(entity->table);
+        ng_log("\n");
         return;
-    ng_dictionary_t *j_animation = ng_dict(ng_arr_v(j_animations, 0));
+    }
+    ng_dictionary_t *j_animation = ng_arr_dict(j_animations, 0);
     ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
     ng_fvec2 pos = ng_parse_fvec(ng_dict_str(ng_dict(entity->table), "pos"));
     // TODO: WIP, improve this

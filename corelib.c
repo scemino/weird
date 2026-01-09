@@ -1,15 +1,15 @@
 static int32_t cmdDump(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *p = vm_get(thread, 0);
   dump(p);
-  printf("(");
+  ng_log("(");
   for (size_t i = 0; i < num_params; i++) {
     p = vm_get(thread, i+1);
     dump(p);
     if (i < num_params - 1) {
-      printf(", ");
+      ng_log(", ");
     }
   }
-  printf(")\n");
+  ng_log(")\n");
   return 0;
 }
 
@@ -64,7 +64,7 @@ static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
   for (size_t i = 0; i < num_params; i++) {
     dump(vm_get(thread, i));
   }
-  printf("\n");
+  ng_log("\n");
   return 0;
 }
 

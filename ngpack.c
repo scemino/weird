@@ -135,7 +135,7 @@ static ng_value_t *_ng_read_array(_ng_pack *pack) {
 //     const char *key;
 //     while ((key = map_next(&pack->files, &iter))) {
 //         ng_pack_file_info* info = (ng_pack_file_info*)map_get(&pack->files,
-//         key); printf("%s -> (%u, %u)\n", key, info->offset, info->len);
+//         key); ng_log("%s -> (%u, %u)\n", key, info->offset, info->len);
 //     }
 // }
 
@@ -168,14 +168,14 @@ static void _ng_pack_init(arena_t *arena, const char *path, ng_pack *pack) {
     uint32_t offset = (uint32_t)ng_dict_int(jFile, "offset");
     uint32_t size = (uint32_t)ng_dict_int(jFile, "size");
     ng_pack_file_info info = {.offset = offset, .len = size};
-    shput(pack->files, (char*)filename.data, info);
+    stbds_shput(pack->files, (char*)filename.data, info);
   }
 
   //ng_free_tracked(data);
 }
 
 static void _ng_pack_uninit(ng_pack *pack) {
-  shfree(pack->files);
+  stbds_shfree(pack->files);
   fclose(pack->file);
 }
 
@@ -189,7 +189,7 @@ static void _ng_packs_add(arena_t *arena, const char *path) {
 
 // PUBLIC implementations
 ng_pack_data ng_pack_read(ng_pack *pack, const char *entry, ng_pack_data buf) {
-  ptrdiff_t index = shgeti(pack->files, entry);
+  ptrdiff_t index = stbds_shgeti(pack->files, entry);
   if(index == -1)
     return (ng_pack_data){0, 0};
   ng_pack_file_info info = pack->files[index].value;
@@ -202,7 +202,7 @@ ng_pack_data ng_pack_read(ng_pack *pack, const char *entry, ng_pack_data buf) {
 
 ng_pack_data ng_pack_read_raw(ng_pack *pack, const char *entry,
                               ng_pack_data buf) {
-  ng_pack_file_info info = shget(pack->files, entry);
+  ng_pack_file_info info = stbds_shget(pack->files, entry);
   if (info.offset == 0 && info.len == 0)
     return (ng_pack_data){NULL, 0};
 
@@ -213,7 +213,7 @@ ng_pack_data ng_pack_read_raw(ng_pack *pack, const char *entry,
 }
 
 ng_pack_data ng_pack_read_yack(ng_pack *pack, const char *entry, ng_pack_data buf) {
-  ng_pack_file_info info = shget(pack->files, entry);
+  ng_pack_file_info info = stbds_shget(pack->files, entry);
   if (info.offset == 0 && info.len == 0)
     return (ng_pack_data){0, 0};
 
@@ -225,7 +225,7 @@ ng_pack_data ng_pack_read_yack(ng_pack *pack, const char *entry, ng_pack_data bu
 }
 
 ng_value_t *ng_pack_read_dict(ng_pack *pack, const char *entry, ng_pack_data buf) {
-  ng_pack_file_info info = shget(pack->files, entry);
+  ng_pack_file_info info = stbds_shget(pack->files, entry);
   if (info.offset == 0 && info.len == 0)
     return NULL;
 
@@ -267,7 +267,7 @@ void ng_packs_uninit() {
 ng_pack_file_info ng_packs_entry(const char *entry) {
   for (int i = 0; i < ng_packs.num_packs; i++) {
     ng_pack *pack = &ng_packs.packs[i];
-    ptrdiff_t index = shgeti(pack->files, entry);
+    ptrdiff_t index = stbds_shgeti(pack->files, entry);
     if (index != -1) {
       ng_pack_file_info info = pack->files[index].value;
       return info;

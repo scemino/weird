@@ -17,13 +17,13 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
   for (size_t i = 0; i < room->entities.count; i++) {
     entity_t* entity = room->entities.data[i];
     char* slot_key = to_cstr(entity->key);
-    ng_dictionary_t* entity_table = ng_dict_dict(ng_dict(table), slot_key);
-    if(!entity_table) {
-      ng_value_t *entity_table_v = ng_dictionary(thread->vm->arena);
-      ng_dict_set(thread->vm->arena, ng_dict(table), slot_key, entity_table_v);
-      entity_table = ng_dict(entity_table_v);
-    }
-    ng_dict_set(thread->vm->arena, entity_table, "_id", ng_integer(thread->vm->arena, entity->id));
+    // ng_dictionary_t* entity_table = ng_dict_dict(ng_dict(table), slot_key);
+    // if(!entity_table) {
+    //   ng_value_t *entity_table_v = ng_dictionary(thread->vm->arena);
+    //   ng_dict_set(thread->vm->arena, ng_dict(table), slot_key, entity_table_v);
+    //   entity_table = ng_dict(entity_table_v);
+    // }
+    // ng_dict_set(thread->vm->arena, entity_table, "_id", ng_integer(thread->vm->arena, entity->id));
   }
   
   return 0;

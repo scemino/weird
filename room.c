@@ -196,9 +196,24 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
     int layer = ng_dict_int(j_object, "layer") + 5;
     NG_ASSERT(layer>=0 && layer<MAX_LAYERS);
     ng_string_t key = ng_dict_str(j_object, "name");
-    entity_t *obj = ntt_new_from_table(key, ng_arr_v(j_objects, i), room->sheet);
-    //ng_dict_set(arena, j_object, "_id", ng_integer(arena, obj->id));
+    ng_value_t* j_entt = ng_arr_v(j_objects, i);
+    ng_value_t * j_obj = ng_dict_get(ng_dict(room->table), to_cstr(key));
+    if(j_obj) {
+      j_entt = j_obj;
+    }
+    entity_t *obj = ntt_new_from_table(key, j_entt, room->sheet);
+    ng_dict_set(state_vm.vm->arena, ng_dict(j_entt), "_id", ng_integer(state_vm.vm->arena, obj->id));
+
     ntt_set_room(obj, room);
+    ng_dict_set(arena, ng_dict(room->table), to_cstr(key), j_entt);
+
+    ng_log("Creating object 0x%x %.*s in layer %d\n", obj->id, (int)key.size, key.data, layer);
+    // dump(j_entt);
+    // ng_log("\n");
+    // ng_log("2:\n");
+    // dump(obj->table);
+    // ng_log("\n");
+
     NG_ASSERT(room->entities.count<MAX_OBJECTS);
     room->entities.data[room->entities.count++] = obj;
   }
@@ -268,6 +283,9 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   
   ng_room_create_images(arena, room);
   for (uint32_t i = 0; i < room->entities.count; i++) {
+    ng_log("Creating images for entity %.*s 0x%x\n", (int)room->entities.data[i]->key.size, room->entities.data[i]->key.data, room->entities.data[i]->id);
+    // dump(room->entities.data[i]->table);
+    // ng_log("\n");
     ntt_create_images(arena, room->entities.data[i]);
   }
 

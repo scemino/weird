@@ -1,61 +1,73 @@
 static struct {
   dink_vm_t* vm;
   float app_delay;
-} state_vm = {0, 0.5f};
+  FILE* log_file;
+} state_vm = {0, 0.5f, 0};
 
-static void dump(ng_value_t *value) {
+static void ng_log(const char *format, ...) {
+#if 1
+  NG_ASSERT(state_vm.log_file);
+  va_list args;
+  va_start(args, format);
+  vfprintf(state_vm.log_file, format, args);
+  va_end(args);
+  fflush(state_vm.log_file);
+#endif
+}
+
+void dump(ng_value_t *value) {
   if(!value) {
-    printf("null");
+    ng_log("null");
     return;
   }
   switch (value->type) {
   case NGNull:
-    printf("null");
+    ng_log("null");
     break;
   case NGInteger:
-    printf("%d", value->value.integer);
+    ng_log("%d", value->value.integer);
     break;
   case NGString:
-    printf("\"%.*s\"", value->value.string.size, value->value.string.data);
+    ng_log("\"%.*s\"", value->value.string.size, value->value.string.data);
     break;
   case NGFloat:
-    printf("%f", value->value.fvalue);
+    ng_log("%f", value->value.fvalue);
     break;
   case NGArray: {
     ng_array_t *arr = ng_arr(value);
-    printf("[");
+    ng_log("[");
     for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
       ng_value_t *elem = ng_arr_v(arr, i);
       dump(elem);
       if (elem->type == NGDictionary || elem->type == NGArray) {
-        printf("\n");
+        ng_log("\n");
       }
       if (i < ng_arr_count(arr) - 1) {
-        printf(", ");
+        ng_log(", ");
       }
     }
-    printf("]");
+    ng_log("]");
     break;
   }
   case NGDictionary: {
     ng_dictionary_t *dict = ng_dict(value);
-    printf("{\n");
+    ng_log("{\n");
     ng_dict_iter_t iter = ng_dict_iter(dict);
     char *key;
     while ((key = ng_dict_next(&iter))) {
       ng_value_t *val = ng_dict_get(dict, key);
-      printf("  \"%s\": ", key);
+      ng_log("  \"%s\": ", key);
       dump(val);
-      printf(",\n");
+      ng_log(",\n");
     }
-    printf("}");
+    ng_log("}");
     break;
   }
   case NGClosure:
-    printf("(closure)");
+    ng_log("(closure)");
     break;
   default:
-    printf("(unknown type)");
+    ng_log("(unknown type)");
     break;
   }
 }
@@ -90,21 +102,11 @@ entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx) {
     return 0;
   }
   uint32_t id = ng_dict_int(table, "_id");
+  // ng_string_t name = ng_dict_str(table, "name");
+  // ng_log("vm_get_entity: %d\n", idx, (int)name.size, name.data);
+  // dump(vm_get(thread, idx));
+  // ng_log("\n");
   return ntt_from_id(id);
-}
-
-static void ng_log(const char *format, ...) {
-#if 0
-  va_list args;
-  va_start(args, format);
-  vprintf(format, args);
-  va_end(args);
-#endif
-}
-
-static const char *_vm_get_str(dink_func_t *func, uint32_t offset) {
-  NG_ASSERT(offset < func->strings.size && "Invalid string offset");
-  return (const char *)func->strings.data + offset;
 }
 
 static ng_value_t *_vm_pop(dink_thread_t *thread) {
@@ -172,6 +174,8 @@ dink_vm_t *vm_init(arena_t *arena, dink_t* dink) {
   vm->table = vm->root_table;
   vm->dink = dink;
   state_vm.vm = vm;
+  state_vm.log_file = fopen("vm.log", "w");
+  NG_ASSERT(state_vm.log_file);
   return vm;
 }
 
@@ -263,7 +267,6 @@ void call_func(dink_thread_t *thread, dink_func_closure_t *original_func, uint32
   dink_func_closure_t* func = clone_closure(state_vm.vm->arena, original_func);
   thread->func = func;
   func->expect_return = expect_return;
-  uint32_t stack_count = thread->stack.count;
   func->locals.count = func->func->local_count;
   func->locals.data[0] = thread->vm->table;
   for(uint32_t i = 0; i<num_params; i++) {
@@ -309,7 +312,7 @@ dink_func_closure_t* vm_get_closure(dink_thread_t *thread, uint32_t index) {
 
 void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t *fun) {
   thread->func = fun;
-  ng_log("\nrun function: %s %s\n", fun->func->name, fun->func->script_name);
+  ng_log("\nrun function: %s %s (%s)\n", fun->func->name, fun->func->script_name, fun->func->uid);
   while (thread->state == RUNNING && thread->func->pc < thread->func->func->insts.count) {
     NG_ASSERT(thread->func->pc >= 0 && thread->func->pc < thread->func->func->insts.count);
     dink_inst_t *inst = &thread->func->func->insts.data[thread->func->pc];
@@ -337,20 +340,20 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
           if(nat_func) {
             vm_push(thread, ng_nat_function(arena, nat_func));
           } else {
-            printf("Variable not found: %s\n", slot_key);
-            printf("Func: %s\n", thread->func->func->name);
-            printf("Locals:\n");
-            for (uint32_t i = 0; i < thread->func->locals.count; i++) {
-              printf("Local %u:\n", i);
-              dump(thread->func->locals.data[i]);
-              printf("\n");
-            }
-            printf("This table:\n");
-            dump(thread->func->table);
-            printf("Current table:\n");
-            dump(thread->vm->table);
-            printf("Root table:\n");
-            dump(thread->vm->root_table);
+            ng_log("Variable not found: %s\n", slot_key);
+            // ng_log("Func: %s\n", thread->func->func->name);
+            // ng_log("Locals:\n");
+            // for (uint32_t i = 0; i < thread->func->locals.count; i++) {
+            //   ng_log("Local %u:\n", i);
+            //   dump(thread->func->locals.data[i]);
+            //   ng_log("\n");
+            // }
+            // ng_log("This table:\n");
+            // dump(thread->func->table);
+            // ng_log("Current table:\n");
+            // dump(thread->vm->table);
+            // ng_log("Root table:\n");
+            // dump(thread->vm->root_table);
             NG_ASSERT(0 && "Variable not found");
           }
         }
@@ -417,8 +420,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       ng_value_t *slot_value = _vm_pop(thread);
       ng_value_t *table_value = _vm_pop(thread);
       NG_ASSERT(table_value->type == NGDictionary && "Invalid type for table");
-      ng_dictionary_t *table = ng_dict(table_value);
-      ng_dict_set(arena, table, slot_key, slot_value);
+      ng_dict_set(arena, ng_dict(table_value), slot_key, slot_value);
       ng_log("set slot: %s\n", slot_key);
       break;
     }
@@ -481,7 +483,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       char* slot_key = to_cstr(global_name);
       ng_value_t *global_value = vm_get_var(thread, slot_key);
       if(!global_value) {
-        printf("Global not found: %s\n", slot_key);
+        ng_log("Global not found: %s\n", slot_key);
         dump(thread->vm->root_table);
       }
       NG_ASSERT(global_value && "Global not found");
@@ -559,6 +561,9 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
             val = ng_null(arena);
           }
         }
+        if(val && val->type == NGClosure) {
+          thread->vm->table = value;
+        }
         vm_push(thread, val);
       } else if(value->type == NGArray && index->type == NGInteger) {
         ng_array_t *arr = ng_arr(value);
@@ -615,7 +620,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
         ng_dictionary_t *dict = ng_dict(v_arr);
         NG_ASSERT(dict && "Invalid type for dictionary in ITERATE");
         ng_dict_iter_t iter = ng_dict_iter(dict);
-        char *key;
+        char *key = 0;
         int j = 0;
         while ((j++) <= n && (key = ng_dict_next(&iter))) {
         }
@@ -910,7 +915,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
         break;
       }
       default:
-        printf("Math operation not implemented: 0x%X\n", inst->param3);
+        ng_log("Math operation not implemented: 0x%X\n", inst->param3);
         NG_ASSERT(0 && "Math operation not implemented");
       }
       break;
@@ -929,7 +934,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       break;
     }
     default: {
-      printf("Opcode not implemented: 0x%X\n", inst->opcode);
+      ng_log("Opcode not implemented: 0x%X\n", inst->opcode);
       NG_ASSERT(0 && "opcode not implemented");
     }
     }
@@ -990,6 +995,8 @@ void vm_run_threads(float frame_time_s) {
           }
         }
     } else if(thread->state == RUNNING) {
+      // TODO: fix this
+        thread->func->table = ng_dict_get(ng_dict(state_vm.vm->root_table), "LogoScreen");
         vm_run_function(state_vm.vm->arena, thread, thread->func);
     }
   }

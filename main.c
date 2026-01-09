@@ -21,7 +21,6 @@ static void app_init(void) {
     arena_t *arena = arena_init(MB(6));
     state.arena = arena;
 
-    // execute $root$ and show functions from LogoScreen.dinky
     ng_packs_init(arena, pack_path);
     ng_pack_data data = ng_packs_read(arena, "Weird.dink");
     dink_t *dink = dink_parse(arena, data);
@@ -80,7 +79,7 @@ static void app_init(void) {
     thread->state = RUNNING;
     for (uint32_t i = 0; i < dink->funcs.count; i++) {
         if (strcmp(dink->funcs.data[i].script_name, "Boot.dinky") && !strcmp(dink->funcs.data[i].name, "$root$")) {
-            printf("*** Execute script: %s\n", dink->funcs.data[i].script_name);
+            ng_log("*** Execute script: %s\n", dink->funcs.data[i].script_name);
             dink_func_t* f =  &dink->funcs.data[i];
             thread->state = RUNNING;
             thread->vm->table = thread->vm->root_table;
@@ -94,6 +93,7 @@ static void app_init(void) {
     state.thread = thread;
 
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_room_enters", ng_integer(arena, 1));
+    printf("Game booted!\n");
 }
 
 static void app_event(const sapp_event* event) {

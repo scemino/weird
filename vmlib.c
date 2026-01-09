@@ -4,7 +4,7 @@ static int32_t cmdStartThread(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *v_func = vm_get(thread, 0);
   dink_func_closure_t * func = ng_func(v_func);
   func->table = ng_dict_get(ng_dict(thread->vm->root_table), "currentRoom");
-  for (size_t i = 1; i < num_params; i++) {
+  for (uint32_t i = 1; i < num_params; i++) {
     vm_push(thread, vm_get(thread, i));
   }
   vm_run_function(thread->vm->arena, new_thread, func);
@@ -37,11 +37,11 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdPrintlog(dink_thread_t *thread, uint32_t num_params) {
-  printf("#%d", ng_int(vm_get(thread, 0)));
-  for (size_t i = 1; i < num_params; i++) {
+  ng_log("#%d", ng_int(vm_get(thread, 0)));
+  for (uint32_t i = 1; i < num_params; i++) {
     dump(vm_get(thread, i));
   }
-  printf("\n");
+  ng_log("\n");
   
   return 0;
 }
@@ -70,7 +70,7 @@ static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) 
   return 0;
 }
 
-void vmlib_init() {
+void vmlib_init(void) {
     vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
     vm_add_native_func("stopthread", 1, 1, cmdStopThread);
     vm_add_native_func("breaktime", 1, 1, cmdBreakTime);

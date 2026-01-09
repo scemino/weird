@@ -200,19 +200,21 @@ void *ng_ptr(ng_value_t *value) {
   return value->value.nat_ptr;
 }
 
-void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key, ng_value_t *value) {
+void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t *value) {
   (void)arena;
-  shput(dict->map, key, value);
+  NG_ASSERT(key);
+  stbds_shput(dict->map, key, value);
 }
 
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, char *key) {
-  ptrdiff_t index = shgeti(dict->map, key);
+  if(!dict) return 0;
+  ptrdiff_t index = stbds_shgeti(dict->map, key);
   if(index==-1) return 0;
   return dict->map[index].value;
 }
 
 ng_value_t *ng_dict_get_i(ng_dictionary_t *dict, uint32_t index) {
-  if(index >= hmlen(dict->map)) return 0;
+  if(index >= stbds_shlen(dict->map)) return 0;
   return dict->map[index].value;
 }
 
@@ -277,7 +279,7 @@ ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
 }
 
 char *ng_dict_next(ng_dict_iter_t* iter) {
-    size_t len = hmlen(iter->dictionary->map);
+    size_t len = stbds_shlen(iter->dictionary->map);
     if(iter->index >= len) {
         return 0;
     }

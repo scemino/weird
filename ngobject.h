@@ -39,7 +39,7 @@ ng_value_t* ng_nat_function(arena_t* arena, dink_nat_func_t* nat_func);
 ng_value_t *ng_pointer(arena_t *arena, void *ptr);
 
 #define NG_STRING(str) (ng_string_t){(uint8_t *)str, strlen(str)}
-#define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, strlen(str))
+#define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
 
 
 ng_string_t ng_str(ng_value_t *value);
@@ -62,7 +62,7 @@ float ng_arr_float(ng_array_t *arr, uint32_t index);
 ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index);
 
 ng_dictionary_t *ng_dict(ng_value_t *value);
-void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, const char *key, ng_value_t *value);
+void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t *value);
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, char *key);
 ng_value_t *ng_dict_get_i(ng_dictionary_t *dict, uint32_t index);
 ng_string_t ng_dict_str(ng_dictionary_t *dict, char *key);

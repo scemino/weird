@@ -144,14 +144,14 @@ static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdGetUserPref(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdGetUserPref
   ng_string_t str = ng_str(vm_get(thread, 0));
-  printf("getuserpref(%.*s) -> ", (int)str.size, str.data);
+  ng_log("getuserpref(%.*s) -> ", (int)str.size, str.data);
   if(num_params == 2) {
     ng_value_t* v=vm_get(thread, 1);
     dump(v);
-    printf("\n");
+    ng_log("\n");
     vm_push(thread, v);
   } else {
-    printf("null\n");
+    ng_log("null\n");
     vm_push_null(thread);
   }
   return 1;
@@ -234,7 +234,7 @@ static int32_t cmdRegexCompile(dink_thread_t *thread, uint32_t num_params) {
   if (!pm_compile(regex, compiled_size, c_pattern)) {  
     NG_ASSERT(0 && "Failed to compile");
   }
-  printf("ptr: 0x%p, pattern: %s\n", regex, c_pattern);
+  ng_log("ptr: 0x%p, pattern: %s\n", regex, c_pattern);
   vm_push(thread, ng_pointer(thread->vm->arena, regex));
   return 1;
 }

@@ -32,12 +32,7 @@ static int32_t cmdObjectTouchable(dink_thread_t *thread, uint32_t num_params) {
     vm_push(thread, ng_integer(thread->vm->arena, e->touchable));
     return 1;
   } else if(num_params == 2) {
-    if(e) {
-      e->touchable = ng_int(vm_get(thread, 1));
-    } else {
-      ng_value_t* val = vm_get(thread, 0);
-      printf("Missing entity id: %u", ng_int(val));
-    }
+    e->touchable = ng_int(vm_get(thread, 1));
   } else {
     NG_ASSERT(0 && "Invalid number parameters");
   }
@@ -136,7 +131,10 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
   if(num_params==3) {
     anim = ng_str(vm_get(thread, 2));
   }
-  ntt_new_with_anim(key, anim);
+  ng_log("Creating actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
+  entity_t *e = ntt_new_with_anim(key, anim);
+  e->table = table;
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(state_vm.vm->arena, e->id));
   return 0;
 }
 
@@ -154,7 +152,14 @@ static int32_t cmdSetSelectedActor(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t key = ng_str(vm_get(thread, 0));
   ng_value_t* table = vm_get(thread, 1);
-  // TODO: cmdCreateSpineActor
+  ng_string_t anim = {0, 0};
+  if(num_params==3) {
+    anim = ng_str(vm_get(thread, 2));
+  }
+  ng_log("Creating spine actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
+  entity_t *e = ntt_new_with_anim(key, anim);
+  e->table = table;
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(state_vm.vm->arena, e->id));
   return 0;
 }
 
@@ -172,9 +177,17 @@ static int32_t cmdObjectRenderOffset(dink_thread_t *thread, uint32_t num_params)
   return 0;
 }
 
+static int32_t cmdObjectProp(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdObjectProp
+  return 0;
+}
+
 static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
-  e->use_walkbox_set = ng_int(vm_get(thread, 1));
+  if(e) {
+    e->use_walkbox_set = ng_int(vm_get(thread, 1));
+  }
   return 0;
 }
 
@@ -190,6 +203,7 @@ void entitylib_init() {
     vm_add_native_func("objectOffset", 2, 2, cmdObjectOffset);
     vm_add_native_func("objectScale", 1, 3, cmdEntityScale);
     vm_add_native_func("objectRenderOffset", 2, 2, cmdObjectRenderOffset);
+    vm_add_native_func("objectProp", 3, 3, cmdObjectProp);
     
     vm_add_native_func("actorTouchable", 1, 2, cmdObjectTouchable);
     vm_add_native_func("actorHidden", 1, 2, cmdObjectHidden);
