@@ -56,16 +56,16 @@ entity_t* ntt_from_id(uint32_t id) {
 }
 
 void ntt_create_images(arena_t* arena, entity_t* entity) {
-    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->table), "animations");
+    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
     if(!ng_arr_count(j_animations)) {
         ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
-        dump(entity->table);
+        dump(entity->j_dict);
         ng_log("\n");
         return;
     }
     ng_dictionary_t *j_animation = ng_arr_dict(j_animations, 0);
     ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
-    ng_fvec2 pos = ng_parse_fvec(ng_dict_str(ng_dict(entity->table), "pos"));
+    ng_fvec2 pos = ng_parse_fvec(ng_dict_str(ng_dict(entity->j_dict), "pos"));
     // TODO: WIP, improve this
     if(ng_arr_count(j_frames)) {
         ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));

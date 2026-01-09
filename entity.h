@@ -11,6 +11,7 @@ typedef struct ng_image ng_image;
 
 typedef struct entity_t {
     ng_value_t* table;
+    ng_value_t* j_dict;
     uint32_t id;
     ng_string_t key;
     ng_string_t sheet;
