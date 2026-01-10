@@ -31,8 +31,11 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
-  // TODO:
-  vm_push_null(thread);
+  ng_value_t* v1 = vm_get(thread, 0);
+  ng_value_t* v2 = vm_get(thread, 1);
+  ng_value_t* v3 = num_params == 3 ? vm_get(thread, 2) : ng_null(thread->vm->arena);
+  ng_log("gameprop(%.*s, %u, %u)\n", (int)ng_str(v1).size, ng_str(v1).data, v2->type, v3->type);
+  vm_push(thread, v2);
   return 1;
 }
 
@@ -63,9 +66,11 @@ static int32_t cmdBreakHere(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) {
-  dink_thread_t* t = vm_get_thread(ng_int(vm_get(thread, 0)));
+  int id = ng_int(vm_get(thread, 0));
   if(thread->state != DEAD) {
-    thread->state = (t->state == DEAD) ? RUNNING : PAUSED;
+    thread->state = PAUSED;
+    thread->break_id = id;
+    thread->break_kind = BK_RUNNING;
   }
   return 0;
 }

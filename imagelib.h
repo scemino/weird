@@ -1,1 +1,1 @@
-void imagelib_init();
+void imagelib_init(void);

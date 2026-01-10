@@ -12,6 +12,7 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
 
   // set key
   ng_dict_set(thread->vm->arena, ng_dict(table), "_key", ng_string(thread->vm->arena, room->key.data, room->key.size));
+  ng_log("Defining room: %s\n", to_cstr(room->key));
 
   ng_room_create_objects(thread->vm->arena, room);
   for (size_t i = 0; i < room->entities.count; i++) {
@@ -69,8 +70,11 @@ static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t * v_arr = ng_array(thread->vm->arena);
   if(room) {
     // TODO get current room
+    ng_log("Finding all objects in room: %s: %zu\n", to_cstr(room->key), room->entities.count);
     ng_array_t *arr = ng_arr(v_arr);
     for (uint32_t i = 0; i < room->entities.count; i++) {
+      ng_string_t key = ng_dict_str(ng_dict(room->entities.data[i]->table), "_key");
+      ng_log("Adding object to array: %s (%.*s) [0x%x]\n", to_cstr(room->entities.data[i]->key), (int)key.size, key.data, room->entities.data[i]->id);
       ng_arr_append(thread->vm->arena, arr, room->entities.data[i]->table);
     }
   }
@@ -78,7 +82,7 @@ static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
-void roomlib_init() {
+void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 1, cmdEnterRoom);
     vm_add_native_func("cameraFollow", 1, 1, cmdCameraFollow);

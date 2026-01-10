@@ -16,18 +16,67 @@ static int32_t cmdGetLanguage(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static uint8_t inputState = 1;
+
 static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdInputState
   if(num_params) {
-    return 0;
+    inputState = ng_int(vm_get(thread, 0)) != 0;
   }
-  vm_push_null(thread);
+  vm_push(thread, ng_integer(thread->vm->arena, inputState));
   return 1;
 }
 
 static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdStringToKey
-  vm_push_null(thread);
+  ng_string_t s = ng_str(vm_get(thread, 0));
+  int key = 0;
+  if(strstr("control+", s.data)) {
+     key |= 0x20000;
+  }
+  if(strstr("shift+", s.data)) {
+     key |=  0x10000;
+  }
+  if(strstr("option+", s.data)) {
+     key |= 0x40000;
+  }
+  if(strstr("alt+", s.data)) {
+     key |= 0x40000;
+  }
+  if(strstr("command+", s.data)) {
+     key |= 0x40000;
+  }
+  if(strstr("esc", s.data)) {
+     key |= 0x1b;
+  }
+  if(strstr("period", s.data)) {
+     key |= 0x2e;
+  }
+  if(strstr("comma", s.data)) {
+     key |= 0x2c;
+  }
+  if(strstr("tab", s.data)) {
+     key |= 0x09;
+  }
+  if(strstr("space", s.data)) {
+     key |= 0x20;
+  }
+  if(strstr("return", s.data)) {
+     key |= 0x0a;
+  }
+  if(strstr("backtick", s.data)) {
+     key |= 0x60;
+  }
+  if(strstr("mouseleft", s.data)) {
+     key |= 0x400d;
+  }
+  if(strstr("mousemiddle", s.data)) {
+     key |= 0x400e;
+  }
+  if(strstr("mouseright", s.data)) {
+     key |= 0x400f;
+  }
+  ng_log("stringToKey(%.*s) = %d\n", (int)s.size, s.data, key);
+  vm_push(thread, ng_integer(thread->vm->arena, key));
   return 1;
 }
 
@@ -73,6 +122,5 @@ void gamelib_init() {
     vm_add_native_func("createFont", 1, 3, cmdCreateFont);
     vm_add_native_func("fontProps", 2, 2, cmdFontProps);
     vm_add_native_func("fontAddImage", 5, 5, cmdFontAddImage);
-    vm_add_native_func("format", 2, 2, cmdFontProps);
     vm_add_native_func("refreshUI", 0, 1, cmdRefreshUI);
 }

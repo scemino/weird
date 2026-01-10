@@ -1,1 +1,1 @@
-void vmlib_init();
+void vmlib_init(void);

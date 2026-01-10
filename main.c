@@ -10,7 +10,7 @@ static struct {
     dink_thread_t* thread;
     dink_func_t *system_helpers_main;
     bool start;
-} state;
+} state = {0};
 
 dink_inst_t opcode(enum dink_opcode_t op, uint32_t operand1, uint32_t operand2,
                    uint32_t operand3) {
@@ -84,6 +84,9 @@ static void app_init(void) {
             thread->state = RUNNING;
             thread->vm->table = thread->vm->root_table;
             vm_run_function(arena, thread, vm_closure(arena, f, 0, 0));
+            if(thread->state != DEAD) {
+                NG_ASSERT(0);
+            }
         }
     }
     

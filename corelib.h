@@ -1,1 +1,1 @@
-void corelib_init();
+void corelib_init(void);

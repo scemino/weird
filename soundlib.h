@@ -1,1 +1,1 @@
-void soundlib_init();
+void soundlib_init(void);

@@ -1,1 +1,1 @@
-void stdlib_init();
+void stdlib_init(void);

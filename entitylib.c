@@ -112,6 +112,13 @@ static int32_t cmdActorLockFacing(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdIsActorWalking(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdIsActorWalking
+  vm_push_null(thread);
+  return 1;
+}
+
 static int32_t cmdActorSetCameraOffset(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   // TODO: cmdActorSetCameraOffset
@@ -135,6 +142,8 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
   entity_t *e = ntt_new_with_anim(key, anim);
   e->table = table;
   ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(state_vm.vm->arena, e->id));
+  NG_ASSERT(!ng_dict_get(ng_dict(e->table), "_key"));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_key", ng_string(state_vm.vm->arena, key.data, key.size));
   return 0;
 }
 
@@ -160,6 +169,8 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
   entity_t *e = ntt_new_with_anim(key, anim);
   e->table = table;
   ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(state_vm.vm->arena, e->id));
+  NG_ASSERT(!ng_dict_get(ng_dict(e->table), "_key"));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_key", ng_string(state_vm.vm->arena, key.data, key.size));
   return 0;
 }
 
@@ -191,7 +202,7 @@ static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params)
   return 0;
 }
 
-void entitylib_init() {
+void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaFromTo", 5, 5, cmdObjectAlphaFromTo);
     vm_add_native_func("objectAlphaFromTo", 5, 5, cmdObjectAlphaFromTo);
@@ -219,6 +230,7 @@ void entitylib_init() {
     vm_add_native_func("actorRenderOffset", 2, 2, cmdObjectRenderOffset);
     vm_add_native_func("actorScale", 1, 3, cmdEntityScale);
     vm_add_native_func("actorLockFacing", 2, 2, cmdActorLockFacing);
+    vm_add_native_func("isActorWalking", 1, 1, cmdIsActorWalking);
     vm_add_native_func("setCameraOffset", 1, 2, cmdActorSetCameraOffset);
 
     vm_add_native_func("createActor", 2, 3, cmdCreateActor);

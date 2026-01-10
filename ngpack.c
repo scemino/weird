@@ -104,8 +104,8 @@ static ng_value_t *_ng_read_dict(_ng_pack *pack) {
   pack->current += 4;
   for (uint32_t i = 0; i < numItems; i++) {
     char *key = _ng_pack_read_str(pack);
-    ng_value_t *value = ng_pack_read_value(pack);
-    ng_dict_set(pack->arena, dict, key, value);
+    ng_value_t *v = ng_pack_read_value(pack);
+    ng_dict_set(pack->arena, dict, key, v);
   }
   type = *pack->current;
   pack->current++;
@@ -160,6 +160,7 @@ static void _ng_pack_init(arena_t *arena, const char *path, ng_pack *pack) {
   ng_array_t *jFiles = ng_dict_arr(jPackObj, "files");
 
   pack->files = 0;
+  stbds_sh_new_strdup(pack->files);
 
   for (uint32_t i = 0; i < ng_arr_count(jFiles); i++) {
     ng_dictionary_t *jFile = ng_arr_dict(jFiles, i);
@@ -257,7 +258,7 @@ void ng_packs_init(arena_t *arena, const char *pack_path) {
   dir_close(dir);
 }
 
-void ng_packs_uninit() {
+void ng_packs_uninit(void) {
   for (int i = 0; i < ng_packs.num_packs; i++) {
     ng_pack *pack = &ng_packs.packs[i];
     _ng_pack_uninit(pack);

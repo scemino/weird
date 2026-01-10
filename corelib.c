@@ -2,7 +2,7 @@ static int32_t cmdDump(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *p = vm_get(thread, 0);
   dump(p);
   ng_log("(");
-  for (size_t i = 0; i < num_params; i++) {
+  for (uint32_t i = 0; i < num_params; i++) {
     p = vm_get(thread, i+1);
     dump(p);
     if (i < num_params - 1) {
@@ -61,7 +61,7 @@ static int32_t cmdPointy(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
-  for (size_t i = 0; i < num_params; i++) {
+  for (uint32_t i = 0; i < num_params; i++) {
     dump(vm_get(thread, i));
   }
   ng_log("\n");
@@ -69,7 +69,7 @@ static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdError(dink_thread_t *thread, uint32_t num_params) {
-  for (size_t i = 0; i < num_params; i++) {
+  for (uint32_t i = 0; i < num_params; i++) {
     dump(vm_get(thread, i));
   }
   exit(-1);
@@ -83,7 +83,7 @@ static int32_t cmdSetDelegate(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-void corelib_init() {
+void corelib_init(void) {
   vm_add_native_func("dumpvar", 1, 1, cmdDump);
   vm_add_native_func("roottable", 0, 0, cmdRootTable);
   vm_add_native_func("point", 2, 2, cmdPoint);

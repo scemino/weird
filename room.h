@@ -41,7 +41,7 @@ typedef struct ng_room {
 
 ng_room* ng_room_read(arena_t *arena, ng_string_t room_name);
 void ng_room_create_objects(arena_t *arena, ng_room *room);
-ng_id* ng_room_next_id();
+ng_id* ng_room_next_id(void);
 ng_room* ng_room_by_id(uint32_t id);
 ng_room* ng_room_by_name(ng_string_t name);
 ng_room* ng_room_by_table(ng_value_t* table);

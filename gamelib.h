@@ -1,1 +1,1 @@
-void gamelib_init();
+void gamelib_init(void);

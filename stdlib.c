@@ -55,6 +55,7 @@ static int32_t cmdArray(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
+  ng_log( "ArrayAppend called\n");
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_value_t *v = vm_get(thread, 1);
   if(v_arr->type != NGArray) {
@@ -66,9 +67,10 @@ static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-static void swap_value(ng_value_t **a, ng_value_t **b) { ng_value_t* tmp = *a; *a = *b; *b = tmp; }
+static void swap_value(ng_value_t *a, ng_value_t *b) { ng_value_t tmp = *a; *a = *b; *b = tmp; }
 
 static int32_t cmdArrayshuffle(dink_thread_t *thread, uint32_t num_params) {
+  ng_log( "cmdArrayshuffle called\n");
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_array_t *arr = ng_arr(v_arr);
   ng_value_t *v_new_arr = ng_array_with_size(thread->vm->arena, ng_arr_count(arr));
@@ -76,7 +78,8 @@ static int32_t cmdArrayshuffle(dink_thread_t *thread, uint32_t num_params) {
   if (ng_arr_count(arr) > 1) {
 		for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
 			uint32_t j = rnd_random(ng_arr_count(arr) - 1);
-			swap_value(&arr->data[j], &arr->data[i]);
+      // TODO: check
+			//swap_value(&arr->data[j], &arr->data[i]);
       new_arr->data[i] = arr->data[i];
 		}
 	}
@@ -92,6 +95,7 @@ static void arr_remove_at(ng_array_t *arr, uint32_t index) {
 }
 
 static int32_t cmdArrayRemoveFirst(dink_thread_t *thread, uint32_t num_params) {
+  ng_log( "cmdArrayRemoveFirst called\n");
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_array_t *arr = ng_arr(v_arr);
   uint32_t count = ng_arr_count(arr);
@@ -106,6 +110,7 @@ static int32_t cmdArrayRemoveFirst(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdArrayFindRemove(dink_thread_t *thread, uint32_t num_params) {
+  ng_log( "cmdArrayFindRemove called\n");
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_value_t *v = vm_get(thread, 1);
   ng_array_t *arr = ng_arr(v_arr);
@@ -122,6 +127,7 @@ static int32_t cmdArrayFindRemove(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
+  ng_log( "cmdArrayResize called\n");
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_array_t *arr = ng_arr(v_arr);
   int size = ng_int(vm_get(thread, 1));
@@ -135,7 +141,7 @@ static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
   }
   
   for (;i < size; i++) {
-    new_arr->data[i] = *v;
+    new_arr->data[i] = v;
   }
   vm_push(thread, v_new_arr);
   return 1;
@@ -171,13 +177,17 @@ static int32_t cmdHasUserPref(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdStrFind(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t s1 = ng_str(vm_get(thread, 0));
   ng_string_t s2 = ng_str(vm_get(thread, 1));
+  ng_log("strfind(\"%.*s\", \"%.*s\") => ", (int)s1.size, s1.data, (int)s2.size, s2.data);
   if(s1.size == 0 || s2.size == 0) {
+    ng_log("null\n");
     vm_push_null(thread);
   } else {
     uint8_t* p = strstr(s1.data, s2.data);
     if(!p) {
+      ng_log("null\n");
       vm_push_null(thread);
     } else {
+      ng_log("%ld\n", p - s1.data);
       vm_push(thread, ng_integer(thread->vm->arena, p - s1.data));
     }
   }
@@ -519,7 +529,7 @@ static int32_t cmdArrayCount(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
-void stdlib_init() {
+void stdlib_init(void) {
     vm_add_native_func("abs", 1, 1, cmdAbs);
     vm_add_native_func("min", 2, 2, cmdMin);
     vm_add_native_func("max", 2, 2, cmdMax);

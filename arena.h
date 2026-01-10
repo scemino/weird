@@ -18,9 +18,11 @@ struct arena_t {
 /// @param size Size of the memory arena in bytes.
 /// @return Pointer to the initialized arena.
 static arena_t *arena_init(uint32_t size) {
-  uint8_t *memory = (uint8_t *)malloc(size);
+  uint8_t *memory = malloc(size+ARENA_HEADER_SIZE);
+  printf("Arena initialized with size %u bytes: [%p-%p]\n", size, memory, memory + size);
+  memset(memory, 0, size);
   NG_ASSERT(memory && "Failed to allocate memory for arena");
-  arena_t *arena = (arena_t *)memory;
+  arena_t *arena = memory;
   arena->memory = memory + ARENA_HEADER_SIZE;
   arena->offset = ARENA_HEADER_SIZE;
   arena->size = size;

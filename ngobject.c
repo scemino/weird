@@ -4,7 +4,7 @@ typedef struct ng_string_t {
 } ng_string_t;
 
 typedef struct ng_array_t {
-  ng_value_t *data;
+  ng_value_t **data;
   uint32_t size;
 } ng_array_t;
 
@@ -82,7 +82,7 @@ ng_value_t *ng_array_with_size(arena_t *arena, uint32_t size) {
   ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
   new_value->type = NGArray;
   new_value->value.array.size = size;
-  new_value->value.array.data = ARENA_ALLOC_ARRAY(arena, ng_value_t, size);
+  new_value->value.array.data = ARENA_ALLOC_ARRAY(arena, ng_value_t*, size);
   return new_value;
 }
 
@@ -92,10 +92,10 @@ ng_array_t *ng_arr(ng_value_t *value) {
 }
 
 void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t *value) {
-  ng_value_t *data = ARENA_ALLOC_ARRAY(arena, ng_value_t, arr->size + 1);
-  memcpy(data, arr->data, sizeof(ng_value_t) * arr->size);
+  ng_value_t **data = ARENA_ALLOC_ARRAY(arena, ng_value_t*, arr->size + 1);
+  memcpy(data, arr->data, sizeof(ng_value_t*) * arr->size);
   arr->data = data;
-  arr->data[arr->size] = *value;
+  arr->data[arr->size] = value;
   arr->size++;
 }
 
@@ -103,16 +103,16 @@ uint32_t ng_arr_count(ng_array_t *arr) { return arr == 0 ? 0 : arr->size; }
 
 ng_value_t *ng_arr_v(ng_array_t *arr, uint32_t index) {
   NG_ASSERT(index < arr->size && "Array index out of bounds");
-  return &arr->data[index];
+  return arr->data[index];
 }
 
 void ng_arr_set_v(ng_array_t *arr, uint32_t index, ng_value_t* value) {
   NG_ASSERT(index < arr->size && "Array index out of bounds");
-  arr->data[index] = *value;
+  arr->data[index] = value;
 }
 
 ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index) {
-  ng_value_t *value = &arr->data[index];
+  ng_value_t *value = arr->data[index];
   if (value && value->type == NGDictionary) {
     return ng_dict(value);
   }
@@ -120,7 +120,7 @@ ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index) {
 }
 
 ng_string_t ng_arr_str(ng_array_t *arr, uint32_t index) {
-  ng_value_t *value = &arr->data[index];
+  ng_value_t *value = arr->data[index];
   if (value && value->type == NGString) {
     return value->value.string;
   }
@@ -128,7 +128,7 @@ ng_string_t ng_arr_str(ng_array_t *arr, uint32_t index) {
 }
 
 int ng_arr_int(ng_array_t *arr, uint32_t index) {
-  ng_value_t *value = &arr->data[index];
+  ng_value_t *value = arr->data[index];
   if (value && value->type == NGInteger) {
     return value->value.integer;
   }
@@ -136,7 +136,7 @@ int ng_arr_int(ng_array_t *arr, uint32_t index) {
 }
 
 float ng_arr_float(ng_array_t *arr, uint32_t index) {
-  ng_value_t *value = &arr->data[index];
+  ng_value_t *value = arr->data[index];
   if (value && value->type == NGFloat) {
     return value->value.fvalue;
   }
@@ -145,10 +145,9 @@ float ng_arr_float(ng_array_t *arr, uint32_t index) {
 
 ng_value_t *ng_dictionary(arena_t *arena) {
   ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  memset(new_value, 0, sizeof(ng_value_t));
   new_value->type = NGDictionary;
-  new_value->value.dictionary.map = 0;
-  new_value->value.dictionary.parent_table = 0;
-  new_value->value.dictionary.delegate_table = 0;
+  stbds_sh_new_strdup(new_value->value.dictionary.map);
   return new_value;
 }
 
@@ -207,10 +206,9 @@ void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t *v
 }
 
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, char *key) {
-  if(!dict) return 0;
-  ptrdiff_t index = stbds_shgeti(dict->map, key);
-  if(index==-1) return 0;
-  return dict->map[index].value;
+  ng_map_t* t = stbds_shgetp_null(dict->map, key);
+  if(t == 0) return 0;
+  return t->value;
 }
 
 ng_value_t *ng_dict_get_i(ng_dictionary_t *dict, uint32_t index) {
@@ -279,7 +277,11 @@ ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
 }
 
 char *ng_dict_next(ng_dict_iter_t* iter) {
-    size_t len = stbds_shlen(iter->dictionary->map);
+    if(!iter->dictionary) return 0;
+    size_t len = stbds_shlenu(iter->dictionary->map);
+    if(!len) {
+        return 0;
+    }
     if(iter->index >= len) {
         return 0;
     }

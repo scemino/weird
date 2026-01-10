@@ -10,7 +10,7 @@ static struct {
   ng_rooms rooms;
 } room_state = {0, {0x3d0900, 0x7fffffff, 0x3d0900}, {0}};
 
-ng_id* ng_room_next_id() {
+ng_id* ng_room_next_id(void) {
     return &room_state.next_room_id;
 }
 
@@ -197,18 +197,20 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
     NG_ASSERT(layer>=0 && layer<MAX_LAYERS);
     ng_string_t key = ng_dict_str(j_object, "name");
     ng_value_t* j_entt = ng_arr_v(j_objects, i);
-    ng_value_t * j_obj = ng_dict_get(ng_dict(room->table), to_cstr(key));
-    if(j_obj) {
-      j_entt = j_obj;
+    ng_value_t * obj_table = ng_dict_get(ng_dict(room->table), to_cstr(key));
+    if(!obj_table) {
+      obj_table = ng_dictionary(arena);
     }
-    entity_t *obj = ntt_new_from_table(key, j_entt, room->sheet);
-    ng_dict_set(state_vm.vm->arena, ng_dict(j_entt), "_id", ng_integer(state_vm.vm->arena, obj->id));
+    entity_t *obj = ntt_new_from_table(key, obj_table, room->sheet);
+    obj->j_dict = j_entt;
+    ng_dict_set(state_vm.vm->arena, ng_dict(obj_table), "_id", ng_integer(state_vm.vm->arena, obj->id));
 
     ntt_set_room(obj, room);
-    ng_dict_set(arena, ng_dict(room->table), to_cstr(key), j_entt);
-
-    ng_log("Creating object 0x%x %.*s in layer %d\n", obj->id, (int)key.size, key.data, layer);
-    // dump(j_entt);
+    // ng_dict_set(arena, ng_dict(room->table), to_cstr(key), obj_table);
+    ng_dict_set(arena, ng_dict(obj_table), "_key", ng_string(arena, key.data, key.size));
+    ng_string_t tmp_key = ng_dict_str(ng_dict(obj_table), "_key");
+    ng_log("Creating object 0x%x %.*s (%.*s) in layer %d\n", obj->id, (int)key.size, key.data, (int)tmp_key.size, tmp_key.data, layer);
+    // dump(obj_table);
     // ng_log("\n");
     // ng_log("2:\n");
     // dump(obj->table);

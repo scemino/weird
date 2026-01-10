@@ -1,1 +1,1 @@
-void roomlib_init();
+void roomlib_init(void);

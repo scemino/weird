@@ -2,7 +2,7 @@ static struct {
   sg_sampler smp;
 } gfx_state;
 
-void gfx_init() {
+void gfx_init(void) {
     gfx_state.smp = sg_make_sampler(&(sg_sampler_desc){
         .min_filter = SG_FILTER_NEAREST,
         .mag_filter = SG_FILTER_NEAREST,

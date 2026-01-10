@@ -30,7 +30,7 @@ typedef struct ng_pack {
 
 // initialize packs from a given directory.
 void ng_packs_init(arena_t *arena, const char* pack_dir);
-void ng_packs_uninit();
+void ng_packs_uninit(void);
 ng_pack_file_info ng_packs_entry(const char* entry);
 // read data from the given entry of a set of packs.
 ng_pack_data ng_packs_read(arena_t *arena, const char* entry);

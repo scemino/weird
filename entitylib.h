@@ -1,1 +1,1 @@
-void entitylib_init();
+void entitylib_init(void);
