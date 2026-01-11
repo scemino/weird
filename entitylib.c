@@ -23,6 +23,10 @@ static int32_t cmdSayLine(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
   // TODO: object state
+  if(num_params==1) {
+    vm_push(thread, ng_integer(thread->vm->arena, 0));
+    return 1;
+  }
   return 0;
 }
 
@@ -194,6 +198,12 @@ static int32_t cmdObjectProp(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdDeleteObject(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdDeleteObject
+  return 0;
+}
+
 static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(e) {
@@ -215,6 +225,7 @@ void entitylib_init(void) {
     vm_add_native_func("objectScale", 1, 3, cmdEntityScale);
     vm_add_native_func("objectRenderOffset", 2, 2, cmdObjectRenderOffset);
     vm_add_native_func("objectProp", 3, 3, cmdObjectProp);
+    vm_add_native_func("deleteObject", 1, 1, cmdDeleteObject);
     
     vm_add_native_func("actorTouchable", 1, 2, cmdObjectTouchable);
     vm_add_native_func("actorHidden", 1, 2, cmdObjectHidden);

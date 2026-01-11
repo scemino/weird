@@ -11,7 +11,7 @@ entity_t *ntt_new_from_table(ng_string_t key, ng_value_t* table, ng_string_t she
     entity_t *entity = &entities.data[entities.count++];
     memset(entity, 0, sizeof(entity_t));
     NG_ASSERT(entities.object_id.next_id < entities.object_id.end);
-    entity->id = entities.object_id.next_id; // TODO: change this simple id assignment
+    entity->id = entities.object_id.next_id;
     entity->table = table;
     entity->key = key;
     entity->layer = ng_dict_int(ng_dict(table), "layer");
@@ -25,7 +25,7 @@ entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename) {
     entity_t *entity = &entities.data[entities.count++];
     memset(entity, 0, sizeof(entity_t));
     NG_ASSERT(entities.actor_id.next_id < entities.actor_id.end);
-    entity->id = entities.actor_id.next_id; // TODO: change this simple id assignment
+    entity->id = entities.actor_id.next_id;
     entity->key = key;
     entities.actor_id.next_id++;
     return entity;

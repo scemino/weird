@@ -486,7 +486,7 @@ static int32_t cmdSystemTime(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdStrTime(dink_thread_t *thread, uint32_t num_params) {
   const char* format = "%F";
-  int t = time(0);
+  time_t t = time(0);
   if(num_params == 1) {
     ng_value_t* v = vm_get(thread, 0);
     if(v->type == NGInteger) {
@@ -499,21 +499,23 @@ static int32_t cmdStrTime(dink_thread_t *thread, uint32_t num_params) {
   } else if(num_params == 2) {
     ng_value_t* v1 = vm_get(thread, 0);
     ng_value_t* v2 = vm_get(thread, 1);
-    t = ng_int(v1);
-    format = to_cstr(ng_str(v2));
+    t = ng_int(v2);
+    format = to_cstr(ng_str(v1));
   } else {
     NG_ASSERT(0 && "Invalid number of parameters for strtime");
   }
   //size_t strftime (char* ptr, size_t maxsize, const char* format,                 const struct tm* timeptr );
-  char buf[128];
-  strftime(buf, 128, format, localtime((time_t*)&t));
+  char buf[256];
+  strftime(buf, sizeof(buf), format, localtime(&t));
   ng_value_t* str = NG_STR(thread->vm->arena, buf);
   vm_push(thread, str);
   return 1;
 }
 
 static int32_t cmdAppendFile(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdAppendFile
+  ng_value_t* v1 = vm_get(thread, 0);
+  ng_value_t* v2 = vm_get(thread, 1);
+  ng_log("cmdAppendFile: %.*s, %.*s\n", (int)ng_str(v1).size, ng_str(v1).data, (int)ng_str(v2).size, ng_str(v2).data);
   return 0;
 }
 

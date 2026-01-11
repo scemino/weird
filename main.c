@@ -96,6 +96,9 @@ static void app_init(void) {
     state.thread = thread;
 
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_room_enters", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_gestures", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_print_idles", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_collectables", ng_integer(arena, 1));
     printf("Game booted!\n");
 }
 

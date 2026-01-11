@@ -6,7 +6,7 @@ static int32_t cmdDeleteImage(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdIsImageValid(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdIsImageValid
-  vm_push_null(thread);
+  vm_push(thread, ng_integer(thread->vm->arena, 1));
   return 1;
 }
 

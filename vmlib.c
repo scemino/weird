@@ -3,7 +3,6 @@ static int32_t cmdStartThread(dink_thread_t *thread, uint32_t num_params) {
   new_thread->vm = thread->vm;
   ng_value_t *v_func = vm_get(thread, 0);
   dink_func_closure_t * func = ng_func(v_func);
-  func->table = ng_dict_get(ng_dict(thread->vm->root_table), "currentRoom");
   for (uint32_t i = 1; i < num_params; i++) {
     vm_push(thread, vm_get(thread, i));
   }

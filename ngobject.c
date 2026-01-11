@@ -206,6 +206,7 @@ void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t *v
 }
 
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, char *key) {
+  if(!dict) return 0;
   ng_map_t* t = stbds_shgetp_null(dict->map, key);
   if(t == 0) return 0;
   return t->value;
@@ -233,7 +234,7 @@ ng_array_t *ng_dict_arr(ng_dictionary_t *dict, char *key) {
 }
 
 ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index) {
-  ng_value_t *value = &arr->data[index];
+  ng_value_t *value = arr->data[index];
   if (value && value->type == NGArray) {
     return ng_arr(value);
   }

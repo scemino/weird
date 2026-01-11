@@ -281,7 +281,7 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   ng_log("Entering room stage 1\n");
   vm_push(thread, room->table);
   vm_push(thread, ng_integer(arena, 1));
-  call_func(thread, func, 2, 0);
+  vm_run_function(arena, thread, func);
   
   ng_room_create_images(arena, room);
   for (uint32_t i = 0; i < room->entities.count; i++) {
@@ -297,7 +297,7 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   func->table = room->table;
   vm_push(thread, room->table);
   vm_push(thread, ng_integer(arena, 2));
-  call_func(thread, func, 2, 0);
+  vm_run_function(arena, thread, func);
 
   // TODO: actors
   ng_log("Entering room stage 3\n");
@@ -306,7 +306,7 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   func->table = room->table;
   vm_push(thread, room->table);
   vm_push(thread, ng_integer(arena, 3));
-  call_func(thread, func, 2, 0);
+  vm_run_function(arena, thread, func);
 }
 
 void ng_room_exit(ng_room* room) {
