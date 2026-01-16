@@ -38,9 +38,6 @@ static void app_init(void) {
     soundlib_init();
     imagelib_init();
 
-    line_infos_t line_infos;
-    line_infos.count = 0;
-
     stm_setup();
     // setup sokol gfx
     sg_setup(&(sg_desc){
@@ -51,6 +48,8 @@ static void app_init(void) {
     sgl_setup(&(sgl_desc_t){
         .logger.func = slog_func,
     });
+
+    font_init(sapp_dpi_scale());
 
     state.pip = sgl_make_pipeline(&(sg_pipeline_desc){
         .colors[0].blend = {
@@ -133,9 +132,13 @@ static void app_frame(void) {
     sgl_defaults();
     sgl_load_pipeline(state.pip);
     sgl_enable_texture();
+
+    font_clear_state();
     
     ng_room *room = scene_get_room();
     ng_room_render(room);
+
+    font_flush();
 
     // render
     sg_begin_pass(&(sg_pass){ .action = state.pass_action, .swapchain = sglue_swapchain() });

@@ -28,6 +28,7 @@ typedef union ng_value_value {
   ng_point_t point;
   dink_func_closure_t* function;
   dink_nat_func_t* nat_function;
+  ng_game_image* image;
   void* nat_ptr;
 } ng_value_value;
 
@@ -205,7 +206,7 @@ dink_nat_func_t* ng_nat_func(ng_value_t* value) {
 }
 
 void *ng_ptr(ng_value_t *value) {
-  NG_ASSERT(value && value->type == NGNatPtr);
+  NG_ASSERT(!value || value->type == NGNull || value->type == NGNatPtr);
   if(!value || value->type != NGNatPtr) return 0;
   return value->value.nat_ptr;
 }

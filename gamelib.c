@@ -95,13 +95,20 @@ static int32_t cmdDefineAchievement(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdCreateFont(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdCreateFont
-  vm_push_null(thread);
+   ng_string_t name = ng_str(vm_get(thread, 0));
+   float size = to_float(vm_get(thread, 1));
+   float outline = num_params >= 3 ?to_float(vm_get(thread, 2)): 0.f;
+   ng_font* font = font_create(thread->vm->arena, to_cstr(name), size);
+   vm_push(thread, ng_pointer(thread->vm->arena, font));
   return 1;
 }
 
 static int32_t cmdFontProps(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdFontProps
+  ng_font* font = ng_ptr(vm_get(thread, 0));
+  ng_log("TODO: cmdFontProps");
+  dump(vm_get(thread, 1), 0);
+  ng_log("\n");
   return 0;
 }
 

@@ -3,6 +3,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define FONTSTASH_IMPLEMENTATION
+#if defined(_MSC_VER )
+#pragma warning(disable:4996)   // strncpy use in fontstash.h
+#endif
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wsign-conversion"
+#endif
+#include "libs/fontstash/fontstash.h"
+
 #include "core.h"
 #include "arena.h"
 #include "keys.c"
@@ -24,6 +35,8 @@
 
 #define SOKOL_NO_ENTRY
 #include "sokol.c"
+#define SOKOL_FONTSTASH_IMPL
+#include "libs/sokol/util/sokol_fontstash.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #if defined(__clang__)
@@ -41,6 +54,7 @@
 #include "ngpath.c"
 #include "ngpack.h"
 #include "ngpack.c"
+#include "font.c"
 #include "ngdink.h"
 #include "ngdink.c"
 #include "yack.h"

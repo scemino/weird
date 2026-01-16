@@ -9,6 +9,28 @@ typedef struct ng_point_t {
   float y;
 } ng_point_t;
 
+typedef struct ng_image ng_image;
+
+typedef enum ng_image_type {
+  IMG_IMAGE,
+  IMG_TEXT
+} ng_game_image_type;
+
+typedef struct color_t {
+    float r;
+    float g;
+    float b;
+    float a;
+} color_t;
+
+typedef struct ng_game_image {
+  ng_game_image_type type;
+  ng_image* image;
+  color_t color;
+  uint32_t sort;
+  ng_point_t pos;
+} ng_game_image;
+
 typedef enum ng_value_type {
   NGNull,
   NGString,
@@ -19,7 +41,8 @@ typedef enum ng_value_type {
   NGPoint,
   NGClosure,
   NGNatFunction,
-  NGNatPtr
+  NGNatPtr,
+  NGImage
 } ng_value_type;
 
 typedef struct dink_func_t dink_func_t;

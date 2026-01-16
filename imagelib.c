@@ -11,6 +11,13 @@ static int32_t cmdIsImageValid(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
+  if(num_params == 0) {
+    ng_image* image = ARENA_ALLOC(thread->vm->arena, ng_image);
+    ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
+    game_image->image = image;
+    vm_push(thread, ng_pointer(thread->vm->arena, game_image));
+    return 1;
+  }
   // TODO: cmdCreateImage
   // ng_string_t sheet = ng_str(vm_get(thread, 0));
   // ng_string_t image = ng_str(vm_get(thread, 1));
@@ -19,23 +26,66 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
-static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageAt
-  if(num_params==1){
-    vm_push(thread, ng_point(thread->vm->arena, 0, 0));
-    return 1;
-  } else {
+static ng_game_image* to_image(ng_value_t* value) {
+  if(value->type == NGInteger && ng_int(value) == -1) {
     return 0;
+  }
+  return ng_ptr(value);
+}
+
+static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
+  ng_game_image* img = to_image(vm_get(thread, 0));
+  if(num_params == 1) {
+    if(img) {
+      vm_push(thread, ng_point(thread->vm->arena, img->pos.x, img->pos.y));
+    } else {
+      vm_push(thread, ng_point(thread->vm->arena, 0, 0));
+    }
+    return 1;
+  } else if(num_params == 2) {
+    if(img) {
+      img->pos = ng_pt(vm_get(thread, 1));
+    }
+    return 0;
+  } else if(num_params == 3) {
+    if(img) {
+      float x = to_float(vm_get(thread, 1));
+      float y = to_float(vm_get(thread, 2));
+      img->pos = (ng_point_t){x, y};
+    }
+    return 0;
+  } else {
+    NG_ASSERT(0 && "Invalid number of parameters");
   }
 }
 
+static color_t to_color(uint32_t value) {
+  uint8_t r = (value & 0x000000FF);
+  uint8_t g = (value & 0x0000FF00) >> 8;
+  uint8_t b = (value & 0x00FF0000) >> 16;
+  uint8_t a = (value & 0xFF000000) >> 24;
+  return (color_t){r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f};
+}
+
+static color_t to_color_v(ng_value_t* value) {
+  return to_color(ng_int(value));
+}
+
 static int32_t cmdImageColor(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageColor
+  ng_game_image* img = to_image(vm_get(thread, 0));
+  if(img) {
+    color_t color = to_color_v(vm_get(thread, 1));
+    img->color = color;
+  }
   return 0;
 }
 
 static int32_t cmdImageSort(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageSort
+  ng_game_image* img = to_image(vm_get(thread, 0));
+  if(img) {
+    uint32_t sort = ng_int(vm_get(thread, 1));
+    img->sort = sort;
+  }
   return 0;
 }
 
@@ -46,8 +96,13 @@ static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdCreateTextImage
-  vm_push_null(thread);
+  ng_font* font = ng_ptr(vm_get(thread, 0));
+  ng_value_t* text_value = vm_get(thread, 1);
+  ng_string_t text = text_value->type == NGString ? ng_str(text_value) : (ng_string_t){0};
+  uint32_t flags = ng_int(vm_get(thread, 2));
+  ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
+  game_image->type = IMG_TEXT;
+  vm_push(thread, ng_pointer(thread->vm->arena, game_image));
   return 1;
 }
 

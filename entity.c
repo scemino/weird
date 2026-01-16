@@ -16,6 +16,7 @@ entity_t *ntt_new_from_table(ng_string_t key, ng_value_t* table, ng_string_t she
     entity->key = key;
     entity->layer = ng_dict_int(ng_dict(table), "layer");
     entity->sheet = sheet;
+    entity->color = (color_t){1.f, 1.f, 1.f, 1.f};
     entities.object_id.next_id++;
     return entity;
 }
@@ -59,7 +60,7 @@ void ntt_create_images(arena_t* arena, entity_t* entity) {
     ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
     if(!ng_arr_count(j_animations)) {
         ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
-        dump(entity->j_dict, 0);
+        dump(entity->j_dict, 1);
         ng_log("\n");
         return;
     }

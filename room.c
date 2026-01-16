@@ -148,6 +148,7 @@ static void _ng_read_layer(ng_room* room, ng_dictionary_t *j_layer, uint32_t i) 
 }
 
 ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
+  // TODO: put in cache the spritesheets already loaded
   for (int n = 0; n < 9; n++) {
     const char *spritesheet_name = cstr_format("%.*s%d-hd.json", (int)sheet.size, sheet.data, n);
     ng_value_t *j_spritesheet = ng_packs_read_dict(arena, spritesheet_name);

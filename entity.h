@@ -1,12 +1,5 @@
 typedef struct ng_room ng_room;
 
-typedef struct color_t {
-    float r;
-    float g;
-    float b;
-    float a;
-} color_t;
-
 typedef struct ng_image ng_image;
 
 typedef struct entity_t {

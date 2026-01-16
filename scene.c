@@ -1,5 +1,11 @@
+typedef struct ng_game_images {
+    ng_game_image* data;
+    uint32_t count;
+} ng_game_images;
+
 static struct {
     ng_room* room;
+    ng_game_images images;
 } scene_state = {0};
 
 void scene_set_room(ng_room* room) {
