@@ -78,11 +78,14 @@ ng_value_t *ng_array(arena_t *arena) {
   return new_value;
 }
 
-ng_value_t *ng_array_with_size(arena_t *arena, uint32_t size) {
+ng_value_t *ng_array_with_size(arena_t *arena, uint32_t size, ng_value_t* v) {
   ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
   new_value->type = NGArray;
   new_value->value.array.size = size;
   new_value->value.array.data = ARENA_ALLOC_ARRAY(arena, ng_value_t*, size);
+  for (uint32_t i = 0; i < size; i++) {
+    new_value->value.array.data[i] = v;
+  }
   return new_value;
 }
 
@@ -160,41 +163,49 @@ ng_value_t *ng_point(arena_t *arena, int x, int y) {
 }
 
 ng_string_t ng_str(ng_value_t *value) {
+  NG_ASSERT(!value || value->type == NGNull || value->type == NGString);
   if(!value || value->type != NGString) return (ng_string_t){0, 0};
   return value->value.string;
 }
 
 int ng_int(ng_value_t *value) {
+  NG_ASSERT(!value || value->type == NGNull || value->type == NGInteger);
   if(!value || value->type != NGInteger) return 0;
   return value->value.integer;
 }
 
 float ng_flt(ng_value_t *value) {
+  NG_ASSERT(value && value->type == NGFloat);
   if(!value || value->type != NGFloat) return 0;
   return value->value.fvalue;
 }
 
 ng_point_t ng_pt(ng_value_t *value) {
+  NG_ASSERT(value && value->type == NGPoint);
   if(!value || value->type != NGPoint) return (ng_point_t){0, 0};
   return value->value.point;
 }
 
 ng_dictionary_t *ng_dict(ng_value_t *value) {
+  NG_ASSERT(!value || value->type == NGNull || value->type == NGDictionary);
   if(!value || value->type != NGDictionary) return 0;
   return &value->value.dictionary;
 }
 
 dink_func_closure_t* ng_func(ng_value_t *value) {
+  NG_ASSERT(!value || value->type == NGNatFunction || value->type == NGClosure);
   if(!value || value->type != NGClosure) return 0;
   return value->value.function;
 }
 
 dink_nat_func_t* ng_nat_func(ng_value_t* value) {
+  NG_ASSERT(value && value->type == NGNatFunction);
   if(!value || value->type != NGNatFunction) return 0;
   return value->value.nat_function;
 }
 
 void *ng_ptr(ng_value_t *value) {
+  NG_ASSERT(value && value->type == NGNatPtr);
   if(!value || value->type != NGNatPtr) return 0;
   return value->value.nat_ptr;
 }

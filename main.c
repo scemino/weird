@@ -75,6 +75,9 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "RESTARTING_GAME", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(arena, 640));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(arena, 480));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(arena, 1280));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(arena, 960));
+    ng_dict_set(arena, ng_dict(vm->root_table), "STEAM", ng_integer(arena, 1));
 
     thread->state = RUNNING;
     for (uint32_t i = 0; i < dink->funcs.count; i++) {
@@ -82,8 +85,7 @@ static void app_init(void) {
             ng_log("*** Execute script: %s\n", dink->funcs.data[i].script_name);
             dink_func_t* f =  &dink->funcs.data[i];
             thread->state = RUNNING;
-            thread->vm->table = thread->vm->root_table;
-            vm_run_function(arena, thread, vm_closure(arena, f, 0, 0));
+            vm_run_function(arena, thread, vm_closure(arena, f, 0, thread->vm->root_table));
             if(thread->state != DEAD) {
                 NG_ASSERT(0);
             }
@@ -91,8 +93,7 @@ static void app_init(void) {
     }
     
     thread->state = RUNNING;
-    thread->vm->table = thread->vm->root_table;
-    vm_run_function(arena, thread, vm_closure(arena, boot_root, 0, 0));
+    vm_run_function(arena, thread, vm_closure(arena, boot_root, 0, thread->vm->root_table));
     state.thread = thread;
 
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_room_enters", ng_integer(arena, 1));
@@ -109,8 +110,7 @@ static void app_event(const sapp_event* event) {
             case SAPP_KEYCODE_R:
                 if(!state.start) {
                     state.thread->state = RUNNING;
-                    state.thread->vm->table = state.thread->vm->root_table;
-                    vm_run_function(state.arena, state.thread, vm_closure(state.arena, state.system_helpers_main, 0, 0));
+                    vm_run_function(state.arena, state.thread, vm_closure(state.arena, state.system_helpers_main, 0, state.thread->vm->root_table));
                     state.start = true;
                 }
                 break;
@@ -143,6 +143,7 @@ static void app_frame(void) {
     sg_end_pass();
     sg_commit();
 
+    game_state.game_time += frame_time_s;
     ng_room_update(room, frame_time_s);
 
     vm_run_threads(frame_time_s);

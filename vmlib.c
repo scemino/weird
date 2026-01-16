@@ -4,7 +4,7 @@ static int32_t cmdStartThread(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *v_func = vm_get(thread, 0);
   dink_func_closure_t * func = ng_func(v_func);
   for (uint32_t i = 1; i < num_params; i++) {
-    vm_push(thread, vm_get(thread, i));
+    vm_push(new_thread, vm_get(thread, i));
   }
   vm_run_function(thread->vm->arena, new_thread, func);
   vm_push(thread, ng_integer(thread->vm->arena, new_thread->id));
@@ -15,9 +15,8 @@ static int32_t cmdStopThread(dink_thread_t *thread, uint32_t num_params) {
   uint32_t id = ng_int(vm_get(thread, 0));
   dink_thread_t *thread2 = vm_get_thread(id);
   if(thread2) {
-    thread2->state = DEAD;
+    thread2->dying = 1;
   }
-  vm_push_null(thread);
   return 0;
 }
 
@@ -31,7 +30,7 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t* v1 = vm_get(thread, 0);
-  ng_value_t* v2 = vm_get(thread, 1);
+  ng_value_t* v2 = num_params>=2 ? vm_get(thread, 1) : ng_null(thread->vm->arena);
   ng_value_t* v3 = num_params == 3 ? vm_get(thread, 2) : ng_null(thread->vm->arena);
   ng_log("gameprop(%.*s, %u, %u)\n", (int)ng_str(v1).size, ng_str(v1).data, v2->type, v3->type);
   vm_push(thread, v2);
@@ -41,7 +40,7 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdPrintlog(dink_thread_t *thread, uint32_t num_params) {
   ng_log("#%d", ng_int(vm_get(thread, 0)));
   for (uint32_t i = 1; i < num_params; i++) {
-    dump(vm_get(thread, i));
+    dump(vm_get(thread, i), 1);
   }
   ng_log("\n");
   

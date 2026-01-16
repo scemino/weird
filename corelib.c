@@ -1,10 +1,10 @@
 static int32_t cmdDump(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *p = vm_get(thread, 0);
-  dump(p);
+  dump(p, 0);
   ng_log("(");
   for (uint32_t i = 0; i < num_params; i++) {
     p = vm_get(thread, i+1);
-    dump(p);
+    dump(p, 0);
     if (i < num_params - 1) {
       ng_log(", ");
     }
@@ -30,7 +30,6 @@ static int32_t cmdSizeof(dink_thread_t *thread, uint32_t num_params) {
       result = 0;
       break;
     case NGString:
-      // TODO:
       result = ng_str(p).size;
       break;
     default:
@@ -44,25 +43,29 @@ static int32_t cmdSizeof(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdPoint(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *x = vm_get(thread, 0);
   ng_value_t *y = vm_get(thread, 1);
-  vm_push(thread, ng_point(thread->vm->arena, ng_int(x), ng_int(y)));
+  float fx = to_float(x);
+  float fy = to_float(y);
+  vm_push(thread, ng_point(thread->vm->arena, fx, fy));
   return 1;
 }
 
 static int32_t cmdPointx(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *p = vm_get(thread, 0);
-  vm_push(thread, ng_integer(thread->vm->arena, ng_pt(p).x));
+  float x = ng_pt(p).x;
+  vm_push(thread, ng_integer(thread->vm->arena, x));
   return 1;
 }
 
 static int32_t cmdPointy(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *p = vm_get(thread, 0);
-  vm_push(thread, ng_integer(thread->vm->arena, ng_pt(p).y));
+  float y = ng_pt(p).y;
+  vm_push(thread, ng_integer(thread->vm->arena, y));
   return 1;
 }
 
 static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
   for (uint32_t i = 0; i < num_params; i++) {
-    dump(vm_get(thread, i));
+    dump(vm_get(thread, i), 0);
   }
   ng_log("\n");
   return 0;
@@ -71,7 +74,7 @@ static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdError(dink_thread_t *thread, uint32_t num_params) {
   ng_log("*** ERROR:\n");
   for (uint32_t i = 0; i < num_params; i++) {
-    dump(vm_get(thread, i));
+    dump(vm_get(thread, i), 0);
   }
   exit(-1);
   return 0;

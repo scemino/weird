@@ -51,6 +51,7 @@ typedef struct dink_thread_t {
   int break_frames;
   break_kind_t break_kind;
   int break_id;
+  uint8_t dying;
 } dink_thread_t;
 
 typedef struct dink_threads_t {
@@ -61,7 +62,6 @@ typedef struct dink_threads_t {
 typedef struct dink_vm_t {
   arena_t* arena;
   ng_value_t *root_table;
-  ng_value_t *table;
   dink_t *dink;
   struct 
   {
@@ -84,4 +84,4 @@ entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx);
 dink_thread_t* vm_new_thread(void);
 void vm_run_threads(float elapsed_s);
 dink_func_closure_t* vm_closure(arena_t *arena, dink_func_t* func, dink_func_closure_t* parent_closure, ng_value_t* table);
-void dump(ng_value_t *value);
+void dump(ng_value_t *value, int type);

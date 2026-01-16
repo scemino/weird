@@ -130,7 +130,7 @@ static ng_fvec2 _ng_read_parallax(ng_dictionary_t *j_layer) {
     return _ng_read_point(j_parallax);
   }
 
-  float value = ng_flt(j_parallax);
+  float value = j_parallax->type == NGFloat ? ng_flt(j_parallax) : (float)ng_int(j_parallax);
   return (ng_fvec2){value, value};
 }
 

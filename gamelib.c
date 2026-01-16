@@ -1,3 +1,7 @@
+static struct {
+   float game_time;
+} game_state = {0};
+
 static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdInCutscene
   vm_push(thread, ng_integer(thread->vm->arena, 0));
@@ -111,6 +115,16 @@ static int32_t cmdRefreshUI(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
+   vm_push(thread, vm_get(thread, 0));
+   return 1;
+}
+
+static int32_t cmdFreezeGame(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdFreezeGame
+  return 0;
+}
+
 void gamelib_init() {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
@@ -123,4 +137,6 @@ void gamelib_init() {
     vm_add_native_func("fontProps", 2, 2, cmdFontProps);
     vm_add_native_func("fontAddImage", 5, 5, cmdFontAddImage);
     vm_add_native_func("refreshUI", 0, 1, cmdRefreshUI);
+    vm_add_native_func("translate", 1, 1, cmdTranslate);
+    vm_add_native_func("freezeGame", 0, 1, cmdFreezeGame);
 }

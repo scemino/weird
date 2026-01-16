@@ -131,7 +131,7 @@ typedef struct dink_func_closure_t {
 	dink_func_t* func;
 	dink_func_closure_t* parent_closure;
   	uint32_t pc;
-	ng_value_t* table;
+	ng_value_t* table; /// the environment object
 } dink_func_closure_t;
 
 typedef struct dink_funcs_t {

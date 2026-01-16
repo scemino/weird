@@ -42,24 +42,24 @@ static int32_t cmdIsFunction(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGametime(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdGametime
-  vm_push(thread, ng_integer(thread->vm->arena, 0));
+  vm_push(thread, ng_float(thread->vm->arena, game_state.game_time));
   return 1;
 }
 
 static int32_t cmdArray(dink_thread_t *thread, uint32_t num_params) {
-  int size = ng_int(vm_get(thread, 0));
-  ng_value_t *array = ng_array_with_size(thread->vm->arena, size);
+  int size = num_params == 0 ? 0 : ng_int(vm_get(thread, 0));
+  ng_value_t* v = num_params == 2 ? vm_get(thread, 1) : ng_null(thread->vm->arena);
+  ng_value_t *array = ng_array_with_size(thread->vm->arena, size, v);
   vm_push(thread, array);
   return 1;
 }
 
 static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
-  ng_log( "ArrayAppend called\n");
+  // ng_log( "ArrayAppend called\n");
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_value_t *v = vm_get(thread, 1);
   if(v_arr->type != NGArray) {
-    dump(thread->vm->root_table);
+    dump(thread->vm->root_table, 0);
     NG_ASSERT(0 && "First parameter must be an array");
   }
   ng_array_t *arr = ng_arr(v_arr);
@@ -67,19 +67,18 @@ static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-static void swap_value(ng_value_t *a, ng_value_t *b) { ng_value_t tmp = *a; *a = *b; *b = tmp; }
+static void swap_value(ng_value_t **a, ng_value_t **b) { ng_value_t* tmp = *a; *a = *b; *b = tmp; }
 
 static int32_t cmdArrayshuffle(dink_thread_t *thread, uint32_t num_params) {
   ng_log( "cmdArrayshuffle called\n");
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_array_t *arr = ng_arr(v_arr);
-  ng_value_t *v_new_arr = ng_array_with_size(thread->vm->arena, ng_arr_count(arr));
+  ng_value_t *v_new_arr = ng_array_with_size(thread->vm->arena, ng_arr_count(arr), 0);
   ng_array_t *new_arr = ng_arr(v_new_arr);
   if (ng_arr_count(arr) > 1) {
 		for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
 			uint32_t j = rnd_random(ng_arr_count(arr) - 1);
-      // TODO: check
-			//swap_value(&arr->data[j], &arr->data[i]);
+			swap_value(&arr->data[j], &arr->data[i]);
       new_arr->data[i] = arr->data[i];
 		}
 	}
@@ -88,7 +87,7 @@ static int32_t cmdArrayshuffle(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static void arr_remove_at(ng_array_t *arr, uint32_t index) {
-  if(index >= 0 && index < ng_arr_count(arr)) {
+  if(index < ng_arr_count(arr)) {
     memmove(&arr->data[index], &arr->data[index + 1], (ng_arr_count(arr) - index - 1) * sizeof(ng_value_t *));
     arr->size--;
   }
@@ -133,7 +132,7 @@ static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
   int size = ng_int(vm_get(thread, 1));
   ng_value_t *v = num_params == 3 ? vm_get(thread, 2) : ng_null(thread->vm->arena);
   
-  ng_value_t *v_new_arr = ng_array_with_size(thread->vm->arena, size);
+  ng_value_t *v_new_arr = ng_array_with_size(thread->vm->arena, size, 0);
   ng_array_t *new_arr = ng_arr(v_new_arr);
   uint32_t i;
   for (i = 0; i < size; i++) {
@@ -150,14 +149,14 @@ static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdGetUserPref(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdGetUserPref
   ng_string_t str = ng_str(vm_get(thread, 0));
-  ng_log("getuserpref(%.*s) -> ", (int)str.size, str.data);
+  // ng_log("getuserpref(%.*s) -> ", (int)str.size, str.data);
   if(num_params == 2) {
     ng_value_t* v=vm_get(thread, 1);
-    dump(v);
-    ng_log("\n");
+    // dump(v, 0);
+    // ng_log("\n");
     vm_push(thread, v);
   } else {
-    ng_log("null\n");
+    // ng_log("null\n");
     vm_push_null(thread);
   }
   return 1;
@@ -175,7 +174,9 @@ static int32_t cmdHasUserPref(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdStrFind(dink_thread_t *thread, uint32_t num_params) {
-  ng_string_t s1 = ng_str(vm_get(thread, 0));
+  ng_value_t* a1 = vm_get(thread, 0);
+  NG_ASSERT(a1->type == NGNull || a1->type == NGString);
+  ng_string_t s1 = ng_str(a1);
   ng_string_t s2 = ng_str(vm_get(thread, 1));
   ng_log("strfind(\"%.*s\", \"%.*s\") => ", (int)s1.size, s1.data, (int)s2.size, s2.data);
   if(s1.size == 0 || s2.size == 0) {
@@ -421,21 +422,19 @@ static int32_t cmdMax(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdLerp(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t* a = vm_get(thread, 0);
-  ng_value_t* b = vm_get(thread, 1);
-  ng_value_t* c = vm_get(thread, 2);
-  if(a->type == NGFloat) {
-    vm_push(thread, ng_float(thread->vm->arena, lerp_float(ng_flt(a), ng_flt(b), ng_flt(c))));
-  } else {
-    NG_ASSERT(0 && "Invalid type for abs");
-  }
+  float a = to_float(vm_get(thread, 0));
+  float b = to_float(vm_get(thread, 1));
+  float c = to_float(vm_get(thread, 2));
+  vm_push(thread, ng_float(thread->vm->arena, lerp_float(a, b, c)));
   return 1;
 }
 
 static int32_t cmdSin(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t* a = vm_get(thread, 0);
   if(a->type == NGFloat) {
-    vm_push(thread, ng_float(thread->vm->arena, sinf(ng_flt(a))));
+    vm_push(thread, ng_float(thread->vm->arena, sinf(ng_flt(a)*M_PI/180.0f)));
+  } else if(a->type == NGInteger) {
+    vm_push(thread, ng_float(thread->vm->arena, sinf(((float)ng_int(a))*M_PI/180.0f)));
   } else {
     NG_ASSERT(0 && "Invalid type for sin");
   }
@@ -445,7 +444,9 @@ static int32_t cmdSin(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdCos(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t* a = vm_get(thread, 0);
   if(a->type == NGFloat) {
-    vm_push(thread, ng_float(thread->vm->arena, cosf(ng_flt(a))));
+    vm_push(thread, ng_float(thread->vm->arena, cosf(ng_flt(a)*M_PI/180.0f)));
+  } else if(a->type == NGInteger) {
+    vm_push(thread, ng_float(thread->vm->arena, cosf(((float)ng_int(a))*M_PI/180.0f)));
   } else {
     NG_ASSERT(0 && "Invalid type for cos");
   }
@@ -531,6 +532,13 @@ static int32_t cmdArrayCount(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdNormalize(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdNormalize
+  ng_value_t* pnt = vm_get(thread, 0);
+  vm_push(thread, pnt);
+  return 1;
+}
+
 void stdlib_init(void) {
     vm_add_native_func("abs", 1, 1, cmdAbs);
     vm_add_native_func("min", 2, 2, cmdMin);
@@ -575,4 +583,5 @@ void stdlib_init(void) {
     vm_add_native_func("strtime", 0, 2, cmdStrTime);
     vm_add_native_func("appendfile", 2, 2, cmdAppendFile);
     vm_add_native_func("arraycount", 1, 1, cmdArrayCount);
+    vm_add_native_func("normalize", 1, 1, cmdNormalize);
 }

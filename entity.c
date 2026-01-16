@@ -44,7 +44,7 @@ void ntt_set_room(entity_t* entity, ng_room* room) {
 }
 
 entity_t* ntt_from_id(uint32_t id) {
-    if((id >= entities.object_id.start && id < entities.object_id.end) || (id >= entities.actor_id.start && id < entities.actor_id.end)) {
+    if((id >= entities.object_id.start && id < entities.object_id.next_id) || (id >= entities.actor_id.start && id < entities.actor_id.next_id)) {
         for (uint32_t i = 0; i < entities.count; i++) {
             if(entities.data[i].id == id) {
                 return &entities.data[i];
@@ -59,7 +59,7 @@ void ntt_create_images(arena_t* arena, entity_t* entity) {
     ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
     if(!ng_arr_count(j_animations)) {
         ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
-        dump(entity->j_dict);
+        dump(entity->j_dict, 0);
         ng_log("\n");
         return;
     }
