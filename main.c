@@ -137,7 +137,7 @@ static void app_frame(void) {
     
     ng_room *room = scene_get_room();
     ng_room_render(room, scene_state.camera_pos);
-
+    scene_render();
     font_flush();
 
     if(room) {
@@ -152,7 +152,7 @@ static void app_frame(void) {
     // render
     sg_begin_pass(&(sg_pass){ .action = state.pass_action, .swapchain = sglue_swapchain() });
     sgl_draw();
-    sspine_draw_layer(0, &tform);
+    //sspine_draw_layer(0, &tform);
     sg_end_pass();
     sg_commit();
 

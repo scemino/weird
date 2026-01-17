@@ -45,25 +45,49 @@ void font_clear_state() {
 }
 
 void font_flush() {
-    // flush fontstash's font atlas to sokol-gfx texture
     sfons_flush(font_state.fons);
 }
 
-void font_render(ng_font* font, float x, float y, ng_string_t text) {
-    sgl_matrix_mode_projection();
-    sgl_ortho(0.0f, sapp_widthf(), sapp_heightf(), 0.0f, -1.0f, +1.0f);
-
+void font_render(ng_font* font, float x, float y, ng_string_t text, uint32_t flags) {
     const float dpis = font_state.dpi_scale;
     FONScontext* fs = font_state.fons;
-
-    float sx = 50*dpis; float sy = 50*dpis;
-    float dx = sx; float dy = sy;
+    int align = 0;
+    switch(flags & 0x70000000) {
+        case ALIGN_LEFT:
+            align |= FONS_ALIGN_LEFT;
+            break;
+        case ALIGN_CENTER:
+            align |= FONS_ALIGN_CENTER;
+            break;
+        case ALIGN_RIGHT:
+            align |= FONS_ALIGN_RIGHT;
+            break;
+        default:
+            align |= FONS_ALIGN_LEFT;
+            break;
+    }
+    switch(flags & 0x0F000000) {
+        case ALIGN_TOP:
+            align |= FONS_ALIGN_TOP;
+            break;
+        case ALIGN_VCENTER:
+            align |= FONS_ALIGN_MIDDLE;
+            break;
+        case ALIGN_BOTTOM:
+            align |= FONS_ALIGN_BOTTOM;
+            break;
+        default:
+            align |= FONS_ALIGN_BASELINE;
+            break;
+    }
+    fonsSetAlign(fs, align);
+    
     float lh;
-    if (font->font != FONS_INVALID) {
+    if (font->font != FONS_INVALID && text.size) {
         fonsSetFont(fs, font->font);
         fonsSetSize(fs, font->size*dpis);
         fonsVertMetrics(fs, 0, 0, &lh);
         fonsSetColor(fs, font->color);
-        dx = fonsDrawText(fs, dx+sx, dy+sy, (char*)text.data, (char*)text.data + text.size);
+        fonsDrawText(fs, x*dpis, y*dpis, (char*)text.data, (char*)text.data + text.size);
     }
 }

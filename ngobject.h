@@ -4,6 +4,14 @@ typedef struct ng_dictionary_t ng_dictionary_t;
 typedef struct ng_string_t ng_string_t;
 typedef struct ng_dict_iter_t ng_dict_iter_t;
 
+#define ALIGN_LEFT      0x10000000
+#define ALIGN_CENTER    0x20000000
+#define ALIGN_RIGHT     0x40000000
+#define ALIGN_TOP       0x80000000
+#define ALIGN_BOTTOM    0x01000000
+#define ALIGN_VCENTER   0x02000000
+#define LESS_SPACING    0x00200000
+
 typedef struct ng_point_t {
   float x;
   float y;
