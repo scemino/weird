@@ -12,7 +12,7 @@ typedef struct _ng_pack {
   uint8_t *data;
   size_t length;
   uint8_t *current;
-  const char *string_list[NG_MAX_STRINGS];
+  char *string_list[NG_MAX_STRINGS];
   int num_strings;
 } _ng_pack;
 
@@ -49,13 +49,13 @@ static _ng_pack ng_pack_intern_init(arena_t *arena, void *data, size_t length) {
     void *old = (char *)data + sizeof(uint32_t);
     data = beg + strAddr;
     NG_ASSERT(pack.num_strings < NG_MAX_STRINGS);
-    pack.string_list[pack.num_strings++] = (const char *)data;
+    pack.string_list[pack.num_strings++] = (char *)data;
     data = old;
   }
   return pack;
 }
 
-static const char *_ng_pack_read_str(_ng_pack *pack) {
+static char *_ng_pack_read_str(_ng_pack *pack) {
   uint16_t index = *(uint16_t *)pack->current;
   pack->current += 2;
   NG_ASSERT(index < pack->num_strings);

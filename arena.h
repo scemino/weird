@@ -22,7 +22,7 @@ static arena_t *arena_init(uint32_t size) {
   printf("Arena initialized with size %u bytes: [%p-%p]\n", size, memory, memory + size);
   memset(memory, 0, size);
   NG_ASSERT(memory && "Failed to allocate memory for arena");
-  arena_t *arena = memory;
+  arena_t *arena = (arena_t *)memory;
   arena->memory = memory + ARENA_HEADER_SIZE;
   arena->offset = ARENA_HEADER_SIZE;
   arena->size = size;

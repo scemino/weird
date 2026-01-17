@@ -136,7 +136,7 @@ static void app_frame(void) {
     font_clear_state();
     
     ng_room *room = scene_get_room();
-    ng_room_render(room);
+    ng_room_render(room, scene_state.camera_pos);
 
     font_flush();
 
@@ -146,6 +146,7 @@ static void app_frame(void) {
     sg_end_pass();
     sg_commit();
 
+    frame_time_s*=10;
     game_state.game_time += frame_time_s;
     ng_room_update(room, frame_time_s);
 

@@ -3,6 +3,19 @@ typedef struct ng_string_t {
   uint32_t size;
 } ng_string_t;
 
+typedef struct ng_font ng_font;
+
+typedef struct ng_game_image {
+  ng_game_image_type type;
+  ng_image* image;
+  color_t color;
+  uint32_t sort;
+  ng_point_t pos;
+  ng_font* font;
+  ng_string_t text;
+  uint32_t flags;
+} ng_game_image;
+
 typedef struct ng_array_t {
   ng_value_t **data;
   uint32_t size;

@@ -14,7 +14,8 @@ typedef struct entity_t {
     int32_t layer;
     color_t color;
     ng_image* sprite;
-    ng_fvec2 pos;
+    ng_point_t pos;
+    ng_point_t origin;
     uint8_t use_walkbox_set;
     uint8_t hidden;
     uint8_t touchable;

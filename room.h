@@ -1,5 +1,5 @@
 #define MAX_LAYERS              (11)
-#define MAX_OBJECTS             (400)
+#define MAX_OBJECTS_BY_LAYER    (200)
 #define MAX_ANIMS               (254)
 #define MAX_ANIMS_BY_OBJ        (32)
 
@@ -16,7 +16,7 @@ typedef struct ng_image {
 } ng_image;
 
 typedef struct ng_entities_t {
-    entity_t* data[MAX_OBJECTS];
+    entity_t* data[MAX_OBJECTS_BY_LAYER];
     uint32_t count;
 } ng_entities_t;
 
@@ -27,15 +27,16 @@ typedef struct ng_room {
     ng_string_t sheet;
     ng_string_t background1;
     ng_string_t background2;
-    ng_ivec2 room_size;
-    ng_ivec2 room_source_size;
-    bool layer_visible[MAX_LAYERS];
-    ng_fvec2 layer_parallax[MAX_LAYERS];
-    ng_fvec2 layer_offset[MAX_LAYERS];
+    ng_point_t room_size;
+    ng_point_t room_source_size;
+    ng_rect room_bounds;
+    bool layer_hidden[MAX_LAYERS];
+    ng_point_t layer_parallax[MAX_LAYERS];
+    ng_point_t layer_offset[MAX_LAYERS];
     ng_image* layer_images[MAX_LAYERS];
+    ng_entities_t layer_entities[MAX_LAYERS];
     ng_value_t *table;
     ng_value_t* j_room;
-    ng_entities_t entities;
     ng_image *render_list;
 } ng_room;
 
@@ -48,5 +49,5 @@ ng_room* ng_room_by_table(ng_value_t* table);
 void ng_room_enter(arena_t *arena, ng_room* room);
 void ng_room_exit(ng_room* room);
 ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
-void ng_room_render(ng_room* room);
-ng_fvec2 ng_parse_fvec(ng_string_t str);
+void ng_room_render(ng_room* room, ng_point_t camera_pos);
+ng_point_t ng_parse_fvec(ng_string_t str);

@@ -15,16 +15,19 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_log("Defining room: %s\n", to_cstr(room->key));
 
   ng_room_create_objects(thread->vm->arena, room);
-  for (size_t i = 0; i < room->entities.count; i++) {
-    entity_t* entity = room->entities.data[i];
-    char* slot_key = to_cstr(entity->key);
-    // ng_dictionary_t* entity_table = ng_dict_dict(ng_dict(table), slot_key);
-    // if(!entity_table) {
-    //   ng_value_t *entity_table_v = ng_dictionary(thread->vm->arena);
-    //   ng_dict_set(thread->vm->arena, ng_dict(table), slot_key, entity_table_v);
-    //   entity_table = ng_dict(entity_table_v);
-    // }
-    // ng_dict_set(thread->vm->arena, entity_table, "_id", ng_integer(thread->vm->arena, entity->id));
+  for (uint32_t layer = 0; layer < MAX_LAYERS; layer++)
+  {
+    for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
+      entity_t* entity = room->layer_entities[layer].data[i];
+      char* slot_key = to_cstr(entity->key);
+      // ng_dictionary_t* entity_table = ng_dict_dict(ng_dict(table), slot_key);
+      // if(!entity_table) {
+      //   ng_value_t *entity_table_v = ng_dictionary(thread->vm->arena);
+      //   ng_dict_set(thread->vm->arena, ng_dict(table), slot_key, entity_table_v);
+      //   entity_table = ng_dict(entity_table_v);
+      // }
+      // ng_dict_set(thread->vm->arena, entity_table, "_id", ng_integer(thread->vm->arena, entity->id));
+    }
   }
   
   return 0;
@@ -70,12 +73,14 @@ static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t * v_arr = ng_array(thread->vm->arena);
   if(room) {
     // TODO get current room
-    ng_log("Finding all objects in room: %s: %zu\n", to_cstr(room->key), room->entities.count);
+    ng_log("Finding all objects in room: %s\n", to_cstr(room->key));
     ng_array_t *arr = ng_arr(v_arr);
-    for (uint32_t i = 0; i < room->entities.count; i++) {
-      ng_string_t key = ng_dict_str(ng_dict(room->entities.data[i]->table), "_key");
-      ng_log("Adding object to array: %s (%.*s) [0x%x]\n", to_cstr(room->entities.data[i]->key), (int)key.size, key.data, room->entities.data[i]->id);
-      ng_arr_append(thread->vm->arena, arr, room->entities.data[i]->table);
+    for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
+      for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
+        ng_string_t key = ng_dict_str(ng_dict(room->layer_entities[layer].data[i]->table), "_key");
+        ng_log("Adding object to array: %s (%.*s) [0x%x]\n", to_cstr(room->layer_entities[layer].data[i]->key), (int)key.size, key.data, room->layer_entities[layer].data[i]->id);
+        ng_arr_append(thread->vm->arena, arr, room->layer_entities[layer].data[i]->table);
+      }
     }
   }
   vm_push(thread, v_arr);

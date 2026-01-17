@@ -9,7 +9,7 @@ void gfx_init(void) {
     });
 }
 
-void gfx_draw_sprite(ng_image* sprite, ng_fvec2 pos, float alpha) {
+void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, float alpha) {
   sgl_texture(sprite->img, gfx_state.smp);
 
   sg_image_desc desc = sg_query_image_desc(sprite->img);
@@ -18,15 +18,15 @@ void gfx_draw_sprite(ng_image* sprite, ng_fvec2 pos, float alpha) {
   float tx1 = tx0 + (float)(sprite->ss_img->frame.size.x) / desc.width;
   float ty1 = ty0 + (float)(sprite->ss_img->frame.size.y) / desc.height;
 
-  float px =  sprite->ss_img->spriteSourceSize.pos.x + pos.x - sprite->ss_img->frame.size.x * 0.5f;
-  float py =  sprite->ss_img->spriteSourceSize.pos.y + pos.y - sprite->ss_img->frame.size.y * 0.5f;
-  float px2 = px + sprite->ss_img->frame.size.x;
-  float py2 = py + sprite->ss_img->frame.size.y;
+  float px0 =  sprite->ss_img->spriteSourceSize.pos.x + pos.x - sprite->ss_img->frame.size.x * 0.5f;
+  float py0 =  sprite->ss_img->spriteSourceSize.pos.y + pos.y - sprite->ss_img->frame.size.y * 0.5f;
+  float px1 = px0 + sprite->ss_img->frame.size.x;
+  float py1 = py0 + sprite->ss_img->frame.size.y;
   
   sgl_begin_quads();
-  sgl_v2f_t2f_c4f( px, py,  tx0, ty0, 1.0f, 1.0f, 1.0f, alpha);
-  sgl_v2f_t2f_c4f( px2, py,  tx1, ty0, 1.0f, 1.0f, 1.0f, alpha);
-  sgl_v2f_t2f_c4f( px2, py2,  tx1, ty1, 1.0f, 1.0f, 1.0f, alpha);
-  sgl_v2f_t2f_c4f( px, py2,  tx0, ty1, 1.0f, 1.0f, 1.0f, alpha);
+  sgl_v2f_t2f_c4f(px0, py0, tx0, ty0, 1.0f, 1.0f, 1.0f, alpha);
+  sgl_v2f_t2f_c4f(px1, py0, tx1, ty0, 1.0f, 1.0f, 1.0f, alpha);
+  sgl_v2f_t2f_c4f(px1, py1, tx1, ty1, 1.0f, 1.0f, 1.0f, alpha);
+  sgl_v2f_t2f_c4f(px0, py1, tx0, ty1, 1.0f, 1.0f, 1.0f, alpha);
   sgl_end();
 }

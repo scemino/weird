@@ -5,11 +5,6 @@ typedef struct ng_ivec2 {
     int y;
 } ng_ivec2;
 
-typedef struct ng_fvec2 {
-    float x;
-    float y;
-} ng_fvec2;
-
 typedef struct ng_rect {
     struct ng_ivec2 pos;
     struct ng_ivec2 size;

@@ -15,6 +15,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_image* image = ARENA_ALLOC(thread->vm->arena, ng_image);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->image = image;
+    game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     vm_push(thread, ng_pointer(thread->vm->arena, game_image));
     return 1;
   }
@@ -63,8 +64,7 @@ static color_t to_color(uint32_t value) {
   uint8_t r = (value & 0x000000FF);
   uint8_t g = (value & 0x0000FF00) >> 8;
   uint8_t b = (value & 0x00FF0000) >> 16;
-  uint8_t a = (value & 0xFF000000) >> 24;
-  return (color_t){r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f};
+  return (color_t){r / 255.0f, g / 255.0f, b / 255.0f, 1.0f};
 }
 
 static color_t to_color_v(ng_value_t* value) {
@@ -102,17 +102,27 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
   uint32_t flags = ng_int(vm_get(thread, 2));
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
   game_image->type = IMG_TEXT;
+  game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
+  game_image->font = font;
+  game_image->text = text;
+  game_image->flags = flags;
   vm_push(thread, ng_pointer(thread->vm->arena, game_image));
   return 1;
 }
 
 static int32_t cmdImageAlpha(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageAlpha
+  ng_game_image* img = to_image(vm_get(thread, 0));
+  if(img) {
+    float alpha = ng_flt(vm_get(thread, 1));
+    img->color.a = alpha;
+  }
   return 0;
 }
 
 static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdImageParentChild
+  ng_game_image* game_image1 = ng_ptr(vm_get(thread, 0));
+  ng_game_image* game_image2 = ng_ptr(vm_get(thread, 1));
   return 0;
 }
 
@@ -152,8 +162,13 @@ static int32_t cmdImagePushPopHidden(dink_thread_t *thread, uint32_t num_params)
 }
 
 static int32_t cmdImageSize(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageSize
-  vm_push(thread, ng_point(thread->vm->arena, 1, 1));
+  ng_game_image* img = to_image(vm_get(thread, 0));
+  if(img && img->image) {
+    sg_image_desc desc = sg_query_image_desc(img->image->img);
+    vm_push(thread, ng_point(thread->vm->arena, desc.width, desc.height));
+  } else {
+    vm_push(thread, ng_point(thread->vm->arena, 0, 0));
+  }
   return 1;
 }
 

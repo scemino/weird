@@ -10,7 +10,7 @@ static float to_float(ng_value_t *value) {
 }
 
 static void ng_log(const char *format, ...) {
-#if 1
+#if 0
   NG_ASSERT(state_vm.log_file);
   va_list args;
   va_start(args, format);

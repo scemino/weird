@@ -9,6 +9,18 @@ typedef struct ng_point_t {
   float y;
 } ng_point_t;
 
+static ng_point_t ng_sub(ng_point_t a, ng_point_t b) {
+  return (ng_point_t){a.x - b.x, a.y - b.y};
+}
+
+static ng_point_t ng_add(ng_point_t a, ng_point_t b) {
+  return (ng_point_t){a.x + b.x, a.y + b.y};
+}
+
+static ng_point_t ng_mul(ng_point_t a, ng_point_t b) {
+  return (ng_point_t){a.x * b.x, a.y * b.y};
+}
+
 typedef struct ng_image ng_image;
 
 typedef enum ng_image_type {
@@ -23,13 +35,7 @@ typedef struct color_t {
     float a;
 } color_t;
 
-typedef struct ng_game_image {
-  ng_game_image_type type;
-  ng_image* image;
-  color_t color;
-  uint32_t sort;
-  ng_point_t pos;
-} ng_game_image;
+typedef struct ng_game_image ng_game_image;
 
 typedef enum ng_value_type {
   NGNull,
