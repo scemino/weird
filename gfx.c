@@ -18,8 +18,8 @@ void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, float alpha) {
   float tx1 = tx0 + (float)(sprite->ss_img->frame.size.x) / desc.width;
   float ty1 = ty0 + (float)(sprite->ss_img->frame.size.y) / desc.height;
 
-  float px0 =  sprite->ss_img->spriteSourceSize.pos.x + pos.x - sprite->ss_img->frame.size.x * 0.5f;
-  float py0 =  sprite->ss_img->spriteSourceSize.pos.y + pos.y - sprite->ss_img->frame.size.y * 0.5f;
+  float px0 =  sprite->ss_img->spriteSourceSize.pos.x + pos.x - sprite->ss_img->spriteSourceSize.size.x * 0.5f;
+  float py0 =  sprite->ss_img->spriteSourceSize.pos.y + pos.y - sprite->ss_img->spriteSourceSize.size.y * 0.5f;
   float px1 = px0 + sprite->ss_img->frame.size.x;
   float py1 = py0 + sprite->ss_img->frame.size.y;
   

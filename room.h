@@ -50,4 +50,5 @@ void ng_room_enter(arena_t *arena, ng_room* room);
 void ng_room_exit(ng_room* room);
 ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 void ng_room_render(ng_room* room, ng_point_t camera_pos);
+void ng_room_update(ng_room* room, float elapsed_s);
 ng_point_t ng_parse_fvec(ng_string_t str);

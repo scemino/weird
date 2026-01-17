@@ -39,15 +39,12 @@ static void app_init(void) {
     imagelib_init();
 
     stm_setup();
-    // setup sokol gfx
     sg_setup(&(sg_desc){
         .environment = sglue_environment(),
         .logger.func = slog_func,
     });
-    // setup sokol-gl
-    sgl_setup(&(sgl_desc_t){
-        .logger.func = slog_func,
-    });
+    sgl_setup(&(sgl_desc_t){ .logger.func = slog_func });
+    sspine_setup(&(sspine_desc){ .logger.func = slog_func });
 
     font_init(sapp_dpi_scale());
 
@@ -69,6 +66,8 @@ static void app_init(void) {
     gfx_init();
     
     dink_thread_t *thread = vm_new_thread();
+    
+    // init constants
     ng_dict_set(arena, ng_dict(vm->root_table), "PLATFORM", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "TEST_BRANCH", ng_integer(arena, 0));
     ng_dict_set(arena, ng_dict(vm->root_table), "RESTARTING_GAME", ng_integer(arena, 1));
@@ -78,6 +77,7 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(arena, 960));
     ng_dict_set(arena, ng_dict(vm->root_table), "STEAM", ng_integer(arena, 1));
 
+    // run boot scripts
     thread->state = RUNNING;
     for (uint32_t i = 0; i < dink->funcs.count; i++) {
         if (strcmp(dink->funcs.data[i].script_name, "Boot.dinky") && !strcmp(dink->funcs.data[i].name, "$root$")) {
@@ -125,8 +125,8 @@ static void app_event(const sapp_event* event) {
 static void app_frame(void) {
     double frame_time_s = stm_sec(stm_laptime(&state.last_time));
 
-    const int dw = sapp_width();
-    const int dh = sapp_height();
+    float dw = sapp_widthf();
+    float dh = sapp_heightf();
     
     sgl_viewport(0, 0, dw, dh, false);
     sgl_defaults();
@@ -140,16 +140,25 @@ static void app_frame(void) {
 
     font_flush();
 
+    if(room) {
+        dw = room->room_size.x;
+        dh = room->room_size.y;
+    }
+
+    const sspine_layer_transform tform = {
+        .size = { .x = 1280, .y = 960 },
+    };
+
     // render
     sg_begin_pass(&(sg_pass){ .action = state.pass_action, .swapchain = sglue_swapchain() });
     sgl_draw();
+    sspine_draw_layer(0, &tform);
     sg_end_pass();
     sg_commit();
 
-    frame_time_s*=10;
+    frame_time_s *= 10.0f; // speed up time for testing
     game_state.game_time += frame_time_s;
     ng_room_update(room, frame_time_s);
-
     vm_run_threads(frame_time_s);
 }
 

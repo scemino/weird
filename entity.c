@@ -56,22 +56,104 @@ entity_t* ntt_from_id(uint32_t id) {
     return 0;
 }
 
+void ng_load_ktx(arena_t* arena, const char *entry, sg_image image);
+
+static void load_spine(ng_string_t spine_file, entity_t* entity) {
+  const char *p = strchr(spine_file.data, ':');
+  const char *skin_name = 0;
+  if (p) {
+    skin_name = p + 1;
+    p = cstr_n(spine_file.data, (size_t)(p - (char*)spine_file.data));
+  } else {
+    p = spine_file.data;
+  }
+  const char *atlas = cstr_format("%s-hd.atlas", p);
+  ng_pack_data atlas_data = ng_packs_read(state_vm.vm->arena, atlas);
+
+  // create atlas from file data
+  entity->atlas = sspine_make_atlas(&(sspine_atlas_desc){
+      .data = (sspine_range){atlas_data.data, atlas_data.size},
+  });
+  NG_ASSERT(sspine_atlas_valid(entity->atlas));
+
+  // create a skeleton object, the skeleton data might be either JSON or binary
+  const char *skel_json = cstr_format("%s.anim", p);
+  ng_pack_data skel_json_data = ng_packs_read(state_vm.vm->arena, skel_json);
+  entity->skeleton = sspine_make_skeleton(&(sspine_skeleton_desc){
+      .atlas = entity->atlas,
+      .json_data = (char*)skel_json_data.data,
+  });
+  NG_ASSERT(sspine_skeleton_valid(entity->skeleton));
+
+  // create a skeleton instance
+  entity->instance = sspine_make_instance(&(sspine_instance_desc){
+      .skeleton = entity->skeleton,
+  });
+  NG_ASSERT(sspine_instance_valid(entity->instance));
+
+  if (skin_name) {
+    sspine_skin skin = sspine_skin_by_name(entity->skeleton, skin_name);
+    sspine_set_skin(entity->instance, skin);
+  }
+
+  // load atlas images
+  const int num_images = sspine_num_images(entity->atlas);
+  for (int img_index = 0; img_index < num_images; img_index++) {
+    const sspine_image img = sspine_image_by_index(entity->atlas, img_index);
+    sspine_image_info img_info = sspine_get_image_info(img);
+    NG_ASSERT(img_info.valid);
+    NG_ASSERT(!img_info.filename.truncated);
+
+    const char *path = cstr_n(img_info.filename.cstr, strlen(img_info.filename.cstr) - 4);
+    ng_load_ktx(state_vm.vm->arena, cstr_format("%s.ktxbz", path), img_info.sgimage);
+    sg_init_sampler(img_info.sgsampler,
+        &(sg_sampler_desc){
+            .min_filter = img_info.min_filter,
+            .mag_filter = img_info.mag_filter,
+            .mipmap_filter = img_info.mipmap_filter,
+            .wrap_u = img_info.wrap_u,
+            .wrap_v = img_info.wrap_v,
+            .label = img_info.filename.cstr,
+        });
+  }
+
+  // load 1st animation if any
+    sspine_anim anim = sspine_anim_by_index(entity->skeleton, 0);
+    if (sspine_anim_valid(anim)) {
+        sspine_set_animation(entity->instance, anim, 0, true);
+    } else {
+        printf("anim not found in spine\n");
+    }
+
+    entity->spine = 1;
+}
+
 void ntt_create_images(arena_t* arena, entity_t* entity) {
-    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
-    if(!ng_arr_count(j_animations)) {
-        ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
-        dump(entity->j_dict, 1);
-        ng_log("\n");
-        return;
-    }
-    ng_dictionary_t *j_animation = ng_arr_dict(j_animations, 0);
-    ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
+    // type: 3: prop, 4: spot, trigger: 5, emitter: 7
+    int is_prop = ng_dict_int(ng_dict(entity->j_dict), "prop");
+    int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");
     ng_point_t pos = ng_parse_fvec(ng_dict_str(ng_dict(entity->j_dict), "pos"));
-    // TODO: WIP, improve this
-    if(ng_arr_count(j_frames)) {
-        ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
-        entity->sprite = room_get_image(arena, entity->sheet, j_frame);
+
+    if (is_spine) {
+        ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), "spinefile");
+        load_spine(spine_file, entity);
+    } else if(is_prop) {
+        ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
+        if(!ng_arr_count(j_animations)) {
+            ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
+            dump(entity->j_dict, 1);
+            ng_log("\n");
+            return;
+        }
+        ng_dictionary_t *j_animation = ng_arr_dict(j_animations, 0);
+        ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
+        // TODO: WIP, improve this
+        if(ng_arr_count(j_frames)) {
+            ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
+            entity->sprite = room_get_image(arena, entity->sheet, j_frame);
+        }
     }
+    
     entity->pos = pos;
     entity->origin = pos;
 }

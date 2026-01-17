@@ -4036,12 +4036,13 @@ static sspine_resource_state _sspine_init_atlas(_sspine_atlas_t* atlas, const ss
         // it directly on platforms with 32-bit pointers (like wasm)
         page->rendererObject = (void*) _sspine_new_image_sampler_pair(img, smp);
 
-        if (desc->override.premul_alpha_enabled) {
-            // NOTE: -1 is spine-c convention for 'true'
-            page->pma = -1;
-        } else if (desc->override.premul_alpha_disabled) {
-            page->pma = 0;
-        }
+        // TODO:
+        // if (desc->override.premul_alpha_enabled) {
+        //     // NOTE: -1 is spine-c convention for 'true'
+        //     page->pma = -1;
+        // } else if (desc->override.premul_alpha_disabled) {
+        //     page->pma = 0;
+        // }
     }
     return SSPINE_RESOURCESTATE_VALID;
 }
@@ -4808,7 +4809,7 @@ static void _sspine_draw_instance(_sspine_context_t* ctx, _sspine_instance_t* in
                 spSkeletonClipping_clipEnd(sp_clip, sp_slot);
                 continue;
             }
-            spRegionAttachment_computeWorldVertices(region, sp_slot, tform_buf, 0, tform_buf_stride);
+            spRegionAttachment_computeWorldVertices(region, sp_slot->bone, tform_buf, 0, tform_buf_stride);
             vertices = tform_buf;
             num_vertices = 4;
             indices = &quad_indices[0];
@@ -4817,7 +4818,8 @@ static void _sspine_draw_instance(_sspine_context_t* ctx, _sspine_instance_t* in
             const spAtlasPage* sp_page = ((spAtlasRegion*)region->rendererObject)->page;
             img = _sspine_image_from_renderer_object(sp_page->rendererObject);
             smp = _sspine_sampler_from_renderer_object(sp_page->rendererObject);
-            premul_alpha = sp_page->pma != 0;
+            // TODO:
+            // premul_alpha = sp_page->pma != 0;
         } else if (sp_slot->attachment->type == SP_ATTACHMENT_MESH) {
             spMeshAttachment* mesh = (spMeshAttachment*)sp_slot->attachment;
             att_color = &mesh->color;
@@ -4837,7 +4839,8 @@ static void _sspine_draw_instance(_sspine_context_t* ctx, _sspine_instance_t* in
             const spAtlasPage* sp_page = ((spAtlasRegion*)mesh->rendererObject)->page;
             img = _sspine_image_from_renderer_object(sp_page->rendererObject);
             smp = _sspine_sampler_from_renderer_object(sp_page->rendererObject);
-            premul_alpha = sp_page->pma != 0;
+            // TODO:
+            // premul_alpha = sp_page->pma != 0;
         } else if (sp_slot->attachment->type == SP_ATTACHMENT_CLIPPING) {
             spClippingAttachment* clip_attachment = (spClippingAttachment*) sp_slot->attachment;
             spSkeletonClipping_clipStart(sp_clip, sp_slot, clip_attachment);
@@ -5137,7 +5140,8 @@ static void _sspine_init_image_info(const _sspine_atlas_t* atlas, int index, ssp
     info->width = page->width;
     info->height = page->height;
     // NOTE: override already happened in atlas init
-    info->premul_alpha = page->pma != 0;
+    // TODO:
+    // info->premul_alpha = page->pma != 0;
     info->filename = _sspine_string(page->name);
     if (info->filename.truncated) {
         _SSPINE_WARN(STRING_TRUNCATED);
@@ -5976,10 +5980,10 @@ SOKOL_API_IMPL sspine_bone_info sspine_get_bone_info(sspine_bone bone) {
         res.pose.scale.y = sp_bone_data->scaleY;
         res.pose.shear.x = sp_bone_data->shearX;
         res.pose.shear.y = sp_bone_data->shearY;
-        res.color.r = sp_bone_data->color.r;
-        res.color.g = sp_bone_data->color.g;
-        res.color.b = sp_bone_data->color.b;
-        res.color.a = sp_bone_data->color.a;
+        // res.color.r = sp_bone_data->color.r;
+        // res.color.g = sp_bone_data->color.g;
+        // res.color.b = sp_bone_data->color.b;
+        // res.color.a = sp_bone_data->color.a;
         res.name = _sspine_string(sp_bone_data->name);
         if (res.name.truncated) {
             _SSPINE_WARN(STRING_TRUNCATED);

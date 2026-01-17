@@ -142,19 +142,6 @@ static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
   return (ng_point_t){value, value};
 }
 
-static void _ng_read_layer(ng_room* room, ng_dictionary_t *j_layer, uint32_t i) {
-  NG_ASSERT(i < MAX_LAYERS);
-  ng_value_t *j_name = ng_dict_get(j_layer, "name");
-  // _ng_read_images(room, j_name, &layer->images);
-  room->layer_parallax[i] = _ng_read_parallax(j_layer);
-  ng_value_t* j_offset = ng_dict_get(j_layer, "offset");
-  if (j_offset) {
-    room->layer_offset[i] = _ng_read_point(j_offset);
-  }
-  // layer->fit = ng_dict_str(j_layer, "fit");
-  room->layer_hidden[i] = ng_dict_int(j_layer, "hidden");
-}
-
 ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
   if(name.size == 0)
     return 0;
@@ -211,6 +198,7 @@ void ng_room_create_images(arena_t *arena, ng_room *room) {
     if(j_offset) {
       room->layer_offset[zsort+5] = _ng_read_point(j_offset);
     }
+    room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), "hidden");
     ng_value_t* j_parallax = ng_dict_get(ng_dict(j_layer), "parallax");
     if(j_parallax) {
       room->layer_parallax[zsort+5] = _ng_read_point(j_parallax);
@@ -240,6 +228,7 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
   ng_dictionary_t* j_room_obj = ng_dict(room->j_room);
   if(!j_room_obj)
     return;
+
   ng_array_t *j_objects = ng_dict_arr(j_room_obj, "objects");
   uint32_t objs_count = ng_arr_count(j_objects);
   for (uint32_t i = 0; i < objs_count; i++) {
@@ -261,11 +250,6 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
     ng_dict_set(arena, ng_dict(obj_table), "_key", ng_string(arena, key.data, key.size));
     ng_string_t tmp_key = ng_dict_str(ng_dict(obj_table), "_key");
     ng_log("Creating object 0x%x %.*s (%.*s) in layer %d\n", obj->id, (int)key.size, key.data, (int)tmp_key.size, tmp_key.data, layer);
-    // dump(obj_table);
-    // ng_log("\n");
-    // ng_log("2:\n");
-    // dump(obj->table);
-    // ng_log("\n");
 
     NG_ASSERT(room->layer_entities[layer].count<MAX_OBJECTS_BY_LAYER);
     room->layer_entities[layer].data[room->layer_entities[layer].count++] = obj;
@@ -311,14 +295,6 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
     return room;
   room->room_size = _ng_parse_vec(room_size);
   room->room_bounds = _ng_parse_rect(ng_dict_str(j_room_obj, "room_bounds"));
-
-  // layers
-  ng_array_t *j_layers = ng_dict_arr(j_room_obj, "layers");
-  for (uint32_t i = 0; i < ng_arr_count(j_layers); i++) {
-    ng_dictionary_t *j_layer = ng_arr_dict(j_layers, i);
-    int zsort = ng_dict_int(j_layer, "zsort");
-    _ng_read_layer(room, j_layer, zsort+5);
-  }
 
   // TODO: objects
   return room;
@@ -387,6 +363,9 @@ void ng_room_update(ng_room* room, float elapsed_s) {
       entity_t* entity = room->layer_entities[layer].data[i];
       ng_motor_update(&entity->alpha_motor, elapsed_s);
       entity->color.a = entity->alpha_motor.alpha;
+      if(entity->spine && sspine_instance_valid(entity->instance)) {
+        sspine_update_instance(entity->instance, elapsed_s/10.f);
+      }
     }
   }
 }
@@ -407,13 +386,18 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
 
     for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
       entity_t* entity = room->layer_entities[layer].data[i];
-      ng_image* image = entity->sprite;
-      if(image) {
-        ng_point_t pos = ng_add(
-          ng_sub(entity->pos, entity->origin),
-          ng_mul(room->room_size, (ng_point_t){0.5f, 0.5f}));
-        pos = ng_sub(pos, parallax_pos);
-        gfx_draw_sprite(image, pos, entity->color.a);
+      if(entity->spine && sspine_instance_valid(entity->instance)) {
+        sspine_set_position(entity->instance, (sspine_vec2){ .x=entity->pos.x - parallax_pos.x, .y=entity->pos.y - parallax_pos.y });
+        sspine_draw_instance_in_layer(entity->instance, 0);
+      } else {
+        ng_image* image = entity->sprite;
+        if(image) {
+          ng_point_t pos = ng_add(
+            ng_sub(entity->pos, entity->origin),
+            ng_mul(room->room_size, (ng_point_t){0.5f, 0.5f}));
+          pos = ng_sub(pos, parallax_pos);
+          gfx_draw_sprite(image, pos, entity->color.a);
+        }
       }
     }
   }

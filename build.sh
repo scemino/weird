@@ -1,1 +1,1 @@
-clang main.m -g -o weird -fsanitize=address -DSOKOL_METAL -Ilibs/pico-match -Ilibs/stb -Ilibs/sokol -Ilibs/sokol/util -framework Foundation -framework AudioToolbox -framework AVFoundation -framework Metal -framework MetalKit -framework QuartzCore -framework Cocoa
+clang main.m -g -o weird -fsanitize=address -DSOKOL_METAL -Ilibs/pico-match -Ilibs/stb -Ilibs/sokol -Ilibs/sokol/util -Ilibs/spine-c/spine-c/include -framework Foundation -framework AudioToolbox -framework AVFoundation -framework Metal -framework MetalKit -framework QuartzCore -framework Cocoa

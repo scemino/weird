@@ -14,6 +14,10 @@ typedef struct entity_t {
     int32_t layer;
     color_t color;
     ng_image* sprite;
+    uint8_t spine;
+    sspine_atlas atlas;
+    sspine_skeleton skeleton;
+    sspine_instance instance;
     ng_point_t pos;
     ng_point_t origin;
     uint8_t use_walkbox_set;
