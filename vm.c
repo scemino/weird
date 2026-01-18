@@ -378,9 +378,6 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       ng_value_t *var_name = thread->func->func->consts.data[inst->param3];
       ng_string_t slot_str_key = ng_str(var_name);
       char* slot_key = to_cstr(slot_str_key);
-      if(!strcmp(slot_key, "strfind")) {
-int tmp=42;
-      }
       ng_value_t *var_value = vm_get_var(thread, slot_key);
       if(var_value) {
         vm_push(thread, var_value);

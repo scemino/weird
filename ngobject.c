@@ -14,7 +14,7 @@ typedef struct ng_game_image {
   ng_font* font;
   ng_string_t text;
   uint32_t flags;
-  ng_image* parent;
+  ng_game_image* parent;
 } ng_game_image;
 
 typedef struct ng_array_t {

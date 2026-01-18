@@ -9,6 +9,10 @@ static struct {
     arena_t* arena;
     dink_thread_t* thread;
     dink_func_t *system_helpers_main;
+    struct {
+        ng_image * image;
+        ng_point_t pos;
+    } cursor;
     bool start;
 } state = {0};
 
@@ -30,7 +34,7 @@ static void app_init(void) {
 
     dink_vm_t *vm = vm_init(arena, dink);
     load_translations(arena);
-    
+
     stdlib_init();
     corelib_init();
     roomlib_init();
@@ -66,6 +70,8 @@ static void app_init(void) {
     };
 
     gfx_init();
+
+    state.cursor.image = room_get_image(arena, NG_STRING("GameSheet"), NG_STRING("cursor"));
     
     dink_thread_t *thread = vm_new_thread();
     
@@ -104,14 +110,98 @@ static void app_init(void) {
     printf("Game booted!\n");
 }
 
+static ng_point_t btn_pos(ng_button* button) {
+    ng_point_t pos = (ng_point_t){0, 0};
+    ng_game_image* img=button->img;
+    while(img) {
+        pos = ng_add(pos, img->pos);
+        img = img->parent;
+    }
+    return pos;
+}
+
+static void btn_bounds(ng_button* button, float* bounds) {
+    if(button->img->type == IMG_TEXT) {
+        ng_font* font = button->img->font;
+        ng_string_t text = button->img->text;
+        font_text_size(font, text, button->img->flags, bounds);
+    } else {
+        if(!button->img && button->img->image) return;
+        ng_ivec2 size = button->img->image->ss_img->frame.size;
+        bounds[0] = 0.0f;
+        bounds[1] = 0.0f;
+        bounds[2] = (float)size.x;
+        bounds[3] = (float)size.y;
+    }
+}
+
+static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
+    cursor_pos.y = 960.0f - cursor_pos.y;
+    if(!button->img) return 0;
+    ng_point_t pos = btn_pos(button);
+    float bounds[4] = {0.f};
+    btn_bounds(button, bounds);
+    if(cursor_pos.x >= pos.x + bounds[0] && cursor_pos.x <= pos.x + bounds[2] &&
+       cursor_pos.y >= pos.y + bounds[1] && cursor_pos.y <= pos.y + bounds[3]) {
+        return 1;
+    }
+    return 0;
+}
+
 static void app_event(const sapp_event* event) {
     // handle events here
-    if(event->type == SAPP_EVENTTYPE_KEY_UP) {
-        switch(event->key_code) {
-            case SAPP_KEYCODE_R:
-                if(!state.start) {
-                    state.thread->state = RUNNING;
-                    vm_run_function(state.arena, state.thread, vm_closure(state.arena, state.system_helpers_main, 0, state.thread->vm->root_table));
+    switch(event->type) {
+        case SAPP_EVENTTYPE_MOUSE_MOVE: {
+            state.cursor.pos.x = event->mouse_x * 1280.0f / event->window_width;
+            state.cursor.pos.y = event->mouse_y * 960.0f / event->window_height;
+            for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
+                ng_button* btn = scene_state.buttons.data[i];
+                uint8_t is_hover = is_in_button(btn, state.cursor.pos);
+                if(is_hover && !btn->is_hover) {
+                    // mouse enter
+                    dink_func_closure_t* closure = ng_func(btn->code);
+                    closure->locals.count = 3;
+                    closure->locals.data[1] = btn->id;
+                    closure->locals.data[2] = ng_integer(state_vm.vm->arena, 1);
+                    closure->pc = 0;
+                    vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                } else if(!is_hover && btn->is_hover) {
+                    // mouse leave
+                    dink_func_closure_t* closure = ng_func(btn->code);
+                    closure->locals.count = 3;
+                    closure->locals.data[1] = btn->id;
+                    closure->locals.data[2] = ng_integer(state_vm.vm->arena, 0);
+                    closure->pc = 0;
+                    vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                }
+                btn->is_hover = is_hover;
+            }
+            break;
+        }
+        case SAPP_EVENTTYPE_MOUSE_DOWN: {
+            for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
+                ng_button* btn = scene_state.buttons.data[i];
+                uint8_t is_hover = is_in_button(btn, state.cursor.pos);
+                if(is_hover && !btn->is_pressed) {
+                    dink_func_closure_t* closure = ng_func(btn->code);
+                    closure->locals.count = 3;
+                    closure->locals.data[1] = btn->id;
+                    closure->locals.data[2] = ng_integer(state_vm.vm->arena, 4);
+                    closure->pc = 0;
+                    vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                    btn->is_pressed = 1;
+                } else if(is_hover && btn->is_pressed) {
+                    btn->is_pressed = 0;
+                }
+            }
+            break;
+        }
+        case SAPP_EVENTTYPE_KEY_UP:
+            switch(event->key_code) {
+                case SAPP_KEYCODE_R:
+                    if(!state.start) {
+                        state.thread->state = RUNNING;
+                        vm_run_function(state.arena, state.thread, vm_closure(state.arena, state.system_helpers_main, 0, state.thread->vm->root_table));
                     state.start = true;
                 }
                 break;
@@ -140,6 +230,11 @@ static void app_frame(void) {
     ng_room *room = scene_get_room();
     ng_room_render(room, scene_state.camera_pos);
     scene_render();
+    sgl_enable_texture();
+    sgl_matrix_mode_projection();
+    sgl_load_identity();
+    sgl_ortho(0.0f, 1280.f, 960.f, 0.0f, -1.0f, +1.0f);
+    gfx_draw_sprite(state.cursor.image, state.cursor.pos, 1.0f);
     font_flush();
 
     if(room) {
@@ -154,7 +249,7 @@ static void app_frame(void) {
     // render
     sg_begin_pass(&(sg_pass){ .action = state.pass_action, .swapchain = sglue_swapchain() });
     sgl_draw();
-    //sspine_draw_layer(0, &tform);
+    sspine_draw_layer(0, &tform);
     sg_end_pass();
     sg_commit();
 

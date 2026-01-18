@@ -62,9 +62,9 @@ static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static color_t to_color(uint32_t value) {
-  uint8_t r = (value & 0x000000FF);
+  uint8_t b = (value & 0x000000FF);
   uint8_t g = (value & 0x0000FF00) >> 8;
-  uint8_t b = (value & 0x00FF0000) >> 16;
+  uint8_t r = (value & 0x00FF0000) >> 16;
   return (color_t){r / 255.0f, g / 255.0f, b / 255.0f, 1.0f};
 }
 
@@ -72,11 +72,15 @@ static color_t to_color_v(ng_value_t* value) {
   return to_color(ng_int(value));
 }
 
+static color_t color_a(color_t color, float alpha) {
+  return (color_t){color.r, color.g, color.b, alpha};
+}
+
 static int32_t cmdImageColor(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
   if(img) {
     color_t color = to_color_v(vm_get(thread, 1));
-    img->color = color;
+    img->color = color_a(color, img->color.a);
   }
   return 0;
 }
@@ -90,9 +94,28 @@ static int32_t cmdImageSort(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+typedef struct ng_button {
+  ng_value_t* id;
+  ng_game_image* img;
+  ng_value_t* parent;
+  ng_value_t* code;
+  uint8_t is_hover;
+  uint8_t is_pressed;
+} ng_button;
+
 static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdCreateButton
-  vm_push_null(thread);
+  ng_value_t* id = vm_get(thread, 0);
+  ng_game_image* img = ng_ptr(vm_get(thread, 1));
+  ng_game_image* parent = ng_ptr(vm_get(thread, 2));
+  ng_value_t* code = vm_get(thread, 3);
+  ng_button* button = ARENA_ALLOC(thread->vm->arena, ng_button);
+  button->id = id;
+  button->img = img;
+  button->code = code;
+  button->is_hover = 0;
+  // img->parent = parent;
+  scene_add_button(button);
+  vm_push(thread, ng_pointer(thread->vm->arena, button));
   return 1;
 }
 
@@ -182,6 +205,11 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdImageWiggle(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdImageWiggle
+  return 0;
+}
+
 void imagelib_init(void) {
     vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
     vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
@@ -202,4 +230,5 @@ void imagelib_init(void) {
     vm_add_native_func("imagePushPopFrozen", 1, 1, cmdImagePushPopFrozen);
     vm_add_native_func("imagePushPopHidden", 1, 1, cmdImagePushPopHidden);
     vm_add_native_func("imageSize", 1, 1, cmdImageSize);
+    vm_add_native_func("imageWiggle", 4, 4, cmdImageWiggle);
 }

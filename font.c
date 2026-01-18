@@ -1,7 +1,6 @@
 typedef struct ng_font {
     int font;
     float size;
-    uint32_t color;
 } ng_font;
 
 static struct {
@@ -36,7 +35,6 @@ ng_font* font_create(arena_t* arena, const char* name, float size) {
     ng_font* font = ARENA_ALLOC(arena, ng_font);
     font->font = font_normal;
     font->size = size;
-    font->color = 0xffffffff;
     return font;
 }
 
@@ -48,7 +46,38 @@ void font_flush() {
     sfons_flush(font_state.fons);
 }
 
-void font_render(ng_font* font, float x, float y, ng_string_t text, uint32_t flags) {
+void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* bounds) {
+    FONScontext* fs = font_state.fons;
+    fonsTextBounds(fs, 0, 0, (char*)text.data, (char*)text.data + text.size, bounds);
+    float w = bounds[2] - bounds[0];
+    float h = bounds[3] - bounds[1];
+    switch(flags & 0x70000000) {
+        case ALIGN_CENTER:
+            bounds[0] = -w*0.5f;
+            bounds[2] = w*0.5f;
+            break;
+        case ALIGN_RIGHT:
+            bounds[0] = -w;
+            bounds[2] = 0;
+            break;
+        default:
+            break;
+    }
+    switch(flags & 0x0F000000) {
+        case ALIGN_TOP:
+            bounds[1] = -h*0.5f;
+            bounds[3] = h*0.5f;
+            break;
+        case ALIGN_BOTTOM:
+            bounds[1] = -h*0.5f;
+            bounds[3] = h*0.5f;
+            break;
+        default:
+            break;
+    }
+}
+
+void font_render(ng_font* font, float x, float y, ng_string_t text, color_t color, uint32_t flags) {
     const float dpis = font_state.dpi_scale;
     FONScontext* fs = font_state.fons;
     int align = 0;
@@ -87,7 +116,7 @@ void font_render(ng_font* font, float x, float y, ng_string_t text, uint32_t fla
         fonsSetFont(fs, font->font);
         fonsSetSize(fs, font->size*dpis);
         fonsVertMetrics(fs, 0, 0, &lh);
-        fonsSetColor(fs, font->color);
+        fonsSetColor(fs, sfons_rgba(color.r*255, color.g*255, color.b*255, color.a*255));
         fonsDrawText(fs, x*dpis, y*dpis, (char*)text.data, (char*)text.data + text.size);
     }
 }

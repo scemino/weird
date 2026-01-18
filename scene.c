@@ -3,6 +3,11 @@ typedef struct ng_game_images {
     uint32_t count;
 } ng_game_images;
 
+typedef struct ng_game_buttons {
+    ng_button* data[1024];
+    uint32_t count;
+} ng_game_buttons;
+
 typedef struct ng_pos_stack {
     ng_point_t data[10];
     uint32_t count;
@@ -11,6 +16,7 @@ typedef struct ng_pos_stack {
 static struct {
     ng_room* room;
     ng_game_images images;
+    ng_game_buttons buttons;
     ng_point_t camera_pos;
     ng_pos_stack pos_stack;
 } scene_state = {0};
@@ -25,12 +31,18 @@ ng_room* scene_get_room(void) {
 }
 
 void scene_add(ng_game_image* image) {
+    NG_ASSERT(scene_state.images.count < 1024);
     scene_state.images.data[scene_state.images.count++] = image;
+}
+
+void scene_add_button(ng_button* button) {
+    NG_ASSERT(scene_state.buttons.count < 1024);
+    scene_state.buttons.data[scene_state.buttons.count++] = button;
 }
 
 void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
     if(img->type == IMG_TEXT) {
-        font_render(img->font, parent_pos.x + img->pos.x - scene_state.camera_pos.x, 960.f - (parent_pos.y + img->pos.y - scene_state.camera_pos.y), img->text, img->flags);
+        font_render(img->font, parent_pos.x + img->pos.x - scene_state.camera_pos.x, 960.f - (parent_pos.y + img->pos.y - scene_state.camera_pos.y), img->text, img->color, img->flags);
     }
     for(uint32_t i = 0; i < scene_state.images.count; i++) {
         ng_game_image* child = scene_state.images.data[i];
@@ -41,8 +53,8 @@ void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
 }
 
 void scene_render(void) {
-    sgl_defaults();
     sgl_matrix_mode_projection();
+    sgl_load_identity();
     sgl_ortho(0.0f, 1280.f, 960.f, 0.0f, -1.0f, +1.0f);
 
     // render images
