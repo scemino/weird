@@ -1,0 +1,118 @@
+/// @file str.h
+/// @brief String parsing utilities.
+
+typedef struct str_parse_u32_result_t {
+  uint8_t success;
+  uint32_t value;
+} str_parse_u32_result_t;
+
+static str_parse_u32_result_t str_parse_u32(ng_string_t s) {
+  uint32_t v = 0;
+  uint32_t pos = 0;
+  str_parse_u32_result_t result={0};
+  while (s.data[pos] >= '0' && s.data[pos] <= '9') {
+    v = v * 10 + (s.data[pos] - '0');
+    pos++;
+  }
+  if(pos!=s.size) {
+    return result;
+  }
+  result.value = v;
+  result.success = 1;
+  return result;
+}
+
+typedef struct str_find_result_t {
+  uint8_t found;
+  uint32_t index;
+} str_find_result_t;
+
+static str_find_result_t str_find(ng_string_t s, char c) {
+  str_find_result_t result={0};
+  for (uint32_t i = 0; i < s.size; i++) {
+    if(s.data[i]==c) {
+      result.found = 1;
+      result.index = i;
+      break;
+    }
+  }
+  return result;
+}
+
+typedef struct str_parse_f32_result_t {
+  uint8_t success;
+  float value;
+} str_parse_f32_result_t;
+
+static str_parse_f32_result_t str_parse_f32(ng_string_t s) {
+  float v = 0;
+  int decimal = 0;
+  int sign = 1;
+  uint32_t pos = 0;
+  str_parse_f32_result_t result = {0};
+
+  if(s.size==0) {
+    return result;
+  }
+  
+  // sign
+  if (s.data[pos] == '-') {
+    sign = -1;
+    pos++;
+  }
+  if (s.data[pos] == '+') {
+    sign = 1;
+    pos++;
+  }
+  while ((s.data[pos] >= '0' && s.data[pos] <= '9') || s.data[pos] == '.') {
+    if (s.data[pos] == '.') {
+      decimal = 1;
+      pos++;
+    } else if (decimal) {
+      float d = 0.1f;
+      while (s.data[pos] >= '0' && s.data[pos] <= '9') {
+        v += (s.data[pos] - '0') * d;
+        d *= 0.1f;
+        pos++;
+      }
+      break;
+    } else {
+      v = v * 10 + (s.data[pos] - '0');
+      pos++;
+    }
+  }
+  if(pos==0) {
+    return result;
+  }
+  // exponent
+  if (s.data[pos] == 'e' || s.data[pos] == 'E') {
+    pos++;
+    int exp_sign = 1;
+    if (s.data[pos] == '-') {
+      exp_sign = -1;
+      pos++;
+    } else if (s.data[pos] == '+') {
+      pos++;
+    }
+    uint32_t exp = 0;
+    while (s.data[pos] >= '0' && s.data[pos] <= '9') {
+      exp = exp * 10 + (s.data[pos] - '0');
+      pos++;
+    }
+    float exp_v = 1.0f;
+    for (uint32_t i = 0; i < exp; i++) {
+      exp_v *= 10.0f;
+    }
+    if (exp_sign == -1) {
+      v /= exp_v;
+    } else {
+      v *= exp_v;
+    }
+  }
+  if(pos!=s.size) {
+    return result;
+  }
+  result.value = v * sign;
+  result.success = 1;
+  return result;
+}

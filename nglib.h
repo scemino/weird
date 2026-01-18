@@ -52,6 +52,7 @@
 #define SOKOL_SPINE_IMPL
 #include "libs/sokol/util/sokol_spine.h"
 
+#include "str.h"
 #include "vec.h"
 #include "vec.c"
 #include "ngpath.h"
@@ -84,6 +85,7 @@
 #include "libs/pico-match/picomatch.c"
 #include "rnd.h"
 #include "rnd.c"
+#include "tsv.c"
 #include "stdlib.h"
 #include "gamelib.h"
 #include "gamelib.c"

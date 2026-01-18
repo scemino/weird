@@ -29,6 +29,8 @@ static void app_init(void) {
     state.system_helpers_main = dink_get_func(dink, "SystemHelpers.dinky", "_main", 0);
 
     dink_vm_t *vm = vm_init(arena, dink);
+    load_translations(arena);
+    
     stdlib_init();
     corelib_init();
     roomlib_init();

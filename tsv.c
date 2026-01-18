@@ -1,0 +1,114 @@
+typedef struct translation_entry_t {
+  int key;
+  ng_string_t value;
+} translation_entry_t;
+
+static translation_entry_t* _translations = 0;
+
+static char* _to_cstr(arena_t* arena, ng_string_t str) {
+  char* slot_key = ARENA_ALLOC_ARRAY(arena, char, str.size + 1);
+  memcpy(slot_key, str.data, str.size);
+  slot_key[str.size] = '\0';
+  return slot_key;
+}
+
+static ng_value_t* _parse_cell(arena_t* arena, ng_string_t cell) {
+  if(cell.size==0) return ng_null(arena);
+  if(str_find(cell, '.').found) {
+    str_parse_f32_result_t flt_result = str_parse_f32(cell);
+    if(flt_result.success) {
+      return ng_float(arena, flt_result.value);
+    }
+  }
+  str_parse_u32_result_t u32_result = str_parse_u32(cell);
+  if(u32_result.success) {
+    return ng_integer(arena, u32_result.value);
+  }
+  return ng_string(arena, cell.data, cell.size);
+}
+
+static ng_value_t* load_tsv_array(arena_t* arena, ng_pack_data data) {
+  uint64_t pos = 0;
+  uint64_t last_pos = 0;
+  ng_string_t fields[32];
+  uint8_t num_fields = 0;
+  bool end_field = false;
+  while(pos < data.size && !end_field) {
+    char c = data.data[pos++];
+    switch(c) {
+      case '\t': {
+        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        fields[num_fields++] = s;
+        last_pos=pos;
+      } break;
+      case '\n': {
+        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        fields[num_fields++] = s;
+        last_pos=pos;
+        end_field = true;
+      } break;
+    }
+  }
+  ng_value_t* dict_value = ng_dictionary(arena);
+  ng_value_t* arr_value = ng_array(arena);
+  ng_array_t* arr = ng_arr(arr_value);
+  ng_dictionary_t * dict = ng_dict(dict_value);
+  uint8_t field_index = 0;
+  while(pos < data.size) {
+    char c = data.data[pos++];
+    switch(c) {
+      case '\t': {
+        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        last_pos=pos;
+        ng_value_t* value = _parse_cell(arena, s);
+        ng_dict_set(arena, dict, _to_cstr(arena, fields[field_index]), value);
+        field_index++;
+      } break;
+      case '\n': {
+        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        last_pos=pos;
+        ng_value_t* value = _parse_cell(arena, s);
+        ng_dict_set(arena, dict, _to_cstr(arena, fields[field_index]), value);
+        ng_arr_append(arena, arr, dict_value);
+        dict_value = ng_dictionary(arena);
+        dict = ng_dict(dict_value);
+        field_index=0;
+      } break;
+    }
+  }
+  return arr_value;
+}
+
+static void load_translations(arena_t* arena) {
+  ng_pack_data text_data = ng_packs_read(arena, "Text_en.tsv");
+  ng_array_t* text_values = ng_arr(load_tsv_array(arena, text_data));
+  for (uint32_t i = 0; i < ng_arr_count(text_values); i++) {
+      ng_dictionary_t* dict = ng_arr_dict(text_values, i);
+      int text_id = ng_dict_int(dict, "text_id");
+      ng_string_t text = ng_dict_str(dict, "en");
+      stbds_hmput(_translations, text_id, text);
+  }
+}
+
+static ng_string_t translate_id(arena_t* arena, int text_id) {
+  translation_entry_t* entry = stbds_hmgetp(_translations, text_id);
+  if(entry) {
+    return entry->value;
+  }
+  return (ng_string_t){0};
+}
+
+static ng_string_t translate_text(arena_t* arena, ng_string_t text) {
+  if(text.size > 0 && text.data[0] == '@') {
+    str_find_result_t res = str_find(text, ':');
+    if(res.found) {
+      ng_string_t id = {text.data + 1, (size_t)res.index-1};
+      str_parse_u32_result_t id_result = str_parse_u32(id);
+      if(id_result.success) {
+        int text_id = id_result.value;
+        return translate_id(arena, text_id);
+      }
+    }
+  }
+  return text;
+}
