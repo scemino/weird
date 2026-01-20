@@ -52,6 +52,7 @@ typedef struct dink_thread_t {
   break_kind_t break_kind;
   int break_id;
   uint8_t dying;
+  uint8_t global;
 } dink_thread_t;
 
 typedef struct dink_threads_t {

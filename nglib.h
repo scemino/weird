@@ -21,6 +21,7 @@
 #define STB_DS_IMPLEMENTATION
 #define STBDS_NO_SHORT_NAMES
 #include "stb_ds.h"
+#include "motor.h"
 #include "ngobject.h"
 #include "ngobject.c"
 #define CSTR_IMPLEMENTATION
@@ -69,7 +70,6 @@
 #include "ktx.h"
 #include "spritesheet.h"
 #include "spritesheet.c"
-#include "motor.h"
 #include "motor.c"
 #include "entity.h"
 #include "room.h"
@@ -96,6 +96,7 @@
 #include "entitylib.c"
 #include "soundlib.h"
 #include "soundlib.c"
+#include "button.c"
 #include "imagelib.h"
 #include "imagelib.c"
 #include "vmlib.h"

@@ -123,7 +123,18 @@ static int32_t cmdRefreshUI(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
-   vm_push(thread, vm_get(thread, 0));
+   ng_value_t* value = vm_get(thread, 0);
+   ng_string_t translated_text;
+   if(value->type == NGInteger) {
+      int text_id = ng_int(value);
+      translated_text = translate_id(thread->vm->arena, text_id);
+   } else if(value->type == NGString) {
+      ng_string_t text = ng_str(value);
+      translated_text = translate_text(thread->vm->arena, text);
+   } else {
+      NG_ASSERT(0 && "Invalid type for translate");
+   }
+   vm_push(thread, ng_string(thread->vm->arena, translated_text.data, translated_text.size));
    return 1;
 }
 
@@ -132,7 +143,22 @@ static int32_t cmdFreezeGame(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-void gamelib_init() {
+static int32_t cmdGameFullscreen(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdGameFullscreen
+  return 0;
+}
+
+static int32_t cmdOverlayColor(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdOverlayColor
+  return 0;
+}
+
+static int32_t cmdWalkboxSettings(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdWalkboxSettings
+  return 0;
+}
+
+void gamelib_init(void) {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
     vm_add_native_func("getLanguage", 0, 0, cmdGetLanguage);
@@ -146,4 +172,7 @@ void gamelib_init() {
     vm_add_native_func("refreshUI", 0, 1, cmdRefreshUI);
     vm_add_native_func("translate", 1, 1, cmdTranslate);
     vm_add_native_func("freezeGame", 0, 1, cmdFreezeGame);
+    vm_add_native_func("gameFullscreen", 0, 1, cmdGameFullscreen);
+    vm_add_native_func("overlayColor", 1, 1, cmdOverlayColor);
+    vm_add_native_func("walkboxSettings", 1, 1, cmdWalkboxSettings);
 }

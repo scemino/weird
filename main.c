@@ -110,44 +110,6 @@ static void app_init(void) {
     printf("Game booted!\n");
 }
 
-static ng_point_t btn_pos(ng_button* button) {
-    ng_point_t pos = (ng_point_t){0, 0};
-    ng_game_image* img=button->img;
-    while(img) {
-        pos = ng_add(pos, img->pos);
-        img = img->parent;
-    }
-    return pos;
-}
-
-static void btn_bounds(ng_button* button, float* bounds) {
-    if(button->img->type == IMG_TEXT) {
-        ng_font* font = button->img->font;
-        ng_string_t text = button->img->text;
-        font_text_size(font, text, button->img->flags, bounds);
-    } else {
-        if(!button->img && button->img->image) return;
-        ng_ivec2 size = button->img->image->ss_img->frame.size;
-        bounds[0] = 0.0f;
-        bounds[1] = 0.0f;
-        bounds[2] = (float)size.x;
-        bounds[3] = (float)size.y;
-    }
-}
-
-static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
-    cursor_pos.y = 960.0f - cursor_pos.y;
-    if(!button->img) return 0;
-    ng_point_t pos = btn_pos(button);
-    float bounds[4] = {0.f};
-    btn_bounds(button, bounds);
-    if(cursor_pos.x >= pos.x + bounds[0] && cursor_pos.x <= pos.x + bounds[2] &&
-       cursor_pos.y >= pos.y + bounds[1] && cursor_pos.y <= pos.y + bounds[3]) {
-        return 1;
-    }
-    return 0;
-}
-
 static void app_event(const sapp_event* event) {
     // handle events here
     switch(event->type) {
@@ -190,9 +152,14 @@ static void app_event(const sapp_event* event) {
                     closure->pc = 0;
                     vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
                     btn->is_pressed = 1;
-                } else if(is_hover && btn->is_pressed) {
-                    btn->is_pressed = 0;
                 }
+            }
+            break;
+        }
+        case SAPP_EVENTTYPE_MOUSE_UP: {
+            for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
+                ng_button* btn = scene_state.buttons.data[i];
+                btn->is_pressed = 0;
             }
             break;
         }
@@ -211,6 +178,8 @@ static void app_event(const sapp_event* event) {
             default:
                 break;
         }
+        default:
+            break;
     }
 }
 

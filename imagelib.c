@@ -19,7 +19,20 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     scene_add(game_image);
     vm_push(thread, ng_pointer(thread->vm->arena, game_image));
     return 1;
+  } else if(num_params == 1) {
+    ng_string_t sheet_name = ng_str(vm_get(thread, 0));
+    str_find_result_t res = str_find(sheet_name, ':');
+    ng_string_t sheet = {sheet_name.data, res.index};
+    ng_string_t name = {sheet_name.data + res.index + 1, sheet_name.size - res.index - 1};
+    ng_image *img = room_get_image(thread->vm->arena, sheet, name);
+    ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
+    game_image->image = img;
+    game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
+    scene_add(game_image);
+    vm_push(thread, ng_pointer(thread->vm->arena, game_image));
+    return 1;
   }
+
   // TODO: cmdCreateImage
   // ng_string_t sheet = ng_str(vm_get(thread, 0));
   // ng_string_t image = ng_str(vm_get(thread, 1));
@@ -94,15 +107,6 @@ static int32_t cmdImageSort(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-typedef struct ng_button {
-  ng_value_t* id;
-  ng_game_image* img;
-  ng_value_t* parent;
-  ng_value_t* code;
-  uint8_t is_hover;
-  uint8_t is_pressed;
-} ng_button;
-
 static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t* id = vm_get(thread, 0);
   ng_game_image* img = ng_ptr(vm_get(thread, 1));
@@ -138,7 +142,7 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdImageAlpha(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
   if(img) {
-    float alpha = ng_flt(vm_get(thread, 1));
+    float alpha = to_float(vm_get(thread, 1));
     img->color.a = alpha;
   }
   return 0;
@@ -154,7 +158,12 @@ static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageAlphaFromTo
+  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  int interpolation = ng_int(vm_get(thread, 1));
+  float time = to_float(vm_get(thread, 2));
+  float from = to_float(vm_get(thread, 3));
+  float to = to_float(vm_get(thread, 4));
+  ng_motor_alpha_from_to(&game_image->alpha_motor, from, to, time);
   return 0;
 }
 
@@ -164,7 +173,16 @@ static int32_t cmdIsSavegame(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageScale(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageScale
+  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  ng_value_t* scale = vm_get(thread, 1);
+  if(scale->type == NGFloat) {
+    float value = ng_flt(scale);
+    game_image->scale = (ng_point_t){value, value};
+  } else if(scale->type == NGPoint) {
+    game_image->scale = ng_pt(scale);
+  } else {
+    NG_ASSERT(0 && "Invalid scale type");
+  }
   return 0;
 }
 
@@ -179,7 +197,7 @@ static int32_t cmdImageHide(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImagePushPopFrozen(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImagePushPopFrozen
+  scene_img_push_pop_frozen(ng_int(vm_get(thread, 0)));
   return 0;
 }
 
@@ -190,12 +208,9 @@ static int32_t cmdImagePushPopHidden(dink_thread_t *thread, uint32_t num_params)
 
 static int32_t cmdImageSize(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
-  if(img && img->image) {
-    sg_image_desc desc = sg_query_image_desc(img->image->img);
-    vm_push(thread, ng_point(thread->vm->arena, desc.width, desc.height));
-  } else {
-    vm_push(thread, ng_point(thread->vm->arena, 0, 0));
-  }
+  float bounds[4];
+  img_bounds(img, bounds);
+  vm_push(thread, ng_point(thread->vm->arena, bounds[2]-bounds[0], bounds[3]-bounds[1]));
   return 1;
 }
 

@@ -1,0 +1,444 @@
+## Functions
+
+CoreLib:
+
+* [x] setdelegate
+* [ ] getdelegate
+* [x] roottable
+* [ ] suspendthread
+* [x] print
+* [x] sizeof
+* [x] array
+* [x] error
+* [x] dumpvar
+* [ ] dumpstack
+* [ ] safeget
+* [ ] clone
+* [x] point
+* [x] pointx
+* [x] pointy
+* [ ] sysexit
+* [ ] dumpupvars
+* [ ] dumptable
+* [ ] tracef
+* [ ] halt
+
+VMlib:
+
+* [ ] trace
+* [x] startthread
+* [x] startglobalthread
+* [x] stopthread
+* [ ] threadid
+* [ ] threadpause
+* [ ] threadpauseglobal
+* [ ] threadpauselocal
+* [ ] threadpauseable
+* [ ] threadrunning
+* [x] breakhere
+* [x] breaktime
+* [x] breakwhilerunning
+* [x] printlog
+* [ ] loglevel
+* [ ] addconsolebutton
+* [ ] watchvar
+* [ ] compilestring
+* [ ] breakwhilesound
+* [ ] breakwhiletalking
+* [ ] breakwhilewalking
+* [ ] breakwhileinputoff
+* [ ] breakwhileyacking
+* [ ] breakwhilecutscene
+* [ ] breakwhileanimating
+* [ ] breakwhilecamera
+* [ ] breakuntilevent
+* [ ] triggerevent
+* [ ] getuserdata
+* [ ] gameprop
+* [ ] quitgame
+* [ ] _restartgame
+
+Stdlib:
+
+* [ ] hash
+* [x] random
+* [ ] randomodds
+* [x] randomseed
+* [x] randomfrom
+* [ ] distance
+* [x] normalize
+* [ ] angle
+* [ ] plot
+* [x] min
+* [x] max
+* [ ] lerp
+* [ ] motor
+* [x] clamp
+* [x] sin
+* [x] cos
+* [x] abs
+* [x] pow
+* [ ] ord
+* [ ] chr
+* [x] as_int
+* [x] as_float
+* [ ] as_string
+* [ ] as_point
+* [x] regexcompile
+* [ ] regexmatch
+* [x] regexcapture
+* [ ] regexcaptureall
+* [ ] strreplace
+* [x] strfind
+* [ ] strfindi
+* [ ] strlines
+* [ ] strsplit
+* [ ] strseperate
+* [ ] strjoin
+* [ ] strfirst
+* [ ] strlast
+* [ ] strcount
+* [ ] strlen
+* [ ] strhash
+* [ ] strslice
+* [ ] format
+* [ ] strlower
+* [x] strupper
+* [ ] strfromunicode
+* [ ] strguid
+* [x] strtime
+* [x] strstartswith
+* [x] strendswith
+* [ ] strfill
+* [ ] strtrim
+* [x] arrayappend
+* [x] arrayprepend
+* [ ] arrayadd
+* [ ] arrayextend
+* [x] arrayresize
+* [ ] arrayfind
+* [ ] arrayremoveindex
+* [x] arrayfindremove
+* [ ] arrayinsertbefore
+* [ ] arrayinsertafter
+* [x] arrayshuffle
+* [ ] arrayfirst
+* [ ] arraylast
+* [x] arrayremovefirst
+* [ ] arrayremovelast
+* [ ] arrayfilter
+* [ ] arrayapply
+* [x] arraycount
+* [ ] arraysort
+* [ ] arrayrsort
+* [x] is_table
+* [x] is_array
+* [ ] is_int
+* [ ] is_float
+* [x] is_string
+* [x] is_number
+* [x] is_function
+* [x] is_point
+* [ ] appendfile
+* [x] gametime
+* [ ] frametime
+* [ ] microtime
+* [x] systemtime
+* [ ] hasuserpref
+* [ ] setuserpref
+* [ ] getuserpref
+* [ ] setprivatepref
+* [ ] getprivatepref
+* [ ] addprivatepref
+* [ ] syncprefs
+* [ ] assetexists
+* [ ] loadtsv
+* [ ] loadtsvtable
+* [x] loadtsvarray
+
+GameLib:
+
+* [x] translate
+* [ ] setLanguage
+* [ ] setLanguageVO
+* [ ] getLanguage
+* [ ] getLanguageVO
+* [ ] reloadLanguage
+* [ ] iskeydown
+* [ ] joystickPosition
+* [ ] joystickVibrate
+* [ ] send_key
+* [ ] overlayFlashColor
+* [ ] overlayLightning
+* [ ] overlayColor
+* [ ] overlayColorTo
+* [ ] roomFadeout
+* [ ] screenFadeout
+* [ ] roomFadein
+* [ ] screenFadein
+* [x] createFont
+* [ ] fontAddImage
+* [ ] fontProps
+* [ ] fontProp
+* [ ] roomForID
+* [ ] objectForID
+* [ ] actorForID
+* [ ] flipDir
+* [ ] refreshUI
+* [ ] inputState
+* [ ] startYack
+* [ ] endYack
+* [ ] endCutScene
+* [ ] pauseYack
+* [ ] yackChoice
+* [ ] cutscene
+* [ ] inCutscene
+* [ ] inYack
+* [ ] cutsceneDoOverride
+* [ ] yackDoOverride
+* [ ] freezeGame
+* [ ] pauseGame
+* [ ] gameFullscreen
+* [ ] stringToKey
+* [ ] keyToString
+* [ ] quickMessage
+* [ ] cameraShake
+* [ ] saveGame
+* [ ] loadGame
+* [ ] copyGame
+* [ ] isSavegame
+* [ ] interp
+* [ ] fastClear
+* [ ] emulateScreen
+* [ ] shaderProps
+* [ ] emitterProp
+* [ ] lightingFilter
+* [ ] distortionFilter
+* [ ] spyglassFilter
+* [ ] stanOverlayImage
+* [ ] walkboxSettings
+* [ ] markAchievement
+* [ ] defineAchievement
+* [ ] achievementProgress
+* [ ] isPreloading
+* [ ] analyticsEvent
+* [ ] adhocEvent
+* [ ] debugError
+* [ ] debugFatal
+* [ ] debugCrash
+
+RoomLib:
+
+* [ ] defineRoom
+* [ ] enterRoom
+* [ ] roomToScreen
+* [ ] screenToRoom
+* [ ] cameraFollow
+* [ ] cameraAt
+* [ ] cameraZoomFromTo
+* [ ] cameraZoom
+* [ ] cameraRotateFromTo
+* [ ] cameraRotate
+* [ ] cameraOffset
+* [ ] cameraOffsetFromTo
+* [ ] cameraMoveTo
+* [ ] isCameraMoving
+* [ ] cameraShipMotion
+* [ ] cameraStopShipMotion
+* [ ] cameraBounds
+* [ ] addTrigger
+* [ ] removeTrigger
+* [ ] enableTrigger
+* [ ] findObjectAt
+* [ ] findActorAt
+* [ ] findObjectsAround
+* [ ] findActorObjectAt
+* [x] findAllObjects
+* [ ] findAllActors
+* [ ] roomSize
+* [x] findRoom
+* [ ] roomLayer
+* [ ] walkboxHidden
+* [ ] ambientLight
+* [ ] roomLightPosition
+* [ ] roomLightEnable
+* [ ] clampInWalkbox
+* [ ] cameraMagnetEnabled
+* [ ] roomprop
+* [ ] preloadRoom
+* [ ] preloadSheet
+* [ ] roomWindAngle
+* [ ] roomWindSpeed
+
+ImageLib:
+
+* [ ] deleteImage
+* [ ] isImageValid
+* [x] createImage
+* [x] imageAt
+* [x] imageColor
+* [x] imageSort
+* [x] imageAlpha
+* [ ] createButton
+* [x] createTextImage
+* [ ] createRectImage
+* [x] imageParentChild
+* [x] imageAlphaFromTo
+* [x] imageScale
+* [ ] isSavegame
+* [ ] imageRotate
+* [ ] imageHide
+* [x] imagePushPopFrozen
+* [ ] imagePushPopHidden
+* [x] imageSize
+* [ ] imageWiggle
+
+EntityLib:
+
+* [ ] objectState
+* [ ] playAnimation
+* [ ] isAnimationPlaying
+* [ ] actorAnimationPlaying
+* [ ] playRandomLoop
+* [ ] actorHasAnimation
+* [ ] sayLine
+* [ ] actorStopTalking
+* [ ] actorAt
+* [ ] objectAt
+* [ ] actorRoom
+* [ ] actorRoomScale
+* [ ] createActor
+* [ ] createSpineActor
+* [ ] actorCostume
+* [ ] actorSpineCostume
+* [ ] actorSpineSkin
+* [ ] preloadActor
+* [ ] preloadSpine
+* [ ] preloadEmitter
+* [ ] actorSpineAttachment
+* [ ] actorHideLayer
+* [ ] actorShowLayer
+* [ ] actorWalkTo
+* [ ] actorMoveFromTo
+* [ ] objectMoveFromTo
+* [ ] actorWalkForward
+* [ ] actorFastWalk
+* [ ] actorStopWalking
+* [ ] actorStand
+* [ ] actorFace
+* [ ] actorFacing
+* [ ] actorLockFacing
+* [ ] actorTurnTo
+* [ ] setSelectedActor
+* [ ] actorDistanceTo
+* [ ] actorWalkSpeed
+* [ ] actorScaledWalkSpeed
+* [x] objectHidden
+* [x] objectTouchable
+* [x] actorHidden
+* [x] actorTouchable
+* [ ] actorUseWalkboxSet
+* [ ] objectHotspot
+* [ ] actorHotspot
+* [ ] objectUseDir
+* [ ] objectUseDir2
+* [ ] objectCenterPos
+* [ ] objectTargetPos
+* [ ] actorUsePos
+* [ ] objectUsePos
+* [ ] actorUsePos2
+* [ ] objectUsePos2
+* [ ] objectUseLighting
+* [ ] actorUseLighting
+* [ ] objectPosition
+* [ ] actorPosition
+* [ ] actorPos
+* [ ] actorZSort
+* [ ] objectZSort
+* [ ] isActor
+* [ ] isActorWalking
+* [ ] isActorTalking
+* [ ] isActorInRoom
+* [ ] isActorInTrigger
+* [ ] isSpineAnimationPlaying
+* [ ] actorRenderOffset
+* [ ] actorMasterScale
+* [ ] actorSkew
+* [ ] objectOffset
+* [ ] objectOffsetTo
+* [ ] objectOffsetFromTo
+* [ ] actorOffset
+* [ ] actorOffsetTo
+* [ ] actorOffsetFromTo
+* [ ] objectScale
+* [ ] objectScaleTo
+* [ ] objectScaleFromTo
+* [ ] objectRotate
+* [ ] objectRotateTo
+* [ ] objectRotateFromTo
+* [x] objectAlpha
+* [ ] objectAlphaTo
+* [x] objectAlphaFromTo
+* [ ] actorScale
+* [ ] actorScaleTo
+* [ ] actorScaleFromTo
+* [ ] actorRotate
+* [ ] actorRotateTo
+* [ ] actorRotateFromTo
+* [ ] actorAlpha
+* [ ] actorAlphaTo
+* [ ] actortAlphaFromTo
+* [ ] actorRemapAnimation
+* [ ] objectAttachToLayer
+* [ ] actorColor
+* [ ] objectColor
+* [ ] actorCameraOffset
+* [ ] createObject
+* [ ] createTextObject
+* [ ] objectSetText
+* [ ] deleteObject
+* [ ] actorProp
+* [ ] objectProp
+* [ ] actorMouthFrames
+* [ ] actorAttachImage
+* [ ] actorDetachImage
+* [ ] objectAttachEmitter
+* [ ] objectDetachEmitter
+* [ ] objectStartEmitter
+* [ ] objectStopEmitter
+* [ ] objectKillEmitter
+* [ ] entityAttachSprite
+* [ ] entityDetachSprite
+* [ ] objectEmitter
+* [ ] actorSetScreenSpace
+* [ ] actorBlendAnimation
+* [ ] entityRenderGroup
+* [ ] actorAnimationLength
+* [ ] objectAnimationLength
+* [ ] actorAnimationTimeScale
+* [ ] objectAnimationTimeScale
+* [ ] actorAnimationInterlaced
+* [ ] objectAnimationInterlaced
+* [ ] objectWindFactor
+
+SoundLib:
+
+* [ ] defineSound
+* [ ] validateSound
+* [ ] loadSoundBank
+* [ ] soundVolume
+* [ ] soundMute
+* [ ] playTalkie
+* [ ] playTalkieAt
+* [ ] playSound
+* [ ] playSoundAt
+* [ ] playSoundVolume
+* [ ] stopSound
+* [ ] stopLocalSounds
+* [ ] stopAllSounds
+* [ ] pauseAllSounds
+* [ ] soundParam
+* [ ] soundListenerAt
+* [ ] isSoundPlaying
+* [ ] flushSounds
+* [ ] flushLoadingSounds

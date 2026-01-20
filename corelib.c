@@ -26,8 +26,12 @@ static int32_t cmdSizeof(dink_thread_t *thread, uint32_t num_params) {
       result = ng_arr(p)->size;
       break;
     case NGDictionary:
-      // TODO:
       result = 0;
+      char * key;
+      ng_dict_iter_t iter = ng_dict_iter(ng_dict(p));
+      while((key=ng_dict_next(&iter))!=0) {
+        result++;
+      }
       break;
     case NGString:
       result = ng_str(p).size;
@@ -87,6 +91,14 @@ static int32_t cmdSetDelegate(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdArray(dink_thread_t *thread, uint32_t num_params) {
+  int size = num_params == 0 ? 0 : ng_int(vm_get(thread, 0));
+  ng_value_t* v = num_params == 2 ? vm_get(thread, 1) : ng_null(thread->vm->arena);
+  ng_value_t *array = ng_array_with_size(thread->vm->arena, size, v);
+  vm_push(thread, array);
+  return 1;
+}
+
 void corelib_init(void) {
   vm_add_native_func("dumpvar", 1, 1, cmdDump);
   vm_add_native_func("roottable", 0, 0, cmdRootTable);
@@ -97,4 +109,5 @@ void corelib_init(void) {
   vm_add_native_func("error", 1, 0x63, cmdError);
   vm_add_native_func("print", 1, 0x63, cmdPrint);
   vm_add_native_func("setdelegate", 2, 2, cmdSetDelegate);
+  vm_add_native_func("array", 1, 2, cmdArray);
 }

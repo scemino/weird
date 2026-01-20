@@ -4,7 +4,7 @@ typedef struct ng_motor {
   float alpha;
   float duration;
   float elapsed;
-  bool enabled;
+  uint8_t enabled;
 } ng_motor;
 
 void ng_motor_alpha_from_to(ng_motor* motor, float from_alpha, float to_alpha, float duration);

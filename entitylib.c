@@ -17,7 +17,13 @@ static int32_t cmdObjectAlphaFromTo(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdSayLine(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: say line
+  ng_log("say ");
+  for (uint32_t i = 0; i < num_params; i++) {
+    dump(vm_get(thread, i), 0);
+    ng_log(" ");
+  }
+  ng_log("\n");
+  
   return 0;
 }
 
@@ -113,6 +119,12 @@ static int32_t cmdEntityScale(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdActorLockFacing(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   // TODO: cmdActorLockFacing
+  return 0;
+}
+
+static int32_t cmdActorSpineSkin(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorSpineSkin
   return 0;
 }
 
@@ -215,7 +227,6 @@ static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params)
 void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaFromTo", 5, 5, cmdObjectAlphaFromTo);
-    vm_add_native_func("objectAlphaFromTo", 5, 5, cmdObjectAlphaFromTo);
     vm_add_native_func("objectState", 1, 3, cmdObjectState);
     vm_add_native_func("objectTouchable", 1, 2, cmdObjectTouchable);
     vm_add_native_func("objectHidden", 1, 2, cmdObjectHidden);
@@ -241,8 +252,10 @@ void entitylib_init(void) {
     vm_add_native_func("actorRenderOffset", 2, 2, cmdObjectRenderOffset);
     vm_add_native_func("actorScale", 1, 3, cmdEntityScale);
     vm_add_native_func("actorLockFacing", 2, 2, cmdActorLockFacing);
+    vm_add_native_func("actorSpineSkin", 2, 2, cmdActorSpineSkin);
     vm_add_native_func("isActorWalking", 1, 1, cmdIsActorWalking);
     vm_add_native_func("setCameraOffset", 1, 2, cmdActorSetCameraOffset);
+    vm_add_native_func("sayLine", 0, 0x63, cmdSayLine);
 
     vm_add_native_func("createActor", 2, 3, cmdCreateActor);
     vm_add_native_func("createSpineActor", 2, 3, cmdCreateSpineActor);

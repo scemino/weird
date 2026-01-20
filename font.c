@@ -47,6 +47,13 @@ void font_flush() {
 }
 
 void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* bounds) {
+    if(text.size == 0) {
+        bounds[0] = 0.0f;
+        bounds[1] = 0.0f;
+        bounds[2] = 0.0f;
+        bounds[3] = 0.0f;
+        return;
+    }
     FONScontext* fs = font_state.fons;
     fonsTextBounds(fs, 0, 0, (char*)text.data, (char*)text.data + text.size, bounds);
     float w = bounds[2] - bounds[0];

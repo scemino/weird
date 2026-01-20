@@ -15,6 +15,9 @@ typedef struct ng_game_image {
   ng_string_t text;
   uint32_t flags;
   ng_game_image* parent;
+  ng_motor alpha_motor;
+  uint32_t frozen;
+  ng_point_t scale;
 } ng_game_image;
 
 typedef struct ng_array_t {
@@ -44,6 +47,7 @@ typedef union ng_value_value {
   dink_nat_func_t* nat_function;
   ng_game_image* image;
   void* nat_ptr;
+  ng_value_t* ref_value;
 } ng_value_value;
 
 struct ng_value_t {
@@ -107,6 +111,14 @@ ng_value_t *ng_array_with_size(arena_t *arena, uint32_t size, ng_value_t* v) {
 ng_array_t *ng_arr(ng_value_t *value) {
   NG_ASSERT(value->type == NGArray);
   return &value->value.array;
+}
+
+void ng_arr_prepend(arena_t *arena, ng_array_t *arr, ng_value_t *value) {
+  ng_value_t **data = ARENA_ALLOC_ARRAY(arena, ng_value_t*, arr->size + 1);
+  memmove(data+1, arr->data, sizeof(ng_value_t*) * arr->size);
+  arr->data = data;
+  arr->data[0] = value;
+  arr->size++;
 }
 
 void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t *value) {
@@ -223,6 +235,12 @@ void *ng_ptr(ng_value_t *value) {
   NG_ASSERT(!value || value->type == NGNull || value->type == NGNatPtr);
   if(!value || value->type != NGNatPtr) return 0;
   return value->value.nat_ptr;
+}
+
+ng_value_t* ng_ref(ng_value_t *value) {
+  NG_ASSERT(value && value->type == NGReference);
+  if(!value || value->type != NGReference) return 0;
+  return value->value.ref_value;
 }
 
 void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t *value) {
@@ -385,4 +403,12 @@ ng_value_t *ng_pointer(arena_t *arena, void *ptr) {
   new_value->type = NGNatPtr;
   new_value->value.nat_ptr = ptr;
   return new_value; 
+}
+
+
+ng_value_t *ng_reference(arena_t *arena, ng_value_t *value) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGReference;
+  new_value->value.ref_value = value;
+  return new_value;
 }

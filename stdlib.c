@@ -30,6 +30,7 @@ static int32_t cmdIsPoint(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdIsFunction(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *p = vm_get(thread, 0);
+  NG_ASSERT(p->type != NGNatFunction);
   if(num_params==1) {
     vm_push(thread, ng_integer(thread->vm->arena, (p->type == NGClosure)?1:0));
   } else if(num_params==2) {
@@ -43,14 +44,6 @@ static int32_t cmdIsFunction(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdGametime(dink_thread_t *thread, uint32_t num_params) {
   vm_push(thread, ng_float(thread->vm->arena, game_state.game_time));
-  return 1;
-}
-
-static int32_t cmdArray(dink_thread_t *thread, uint32_t num_params) {
-  int size = num_params == 0 ? 0 : ng_int(vm_get(thread, 0));
-  ng_value_t* v = num_params == 2 ? vm_get(thread, 1) : ng_null(thread->vm->arena);
-  ng_value_t *array = ng_array_with_size(thread->vm->arena, size, v);
-  vm_push(thread, array);
   return 1;
 }
 
@@ -69,7 +62,7 @@ static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
 
 static void swap_value(ng_value_t **a, ng_value_t **b) { ng_value_t* tmp = *a; *a = *b; *b = tmp; }
 
-static int32_t cmdArrayshuffle(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmdArrayShuffle(dink_thread_t *thread, uint32_t num_params) {
   ng_log( "cmdArrayshuffle called\n");
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_array_t *arr = ng_arr(v_arr);
@@ -109,7 +102,6 @@ static int32_t cmdArrayRemoveFirst(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdArrayFindRemove(dink_thread_t *thread, uint32_t num_params) {
-  ng_log( "cmdArrayFindRemove called\n");
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_value_t *v = vm_get(thread, 1);
   ng_array_t *arr = ng_arr(v_arr);
@@ -123,6 +115,13 @@ static int32_t cmdArrayFindRemove(dink_thread_t *thread, uint32_t num_params) {
   }
   vm_push(thread, ng_integer(thread->vm->arena, 0));
   return 1;
+}
+
+static int32_t cmdArrayPrepend(dink_thread_t *thread, uint32_t num_params) {
+  ng_array_t *arr = ng_arr(vm_get(thread, 0));
+  ng_value_t *v = vm_get(thread, 1);
+  ng_arr_prepend(thread->vm->arena, arr, v);
+  return 0;
 }
 
 static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
@@ -271,12 +270,6 @@ static int32_t cmdRegexCapture(dink_thread_t *thread, uint32_t num_params) {
   
   vm_push(thread, v_array);
   return 1;
-}
-
-static int32_t cmdRegexFree(dink_thread_t *thread, uint32_t num_params) {
-  pm_Regex* regex = ng_ptr(vm_get(thread, 0));
-  free(regex);
-  return 0;
 }
 
 static int32_t cmdRandomSeed(dink_thread_t *thread, uint32_t num_params) {
@@ -533,9 +526,10 @@ static int32_t cmdArrayCount(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdNormalize(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdNormalize
-  ng_value_t* pnt = vm_get(thread, 0);
-  vm_push(thread, pnt);
+  ng_point_t pnt = ng_pt(vm_get(thread, 0));
+  float d = sqrt(pnt.x*pnt.x+pnt.y*pnt.y);
+  ng_point_t pnt2 = (ng_point_t){pnt.x/d, pnt.y/d};
+  vm_push(thread, ng_point(thread->vm->arena, pnt2.x, pnt2.y));
   return 1;
 }
 
@@ -557,12 +551,12 @@ void stdlib_init(void) {
     vm_add_native_func("is_function", 1, 2, cmdIsFunction);
     vm_add_native_func("is_number", 1, 1, cmdIsNumber);
     vm_add_native_func("gametime", 0, 0, cmdGametime);
-    vm_add_native_func("array", 1, 2, cmdArray);
     vm_add_native_func("arrayappend", 2, 2, cmdArrayAppend);
-    vm_add_native_func("arrayshuffle", 1, 1, cmdArrayshuffle);
+    vm_add_native_func("arrayshuffle", 1, 1, cmdArrayShuffle);
     vm_add_native_func("arrayresize", 2, 3, cmdArrayResize);
     vm_add_native_func("arrayremovefirst", 1, 1, cmdArrayRemoveFirst);
     vm_add_native_func("arrayfindremove", 2, 2, cmdArrayFindRemove);
+    vm_add_native_func("arrayprepend", 2, 2, cmdArrayPrepend);
     vm_add_native_func("getuserpref", 1, 2, cmdGetUserPref);
     vm_add_native_func("setuserpref", 2, 2, cmdSetUserPref);
     vm_add_native_func("hasuserpref", 1, 1, cmdHasUserPref);
@@ -572,7 +566,6 @@ void stdlib_init(void) {
     vm_add_native_func("getprivatepref", 1, 2, cmdGetPrivatePref);
     vm_add_native_func("regexcompile", 1, 1, cmdRegexCompile);
     vm_add_native_func("regexcapture", 2, 2, cmdRegexCapture);
-    vm_add_native_func("regexfree", 1, 1, cmdRegexFree);
     vm_add_native_func("random", 2, 2, cmdRandom);
     vm_add_native_func("randomfrom", 1, 0x63, cmdRandomFrom);
     vm_add_native_func("randomseed", 0, 1, cmdRandomSeed);

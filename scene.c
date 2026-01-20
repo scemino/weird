@@ -65,3 +65,10 @@ void scene_render(void) {
         }
     }
 }
+
+void scene_img_push_pop_frozen(int32_t delta) {
+  for(uint32_t i = 0; i < scene_state.images.count; i++) {
+      ng_game_image* child = scene_state.images.data[i];
+      child->frozen += delta;
+  }
+}
