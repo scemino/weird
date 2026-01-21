@@ -108,7 +108,7 @@ static ng_value_t* load_tsv_array_array(arena_t* arena, ng_pack_data data) {
 }
 
 static void load_translations(arena_t* arena) {
-  ng_pack_data text_data = ng_packs_read(arena, "Text_en.tsv");
+  ng_pack_data text_data = ng_packs_read("Text_en.tsv");
   ng_array_t* text_values = ng_arr(load_tsv_array_dict(arena, text_data));
   for (uint32_t i = 0; i < ng_arr_count(text_values); i++) {
       ng_dictionary_t* dict = ng_arr_dict(text_values, i);

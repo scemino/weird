@@ -77,10 +77,6 @@ ng_value_t* ng_nat_function(arena_t* arena, dink_nat_func_t* nat_func);
 ng_value_t *ng_pointer(arena_t *arena, void *ptr);
 ng_value_t *ng_reference(arena_t *arena, ng_value_t *value);
 
-#define NG_STRING(str) (ng_string_t){(uint8_t *)str, strlen(str)}
-#define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
-
-
 ng_string_t ng_str(ng_value_t *value);
 int ng_int(ng_value_t *value);
 float ng_flt(ng_value_t *value);
@@ -115,3 +111,421 @@ char *ng_dict_next(ng_dict_iter_t *iter);
 
 int ng_equals(ng_value_t* a, ng_value_t* b);
 int ng_compare(ng_value_t* a, ng_value_t* b);
+
+#define NG_STRING(str) (ng_string_t){(uint8_t *)str, strlen(str)}
+#define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
+typedef struct ng_string_t {
+  uint8_t *data;
+  uint32_t size;
+} ng_string_t;
+
+typedef struct ng_font ng_font;
+
+typedef struct ng_game_image {
+  ng_game_image_type type;
+  ng_image* image;
+  color_t color;
+  uint32_t sort;
+  ng_point_t pos;
+  ng_font* font;
+  ng_string_t text;
+  uint32_t flags;
+  ng_game_image* parent;
+  ng_motor alpha_motor;
+  uint32_t frozen;
+  ng_point_t scale;
+  uint8_t deleted;
+} ng_game_image;
+
+typedef struct ng_array_t {
+  ng_value_t **data;
+  uint32_t size;
+} ng_array_t;
+
+typedef struct ng_map_t {
+  char* key;
+  ng_value_t * value;
+} ng_map_t;
+
+typedef struct ng_dictionary_t {
+  ng_map_t* map;
+  ng_value_t* parent_table;
+  ng_value_t* delegate_table;
+} ng_dictionary_t;
+
+typedef union ng_value_value {
+  float fvalue;
+  int integer;
+  ng_string_t string;
+  ng_array_t array;
+  ng_dictionary_t dictionary;
+  ng_point_t point;
+  dink_func_closure_t* function;
+  dink_nat_func_t* nat_function;
+  ng_game_image* image;
+  void* nat_ptr;
+  ng_value_t* ref_value;
+} ng_value_value;
+
+struct ng_value_t {
+  enum ng_value_type type;
+  ng_value_value value;
+};
+
+typedef struct ng_dict_iter_t {
+    ng_dictionary_t* dictionary;
+    size_t index;
+} ng_dict_iter_t;
+
+ng_value_t *ng_null(arena_t *arena) {
+  ng_value_t *value = ARENA_ALLOC(arena, ng_value_t);
+  value->type = NGNull;
+  return value;
+}
+
+ng_value_t *ng_float(arena_t *arena, float value) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGFloat;
+  new_value->value.fvalue = value;
+  return new_value;
+}
+
+ng_value_t *ng_integer(arena_t *arena, int value) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGInteger;
+  new_value->value.integer = value;
+  return new_value;
+}
+
+ng_value_t *ng_string(arena_t *arena, const uint8_t *str, uint32_t size) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGString;
+  new_value->value.string.data = ARENA_ALLOC_ARRAY(arena, uint8_t, size);
+  memcpy(new_value->value.string.data, str, size);
+  new_value->value.string.size = size;
+  return new_value;
+}
+
+ng_value_t *ng_array(arena_t *arena) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGArray;
+  new_value->value.array.size = 0;
+  new_value->value.array.data = 0;
+  return new_value;
+}
+
+ng_value_t *ng_array_with_size(arena_t *arena, uint32_t size, ng_value_t* v) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGArray;
+  new_value->value.array.size = size;
+  new_value->value.array.data = ARENA_ALLOC_ARRAY(arena, ng_value_t*, size);
+  for (uint32_t i = 0; i < size; i++) {
+    new_value->value.array.data[i] = v;
+  }
+  return new_value;
+}
+
+ng_array_t *ng_arr(ng_value_t *value) {
+  NG_ASSERT(value->type == NGArray);
+  return &value->value.array;
+}
+
+void ng_arr_prepend(arena_t *arena, ng_array_t *arr, ng_value_t *value) {
+  ng_value_t **data = ARENA_ALLOC_ARRAY(arena, ng_value_t*, arr->size + 1);
+  memmove(data+1, arr->data, sizeof(ng_value_t*) * arr->size);
+  arr->data = data;
+  arr->data[0] = value;
+  arr->size++;
+}
+
+void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t *value) {
+  ng_value_t **data = ARENA_ALLOC_ARRAY(arena, ng_value_t*, arr->size + 1);
+  memcpy(data, arr->data, sizeof(ng_value_t*) * arr->size);
+  arr->data = data;
+  arr->data[arr->size] = value;
+  arr->size++;
+}
+
+uint32_t ng_arr_count(ng_array_t *arr) { return arr == 0 ? 0 : arr->size; }
+
+ng_value_t *ng_arr_v(ng_array_t *arr, uint32_t index) {
+  NG_ASSERT(index < arr->size && "Array index out of bounds");
+  return arr->data[index];
+}
+
+void ng_arr_set_v(ng_array_t *arr, uint32_t index, ng_value_t* value) {
+  NG_ASSERT(index < arr->size && "Array index out of bounds");
+  arr->data[index] = value;
+}
+
+ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index) {
+  ng_value_t *value = arr->data[index];
+  if (value && value->type == NGDictionary) {
+    return ng_dict(value);
+  }
+  return 0;
+}
+
+ng_string_t ng_arr_str(ng_array_t *arr, uint32_t index) {
+  ng_value_t *value = arr->data[index];
+  if (value && value->type == NGString) {
+    return value->value.string;
+  }
+  return (ng_string_t){0, 0};
+}
+
+int ng_arr_int(ng_array_t *arr, uint32_t index) {
+  ng_value_t *value = arr->data[index];
+  if (value && value->type == NGInteger) {
+    return value->value.integer;
+  }
+  return 0;
+}
+
+float ng_arr_float(ng_array_t *arr, uint32_t index) {
+  ng_value_t *value = arr->data[index];
+  if (value && value->type == NGFloat) {
+    return value->value.fvalue;
+  }
+  return 0.0f;
+}
+
+ng_value_t *ng_dictionary(arena_t *arena) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  memset(new_value, 0, sizeof(ng_value_t));
+  new_value->type = NGDictionary;
+  stbds_sh_new_strdup(new_value->value.dictionary.map);
+  return new_value;
+}
+
+ng_value_t *ng_point(arena_t *arena, int x, int y) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGPoint;
+  new_value->value.point.x = x;
+  new_value->value.point.y = y;
+  return new_value;
+}
+
+ng_string_t ng_str(ng_value_t *value) {
+  NG_ASSERT(!value || value->type == NGNull || value->type == NGString);
+  if(!value || value->type != NGString) return (ng_string_t){0, 0};
+  return value->value.string;
+}
+
+int ng_int(ng_value_t *value) {
+  NG_ASSERT(!value || value->type == NGNull || value->type == NGInteger);
+  if(!value || value->type != NGInteger) return 0;
+  return value->value.integer;
+}
+
+float ng_flt(ng_value_t *value) {
+  NG_ASSERT(value && value->type == NGFloat);
+  if(!value || value->type != NGFloat) return 0;
+  return value->value.fvalue;
+}
+
+ng_point_t ng_pt(ng_value_t *value) {
+  NG_ASSERT(value && value->type == NGPoint);
+  if(!value || value->type != NGPoint) return (ng_point_t){0, 0};
+  return value->value.point;
+}
+
+ng_dictionary_t *ng_dict(ng_value_t *value) {
+  NG_ASSERT(!value || value->type == NGNull || value->type == NGDictionary);
+  if(!value || value->type != NGDictionary) return 0;
+  return &value->value.dictionary;
+}
+
+dink_func_closure_t* ng_func(ng_value_t *value) {
+  NG_ASSERT(!value || value->type == NGNatFunction || value->type == NGClosure);
+  if(!value || value->type != NGClosure) return 0;
+  return value->value.function;
+}
+
+dink_nat_func_t* ng_nat_func(ng_value_t* value) {
+  NG_ASSERT(value && value->type == NGNatFunction);
+  if(!value || value->type != NGNatFunction) return 0;
+  return value->value.nat_function;
+}
+
+void *ng_ptr(ng_value_t *value) {
+  NG_ASSERT(!value || value->type == NGNull || value->type == NGNatPtr);
+  if(!value || value->type != NGNatPtr) return 0;
+  return value->value.nat_ptr;
+}
+
+ng_value_t* ng_ref(ng_value_t *value) {
+  NG_ASSERT(value && value->type == NGReference);
+  if(!value || value->type != NGReference) return 0;
+  return value->value.ref_value;
+}
+
+void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t *value) {
+  (void)arena;
+  NG_ASSERT(key);
+  stbds_shput(dict->map, key, value);
+}
+
+ng_value_t *ng_dict_get(ng_dictionary_t *dict, char *key) {
+  if(!dict) return 0;
+  ng_map_t* t = stbds_shgetp_null(dict->map, key);
+  if(t == 0) return 0;
+  return t->value;
+}
+
+ng_value_t *ng_dict_get_i(ng_dictionary_t *dict, uint32_t index) {
+  if(index >= stbds_shlen(dict->map)) return 0;
+  return dict->map[index].value;
+}
+
+ng_string_t ng_dict_str(ng_dictionary_t *dict, char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGString) {
+    return value->value.string;
+  }
+  return (ng_string_t){0};
+}
+
+ng_array_t *ng_dict_arr(ng_dictionary_t *dict, char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGArray) {
+    return ng_arr(value);
+  }
+  return 0;
+}
+
+ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index) {
+  ng_value_t *value = arr->data[index];
+  if (value && value->type == NGArray) {
+    return ng_arr(value);
+  }
+  return 0;
+}
+
+int ng_dict_int(ng_dictionary_t *dict, char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGInteger) {
+    return value->value.integer;
+  }
+  return 0;
+}
+
+ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGArray) {
+    return ng_arr(value);
+  }
+  return 0;
+}
+
+float ng_dict_float(ng_dictionary_t *dict, char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGFloat) {
+    return value->value.fvalue;
+  }
+  return 0.0f;
+}
+
+ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, char *key) {
+  ng_value_t *value = ng_dict_get(dict, key);
+  if (value && value->type == NGDictionary) {
+    return ng_dict(value);
+  }
+  return 0;
+}
+
+ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
+    return (ng_dict_iter_t){dict, 0};
+}
+
+char *ng_dict_next(ng_dict_iter_t* iter) {
+    if(!iter->dictionary) return 0;
+    size_t len = stbds_shlenu(iter->dictionary->map);
+    if(!len) {
+        return 0;
+    }
+    if(iter->index >= len) {
+        return 0;
+    }
+    char* key = iter->dictionary->map[iter->index].key;
+    iter->index++;
+    return key;
+}
+
+int ng_equals(ng_value_t* a, ng_value_t* b) {
+  if (a->type != b->type) {
+    return 0;
+  }
+  switch (a->type) {
+    case NGNull:
+      return 1;
+    case NGInteger:
+      return a->value.integer == b->value.integer;
+    case NGFloat:
+      return a->value.fvalue == b->value.fvalue;
+    case NGString:
+      return a->value.string.size == b->value.string.size &&
+             memcmp(a->value.string.data, b->value.string.data, a->value.string.size) == 0;
+    default:
+      NG_ASSERT(0 && "Equality not implemented for this type");
+      return 0;
+  }
+}
+
+int ng_compare(ng_value_t* a, ng_value_t* b) {
+  int result = b->type - a->type;
+  if (result != 0) {
+    return result;
+  }
+  switch (a->type) {
+    case NGNull:
+      return 0;
+    case NGInteger:
+      return b->value.integer - a->value.integer;
+    case NGFloat:
+      return (int)(b->value.fvalue - a->value.fvalue);
+    case NGString:
+      result = b->value.string.size - a->value.string.size;
+      if (result != 0) {
+        return result;
+      }
+      return memcmp(b->value.string.data, a->value.string.data, a->value.string.size);
+    case NGDictionary:
+      return a == b ? 0 : 1;
+    default:
+      NG_ASSERT(0 && "Compare not implemented for this type");
+      return 0;
+  }
+}
+
+ng_value_t* ng_function(arena_t* arena, dink_func_closure_t* func) {
+  NG_ASSERT(func && "Function must not be NULL");
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGClosure;
+  new_value->value.function = func;
+  return new_value; 
+}
+
+ng_value_t* ng_nat_function(arena_t* arena, dink_nat_func_t* nat_func) {
+  NG_ASSERT(nat_func && "Native function must not be NULL");
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGNatFunction;
+  new_value->value.nat_function = nat_func;
+  return new_value; 
+}
+
+ng_value_t *ng_pointer(arena_t *arena, void *ptr) {
+  NG_ASSERT(ptr && "Pointer must not be NULL");
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGNatPtr;
+  new_value->value.nat_ptr = ptr;
+  return new_value; 
+}
+
+
+ng_value_t *ng_reference(arena_t *arena, ng_value_t *value) {
+  ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
+  new_value->type = NGReference;
+  new_value->value.ref_value = value;
+  return new_value;
+}

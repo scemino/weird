@@ -1,6 +1,5 @@
-#ifndef _NGPATH_H
-#define _NGPATH_H
-
-const char *get_filename_ext(const char *filename);
-
-#endif
+const char *get_filename_ext(const char *filename) {
+    const char *dot = strrchr(filename, '.');
+    if(!dot || dot == filename) return "";
+    return dot;
+}

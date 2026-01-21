@@ -1,1 +1,266 @@
-void entitylib_init(void);
+static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
+  entity_t *entity = vm_get_entity(thread, 0);
+  float alpha = ng_flt(vm_get(thread, 1));
+  entity->color.a = alpha;
+  return 0;
+}
+
+static int32_t cmdObjectAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
+  entity_t *entity = vm_get_entity(thread, 0);
+  // TODO: use method
+  int method = ng_int(vm_get(thread, 1));
+  float time = ng_flt(vm_get(thread, 2));
+  float from = ng_flt(vm_get(thread, 3));
+  float to = ng_flt(vm_get(thread, 4));
+  ng_motor_alpha_from_to(&entity->alpha_motor, from, to, time);
+  return 0;
+}
+
+static int32_t cmdSayLine(dink_thread_t *thread, uint32_t num_params) {
+  ng_log("say ");
+  for (uint32_t i = 0; i < num_params; i++) {
+    dump(vm_get(thread, i), 0);
+    ng_log(" ");
+  }
+  ng_log("\n");
+  
+  return 0;
+}
+
+static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: object state
+  if(num_params==1) {
+    vm_push(thread, ng_integer(thread->vm->arena, 0));
+    return 1;
+  }
+  return 0;
+}
+
+static int32_t cmdObjectTouchable(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  if(num_params == 1) {
+    vm_push(thread, ng_integer(thread->vm->arena, e->touchable));
+    return 1;
+  } else if(num_params == 2) {
+    e->touchable = ng_int(vm_get(thread, 1));
+  } else {
+    NG_ASSERT(0 && "Invalid number parameters");
+  }
+  return 0;
+}
+
+static int32_t cmdObjectHidden(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  if(num_params == 1) {
+    vm_push(thread, ng_integer(thread->vm->arena, e->hidden));
+    return 1;
+  } else if(num_params == 2) {
+    e->hidden = ng_int(vm_get(thread, 1));
+  } else {
+    NG_ASSERT(0 && "Invalid number parameters");
+  }
+  return 0;
+}
+
+static int32_t cmdActorProp(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorProp
+  return 0;
+}
+
+static int32_t cmdActorWalkSpeed(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorWalkSpeed
+  return 0;
+}
+
+static int32_t cmdActorMasterScale(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorMasterScale
+  return 0;
+}
+
+static int32_t cmdActorRemapAnimation(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorRemapAnimation
+  return 0;
+}
+
+static int32_t cmdEntityUsePos(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdEntityUsePos
+  return 0;
+}
+
+static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdEntityAt
+  return 0;
+}
+
+static int32_t cmdActorSpineCostume(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorSpineCostume
+  return 0;
+}
+
+static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorOffset
+  return 0;
+}
+
+static int32_t cmdEntityScale(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorOffset
+  return 0;
+}
+
+static int32_t cmdActorLockFacing(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorLockFacing
+  return 0;
+}
+
+static int32_t cmdActorSpineSkin(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorSpineSkin
+  return 0;
+}
+
+static int32_t cmdIsActorWalking(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdIsActorWalking
+  vm_push_null(thread);
+  return 1;
+}
+
+static int32_t cmdActorSetCameraOffset(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorSetCameraOffset
+  return 0;
+}
+
+static int32_t cmdActorCameraOffset(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorCameraOffset
+  return 0;
+}
+
+static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
+  ng_string_t key = ng_str(vm_get(thread, 0));
+  ng_value_t* table = vm_get(thread, 1);
+  ng_string_t anim = {0, 0};
+  if(num_params==3) {
+    anim = ng_str(vm_get(thread, 2));
+  }
+  ng_log("Creating actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
+  entity_t *e = ntt_new_with_anim(key, anim);
+  e->table = table;
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(state_vm.vm->arena, e->id));
+  NG_ASSERT(!ng_dict_get(ng_dict(e->table), "_key"));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_key", ng_string(state_vm.vm->arena, key.data, key.size));
+  return 0;
+}
+
+static int32_t cmdEntityUseLighting(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdActorUseLighting
+  return 0;
+}
+
+static int32_t cmdSetSelectedActor(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdSetSelectedActor
+  return 0;
+}
+
+static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
+  ng_string_t key = ng_str(vm_get(thread, 0));
+  ng_value_t* table = vm_get(thread, 1);
+  ng_string_t anim = {0, 0};
+  if(num_params==3) {
+    anim = ng_str(vm_get(thread, 2));
+  }
+  ng_log("Creating spine actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
+  entity_t *e = ntt_new_with_anim(key, anim);
+  e->table = table;
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(state_vm.vm->arena, e->id));
+  NG_ASSERT(!ng_dict_get(ng_dict(e->table), "_key"));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_key", ng_string(state_vm.vm->arena, key.data, key.size));
+  return 0;
+}
+
+static int32_t cmdEntityHotspot(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* table = vm_get(thread, 0);
+  ng_value_t* lower_left = vm_get(thread, 1);
+  ng_value_t* upper_right = vm_get(thread, 2);
+  // TODO: cmdEntityHotspot
+  return 0;
+}
+
+static int32_t cmdObjectRenderOffset(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdObjectRenderOffset
+  return 0;
+}
+
+static int32_t cmdObjectProp(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdObjectProp
+  return 0;
+}
+
+static int32_t cmdDeleteObject(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  // TODO: cmdDeleteObject
+  return 0;
+}
+
+static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  if(e) {
+    e->use_walkbox_set = ng_int(vm_get(thread, 1));
+  }
+  return 0;
+}
+
+void entitylib_init(void) {
+    vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
+    vm_add_native_func("objectAlphaFromTo", 5, 5, cmdObjectAlphaFromTo);
+    vm_add_native_func("objectState", 1, 3, cmdObjectState);
+    vm_add_native_func("objectTouchable", 1, 2, cmdObjectTouchable);
+    vm_add_native_func("objectHidden", 1, 2, cmdObjectHidden);
+    vm_add_native_func("objectUseLighting", 2, 2, cmdEntityUseLighting);
+    vm_add_native_func("objectAt", 2, 3, cmdEntityAt);
+    vm_add_native_func("objectOffset", 2, 2, cmdObjectOffset);
+    vm_add_native_func("objectScale", 1, 3, cmdEntityScale);
+    vm_add_native_func("objectRenderOffset", 2, 2, cmdObjectRenderOffset);
+    vm_add_native_func("objectProp", 3, 3, cmdObjectProp);
+    vm_add_native_func("deleteObject", 1, 1, cmdDeleteObject);
+    
+    vm_add_native_func("actorTouchable", 1, 2, cmdObjectTouchable);
+    vm_add_native_func("actorHidden", 1, 2, cmdObjectHidden);
+    vm_add_native_func("actorProp", 3, 3, cmdActorProp);
+    vm_add_native_func("actorWalkSpeed", 1, 2, cmdActorWalkSpeed);
+    vm_add_native_func("actorMasterScale", 2, 2, cmdActorMasterScale);
+    vm_add_native_func("actorRemapAnimation", 2, 3, cmdActorRemapAnimation);
+    vm_add_native_func("actorUsePos", 1, 3, cmdEntityUsePos);
+    vm_add_native_func("actorAt", 2, 3, cmdEntityAt);
+    vm_add_native_func("actorSpineCostume", 2, 3, cmdActorSpineCostume);
+    vm_add_native_func("actorCameraOffset", 1, 2, cmdActorCameraOffset);
+    vm_add_native_func("actorOffset", 2, 2, cmdObjectOffset);
+    vm_add_native_func("actorRenderOffset", 2, 2, cmdObjectRenderOffset);
+    vm_add_native_func("actorScale", 1, 3, cmdEntityScale);
+    vm_add_native_func("actorLockFacing", 2, 2, cmdActorLockFacing);
+    vm_add_native_func("actorSpineSkin", 2, 2, cmdActorSpineSkin);
+    vm_add_native_func("isActorWalking", 1, 1, cmdIsActorWalking);
+    vm_add_native_func("setCameraOffset", 1, 2, cmdActorSetCameraOffset);
+    vm_add_native_func("sayLine", 0, 0x63, cmdSayLine);
+
+    vm_add_native_func("createActor", 2, 3, cmdCreateActor);
+    vm_add_native_func("createSpineActor", 2, 3, cmdCreateSpineActor);
+    vm_add_native_func("actorHotspot", 3, 3, cmdEntityHotspot);
+    vm_add_native_func("actorUseWalkboxSet", 2, 2, cmdActorUseWalkboxSet);
+    vm_add_native_func("actorUseLighting", 2, 2, cmdEntityUseLighting);
+    vm_add_native_func("setSelectedActor", 1, 1, cmdSetSelectedActor);
+}

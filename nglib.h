@@ -11,31 +11,45 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
 #pragma GCC diagnostic ignored "-Wsign-conversion"
+#pragma GCC diagnostic ignored "-Wincompatible-pointer-types-discards-qualifiers"
+#pragma GCC diagnostic ignored "-Wincompatible-pointer-types"
 #endif
 #include "libs/fontstash/fontstash.h"
 
 #include "core.h"
 #include "arena.h"
-#include "keys.c"
 #include "keys.h"
 #define STB_DS_IMPLEMENTATION
 #define STBDS_NO_SHORT_NAMES
 #include "stb_ds.h"
 #include "motor.h"
 #include "ngobject.h"
-#include "ngobject.c"
 #define CSTR_IMPLEMENTATION
-#include "cstr.h"
+#include "libs/mgustavsson/cstr.h"
 #define DIR_IMPLEMENTATION
 #ifdef WIN32
 #define DIR_WINDOWS
 #else
 #define DIR_POSIX
 #endif
-#include "dir.h"
+#include "libs/mgustavsson/dir.h"
 
 #define SOKOL_NO_ENTRY
-#include "sokol.c"
+#define SOKOL_IMPL
+#if defined(_WIN32)
+#define SOKOL_LOG(s) OutputDebugStringA(s)
+#endif
+/* this is only needed for the debug-inspection headers */
+#define SOKOL_TRACE_HOOKS
+/* sokol 3D-API defines are provided by build options */
+#include "sokol_app.h"
+#include "sokol_log.h"
+#include "sokol_gfx.h"
+#include "sokol_time.h"
+#include "sokol_audio.h"
+#include "sokol_fetch.h"
+#include "sokol_glue.h"
+#include "sokol_gl.h"
 #define SOKOL_FONTSTASH_IMPL
 #include "libs/sokol/util/sokol_fontstash.h"
 
@@ -53,56 +67,33 @@
 #define SOKOL_SPINE_IMPL
 #include "libs/sokol/util/sokol_spine.h"
 
+#include "libs/pico-match/picomatch.c"
+
 #include "str.h"
-#include "vec.h"
-#include "vec.c"
 #include "ngpath.h"
-#include "ngpath.c"
 #include "ngpack.h"
-#include "ngpack.c"
-#include "font.c"
+#include "font.h"
 #include "ngdink.h"
-#include "ngdink.c"
 #include "yack.h"
-#include "yack.c"
 #include "yack_to_str.h"
-#include "yack_to_str.c"
 #include "ktx.h"
 #include "spritesheet.h"
-#include "spritesheet.c"
-#include "motor.c"
 #include "entity.h"
-#include "room.h"
-#include "gfx.h"
-#include "scene.h"
-#include "scene.c"
 #include "vm.h"
-#include "vm.c"
-#include "entity.c"
+#include "room.h"
+#include "scene.h"
 #include "corelib.h"
-#include "corelib.c"
-#include "picomatch.h"
-#include "libs/pico-match/picomatch.c"
 #include "rnd.h"
-#include "rnd.c"
-#include "tsv.c"
-#include "stdlib.h"
+#include "tsv.h"
 #include "gamelib.h"
-#include "gamelib.c"
-#include "stdlib.c"
+#include "stdlib.h"
 #include "roomlib.h"
-#include "roomlib.c"
 #include "entitylib.h"
-#include "entitylib.c"
 #include "soundlib.h"
-#include "soundlib.c"
-#include "button.c"
+#include "button.h"
 #include "imagelib.h"
-#include "imagelib.c"
 #include "vmlib.h"
-#include "vmlib.c"
-#include "gfx.c"
-#include "room.c"
+#include "gfx.h"
 
 #include "libs/spine-c/spine-c/src/spine/VertexEffect.c"
 #include "libs/spine-c/spine-c/src/spine/Animation.c"

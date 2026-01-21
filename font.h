@@ -30,7 +30,7 @@ void font_init(float dpi_scale) {
 
 ng_font* font_create(arena_t* arena, const char* name, float size) {
     NG_ASSERT(strlen(name)<64);
-    ng_pack_data font_data = ng_packs_read(arena, name);
+    ng_pack_data font_data = ng_packs_read(name);
     int font_normal = fonsAddFontMem(font_state.fons, name, (void*)font_data.data, (int)font_data.size, 0);
     ng_font* font = ARENA_ALLOC(arena, ng_font);
     font->font = font_normal;

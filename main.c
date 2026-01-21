@@ -26,7 +26,7 @@ static void app_init(void) {
     state.arena = arena;
 
     ng_packs_init(arena, pack_path);
-    ng_pack_data data = ng_packs_read(arena, "Weird.dink");
+    ng_pack_data data = ng_packs_read("Weird.dink");
     dink_t *dink = dink_parse(arena, data);
 
     dink_func_t *boot_root = dink_get_func(dink, "Boot.dinky", "$root$", 0);
