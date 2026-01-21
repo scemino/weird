@@ -989,9 +989,6 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       if(value->type == NGDictionary && index->type == NGString) {
         ng_dictionary_t *dict = ng_dict(value);
         ng_string_t key = ng_str(index);
-        if(!memcmp(key.data, "code", 4)) {
-          int tmp=42;
-        }
         ng_value_t* val = ng_dict_get(dict, to_cstr(key));
         if( inst->param1 & 4) {
           this_table = value;

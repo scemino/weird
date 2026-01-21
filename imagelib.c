@@ -1,12 +1,19 @@
 static int32_t cmdDeleteImage(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdDeleteImage
-  vm_push_null(thread);
-  return 1;
+  ng_value_t* value = vm_get(thread, 0);
+  if(ng_int(value) == 0) return 0;
+  scene_delete_image(ng_ptr(value));
+  return 0;
 }
 
 static int32_t cmdIsImageValid(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdIsImageValid
-  vm_push(thread, ng_integer(thread->vm->arena, 1));
+  ng_value_t* value = vm_get(thread, 0);
+  if(value->type == NGInteger) {
+    if(ng_int(value) == 0) {
+      vm_push_null(thread);
+      return 1;
+    }
+  }
+  vm_push(thread, ng_integer(thread->vm->arena, scene_is_image_valid(ng_ptr(value))));
   return 1;
 }
 

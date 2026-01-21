@@ -35,6 +35,23 @@ void scene_add(ng_game_image* image) {
     scene_state.images.data[scene_state.images.count++] = image;
 }
 
+uint8_t scene_is_image_valid(ng_game_image* image) {
+    for(uint32_t i = 0; i < scene_state.images.count; i++) {
+        if(scene_state.images.data[i] == image && scene_state.images.data[i]->deleted == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void scene_delete_image(ng_game_image* image) {
+    for(uint32_t i = 0; i < scene_state.images.count; i++) {
+        if(scene_state.images.data[i] == image) {
+            scene_state.images.data[i]->deleted = 1;
+        }
+    }
+}
+
 void scene_add_button(ng_button* button) {
     NG_ASSERT(scene_state.buttons.count < 1024);
     scene_state.buttons.data[scene_state.buttons.count++] = button;

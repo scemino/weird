@@ -535,7 +535,7 @@ static int32_t cmdNormalize(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdLoadTsvArray(dink_thread_t *thread, uint32_t num_params) {
   ng_pack_data text_data = ng_packs_read(thread->vm->arena, ng_str(vm_get(thread, 0)).data);
-  vm_push(thread, load_tsv_array(thread->vm->arena, text_data));
+  vm_push(thread, load_tsv_array_array(thread->vm->arena, text_data));
   return 1;
 }
 
@@ -577,11 +577,11 @@ void stdlib_init(void) {
     vm_add_native_func("cos", 1, 1, cmdCos);
     vm_add_native_func("pow", 2, 2, cmdPow);
     vm_add_native_func("format", 1, 0x63, cmdFormat);
-    vm_add_native_func("loadtsv", 1, 1, cmdLoadTsv);
     vm_add_native_func("systemtime", 0, 0, cmdSystemTime);
     vm_add_native_func("strtime", 0, 2, cmdStrTime);
     vm_add_native_func("appendfile", 2, 2, cmdAppendFile);
     vm_add_native_func("arraycount", 1, 1, cmdArrayCount);
     vm_add_native_func("normalize", 1, 1, cmdNormalize);
+    vm_add_native_func("loadtsv", 1, 1, cmdLoadTsv);
     vm_add_native_func("loadtsvarray", 1, 1, cmdLoadTsvArray);
 }

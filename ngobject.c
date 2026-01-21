@@ -18,6 +18,7 @@ typedef struct ng_game_image {
   ng_motor alpha_motor;
   uint32_t frozen;
   ng_point_t scale;
+  uint8_t deleted;
 } ng_game_image;
 
 typedef struct ng_array_t {

@@ -152,7 +152,7 @@ Stdlib:
 * [ ] addprivatepref
 * [ ] syncprefs
 * [ ] assetexists
-* [ ] loadtsv
+* [x] loadtsv
 * [ ] loadtsvtable
 * [x] loadtsvarray
 
@@ -273,7 +273,7 @@ RoomLib:
 ImageLib:
 
 * [ ] deleteImage
-* [ ] isImageValid
+* [x] isImageValid
 * [x] createImage
 * [x] imageAt
 * [x] imageColor
