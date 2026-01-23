@@ -85,6 +85,18 @@ static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
+   ng_string_t dialog = {0};
+   entity_t* e1 = 0;
+   entity_t* e2 = 0;
+   if(num_params==1) {
+      dialog = ng_str(vm_get(thread, 0));
+   } else if(num_params==3) {
+      entity_t* e1 = vm_get_entity(thread, 0);
+      entity_t* e2 = vm_get_entity(thread, 1);
+      dialog = ng_str(vm_get(thread, 2));
+   } else {
+      NG_ASSERT(0 && "Invalid number of parameters for startYack");
+   }
   // TODO: cmdStartYack
   return 0;
 }
@@ -99,6 +111,7 @@ static int32_t cmdCreateFont(dink_thread_t *thread, uint32_t num_params) {
    float size = to_float(vm_get(thread, 1));
    float outline = num_params >= 3 ?to_float(vm_get(thread, 2)): 0.f;
    ng_font* font = font_create(thread->vm->arena, to_cstr(name), size);
+   printf("Created font: %.*s %p, size=%f\n", (int)name.size, name.data, font, size);
    vm_push(thread, ng_pointer(thread->vm->arena, font));
   return 1;
 }

@@ -20,13 +20,13 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
     for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
       entity_t* entity = room->layer_entities[layer].data[i];
       char* slot_key = to_cstr(entity->key);
-      // ng_dictionary_t* entity_table = ng_dict_dict(ng_dict(table), slot_key);
-      // if(!entity_table) {
-      //   ng_value_t *entity_table_v = ng_dictionary(thread->vm->arena);
-      //   ng_dict_set(thread->vm->arena, ng_dict(table), slot_key, entity_table_v);
-      //   entity_table = ng_dict(entity_table_v);
-      // }
-      // ng_dict_set(thread->vm->arena, entity_table, "_id", ng_integer(thread->vm->arena, entity->id));
+      ng_dictionary_t* entity_table = ng_dict_dict(ng_dict(table), slot_key);
+      if(!entity_table) {
+        ng_value_t *entity_table_v = ng_dictionary(thread->vm->arena);
+        ng_dict_set(thread->vm->arena, ng_dict(table), slot_key, entity_table_v);
+        entity_table = ng_dict(entity_table_v);
+      }
+      ng_dict_set(thread->vm->arena, entity_table, "_id", ng_integer(thread->vm->arena, entity->id));
     }
   }
   
@@ -87,10 +87,16 @@ static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdPreloadSheet(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdPreloadSheet
+  return 0;
+}
+
 void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 1, cmdEnterRoom);
     vm_add_native_func("cameraFollow", 1, 1, cmdCameraFollow);
     vm_add_native_func("findRoom", 1, 1, cmdFindRoom);
     vm_add_native_func("findAllObjects", 1, 1, cmdFindAllObjects);
+    vm_add_native_func("preloadSheet", 1, 1, cmdPreloadSheet);
 }

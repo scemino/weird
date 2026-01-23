@@ -83,6 +83,8 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(arena, 480));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(arena, 1280));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(arena, 960));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(arena, 960));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_BOTTOM", ng_integer(arena, 0));
     ng_dict_set(arena, ng_dict(vm->root_table), "STEAM", ng_integer(arena, 1));
 
     // run boot scripts
@@ -225,6 +227,7 @@ static void app_frame(void) {
     frame_time_s *= 10.0f; // speed up time for testing
     game_state.game_time += frame_time_s;
     ng_room_update(room, frame_time_s);
+    scene_update(frame_time_s);
     vm_run_threads(frame_time_s);
 }
 

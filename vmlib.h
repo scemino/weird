@@ -62,7 +62,7 @@ static int32_t cmdPrintlog(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdBreakHere(dink_thread_t *thread, uint32_t num_params) {
   int frames = 1;
   if(num_params==1) {
-    frames = ng_int(vm_get(thread, 0));
+    frames = (int)to_float(vm_get(thread, 0));
   }
   if(thread->state != DEAD) {
     thread->state = PAUSED;
@@ -82,6 +82,24 @@ static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) 
   return 0;
 }
 
+static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdBreakWhileAnimating
+  if(thread->state != DEAD) {
+    thread->state = PAUSED;
+    thread->break_kind = BK_ANIMATING;
+  }
+  return 0;
+}
+
+static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdBreakWhileYacking
+  if(thread->state != DEAD) {
+    thread->state = PAUSED;
+    thread->break_kind = BK_YACKING;
+  }
+  return 0;
+}
+
 void vmlib_init(void) {
     vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
     vm_add_native_func("startglobalthread", 1, 0x63, cmdStartGlobalThread);
@@ -91,4 +109,6 @@ void vmlib_init(void) {
     vm_add_native_func("printlog", 1, 0x63, cmdPrintlog);
     vm_add_native_func("breakhere", 0, 1, cmdBreakHere);
     vm_add_native_func("breakwhilerunning", 1, 1, cmdBreakWhileRunning);
+    vm_add_native_func("breakwhileanimating", 2, 2, cmdBreakWhileAnimating);
+    vm_add_native_func("breakwhileyacking", 0, 0, cmdBreakWhileYacking);
 }

@@ -311,8 +311,9 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   func->pc = 0;
   func->table = room->table;
   ng_log("Entering room stage 1\n");
-  vm_push(thread, room->table);
-  vm_push(thread, ng_integer(arena, 1));
+  func->locals.data[1] = room->table;
+  func->locals.data[2] = ng_integer(arena, 1);
+  func->locals.count = 3;
   vm_run_function(arena, thread, func);
   
   ng_room_create_images(arena, room);
@@ -329,8 +330,9 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   thread->state = RUNNING;
   func->pc = 0;
   func->table = room->table;
-  vm_push(thread, room->table);
-  vm_push(thread, ng_integer(arena, 2));
+  func->locals.data[1] = room->table;
+  func->locals.data[2] = ng_integer(arena, 2);
+  func->locals.count = 3;
   vm_run_function(arena, thread, func);
 
   // TODO: actors
@@ -338,8 +340,9 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   thread->state = RUNNING;
   func->pc = 0;
   func->table = room->table;
-  vm_push(thread, room->table);
-  vm_push(thread, ng_integer(arena, 3));
+  func->locals.data[1] = room->table;
+  func->locals.data[2] = ng_integer(arena, 3);
+  func->locals.count = 3;
   vm_run_function(arena, thread, func);
 }
 
@@ -365,8 +368,14 @@ void ng_room_update(ng_room* room, float elapsed_s) {
   for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
     for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
       entity_t* entity = room->layer_entities[layer].data[i];
-      ng_motor_update(&entity->alpha_motor, elapsed_s);
-      entity->color.a = entity->alpha_motor.alpha;
+      if(entity->alpha_motor.enabled) {
+        ng_motor_update(&entity->alpha_motor, elapsed_s);
+        entity->color.a = entity->alpha_motor.alpha;
+      }
+      if(entity->pos_motor.enabled) {
+        ng_motor_update(&entity->pos_motor, elapsed_s);
+        entity->pos = entity->pos_motor.pos;
+      }
       if(entity->spine && sspine_instance_valid(entity->instance)) {
         sspine_update_instance(entity->instance, elapsed_s/10.f);
       }

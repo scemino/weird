@@ -84,9 +84,7 @@ void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* boun
     }
 }
 
-void font_render(ng_font* font, float x, float y, ng_string_t text, color_t color, uint32_t flags) {
-    const float dpis = font_state.dpi_scale;
-    FONScontext* fs = font_state.fons;
+int _font_to_align(uint32_t flags) {
     int align = 0;
     switch(flags & 0x70000000) {
         case ALIGN_LEFT:
@@ -116,12 +114,19 @@ void font_render(ng_font* font, float x, float y, ng_string_t text, color_t colo
             align |= FONS_ALIGN_BASELINE;
             break;
     }
+    return align;
+}
+
+void font_render(ng_font* font, float x, float y, float scalex, ng_string_t text, color_t color, uint32_t flags) {
+    const float dpis = font_state.dpi_scale;
+    FONScontext* fs = font_state.fons;
+    int align = _font_to_align(flags);
     fonsSetAlign(fs, align);
     
     float lh;
     if (font->font != FONS_INVALID && text.size) {
         fonsSetFont(fs, font->font);
-        fonsSetSize(fs, font->size*dpis);
+        fonsSetSize(fs, font->size*dpis*scalex);
         fonsVertMetrics(fs, 0, 0, &lh);
         fonsSetColor(fs, sfons_rgba(color.r*255, color.g*255, color.b*255, color.a*255));
         fonsDrawText(fs, x*dpis, y*dpis, (char*)text.data, (char*)text.data + text.size);

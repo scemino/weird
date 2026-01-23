@@ -31,7 +31,9 @@ typedef enum dink_thread_state_t {
 typedef enum break_kind_t {
   BK_TIME,
   BK_FRAMES,
-  BK_RUNNING
+  BK_RUNNING,
+  BK_ANIMATING,
+  BK_YACKING
 } break_kind_t;
 
 typedef struct dink_thread_t {
@@ -93,6 +95,18 @@ static float to_float(ng_value_t *value) {
       return (float)ng_int(value);
     default:
       NG_ASSERT(0 && "Invalid type for to_float");
+      return 0.0f;
+  }
+}
+
+static int to_int(ng_value_t *value) {
+  switch(value->type) {
+    case NGFloat:
+      return (int)ng_flt(value);
+    case NGInteger:
+      return ng_int(value);
+    default:
+      NG_ASSERT(0 && "Invalid type for to_int");
       return 0.0f;
   }
 }
@@ -437,19 +451,13 @@ void call_func(dink_thread_t *thread, ng_value_t* table, dink_func_closure_t *or
     }
   }
   uint32_t count = thread->stack.count;
-  ng_log("%*s%s(", thread->callstack.count, "", func->func->name);
-  for (uint32_t i = 0; i < func->func->param_count; i++) {
-    dump(func->locals.data[i], 1);
-    if(i!=count-1) {
-      ng_log(",");
-    }
-  }
-  ng_log(")\n");
   
   vm_run_function(state_vm.vm->arena, thread, func);
   if(thread->state != RUNNING) return;
   if(func->expect_return) {
-    NG_ASSERT(thread->stack.count == count+1);
+    if(thread->stack.count != count+1) {
+      ng_log("Expected return value on stack but count mismatch in function %s %s\n", func->func->script_name, func->func->name);
+    }
   } else {
     if(thread->stack.count != count && func->expect_return == 0) {
       thread->stack.count = count; // TODO: check this
@@ -747,6 +755,14 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
   ng_value_t* this_table = 0;
   thread->func = fun;
   ng_log("\n%*sT#%u run function: %s %s (%s)\n", thread->callstack.count, "", thread->id, fun->func->name, fun->func->script_name, fun->func->uid);
+  ng_log("%s(", fun->func->name);
+  for (uint32_t i = 0; i < fun->func->param_count+1; i++) {
+    dump(fun->locals.data[i], 1);
+    if(i!=fun->func->param_count) {
+      ng_log(",");
+    }
+  }
+  ng_log(")\n");
   dink_inst_t *inst;
   while (thread->state == RUNNING && thread->func->pc < thread->func->func->insts.count) {
     inst = &thread->func->func->insts.data[thread->func->pc++];
@@ -1114,7 +1130,14 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       } else if(value->type == NGNull) {
         vm_push(thread, ng_null(arena));
       } else {
-        NG_ASSERT(0 && "Invalid types for INDEX");
+        //NG_ASSERT(0 && "Invalid types for INDEX");
+        ng_log("Invalid types for INDEX:\n");
+        ng_log("Value: ");
+        dump(value, 1);
+        ng_log("\nIndex: ");
+        dump(index, 1);
+        ng_log("\n");
+        vm_push(thread, ng_null(arena));
       }
       
       break;
@@ -1274,10 +1297,23 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
     }
   }
 
+uint32_t _vm_thread_slot() {
+  for (uint32_t i = 0; i < state_vm.vm->threads.count; i++) {
+    if(state_vm.vm->threads.data[i].state == DEAD) {
+      return i;
+    }
+  }
+  return state_vm.vm->threads.count;
+}
+
 dink_thread_t* vm_new_thread(void) {
-  NG_ASSERT(state_vm.vm->threads.count < MAX_THREADS && "Thread limit reached");
+  uint32_t slot = _vm_thread_slot();
+  NG_ASSERT(slot < MAX_THREADS && "Thread limit reached");
   NG_ASSERT(state_vm.thread_id.next_id < state_vm.thread_id.end);
-  dink_thread_t* thread = &state_vm.vm->threads.data[state_vm.vm->threads.count++];
+  dink_thread_t* thread = &state_vm.vm->threads.data[slot];
+  if(slot == state_vm.vm->threads.count) {
+    state_vm.vm->threads.count++;
+  }
   memset(thread, 0, sizeof(dink_thread_t));
   thread->vm = state_vm.vm;
   thread->state = RUNNING;
@@ -1334,6 +1370,12 @@ void vm_run_threads(float frame_time_s) {
               thread->break_id = 0;
               thread->state = RUNNING;
           }
+        } else if(thread->break_kind == BK_ANIMATING) {
+          thread->break_frames = 0;
+          thread->state = RUNNING;
+        } else if(thread->break_kind == BK_YACKING) {
+          thread->break_frames = 0;
+          thread->state = RUNNING;
         }
     } else if(thread->state == RUNNING) {
         vm_run_function(state_vm.vm->arena, thread, thread->func);

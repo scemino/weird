@@ -107,6 +107,28 @@ static ng_value_t* load_tsv_array_array(arena_t* arena, ng_pack_data data) {
   return main_arr_value;
 }
 
+static ng_value_t* load_array(arena_t* arena, ng_pack_data data) {
+  uint64_t pos = 0;
+  uint64_t last_pos = 0;
+  ng_value_t* arr_value = ng_array(arena);
+  ng_array_t* arr = ng_arr(arr_value);
+  while(pos < data.size) {
+    char c = data.data[pos++];
+    switch(c) {
+      case '\n': {
+        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        if(s.size > 0) {
+          ng_arr_append(arena, arr, ng_string(arena, s.data, s.size));
+        } else {
+          ng_arr_append(arena, arr, ng_null(arena));
+        }
+        last_pos=pos;
+      } break;
+    }
+  }
+  return arr_value;
+}
+
 static void load_translations(arena_t* arena) {
   ng_pack_data text_data = ng_packs_read("Text_en.tsv");
   ng_array_t* text_values = ng_arr(load_tsv_array_dict(arena, text_data));

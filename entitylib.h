@@ -224,6 +224,11 @@ static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params)
   return 0;
 }
 
+static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdPlayAnimation
+  return 0;
+}
+
 void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaFromTo", 5, 5, cmdObjectAlphaFromTo);
@@ -256,6 +261,7 @@ void entitylib_init(void) {
     vm_add_native_func("isActorWalking", 1, 1, cmdIsActorWalking);
     vm_add_native_func("setCameraOffset", 1, 2, cmdActorSetCameraOffset);
     vm_add_native_func("sayLine", 0, 0x63, cmdSayLine);
+    vm_add_native_func("playAnimation", 1, 5, cmdPlayAnimation);
 
     vm_add_native_func("createActor", 2, 3, cmdCreateActor);
     vm_add_native_func("createSpineActor", 2, 3, cmdCreateSpineActor);

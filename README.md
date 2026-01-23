@@ -292,6 +292,7 @@ ImageLib:
 * [ ] imagePushPopHidden
 * [x] imageSize
 * [ ] imageWiggle
+* [ ] imageMoveFromTo
 
 EntityLib:
 

@@ -52,3 +52,15 @@ const float flt_min = -3.40282347e+38F;
 /// @param s The interpolation factor between 0 and 1.
 /// @return The interpolated value.
 static float lerp_float(float a, float b, float s) { return a + (b - a) * s; }
+
+typedef struct ng_point_t {
+  float x;
+  float y;
+} ng_point_t;
+
+static ng_point_t lerp_point(ng_point_t a, ng_point_t b, float s) {
+  ng_point_t result;
+  result.x = lerp_float(a.x, b.x, s);
+  result.y = lerp_float(a.y, b.y, s);
+  return result;
+}

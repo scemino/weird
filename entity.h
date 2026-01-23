@@ -17,6 +17,7 @@ typedef struct entity_t {
     uint32_t room_id;
     ng_room *room;
     ng_motor alpha_motor;
+    ng_motor pos_motor;
     int32_t layer;
     color_t color;
     ng_image* sprite;

@@ -12,11 +12,6 @@ typedef struct ng_dict_iter_t ng_dict_iter_t;
 #define ALIGN_VCENTER   0x02000000
 #define LESS_SPACING    0x00200000
 
-typedef struct ng_point_t {
-  float x;
-  float y;
-} ng_point_t;
-
 static ng_point_t ng_sub(ng_point_t a, ng_point_t b) {
   return (ng_point_t){a.x - b.x, a.y - b.y};
 }
@@ -132,6 +127,7 @@ typedef struct ng_game_image {
   uint32_t flags;
   ng_game_image* parent;
   ng_motor alpha_motor;
+  ng_motor pos_motor;
   uint32_t frozen;
   ng_point_t scale;
   uint8_t deleted;
@@ -454,6 +450,15 @@ char *ng_dict_next(ng_dict_iter_t* iter) {
 
 int ng_equals(ng_value_t* a, ng_value_t* b) {
   if (a->type != b->type) {
+    if(a->type == NGString && b->type == NGInteger) {
+      if((a->value.string.size == 1) && (ng_int(b) == a->value.string.data[0])) {
+        return 1;
+      }
+    } else if(a->type == NGInteger && b->type == NGString) {
+      if((b->value.string.size == 1) && (ng_int(a) == b->value.string.data[0])) {
+        return 1;
+      }
+    }
     return 0;
   }
   switch (a->type) {
@@ -466,6 +471,9 @@ int ng_equals(ng_value_t* a, ng_value_t* b) {
     case NGString:
       return a->value.string.size == b->value.string.size &&
              memcmp(a->value.string.data, b->value.string.data, a->value.string.size) == 0;
+    case NGDictionary:
+      // check this code
+      return a == b;
     default:
       NG_ASSERT(0 && "Equality not implemented for this type");
       return 0;

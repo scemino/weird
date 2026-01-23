@@ -1,6 +1,6 @@
 static int32_t cmdDeleteImage(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t* value = vm_get(thread, 0);
-  if(ng_int(value) == 0) return 0;
+  if(value->type == NGInteger && ng_int(value) == 0) return 0;
   scene_delete_image(ng_ptr(value));
   return 0;
 }
@@ -232,6 +232,22 @@ static int32_t cmdImageWiggle(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdImageMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdImageMoveFromTo
+  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  int type = ng_int(vm_get(thread, 1));
+  float time = to_float(vm_get(thread, 2));
+  ng_point_t from = ng_pt(vm_get(thread, 3));
+  ng_point_t to = ng_pt(vm_get(thread, 4));
+  ng_motor_pos_from_to(&game_image->pos_motor, from, to, time);
+  return 0;
+}
+
+static int32_t cmdImageAlign(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdImageAlign
+  return 0;
+}
+
 void imagelib_init(void) {
     vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
     vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
@@ -253,4 +269,6 @@ void imagelib_init(void) {
     vm_add_native_func("imagePushPopHidden", 1, 1, cmdImagePushPopHidden);
     vm_add_native_func("imageSize", 1, 1, cmdImageSize);
     vm_add_native_func("imageWiggle", 4, 4, cmdImageWiggle);
+    vm_add_native_func("imageMoveFromTo", 5, 5, cmdImageMoveFromTo);
+    vm_add_native_func("imageAlign", 2, 2, cmdImageAlign);
 }

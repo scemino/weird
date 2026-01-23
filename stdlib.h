@@ -372,6 +372,18 @@ static int32_t cmdStrUpper(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdStrSlice(dink_thread_t *thread, uint32_t num_params) {
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  int start = ng_int(vm_get(thread, 1));
+  if(num_params==2) {
+    vm_push(thread, ng_string(thread->vm->arena, str.data + start, str.size - start));
+  } else if(num_params==3) { 
+    int end = ng_int(vm_get(thread, 2));
+    vm_push(thread, ng_string(thread->vm->arena, str.data + start, end - start));
+  }
+  return 1;
+}
+
 static int32_t cmdClamp(dink_thread_t *thread, uint32_t num_params) {
   float a = ng_flt(vm_get(thread, 0));
   float b = ng_flt(vm_get(thread, 1));
@@ -458,10 +470,43 @@ static int32_t cmdPow(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
-  // ng_string_t fmt = ng_str(vm_get(thread, 0));
-  ng_value_t* fmt = vm_get(thread, 0);
-  // TODO: cmdFormat
-  vm_push(thread, fmt);
+  ng_string_t fmt = ng_str(vm_get(thread, 0));
+  uint8_t percent = 0;
+  char buf[128];
+  uint32_t size = 0;
+  uint32_t arg = 1;
+  for (size_t i = 0; i < fmt.size; i++)
+  {
+    uint8_t c = fmt.data[i];
+    if(c == '%') {
+      percent = 1;
+    } else if (percent) {
+      if(c == 's') {
+        ng_value_t* v = vm_get(thread, arg);
+        if(v->type == NGString) {
+          ng_string_t s = ng_str(v);
+          strncpy(buf+size, s.data, s.size);
+          size += s.size;
+        }
+      } else if(c == 'd') {
+        int d = to_int(vm_get(thread, arg));
+        int n = sprintf(buf+size, "%d", d);
+        size += n;
+      } else if(c == 'f') {
+        float f = to_float(vm_get(thread, arg));
+        int n = sprintf(buf+size, "%f", f);
+        size += n;
+      } else {
+        NG_ASSERT(0 && "Invalid format specifier");
+      }
+      arg++;
+      percent = 0;
+    } else {
+      buf[size++] = c;
+    }
+  }
+  
+  vm_push(thread, ng_string(thread->vm->arena, buf, size));
   return 1;
 }
 
@@ -539,6 +584,12 @@ static int32_t cmdLoadTsvArray(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdLoadArray(dink_thread_t *thread, uint32_t num_params) {
+  ng_pack_data text_data = ng_packs_read(ng_str(vm_get(thread, 0)).data);
+  vm_push(thread, load_array(thread->vm->arena, text_data));
+  return 1;
+}
+
 void stdlib_init(void) {
     vm_add_native_func("abs", 1, 1, cmdAbs);
     vm_add_native_func("min", 2, 2, cmdMin);
@@ -572,6 +623,7 @@ void stdlib_init(void) {
     vm_add_native_func("strstartswith", 2, 2, cmdStrStartsWith);
     vm_add_native_func("strendswith", 2, 2, cmdStrEndsWith);
     vm_add_native_func("strupper", 1, 1, cmdStrUpper);
+    vm_add_native_func("strslice", 2, 3, cmdStrSlice);
     vm_add_native_func("clamp", 3, 3, cmdClamp);
     vm_add_native_func("sin", 1, 1, cmdSin);
     vm_add_native_func("cos", 1, 1, cmdCos);
@@ -584,4 +636,5 @@ void stdlib_init(void) {
     vm_add_native_func("normalize", 1, 1, cmdNormalize);
     vm_add_native_func("loadtsv", 1, 1, cmdLoadTsv);
     vm_add_native_func("loadtsvarray", 1, 1, cmdLoadTsvArray);
+    vm_add_native_func("loadarray", 1, 1, cmdLoadArray);
 }

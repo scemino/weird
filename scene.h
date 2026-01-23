@@ -61,7 +61,11 @@ void scene_add_button(ng_button* button) {
 
 void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
     if(img->type == IMG_TEXT) {
-        font_render(img->font, parent_pos.x + img->pos.x - scene_state.camera_pos.x, 960.f - (parent_pos.y + img->pos.y - scene_state.camera_pos.y), img->text, img->color, img->flags);
+        float scalex = img->scale.x;
+        if(img->scale.x == 0) scalex = 1.0f;
+        font_render(img->font, parent_pos.x + img->pos.x - scene_state.camera_pos.x, 960.f - (parent_pos.y + img->pos.y - scene_state.camera_pos.y), scalex, img->text, img->color, img->flags);
+    } else if(img->image->ss_img) {
+        gfx_draw_sprite(img->image, ng_sub(ng_add(parent_pos, img->pos), scene_state.camera_pos), img->color.a);
     }
     for(uint32_t i = 0; i < scene_state.images.count; i++) {
         ng_game_image* child = scene_state.images.data[i];
@@ -90,4 +94,20 @@ void scene_img_push_pop_frozen(int32_t delta) {
       ng_game_image* child = scene_state.images.data[i];
       child->frozen += delta;
   }
+}
+
+void scene_update(float elapsed_s) {
+    for(uint32_t i = 0; i < scene_state.images.count; i++) {
+        if(!scene_state.images.data[i]->deleted) {
+            ng_game_image* img = scene_state.images.data[i];
+            if(img->alpha_motor.enabled) {
+                ng_motor_update(&img->alpha_motor, elapsed_s);
+                img->color.a = img->alpha_motor.alpha;
+            }
+            if(img->pos_motor.enabled) {
+                ng_motor_update(&img->pos_motor, elapsed_s);
+                img->pos = img->pos_motor.pos;
+            }
+        }
+    }
 }
