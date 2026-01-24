@@ -1,7 +1,5 @@
 #include "nglib.h"
 
-const char* pack_path = 0;
-
 static struct {
     sg_pass_action pass_action;
     sgl_pipeline pip;
@@ -9,6 +7,7 @@ static struct {
     arena_t* arena;
     dink_thread_t* thread;
     dink_func_t *system_helpers_main;
+    const char* pack_path;
     struct {
         ng_image * image;
         ng_point_t pos;
@@ -16,16 +15,11 @@ static struct {
     bool start;
 } state = {0};
 
-dink_inst_t opcode(enum dink_opcode_t op, uint32_t operand1, uint32_t operand2,
-                   uint32_t operand3) {
-  return (dink_inst_t){op, operand1, operand2, operand3};
-}
-
 static void app_init(void) {
     arena_t *arena = arena_init(MB(6));
     state.arena = arena;
 
-    ng_packs_init(arena, pack_path);
+    ng_packs_init(arena, state.pack_path);
     ng_pack_data data = ng_packs_read("Weird.dink");
     dink_t *dink = dink_parse(arena, data);
 
@@ -120,6 +114,8 @@ static void app_event(const sapp_event* event) {
             state.cursor.pos.y = event->mouse_y * 960.0f / event->window_height;
             for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
                 ng_button* btn = scene_state.buttons.data[i];
+                if(btn->deleted)
+                    continue;
                 uint8_t is_hover = is_in_button(btn, state.cursor.pos);
                 if(is_hover && !btn->is_hover) {
                     // mouse enter
@@ -145,6 +141,8 @@ static void app_event(const sapp_event* event) {
         case SAPP_EVENTTYPE_MOUSE_DOWN: {
             for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
                 ng_button* btn = scene_state.buttons.data[i];
+                if(btn->deleted)
+                    continue;
                 uint8_t is_hover = is_in_button(btn, state.cursor.pos);
                 if(is_hover && !btn->is_pressed) {
                     dink_func_closure_t* closure = ng_func(btn->code);
@@ -161,6 +159,8 @@ static void app_event(const sapp_event* event) {
         case SAPP_EVENTTYPE_MOUSE_UP: {
             for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
                 ng_button* btn = scene_state.buttons.data[i];
+                if(btn->deleted)
+                    continue;
                 btn->is_pressed = 0;
             }
             break;
@@ -171,8 +171,8 @@ static void app_event(const sapp_event* event) {
                     if(!state.start) {
                         state.thread->state = RUNNING;
                         vm_run_function(state.arena, state.thread, vm_closure(state.arena, state.system_helpers_main, 0, state.thread->vm->root_table));
-                    state.start = true;
-                }
+                        state.start = true;
+                    }
                 break;
             case SAPP_KEYCODE_ESCAPE:
                 sapp_request_quit();
@@ -233,7 +233,7 @@ static void app_frame(void) {
 
 int main(int argc, char **argv) {
   if (argc == 2) {
-    pack_path = argv[1];
+    state.pack_path = argv[1];
     sapp_desc desc = sokol_main(argc, argv);
     desc.window_title = "Weird";
     desc.init_cb = app_init;

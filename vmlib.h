@@ -36,7 +36,7 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *time = vm_get(thread, 0);
   thread->state = PAUSED;
   thread->break_kind = BK_TIME;
-  thread->break_time = ng_flt(time);
+  thread->break_time = to_float(time);
   return 0;
 }
 

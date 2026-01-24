@@ -229,6 +229,17 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdCreateTextObject
+  ng_font* font = ng_ptr(vm_get(thread, 0));
+  ng_value_t* text_value = vm_get(thread, 1);
+  ng_string_t text = text_value->type == NGString ? ng_str(text_value) : (ng_string_t){0};
+  uint32_t flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
+  entity_t* e = ntt_new_with_text(state_vm.vm->arena, font, text, flags);
+  vm_push(thread, ng_integer(state_vm.vm->arena, e->id));
+  return 1;
+}
+
 void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaFromTo", 5, 5, cmdObjectAlphaFromTo);
@@ -269,4 +280,6 @@ void entitylib_init(void) {
     vm_add_native_func("actorUseWalkboxSet", 2, 2, cmdActorUseWalkboxSet);
     vm_add_native_func("actorUseLighting", 2, 2, cmdEntityUseLighting);
     vm_add_native_func("setSelectedActor", 1, 1, cmdSetSelectedActor);
+
+    vm_add_native_func("createTextObject", 2, 3, cmdCreateTextObject);
 }

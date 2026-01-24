@@ -96,6 +96,21 @@ entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename) {
     return entity;
 }
 
+entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uint32_t flags) {
+    NG_ASSERT(entities.count < MAX_ENTITIES);
+    entity_t *entity = &entities.data[entities.count++];
+    memset(entity, 0, sizeof(entity_t));
+    NG_ASSERT(entities.actor_id.next_id < entities.actor_id.end);
+    entity->id = entities.actor_id.next_id;
+    uint8_t* buf = ARENA_ALLOC_ARRAY(arena, uint8_t, 64);
+    sprintf((char*)buf, "text-%u", entity->id);
+    entity->key = NG_STRING((char*)buf);
+    // TODO: create text sprite
+    // entity->sprite = 
+    entities.actor_id.next_id++;
+    return entity;
+}
+
 void ntt_set_room(entity_t* entity, ng_room* room) {
     if(entity->room == room) 
         return;

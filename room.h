@@ -4,6 +4,8 @@
 
 char* to_cstr(ng_string_t str);
 void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, float alpha);
+ng_room* scene_get_room(void);
+void ng_room_exit(arena_t *arena, ng_room* room);
 
 typedef struct ng_image {
     sg_image img;
@@ -305,6 +307,14 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
 }
 
 void ng_room_enter(arena_t *arena, ng_room* room) {
+  ng_room* current_room = scene_get_room();
+  if(current_room == room)
+    return;
+  if(current_room) {
+    ng_room_exit(arena, current_room);
+  }
+
+  // call receiveEnterRoom(1)
   dink_thread_t* thread = vm_new_thread();
   dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveEnterRoom");
   thread->state = RUNNING;
@@ -346,7 +356,63 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   vm_run_function(arena, thread, func);
 }
 
-void ng_room_exit(ng_room* room) {
+void ng_room_exit(arena_t *arena, ng_room* room) {
+  // TODO: exit room
+  // - stop local threads
+  // release images
+  for (size_t i = 0; i < MAX_LAYERS; i++) {
+    room->layer_images[i] = 0;
+  }
+
+  // call receiveExitRoom(1)
+  dink_thread_t* thread = vm_new_thread();
+  dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveExitRoom");
+  thread->state = RUNNING;
+  func->pc = 0;
+  func->table = room->table;
+  ng_log("Exiting room stage 1\n");
+  func->locals.data[1] = room->table;
+  func->locals.data[2] = ng_integer(arena, 1);
+  func->locals.count = 3;
+  vm_run_function(arena, thread, func);
+
+  // for all objects:
+  // - stop emitter if any
+  // - detach from layer
+  // - release images
+  // - exit room
+  for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
+    for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
+      entity_t* e = room->layer_entities[layer].data[i];
+      dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveExitObject");
+      thread->state = RUNNING;
+      func->pc = 0;
+      func->table = room->table;
+      func->locals.data[1] = e->table;
+      func->locals.count = 2;
+      vm_run_function(arena, thread, func);
+    }
+  }
+  
+  
+  // for all actors:
+  // - detach from layer
+  // - stop walking
+  // - exit room
+
+  // call receiveExitRoom(2)
+  func =_vm_find_table_func(thread, "_receiveExitRoom");
+  thread->state = RUNNING;
+  func->pc = 0;
+  func->table = room->table;
+  ng_log("Exiting room stage 2\n");
+  func->locals.data[1] = room->table;
+  func->locals.data[2] = ng_integer(arena, 2);
+  func->locals.count = 3;
+  vm_run_function(arena, thread, func);
+
+  // clean rendering list
+  // etc.
 }
 
 void _ng_room_add_to_render_list(ng_image* image) {

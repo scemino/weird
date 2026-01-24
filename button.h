@@ -5,6 +5,7 @@ typedef struct ng_button {
   ng_value_t* code;
   uint8_t is_hover;
   uint8_t is_pressed;
+  uint8_t deleted;
 } ng_button;
 
 static ng_point_t btn_pos(ng_button* button) {

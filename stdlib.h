@@ -87,7 +87,6 @@ static void arr_remove_at(ng_array_t *arr, uint32_t index) {
 }
 
 static int32_t cmdArrayRemoveFirst(dink_thread_t *thread, uint32_t num_params) {
-  ng_log( "cmdArrayRemoveFirst called\n");
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_array_t *arr = ng_arr(v_arr);
   uint32_t count = ng_arr_count(arr);
@@ -97,6 +96,20 @@ static int32_t cmdArrayRemoveFirst(dink_thread_t *thread, uint32_t num_params) {
   }
   ng_value_t* v = ng_arr_v(arr, 0);
   arr_remove_at(arr, 0);
+  vm_push(thread, v);
+  return 1;
+}
+
+static int32_t cmdArrayRemoveLast(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *v_arr = vm_get(thread, 0);
+  ng_array_t *arr = ng_arr(v_arr);
+  uint32_t count = ng_arr_count(arr);
+  if(count==0) {
+    vm_push_null(thread);
+    return 1;
+  }
+  ng_value_t* v = ng_arr_v(arr, count - 1);
+  arr_remove_at(arr, count - 1);
   vm_push(thread, v);
   return 1;
 }
@@ -606,6 +619,7 @@ void stdlib_init(void) {
     vm_add_native_func("arrayshuffle", 1, 1, cmdArrayShuffle);
     vm_add_native_func("arrayresize", 2, 3, cmdArrayResize);
     vm_add_native_func("arrayremovefirst", 1, 1, cmdArrayRemoveFirst);
+    vm_add_native_func("arrayremovelast", 1, 1, cmdArrayRemoveLast);
     vm_add_native_func("arrayfindremove", 2, 2, cmdArrayFindRemove);
     vm_add_native_func("arrayprepend", 2, 2, cmdArrayPrepend);
     vm_add_native_func("getuserpref", 1, 2, cmdGetUserPref);

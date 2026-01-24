@@ -26,7 +26,7 @@ static ng_point_t ng_mul(ng_point_t a, ng_point_t b) {
 
 typedef struct ng_image ng_image;
 
-typedef enum ng_image_type {
+typedef enum ng_game_image_type {
   IMG_IMAGE,
   IMG_TEXT
 } ng_game_image_type;

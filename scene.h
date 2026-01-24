@@ -47,6 +47,11 @@ uint8_t scene_is_image_valid(ng_game_image* image) {
 }
 
 void scene_delete_image(ng_game_image* image) {
+    for(uint32_t i = 0; i < scene_state.buttons.count; i++) {
+        if(scene_state.buttons.data[i]->img == image) {
+            scene_state.buttons.data[i]->deleted = 1;
+        }
+    }
     for(uint32_t i = 0; i < scene_state.images.count; i++) {
         if(scene_state.images.data[i] == image) {
             scene_state.images.data[i]->deleted = 1;
@@ -60,6 +65,8 @@ void scene_add_button(ng_button* button) {
 }
 
 void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
+    if(img->deleted)
+        return;
     if(img->type == IMG_TEXT) {
         float scalex = img->scale.x;
         if(img->scale.x == 0) scalex = 1.0f;
@@ -69,7 +76,7 @@ void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
     }
     for(uint32_t i = 0; i < scene_state.images.count; i++) {
         ng_game_image* child = scene_state.images.data[i];
-        if(child->parent == img) {
+        if(child->parent == img && !child->deleted) {
             _scene_render_image(child, ng_add(img->pos, parent_pos));
         }
     }
@@ -83,7 +90,7 @@ void scene_render(void) {
     // render images
     for(uint32_t i = 0; i < scene_state.images.count; i++) {
         ng_game_image* img = scene_state.images.data[i];
-        if(!img->parent) {
+        if(!img->parent && !img->deleted) {
             _scene_render_image(img, (ng_point_t){0, 0});
         }
     }
