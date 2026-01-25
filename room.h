@@ -2,6 +2,16 @@
 #define MAX_ANIMS_BY_OBJ        (32)
 #define MAX_ROOMS               (300)
 
+typedef struct ng_image_entry {
+  char* key;
+  sg_image value;
+} ng_image_entry;
+
+static struct {
+  ng_dictionary_t spritesheets;
+  ng_image_entry* images;
+} state_cache;
+
 char* to_cstr(ng_string_t str);
 void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, float alpha);
 ng_room* scene_get_room(void);
@@ -151,16 +161,32 @@ static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
 ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
   if(name.size == 0)
     return 0;
+
   // TODO: put in cache the spritesheets already loaded
   for (int n = 0; n < 9; n++) {
     const char *spritesheet_name = cstr_format("%.*s%d-hd.json", (int)sheet.size, sheet.data, n);
-    ng_value_t *j_spritesheet = ng_packs_read_dict(spritesheet_name);
-    if (!j_spritesheet)
-      break;
+    // check in cache first
+    ng_value_t* j_spritesheet = ng_dict_get(&state_cache.spritesheets, spritesheet_name);
+    if(!j_spritesheet) {
+      // not in cache, load it
+      j_spritesheet = ng_packs_read_dict(spritesheet_name);
+      if(j_spritesheet) {
+        ng_dict_set(state_vm.vm->arena, &state_cache.spritesheets, (char*)spritesheet_name, j_spritesheet);
+      } else {
+        continue;
+      }
+    }
 
     ng_dictionary_t *j_spritesheet_obj = ng_dict(j_spritesheet);
     ng_spritesheet *spritesheet = ng_read_spritesheet(j_spritesheet_obj);
-    ng_load_ktx(arena, cstr_format("%.*s%d-hd.ktxbz", (int)sheet.size, sheet.data, n), spritesheet->image);
+    char* ss_image_name = cstr_format("%.*s%d-hd.ktxbz", (int)sheet.size, sheet.data, n);
+    ng_image_entry* entry = stbds_shgetp_null(state_cache.images, ss_image_name);
+    if(!entry) {
+      ng_load_ktx(arena, ss_image_name, spritesheet->image);
+      stbds_shput(state_cache.images, ss_image_name, spritesheet->image);
+    } else {
+      spritesheet->image = entry->value;
+    }
 
     for (uint8_t i = 0; i < spritesheet->images.count; i++) {
         if (!spritesheet->images.data[i].name.size)
@@ -465,6 +491,7 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
 
     for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
       entity_t* entity = room->layer_entities[layer].data[i];
+      if(entity->hidden) continue;
       if(entity->spine && sspine_instance_valid(entity->instance)) {
         sspine_set_position(entity->instance, (sspine_vec2){ .x=entity->pos.x - parallax_pos.x, .y=entity->pos.y - parallax_pos.y });
         sspine_draw_instance_in_layer(entity->instance, 0);

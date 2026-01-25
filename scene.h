@@ -71,7 +71,7 @@ void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
         float scalex = img->scale.x;
         if(img->scale.x == 0) scalex = 1.0f;
         font_render(img->font, parent_pos.x + img->pos.x - scene_state.camera_pos.x, 960.f - (parent_pos.y + img->pos.y - scene_state.camera_pos.y), scalex, img->text, img->color, img->flags);
-    } else if(img->image->ss_img) {
+    } else if(img->image && img->image->ss_img) {
         gfx_draw_sprite(img->image, ng_sub(ng_add(parent_pos, img->pos), scene_state.camera_pos), img->color.a);
     }
     for(uint32_t i = 0; i < scene_state.images.count; i++) {

@@ -240,6 +240,30 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdObjectPosition(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdObjectPosition
+  entity_t* e = vm_get_entity(thread, 0);
+  if(num_params == 1) {
+    // TODO: room position
+    vm_push(thread, ng_point(thread->vm->arena, e->pos.x, e->pos.y));
+    return 1;
+  } else if(num_params == 2) {
+    ng_point_t pos = ng_pt(vm_get(thread, 1));
+    e->pos = pos;
+  }
+  return 0;
+}
+
+static int32_t cmdEntityZSort(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdEntityZSort
+  return 0;
+}
+
+static int32_t cmdActorStopTalking(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdActorStopTalking
+  return 0;
+}
+
 void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaFromTo", 5, 5, cmdObjectAlphaFromTo);
@@ -252,6 +276,8 @@ void entitylib_init(void) {
     vm_add_native_func("objectScale", 1, 3, cmdEntityScale);
     vm_add_native_func("objectRenderOffset", 2, 2, cmdObjectRenderOffset);
     vm_add_native_func("objectProp", 3, 3, cmdObjectProp);
+    vm_add_native_func("objectPosition", 1, 2, cmdObjectPosition);
+    vm_add_native_func("objectZSort", 1, 3, cmdEntityZSort);
     vm_add_native_func("deleteObject", 1, 1, cmdDeleteObject);
     
     vm_add_native_func("actorTouchable", 1, 2, cmdObjectTouchable);
@@ -269,6 +295,9 @@ void entitylib_init(void) {
     vm_add_native_func("actorScale", 1, 3, cmdEntityScale);
     vm_add_native_func("actorLockFacing", 2, 2, cmdActorLockFacing);
     vm_add_native_func("actorSpineSkin", 2, 2, cmdActorSpineSkin);
+    vm_add_native_func("actorPosition", 1, 1, cmdObjectPosition);
+    vm_add_native_func("actorZSort", 1, 3, cmdEntityZSort);
+    vm_add_native_func("actorStopTalking", 0, 1, cmdActorStopTalking);
     vm_add_native_func("isActorWalking", 1, 1, cmdIsActorWalking);
     vm_add_native_func("setCameraOffset", 1, 2, cmdActorSetCameraOffset);
     vm_add_native_func("sayLine", 0, 0x63, cmdSayLine);

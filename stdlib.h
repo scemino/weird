@@ -28,6 +28,18 @@ static int32_t cmdIsPoint(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdIsInt(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *p = vm_get(thread, 0);
+  vm_push(thread, ng_integer(thread->vm->arena, (p->type == NGInteger)?1:0));
+  return 1;
+}
+
+static int32_t cmdIsFloat(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *p = vm_get(thread, 0);
+  vm_push(thread, ng_integer(thread->vm->arena, (p->type == NGFloat)?1:0));
+  return 1;
+}
+
 static int32_t cmdIsFunction(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *p = vm_get(thread, 0);
   NG_ASSERT(p->type != NGNatFunction);
@@ -614,6 +626,8 @@ void stdlib_init(void) {
     vm_add_native_func("is_point", 1, 1, cmdIsPoint);
     vm_add_native_func("is_function", 1, 2, cmdIsFunction);
     vm_add_native_func("is_number", 1, 1, cmdIsNumber);
+    vm_add_native_func("is_int", 1, 1, cmdIsInt);
+    vm_add_native_func("is_float", 1, 1, cmdIsFloat);
     vm_add_native_func("gametime", 0, 0, cmdGametime);
     vm_add_native_func("arrayappend", 2, 2, cmdArrayAppend);
     vm_add_native_func("arrayshuffle", 1, 1, cmdArrayShuffle);

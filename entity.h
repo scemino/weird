@@ -47,7 +47,7 @@ typedef struct ng_room {
     ng_point_t room_size;
     ng_point_t room_source_size;
     ng_rect room_bounds;
-    bool layer_hidden[MAX_LAYERS];
+    uint8_t layer_hidden[MAX_LAYERS];
     ng_point_t layer_parallax[MAX_LAYERS];
     ng_point_t layer_offset[MAX_LAYERS];
     ng_image* layer_images[MAX_LAYERS];

@@ -1,3 +1,22 @@
+# Weird
+
+## Misc
+
+* [ ] fix arena usage
+* [ ] fix mem usage
+* [ ] sprite animation
+* [ ] spine animation
+* [ ] clean code
+* [ ] actors
+* [ ] walkboxes
+* [ ] emitters
+* [ ] yack
+* [ ] savegames
+* [ ] sound
+* [ ] shaders
+* [ ] achievements
+* [ ] inputs
+
 ## Functions
 
 CoreLib:
@@ -125,7 +144,7 @@ Stdlib:
 * [ ] arrayfirst
 * [ ] arraylast
 * [x] arrayremovefirst
-* [ ] arrayremovelast
+* [x] arrayremovelast
 * [ ] arrayfilter
 * [ ] arrayapply
 * [x] arraycount
@@ -133,8 +152,8 @@ Stdlib:
 * [ ] arrayrsort
 * [x] is_table
 * [x] is_array
-* [ ] is_int
-* [ ] is_float
+* [x] is_int
+* [x] is_float
 * [x] is_string
 * [x] is_number
 * [x] is_function
