@@ -222,7 +222,11 @@ ng_room *vm_get_room(dink_thread_t *thread, int32_t idx) {
 entity_t* ntt_from_id(uint32_t id);
 
 entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx) {
-  ng_dictionary_t* table = ng_dict(vm_get(thread, idx));
+  ng_value_t* value = vm_get(thread, idx);
+  if(value->type == NGInteger) {
+    return ntt_from_id(ng_int(value));
+  }
+  ng_dictionary_t* table = ng_dict(value);
   if(!table) {
     return 0;
   }
@@ -447,7 +451,13 @@ void call_func(dink_thread_t *thread, ng_value_t* table, dink_func_closure_t *or
   NG_ASSERT(num_default_params <= func->func->param_defaults.count);
   if(num_default_params > 0) {
     for (uint32_t i = 0; i < num_default_params; i++) {
-      func->locals.data[num_params + num_default_params - i] = ng_integer(state_vm.vm->arena, func->func->param_defaults.data[i]);
+      ng_value_t* v;
+      if(func->func->param_defaults.data[i] == 0xFFFFFFFF) {
+        v = ng_null(thread->vm->arena);
+      } else {
+        v = ng_integer(state_vm.vm->arena, func->func->param_defaults.data[i]);
+      }
+      func->locals.data[num_params + num_default_params - i] = v;
     }
   }
   uint32_t count = thread->stack.count;
@@ -664,32 +674,14 @@ void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t *a, ng_value_t *b
     break;
   }
   case 0x45: { // & ?
-    int i_a, i_b;
-    if(a->type == NGFloat) {
-      i_a = (int)ng_flt(a);
-    } else {
-      i_a = ng_int(a);
-    }
-    if(b->type == NGFloat) {
-      i_b = (int)ng_flt(b);
-    } else {
-      i_b = ng_int(b);
-    }
+    int i_a = to_int(a);
+    int i_b = to_int(b);
     vm_push(thread, ng_integer(thread->vm->arena, i_a & i_b));
     break;
   }
   case 0x46: { // | ?
-    int i_a, i_b;
-    if(a->type == NGFloat) {
-      i_a = (int)ng_flt(a);
-    } else {
-      i_a = ng_int(a);
-    }
-    if(b->type == NGFloat) {
-      i_b = (int)ng_flt(b);
-    } else {
-      i_b = ng_int(b);
-    }
+    int i_a = to_int(a);
+    int i_b = to_int(b);
     vm_push(thread, ng_integer(thread->vm->arena, i_a | i_b));
     break;
   }
