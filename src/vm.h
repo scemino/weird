@@ -346,7 +346,7 @@ dink_vm_t *vm_init(arena_t *arena, dink_t* dink) {
   vm->root_table = ng_dictionary(arena);
   vm->dink = dink;
   state_vm.vm = vm;
-  state_vm.log_file = fopen("vm.log", "w");
+  state_vm.log_file = fopen("weird.log", "w");
   NG_ASSERT(state_vm.log_file);
   return vm;
 }

@@ -3,3 +3,7 @@ weird.dSYM/
 *.log
 *.tmp
 .DS_Store
+obj/
+weird.xcodeproj/
+weird.log
+weird

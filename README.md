@@ -1,6 +1,24 @@
 # Weird
 
-## Misc
+`Weird` is an experimental adventure game engine.
+
+The goal of this game engine is to run `Return to Monkey Island`.
+Today you can't do anything with it, it's still too early.
+
+## Build
+
+First build libraries
+
+```sh
+./build_ig.sh
+./build_spine.sh
+```
+
+Then build executable
+
+`./build_ig.sh`
+
+## TODO
 
 * [ ] fix arena usage
 * [ ] fix mem usage
@@ -16,8 +34,10 @@
 * [ ] shaders
 * [ ] achievements
 * [ ] inputs
+* [ ] be more consistent in naming types, functions
+* [x] add imgui
 
-## Functions
+## Functions implementation progress
 
 CoreLib:
 
