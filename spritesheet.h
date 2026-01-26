@@ -1,4 +1,4 @@
-#define MAX_SPRITESHEETS        (80)
+#define MAX_SPRITESHEETS        (120)
 #define MAX_SPRITESHEET_IMAGES  (254)
 
 typedef struct ng_ivec2 {
@@ -26,7 +26,7 @@ typedef struct ng_spritesheet_images {
 typedef struct ng_spritesheet {
     ng_spritesheet_images images;
     const char* name;
-    sg_image image;
+    sg_view view;
 } ng_spritesheet;
 
 static struct ng_spritesheets {
@@ -59,7 +59,7 @@ ng_spritesheet * ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
     NG_ASSERT(ng_spritesheets.count<MAX_SPRITESHEETS);
     ng_spritesheet *spritesheet = &ng_spritesheets.data[ng_spritesheets.count++];
     // spritesheet->name = NG_STRING(state_vm.vm->arena, sheet);
-    spritesheet->image = sg_alloc_image();
+    spritesheet->view = sg_alloc_view();
     spritesheet->images.count = 0;
     ng_dictionary_t *j_frames = ng_dict_dict(j_spritesheet, "frames");
     ng_dict_iter_t iter = ng_dict_iter(j_frames);
@@ -77,7 +77,7 @@ ng_spritesheet * ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
 
 ng_spritesheet_image *ng_ss_get(ng_spritesheet* spritesheet, const char* name) {
   for (size_t i = 0; i < spritesheet->images.count; i++) {
-    if(!strcmp(spritesheet->images.data[i].name.data, name)) return &spritesheet->images.data[i];
+    if(!strcmp((char*)spritesheet->images.data[i].name.data, name)) return &spritesheet->images.data[i];
   }
   return 0;
 } 

@@ -45,6 +45,11 @@ static void app_init(void) {
     });
     sgl_setup(&(sgl_desc_t){ .logger.func = slog_func });
     sspine_setup(&(sspine_desc){ .logger.func = slog_func });
+    
+    simgui_desc_t simgui_desc = { };
+    simgui_desc.logger.func = slog_func;
+    simgui_setup(&simgui_desc);
+    igGetIO()->ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
     font_init(sapp_dpi_scale());
 
@@ -63,6 +68,7 @@ static void app_init(void) {
         }
     };
 
+    dbg_init();
     gfx_init();
 
     state.cursor.image = room_get_image(arena, NG_STRING("GameSheet"), NG_STRING("cursor"));
@@ -107,6 +113,7 @@ static void app_init(void) {
 }
 
 static void app_event(const sapp_event* event) {
+    simgui_handle_event(event);
     // handle events here
     switch(event->type) {
         case SAPP_EVENTTYPE_MOUSE_MOVE: {
@@ -186,10 +193,14 @@ static void app_event(const sapp_event* event) {
 }
 
 static void app_frame(void) {
-    double frame_time_s = stm_sec(stm_laptime(&state.last_time));
 
+    simgui_new_frame(&(simgui_frame_desc_t){ 1280.f, 960.f, sapp_frame_duration(), sapp_dpi_scale() });
+
+    double frame_time_s = stm_sec(stm_laptime(&state.last_time));
     float dw = sapp_widthf();
     float dh = sapp_heightf();
+
+    dbg_draw();
     
     sgl_viewport(0, 0, dw, dh, false);
     sgl_defaults();
@@ -221,6 +232,7 @@ static void app_frame(void) {
     sg_begin_pass(&(sg_pass){ .action = state.pass_action, .swapchain = sglue_swapchain() });
     sgl_draw();
     sspine_draw_layer(0, &tform);
+    simgui_render();
     sg_end_pass();
     sg_commit();
 

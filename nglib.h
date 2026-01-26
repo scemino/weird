@@ -52,6 +52,8 @@
 #include "sokol_gl.h"
 #define SOKOL_FONTSTASH_IMPL
 #include "libs/sokol/util/sokol_fontstash.h"
+#include "libs/dcimgui/src-docking/cimgui.h"
+#include "libs/sokol/util/sokol_imgui.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #if defined(__clang__)
@@ -94,6 +96,7 @@
 #include "imagelib.h"
 #include "vmlib.h"
 #include "gfx.h"
+#include "debug.h"
 
 #include "libs/spine-c/spine-c/src/spine/VertexEffect.c"
 #include "libs/spine-c/spine-c/src/spine/Animation.c"

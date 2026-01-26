@@ -4,7 +4,7 @@
 
 typedef struct ng_image_entry {
   char* key;
-  sg_image value;
+  sg_view  value;
 } ng_image_entry;
 
 static struct {
@@ -18,7 +18,7 @@ ng_room* scene_get_room(void);
 void ng_room_exit(arena_t *arena, ng_room* room);
 
 typedef struct ng_image {
-    sg_image img;
+    sg_view view;
     ng_spritesheet_image* ss_img;
     struct ng_image* next;
 } ng_image;
@@ -84,7 +84,7 @@ static ng_rect _ng_parse_rect(ng_string_t str) {
   return (ng_rect){.pos = {x, y}, .size = {w, h}};
 }
 
-static void ng_load_ktx_data(ng_pack_data data, const char *label, sg_image image) {
+static void ng_load_ktx_data(ng_pack_data data, const char *label, sg_view view) {
   /* the file data has been fetched, since we provided a big-enough
   buffer we can be sure that all data has been loaded here
   */
@@ -122,23 +122,27 @@ static void ng_load_ktx_data(ng_pack_data data, const char *label, sg_image imag
       if (levelSizeInBytes & 0x03)
         levelSizeInBytes = (levelSizeInBytes + 0x04) & 0x03;
 
-      img_data.subimage[0][mip_index] = (sg_range){.ptr = ptr, .size = (size_t)(levelSizeInBytes)};
+      img_data.mip_levels[mip_index] = (sg_range){.ptr = ptr, .size = (size_t)(levelSizeInBytes)};
       ptr += levelSizeInBytes;
     }
 
+    sg_image image = sg_alloc_image();
     sg_init_image(image, &(sg_image_desc){
-                             .width = (int)(header->pixelWidth),
-                             .height = (int)(header->pixelHeight),
-                             .num_mipmaps = (int)(header->numberOfMipmapLevels),
-                             .pixel_format = SG_PIXELFORMAT_BC7_RGBA,
-                             .data = img_data,
-                             .label = label});
+      .width = (int)(header->pixelWidth),
+      .height = (int)(header->pixelHeight),
+      .num_mipmaps = (int)(header->numberOfMipmapLevels),
+      .pixel_format = SG_PIXELFORMAT_BC7_RGBA,
+      .data = img_data,
+      .label = label});
+    sg_init_view(view, &(sg_view_desc){
+          .texture = { .image = image },
+      });
   }
 }
 
-void ng_load_ktx(arena_t* arena, const char *entry, sg_image image) {
+void ng_load_ktx(arena_t* arena, const char *entry, sg_view view) {
   ng_pack_data data = ng_packs_read(entry);
-  ng_load_ktx_data(data, entry, image);
+  ng_load_ktx_data(data, entry, view);
 }
 
 static ng_point_t _ng_read_point(ng_value_t *json) {
@@ -182,10 +186,10 @@ ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
     char* ss_image_name = cstr_format("%.*s%d-hd.ktxbz", (int)sheet.size, sheet.data, n);
     ng_image_entry* entry = stbds_shgetp_null(state_cache.images, ss_image_name);
     if(!entry) {
-      ng_load_ktx(arena, ss_image_name, spritesheet->image);
-      stbds_shput(state_cache.images, ss_image_name, spritesheet->image);
+      ng_load_ktx(arena, ss_image_name, spritesheet->view);
+      stbds_shput(state_cache.images, ss_image_name, spritesheet->view);
     } else {
-      spritesheet->image = entry->value;
+      spritesheet->view = entry->value;
     }
 
     for (uint8_t i = 0; i < spritesheet->images.count; i++) {
@@ -195,7 +199,7 @@ ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
           ng_spritesheet_image* img = &spritesheet->images.data[i];
           ng_image* image = ARENA_ALLOC(arena, ng_image);
           image->ss_img = img;
-          image->img = spritesheet->image;
+          image->view = spritesheet->view;
           return image;
         }
       }
@@ -256,6 +260,23 @@ void ng_room_create_images(arena_t *arena, ng_room *room) {
   room->room_source_size = (ng_point_t){w, h};
 }
 
+static int _sort_objects(const void* a, const void* b) {
+  entity_t* entt_a = *(entity_t**)a;
+  entity_t* entt_b = *(entity_t**)b;
+  if(entt_a->zsort < entt_b->zsort)
+    return -1;
+  else if(entt_a->zsort > entt_b->zsort)
+    return 1;
+  return 0;
+}
+
+void ng_room_sort_objects(ng_room* room) {
+  for (uint32_t layer = 0; layer < MAX_LAYERS; layer++)
+  {
+    qsort(room->layer_entities[layer].data, room->layer_entities[layer].count, sizeof(entity_t*), _sort_objects);
+  }
+}
+
 void ng_room_create_objects(arena_t *arena, ng_room *room) {
   ng_dictionary_t* j_room_obj = ng_dict(room->j_room);
   if(!j_room_obj)
@@ -280,12 +301,16 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
     ntt_set_room(obj, room);
     // ng_dict_set(arena, ng_dict(room->table), to_cstr(key), obj_table);
     ng_dict_set(arena, ng_dict(obj_table), "_key", ng_string(arena, key.data, key.size));
+
+    obj->zsort = ng_dict_int(ng_dict(j_entt), "zsort");
+
     ng_string_t tmp_key = ng_dict_str(ng_dict(obj_table), "_key");
     ng_log("Creating object 0x%x %.*s (%.*s) in layer %d\n", obj->id, (int)key.size, key.data, (int)tmp_key.size, tmp_key.data, layer);
 
     NG_ASSERT(room->layer_entities[layer].count<MAX_OBJECTS_BY_LAYER);
     room->layer_entities[layer].data[room->layer_entities[layer].count++] = obj;
   }
+  ng_room_sort_objects(room);
 }
 
 ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {

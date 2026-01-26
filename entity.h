@@ -30,6 +30,7 @@ typedef struct entity_t {
     uint8_t use_walkbox_set;
     uint8_t hidden;
     uint8_t touchable;
+    int zsort;
 } entity_t;
 
 typedef struct ng_entities_t {
@@ -135,16 +136,16 @@ entity_t* ntt_from_id(uint32_t id) {
     return 0;
 }
 
-void ng_load_ktx(arena_t* arena, const char *entry, sg_image image);
+void ng_load_ktx(arena_t* arena, const char *entry, sg_view view);
 
 static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity) {
-  const char *p = strchr(spine_file.data, ':');
+  const char *p = strchr((char*)spine_file.data, ':');
   const char *skin_name = 0;
   if (p) {
     skin_name = p + 1;
-    p = cstr_n(spine_file.data, (size_t)(p - (char*)spine_file.data));
+    p = cstr_n((char*)spine_file.data, (size_t)(p - (char*)spine_file.data));
   } else {
-    p = spine_file.data;
+    p = (char*)spine_file.data;
   }
   const char *atlas = cstr_format("%s-hd.atlas", p);
   ng_pack_data atlas_data = ng_packs_read(atlas);
@@ -184,7 +185,7 @@ static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity)
     NG_ASSERT(!img_info.filename.truncated);
 
     const char *path = cstr_n(img_info.filename.cstr, strlen(img_info.filename.cstr) - 4);
-    ng_load_ktx(arena, cstr_format("%s.ktxbz", path), img_info.sgimage);
+    ng_load_ktx(arena, cstr_format("%s.ktxbz", path), img_info.sgview);
     sg_init_sampler(img_info.sgsampler,
         &(sg_sampler_desc){
             .min_filter = img_info.min_filter,

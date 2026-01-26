@@ -10,9 +10,11 @@ void gfx_init(void) {
 }
 
 void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, float alpha) {
-  sgl_texture(sprite->img, gfx_state.smp);
+  sgl_enable_texture();
+  sgl_texture(sprite->view, gfx_state.smp);
 
-  sg_image_desc desc = sg_query_image_desc(sprite->img);
+  sg_image img = sg_query_view_image(sprite->view);
+  sg_image_desc desc = sg_query_image_desc(img);
   float tx0 = (float)(sprite->ss_img->frame.pos.x) / desc.width;
   float ty0 = (float)(sprite->ss_img->frame.pos.y) / desc.height;
   float tx1 = tx0 + (float)(sprite->ss_img->frame.size.x) / desc.width;
