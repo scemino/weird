@@ -131,6 +131,8 @@ typedef struct ng_game_image {
   uint32_t frozen;
   ng_point_t scale;
   uint8_t deleted;
+  uint8_t hidden;
+  uint8_t untouchable;
 } ng_game_image;
 
 typedef struct ng_array_t {

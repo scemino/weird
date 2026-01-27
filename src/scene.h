@@ -65,7 +65,7 @@ void scene_add_button(ng_button* button) {
 }
 
 void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
-    if(img->deleted)
+    if(img->deleted || img->hidden)
         return;
     if(img->type == IMG_TEXT) {
         float scalex = img->scale.x;
@@ -90,7 +90,7 @@ void scene_render(void) {
     // render images
     for(uint32_t i = 0; i < scene_state.images.count; i++) {
         ng_game_image* img = scene_state.images.data[i];
-        if(!img->parent && !img->deleted) {
+        if(!img->parent && !img->deleted && !img->hidden) {
             _scene_render_image(img, (ng_point_t){0, 0});
         }
     }
