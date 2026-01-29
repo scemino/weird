@@ -1,16 +1,6 @@
 #define MAX_SPRITESHEETS        (120)
 #define MAX_SPRITESHEET_IMAGES  (254)
 
-typedef struct ng_ivec2 {
-    int x;
-    int y;
-} ng_ivec2;
-
-typedef struct ng_rect {
-    struct ng_ivec2 pos;
-    struct ng_ivec2 size;
-} ng_rect;
-
 typedef struct ng_spritesheet_image {
     ng_string_t name;
     struct ng_rect frame;

@@ -35,7 +35,10 @@ Then build executable
 * [ ] achievements
 * [ ] inputs
 * [ ] be more consistent in naming types, functions
+* [ ] max width in text
+* [ ] font with outlining (only used with "Game Paused")
 * [x] add imgui
+* [x] draw rectangle with corner radius
 
 ## Functions implementation progress
 
@@ -217,17 +220,17 @@ GameLib:
 * [ ] screenFadein
 * [x] createFont
 * [ ] fontAddImage
-* [ ] fontProps
+* [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
 * [ ] roomForID
-* [ ] objectForID
-* [ ] actorForID
-* [ ] flipDir
+~~* [ ] objectForID~~
+~~* [ ] actorForID~~
+~~* [ ] flipDir~~
 * [ ] refreshUI
 * [ ] inputState
 * [ ] startYack
 * [ ] endYack
-* [ ] endCutScene
+~~* [ ] endCutScene~~
 * [ ] pauseYack
 * [ ] yackChoice
 * [ ] cutscene
@@ -246,10 +249,10 @@ GameLib:
 * [ ] loadGame
 * [ ] copyGame
 * [ ] isSavegame
-* [ ] interp
-* [ ] fastClear
-* [ ] emulateScreen
-* [ ] shaderProps
+~~* [ ] interp~~
+~~* [ ] fastClear~~
+~~* [ ] emulateScreen~~
+~~* [ ] shaderProps~~
 * [ ] emitterProp
 * [ ] lightingFilter
 * [ ] distortionFilter
@@ -260,11 +263,11 @@ GameLib:
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
-* [ ] analyticsEvent
-* [ ] adhocEvent
-* [ ] debugError
-* [ ] debugFatal
-* [ ] debugCrash
+~~* [ ] analyticsEvent~~
+~~* [ ] adhocEvent~~
+~~* [ ] debugError~~
+~~* [ ] debugFatal~~
+~~* [ ] debugCrash~~
 
 RoomLib:
 
@@ -311,27 +314,45 @@ RoomLib:
 
 ImageLib:
 
-* [ ] deleteImage
-* [x] isImageValid
 * [x] createImage
-* [x] imageAt
-* [x] imageColor
-* [x] imageSort
-* [x] imageAlpha
-* [ ] createButton
 * [x] createTextImage
-* [ ] createRectImage
-* [x] imageParentChild
-* [x] imageAlphaFromTo
+* [x] createRectImage
+* [ ] createLineImage
+* [ ] imageName
+* [ ] imageReplaceText
+* [ ] deleteImage
+~~* [ ] detachImage~~
+~~* [ ] deleteImagesChildren~~
 * [x] imageScale
-* [ ] isSavegame
+* [ ] imageScaleFromTo
+~~* [ ] imageQuickPop~~
+~~* [ ] imageTextDropShadow~~
+* [ ] imageTextOutline
+~~* [ ] imageTextStrikethrough~~
 * [ ] imageRotate
-* [ ] imageHide
-* [x] imagePushPopFrozen
-* [ ] imagePushPopHidden
 * [x] imageSize
-* [ ] imageWiggle
+* [x] imageAt
 * [ ] imageMoveFromTo
+* [ ] imageAlign
+~~* [ ] imageFilter~~
+* [x] imageAlpha
+* [x] imageAlphaFromTo
+* [x] imageColor
+* [ ] imageWiggle
+* [ ] imageOffsetNoise
+~~* [ ] imageScissor~~
+* [x] imageSort
+* [ ] imageHide
+* [ ] imageTouchable
+* [ ] imageClampToScreen
+* [x] imageParentChild
+* [ ] imagePushPopFrozen
+* [ ] imagePushPopHidden
+* [x] isImageValid
+~~* [ ] isImageHidden~~
+* [ ] findButtonAt
+* [ ] createButton
+* [ ] buttonAdjust
 
 EntityLib:
 

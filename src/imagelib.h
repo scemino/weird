@@ -210,11 +210,6 @@ static int32_t cmdImagePushPopFrozen(dink_thread_t *thread, uint32_t num_params)
   return 0;
 }
 
-static int32_t cmdImagePushPopHidden(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImagePushPopHidden
-  return 0;
-}
-
 static int32_t cmdImageSize(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
   float bounds[4];
@@ -224,8 +219,17 @@ static int32_t cmdImageSize(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdCreateRectImage
-  vm_push_null(thread);
+  ng_point_t p1 = ng_pt(vm_get(thread, 0));
+  ng_point_t p2 = ng_pt(vm_get(thread, 1));
+  color_t color = to_color_v(vm_get(thread, 2));
+  uint32_t radius = ng_int(vm_get(thread, 3));
+  ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
+  game_image->type = IMG_SHAPE;
+  game_image->rect = (ng_rect){(ng_ivec2){(int)p1.x, (int)p1.y}, (ng_ivec2){(int)(p2.x-p1.x), (int)(p2.y-p1.y)}};
+  game_image->color = color_a(color, 1.f);
+  game_image->radius = radius;
+  scene_add(game_image);
+  vm_push(thread, ng_pointer(thread->vm->arena, game_image));
   return 1;
 }
 
@@ -268,7 +272,6 @@ void imagelib_init(void) {
     vm_add_native_func("imageRotate", 2, 2, cmdImageRotate);
     vm_add_native_func("imageHide", 2, 3, cmdImageHide);
     vm_add_native_func("imagePushPopFrozen", 1, 1, cmdImagePushPopFrozen);
-    vm_add_native_func("imagePushPopHidden", 1, 1, cmdImagePushPopHidden);
     vm_add_native_func("imageSize", 1, 1, cmdImageSize);
     vm_add_native_func("imageWiggle", 4, 4, cmdImageWiggle);
     vm_add_native_func("imageMoveFromTo", 5, 5, cmdImageMoveFromTo);

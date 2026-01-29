@@ -180,7 +180,7 @@ void dump(ng_value_t *value, int type) {
     break;
   case NGPoint: {
     ng_point_t point = ng_pt(value);
-    ng_log("POINT(%d, %d)", point.x, point.y);
+    ng_log("POINT(%f, %f)", point.x, point.y);
     break;
   }
   case NGNatFunction: 

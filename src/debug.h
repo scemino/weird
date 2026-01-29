@@ -54,7 +54,7 @@ static void dbg_objects(void) {
               memcpy(var_key.data, obj_key, len);
               _dbg_add_var(var_key, ent->table);
             }
-            igText("Room position: %d,%d", ent->pos.x,  ent->pos.y);
+            igText("Room position: %.1f,%.1f", ent->pos.x,  ent->pos.y);
             igCheckbox("hidden", &ent->hidden);
             igTreePop();
           }
@@ -119,7 +119,7 @@ static void _dbg_var_value(ng_value_t* value) {
         break;
       case NGPoint: {
         ng_point_t point = ng_pt(value);
-        igText("POINT(%d, %d)", point.x, point.y);
+        igText("POINT(%.1f, %.1f)", point.x, point.y);
         break;
       }
       case NGNatFunction: 
@@ -202,7 +202,7 @@ static void dbg_room(void) {
       igText("Room: %.*s(%u)", (int)scene_state.room->name.size, scene_state.room->name.data, scene_state.room->id);
     }
     igText("Game time: %f", game_state.game_time);
-    igText("Camera: %d,%d", scene_state.camera_pos.x, scene_state.camera_pos.y);
+    igText("Camera: %.1f,%.1f", scene_state.camera_pos.x, scene_state.camera_pos.y);
     if(scene_state.room) {
       igText("Room bounds: %d,%d x %d,%d", scene_state.room->room_bounds.pos.x, scene_state.room->room_bounds.pos.y, scene_state.room->room_bounds.size.x, scene_state.room->room_bounds.size.y);
     }

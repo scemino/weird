@@ -28,7 +28,8 @@ typedef struct ng_image ng_image;
 
 typedef enum ng_game_image_type {
   IMG_IMAGE,
-  IMG_TEXT
+  IMG_TEXT,
+  IMG_SHAPE
 } ng_game_image_type;
 
 typedef struct color_t {
@@ -116,6 +117,16 @@ typedef struct ng_string_t {
 
 typedef struct ng_font ng_font;
 
+typedef struct ng_ivec2 {
+    int x;
+    int y;
+} ng_ivec2;
+
+typedef struct ng_rect {
+    struct ng_ivec2 pos;
+    struct ng_ivec2 size;
+} ng_rect;
+
 typedef struct ng_game_image {
   ng_game_image_type type;
   ng_image* image;
@@ -133,6 +144,8 @@ typedef struct ng_game_image {
   uint8_t deleted;
   uint8_t hidden;
   uint8_t untouchable;
+  ng_rect rect;
+  float radius;
 } ng_game_image;
 
 typedef struct ng_array_t {

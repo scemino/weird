@@ -31,6 +31,7 @@ void font_init(float dpi_scale) {
 ng_font* font_create(arena_t* arena, const char* name, float size) {
     NG_ASSERT(strlen(name)<64);
     ng_pack_data font_data = ng_packs_read(name);
+    // int font_normal = fonsAddFontSdfMem(font_state.fons, name, (void*)font_data.data, (int)font_data.size, 0, (FONSsdfSettings){1, 180, 5.0f, 36.0f});
     int font_normal = fonsAddFontMem(font_state.fons, name, (void*)font_data.data, (int)font_data.size, 0);
     ng_font* font = ARENA_ALLOC(arena, ng_font);
     font->font = font_normal;
@@ -120,6 +121,8 @@ int _font_to_align(uint32_t flags) {
 void font_render(ng_font* font, float x, float y, float scalex, ng_string_t text, color_t color, uint32_t flags) {
     const float dpis = font_state.dpi_scale;
     FONScontext* fs = font_state.fons;
+    int max_width = flags & 0xFFFFFF;
+    // TODO: use max_width
     int align = _font_to_align(flags);
     fonsSetAlign(fs, align);
     
