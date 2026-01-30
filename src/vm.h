@@ -112,7 +112,7 @@ static int to_int(ng_value_t *value) {
 }
 
 static void ng_log(const char *format, ...) {
-#if 0
+#if 1
   NG_ASSERT(state_vm.log_file);
   va_list args;
   va_start(args, format);
@@ -549,6 +549,8 @@ void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t *a, ng_value_t *b
     // ng_log("\n");
     if(a->type == NGInteger && b->type == NGInteger) {
       vm_push(thread, ng_integer(thread->vm->arena, ng_int(a) - ng_int(b)));
+    } else if(a->type == NGInteger && b->type == NGNull) {
+      vm_push(thread, a);
     } else if(a->type == NGFloat || b->type == NGFloat) {
       float af = to_float(a);
       float bf = to_float(b);
@@ -741,6 +743,39 @@ void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t *a, ng_value_t *b
   }
 }
 
+void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t *a, ng_value_t *b) {
+  switch (opcode) {
+    case 0x2b: // add
+      if(a->type == NGInteger && b->type == NGInteger) {
+        vm_push(thread, ng_integer(thread->vm->arena, a->value.integer += b->value.integer));
+      } else if(a->type == NGFloat && b->type == NGFloat) {
+        vm_push(thread, ng_float(thread->vm->arena, a->value.fvalue += b->value.fvalue));
+      } else if(a->type == NGPoint && b->type == NGPoint) {
+        a->value.point.x += b->value.point.x;
+        a->value.point.y += b->value.point.y;
+        vm_push(thread, a);
+      } else {
+        NG_ASSERT(0 && "Invalid types for ADD");
+      }
+    break;
+    case 0x2d: // sub
+     if(a->type == NGInteger && b->type == NGInteger) {
+        vm_push(thread, ng_integer(thread->vm->arena, a->value.integer -= b->value.integer));
+      } else if(a->type == NGFloat && b->type == NGFloat) {
+        vm_push(thread, ng_float(thread->vm->arena, a->value.fvalue -= b->value.fvalue));
+      } else if(a->type == NGPoint && b->type == NGPoint) {
+        a->value.point.x -= b->value.point.x;
+        a->value.point.y -= b->value.point.y;
+        vm_push(thread, a);
+      } else {
+        NG_ASSERT(0 && "Invalid types for ADD");
+      }
+    break;
+    default:
+    NG_ASSERT(0 && "Math operation not implemented");
+  }
+}
+
 void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t *fun) {
   NG_ASSERT(thread);
   NG_ASSERT(fun);
@@ -759,7 +794,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
   while (thread->state == RUNNING && thread->func->pc < thread->func->func->insts.count) {
     inst = &thread->func->func->insts.data[thread->func->pc++];
     // dump_stack(thread);
-    ng_log("%04u: op: %s (stack: %u, callstask: %u)\n", thread->func->pc-1, opcode_names[inst->opcode], thread->stack.count, thread->callstack.count);
+    // ng_log("%04u: op: %s (stack: %u, callstask: %u)\n", thread->func->pc-1, opcode_names[inst->opcode], thread->stack.count, thread->callstack.count);
     switch (inst->opcode) {
     case OP_PUSH_CONST: {
       ng_value_t *v = thread->func->func->consts.data[inst->param3];
@@ -1113,9 +1148,9 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
         char* slot_key = to_cstr(key);
         ng_point_t point = ng_pt(value);
         if(!strcmp(slot_key, "x")) {
-          vm_push(thread, ng_integer(arena, point.x));
+          vm_push(thread, ng_float(arena, point.x));
         } else if(!strcmp(slot_key, "y")) {
-          vm_push(thread, ng_integer(arena, point.y));
+          vm_push(thread, ng_float(arena, point.y));
         } else {
           NG_ASSERT(0 && "Invalid key for POINT");
         }
@@ -1246,7 +1281,13 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       NG_ASSERT(a && "Invalid value for UMINUS");
       // ng_log(" -");
       // dump(a,1);
-      vm_push(thread, ng_integer(arena, -ng_int(a)));
+      if(a->type == NGFloat) {
+        vm_push(thread, ng_float(arena, -to_float(a)));
+      } else if(a->type == NGInteger) {
+        vm_push(thread, ng_integer(arena, -ng_int(a)));
+      } else {
+        NG_ASSERT(0 && "Invalid type for UMINUS");
+      }
       break;
     }
     case OP_MATH: {
@@ -1256,13 +1297,18 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       break;
     }
     case OP_MATH_REF: {
-      NG_ASSERT(0 && "MATH_REF not implemented");
-      // ng_value_t* ref1 = _vm_pop(thread); // pop the reference
-      // ng_value_t* ref2 = _vm_pop(thread); // pop the reference
-      // NG_ASSERT(ref1->type == NGReference && ref2->type == NGReference && "Invalid types for MATH_REF");
-      // ng_value_t* a = ng_ref(ref2);
-      // ng_value_t* b = ng_ref(ref1);
-      // vm_math(thread, inst->param3, a, b);
+      ng_value_t* c = _vm_pop(thread);
+      ng_value_t* a;
+
+      if(c->type == NGReference) {
+        a = c->value.ref_value;
+      } else {
+        a = 0;
+      }
+      ng_value_t* b = (inst->param3 == 0x1ff) ? _vm_pop(thread) : thread->func->func->consts.data[inst->param3];
+
+      // TODO: check this
+      vm_math_ref(thread, inst->param2, a, b);
       break;
     }
     case OP_PUSH_FUNCTION: {

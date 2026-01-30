@@ -410,9 +410,9 @@ static int32_t cmdStrSlice(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdClamp(dink_thread_t *thread, uint32_t num_params) {
-  float a = ng_flt(vm_get(thread, 0));
-  float b = ng_flt(vm_get(thread, 1));
-  float c = ng_flt(vm_get(thread, 2));
+  float a = to_float(vm_get(thread, 0));
+  float b = to_float(vm_get(thread, 1));
+  float c = to_float(vm_get(thread, 2));
   vm_push(thread, ng_float(thread->vm->arena, CLAMP(a,b,c)));
   return 1;
 }

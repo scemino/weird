@@ -135,7 +135,9 @@ void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
         sgl_end();
         sgl_enable_texture();
     } else if(img->image && img->image->ss_img) {
-        gfx_draw_sprite(img->image, ng_sub(ng_add(parent_pos, img->pos), scene_state.camera_pos), img->color.a);
+        float x = parent_pos.x + img->pos.x - scene_state.camera_pos.x;
+        float y = 960.f - (parent_pos.y + img->pos.y - scene_state.camera_pos.y);
+        gfx_draw_sprite(img->image, (ng_point_t){x, y}, img->color.a);
     }
     for(uint32_t i = 0; i < scene_state.images.count; i++) {
         ng_game_image* child = scene_state.images.data[i];

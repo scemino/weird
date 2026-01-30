@@ -40,6 +40,8 @@ static void _dbg_remove_var(ng_string_t name) {
 
 static void dbg_objects(void) {
   static bool objects_open = true;
+
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Objects", &objects_open, 0)) {
     if(scene_state.room) {
       for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
@@ -165,7 +167,7 @@ static void _dbg_img_node(ng_game_image* image) {
       s = image->text;
     }
 
-    if(igTreeNode(cstr_format("Image %p (%.*s)", image, (int)s.size, s.data))) {
+    if(igTreeNode(cstr_format("Image %p (%.*s) (%.1f,%.1f)", image, (int)s.size, s.data, image->pos.x, image->pos.y))) {
       igCheckbox("hidden", &image->hidden); igSameLine(); igCheckbox("untouchable", &image->untouchable); 
       for (uint32_t i = 0; i < scene_state.images.count; i++) {
         ng_game_image* child = scene_state.images.data[i];
@@ -179,6 +181,8 @@ static void _dbg_img_node(ng_game_image* image) {
 
 static void dbg_images(void) {
   static bool images_open = true;
+
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("UI Images", &images_open, 0)) {
     for (uint32_t i = 0; i < scene_state.images.count; i++) {
       ng_game_image* image = scene_state.images.data[i];
@@ -197,6 +201,8 @@ static void dbg_images(void) {
 
 static void dbg_room(void) {
   static bool room_open = true;
+
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Room info", &room_open, 0)) {
     if(scene_state.room) {
       igText("Room: %.*s(%u)", (int)scene_state.room->name.size, scene_state.room->name.data, scene_state.room->id);

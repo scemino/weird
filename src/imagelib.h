@@ -40,13 +40,20 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     scene_add(game_image);
     vm_push(thread, ng_pointer(thread->vm->arena, game_image));
     return 1;
-  }
+   } else if(num_params == 2) {
+    ng_string_t sheet = ng_str(vm_get(thread, 0));
+    ng_string_t name = ng_str(vm_get(thread, 1));
+    ng_image *img = room_get_image(thread->vm->arena, sheet, name);
+    ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
+    game_image->image = img;
+    game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
+    scene_add(game_image);
+    vm_push(thread, ng_pointer(thread->vm->arena, game_image));
+    return 1;
+   } else {
+    NG_ASSERT(0 && "Invalid number of parameters for CreateImage");
+   }
 
-  // TODO: cmdCreateImage
-  // ng_string_t sheet = ng_str(vm_get(thread, 0));
-  // ng_string_t image = ng_str(vm_get(thread, 1));
-  // ng_value_t* point = vm_get(thread, 2);
-  vm_push_null(thread);
   return 1;
 }
 
@@ -126,7 +133,7 @@ static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
   button->img = img;
   button->code = code;
   button->is_hover = 0;
-  // img->parent = parent;
+  button->parent = parent;
   scene_add_button(button);
   vm_push(thread, ng_pointer(thread->vm->arena, button));
   return 1;
@@ -184,8 +191,8 @@ static int32_t cmdIsSavegame(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdImageScale(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
   ng_value_t* scale = vm_get(thread, 1);
-  if(scale->type == NGFloat) {
-    float value = ng_flt(scale);
+  if(scale->type == NGInteger || scale->type == NGFloat) {
+    float value = to_float(scale);
     game_image->scale = (ng_point_t){value, value};
   } else if(scale->type == NGPoint) {
     game_image->scale = ng_pt(scale);

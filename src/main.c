@@ -85,6 +85,8 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(arena, 960));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(arena, 960));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_BOTTOM", ng_integer(arena, 0));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_LEFT", ng_integer(arena, 0));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(arena, 1280));
     ng_dict_set(arena, ng_dict(vm->root_table), "STEAM", ng_integer(arena, 1));
 
     // run boot scripts

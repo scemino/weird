@@ -34,18 +34,18 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
         bounds[2] = (float)img->rect.pos.x+img->rect.size.x;
         bounds[3] = (float)img->rect.pos.y+img->rect.size.y;
     } else if(img->type == IMG_IMAGE) {
-        if(!img->image) {
-            bounds[0] = 0.0f;
-            bounds[1] = 0.0f;
-            bounds[2] = 0.0f;
-            bounds[3] = 0.0f;
-        } else {
+        if(img->image && img->image->ss_img) {
             ng_ivec2 pos = img->image->ss_img->frame.pos;
             ng_ivec2 size = img->image->ss_img->frame.size;
             bounds[0] = (float)pos.x;
             bounds[1] = (float)pos.y;
             bounds[2] = (float)pos.x+size.x;
             bounds[3] = (float)pos.y+size.y;
+        } else {
+            bounds[0] = 0.0f;
+            bounds[1] = 0.0f;
+            bounds[2] = 0.0f;
+            bounds[3] = 0.0f;
         }
     } else {
         NG_ASSERT(0 && "Invalid image type");
