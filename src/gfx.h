@@ -114,12 +114,12 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
     if(img->type == IMG_TEXT) {
         float scalex = img->scale.x;
         if(img->scale.x == 0) scalex = 1.0f;
-        font_render(img->font, parent_pos.x + img->pos.x, gfx_state.height - (parent_pos.y + img->pos.y), scalex, img->text, img->color, img->flags);
+        font_render(img->text.font, parent_pos.x + img->pos.x, gfx_state.height - (parent_pos.y + img->pos.y), scalex, img->text.text, img->color, img->text.flags);
     } else if(img->type == IMG_SHAPE) {
         sgl_c4f(img->color.r, img->color.g, img->color.b, img->color.a);
         sgl_disable_texture();
         sgl_begin_triangle_strip();
-        _draw_rect_radius(parent_pos.x + img->pos.x + img->rect.pos.x, (parent_pos.y + img->pos.y + img->rect.pos.y), img->rect.size.x, img->rect.size.y, img->radius);
+        _draw_rect_radius(parent_pos.x + img->pos.x + img->shape.rect.pos.x, (parent_pos.y + img->pos.y + img->shape.rect.pos.y), img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
         sgl_end();
         sgl_enable_texture();
     } else if(img->image && img->image->ss_img) {

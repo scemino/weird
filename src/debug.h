@@ -160,7 +160,7 @@ static void _dbg_img_node(ng_game_image* image) {
      s = image->image->ss_img->name;
     }
     if(image->type == IMG_TEXT) {
-      s = image->text;
+      s = image->text.text;
     }
 
     igPushIDPtr(image);

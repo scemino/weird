@@ -129,13 +129,22 @@ typedef struct ng_rect {
 
 typedef struct ng_game_image {
   ng_game_image_type type;
-  ng_image* image;
+  union {
+    struct {
+      ng_font* font;
+      ng_string_t text;
+      uint32_t flags;
+    } text;
+    struct {
+      ng_rect rect;
+      float radius;
+    } shape;
+    ng_image* image;
+  };
+
   color_t color;
   uint32_t sort;
   ng_point_t pos;
-  ng_font* font;
-  ng_string_t text;
-  uint32_t flags;
   ng_game_image* parent;
   ng_motor alpha_motor;
   ng_motor pos_motor;
@@ -144,8 +153,6 @@ typedef struct ng_game_image {
   uint8_t deleted;
   uint8_t hidden;
   uint8_t untouchable;
-  ng_rect rect;
-  float radius;
 } ng_game_image;
 
 typedef struct ng_array_t {

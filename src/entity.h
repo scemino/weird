@@ -107,9 +107,9 @@ entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uin
     ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
     game_image->type = IMG_TEXT;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
-    game_image->font = font;
-    game_image->text = translate_text(arena, text);
-    game_image->flags = flags;
+    game_image->text.font = font;
+    game_image->text.text = translate_text(arena, text);
+    game_image->text.flags = flags;
     entity->sprite = game_image;
     entities.actor_id.next_id++;
     return entity;

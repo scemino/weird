@@ -157,9 +157,9 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
   game_image->type = IMG_TEXT;
   game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
-  game_image->font = font;
-  game_image->text = translate_text(thread->vm->arena, text);
-  game_image->flags = flags;
+  game_image->text.font = font;
+  game_image->text.text = translate_text(thread->vm->arena, text);
+  game_image->text.flags = flags;
   scene_add(game_image);
   vm_push(thread, ng_pointer(thread->vm->arena, game_image));
   return 1;
@@ -242,9 +242,9 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
   uint32_t radius = ng_int(vm_get(thread, 3));
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
   game_image->type = IMG_SHAPE;
-  game_image->rect = (ng_rect){(ng_ivec2){(int)p1.x, (int)p1.y}, (ng_ivec2){(int)(p2.x-p1.x), (int)(p2.y-p1.y)}};
+  game_image->shape.rect = (ng_rect){(ng_ivec2){(int)p1.x, (int)p1.y}, (ng_ivec2){(int)(p2.x-p1.x), (int)(p2.y-p1.y)}};
   game_image->color = color_a(color, 1.f);
-  game_image->radius = radius;
+  game_image->shape.radius = radius;
   scene_add(game_image);
   vm_push(thread, ng_pointer(thread->vm->arena, game_image));
   return 1;
