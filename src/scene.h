@@ -126,7 +126,7 @@ void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
     if(img->type == IMG_TEXT) {
         float scalex = img->scale.x;
         if(img->scale.x == 0) scalex = 1.0f;
-        font_render(img->font, parent_pos.x + img->pos.x - scene_state.camera_pos.x, 960.f - (parent_pos.y + img->pos.y - scene_state.camera_pos.y), scalex, img->text, img->color, img->flags);
+        font_render(img->font, parent_pos.x + img->pos.x - scene_state.camera_pos.x, SCREEN_HEIGHT - (parent_pos.y + img->pos.y - scene_state.camera_pos.y), scalex, img->text, img->color, img->flags);
     } else if(img->type == IMG_SHAPE) {
         sgl_c4f(img->color.r, img->color.g, img->color.b, img->color.a);
         sgl_disable_texture();
@@ -136,7 +136,7 @@ void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
         sgl_enable_texture();
     } else if(img->image && img->image->ss_img) {
         float x = parent_pos.x + img->pos.x - scene_state.camera_pos.x;
-        float y = 960.f - (parent_pos.y + img->pos.y - scene_state.camera_pos.y);
+        float y = SCREEN_HEIGHT - (parent_pos.y + img->pos.y - scene_state.camera_pos.y);
         gfx_draw_sprite(img->image, (ng_point_t){x, y}, img->color.a);
     }
     for(uint32_t i = 0; i < scene_state.images.count; i++) {
@@ -150,7 +150,7 @@ void _scene_render_image(ng_game_image* img, ng_point_t parent_pos) {
 void scene_render(void) {
     sgl_matrix_mode_projection();
     sgl_load_identity();
-    sgl_ortho(0.0f, 1280.f, 960.f, 0.0f, -1.0f, +1.0f);
+    sgl_ortho(0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 0.0f, -1.0f, +1.0f);
 
     // render images
     for(uint32_t i = 0; i < scene_state.images.count; i++) {

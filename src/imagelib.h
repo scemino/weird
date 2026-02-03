@@ -31,9 +31,15 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
   } else if(num_params == 1) {
     ng_string_t sheet_name = ng_str(vm_get(thread, 0));
     str_find_result_t res = str_find(sheet_name, ':');
-    ng_string_t sheet = {sheet_name.data, res.index};
-    ng_string_t name = {sheet_name.data + res.index + 1, sheet_name.size - res.index - 1};
-    ng_image *img = room_get_image(thread->vm->arena, sheet, name);
+    ng_image *img;
+    if(res.found) {
+      ng_string_t sheet = {sheet_name.data, res.index};
+      ng_string_t name = {sheet_name.data + res.index + 1, sheet_name.size - res.index - 1};
+      img = room_get_image(thread->vm->arena, sheet, name);
+    } else {
+      img = room_image(thread->vm->arena, sheet_name);
+    }
+    NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->image = img;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
@@ -44,6 +50,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_string_t sheet = ng_str(vm_get(thread, 0));
     ng_string_t name = ng_str(vm_get(thread, 1));
     ng_image *img = room_get_image(thread->vm->arena, sheet, name);
+    NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->image = img;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};

@@ -763,6 +763,12 @@ void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t *a, ng_value_
         vm_push(thread, ng_integer(thread->vm->arena, a->value.integer -= b->value.integer));
       } else if(a->type == NGFloat && b->type == NGFloat) {
         vm_push(thread, ng_float(thread->vm->arena, a->value.fvalue -= b->value.fvalue));
+      } else if(a->type == NGFloat && b->type == NGInteger) {
+        vm_push(thread, ng_float(thread->vm->arena, a->value.fvalue -= b->value.integer));
+      } else if(a->type == NGInteger && b->type == NGFloat) {
+        a->type = NGFloat;
+        a->value.fvalue = (float)a->value.integer - b->value.fvalue;
+        vm_push(thread, a);
       } else if(a->type == NGPoint && b->type == NGPoint) {
         a->value.point.x -= b->value.point.x;
         a->value.point.y -= b->value.point.y;
@@ -1373,16 +1379,16 @@ dink_thread_t* vm_get_thread(uint32_t id) {
 }
 
 void vm_run_threads(float frame_time_s) {
-  state_vm.app_delay-=frame_time_s;
-  if(state_vm.app_delay<=0) {
-    for (size_t i = 0; i < state_vm.vm->threads.count; i++) {
-      dink_thread_t* thread = &state_vm.vm->threads.data[i];
-      if(thread->state!=DEAD && thread->func) {
-        printf("Thread #%d: id: %d state: %d func: %s %s pc: %u\n", i, thread->id, thread->state, thread->func->func->script_name, thread->func->func->name, thread->func->pc);
-      }
-    }
-    state_vm.app_delay = 1.f;
-  }
+  // state_vm.app_delay-=frame_time_s;
+  // if(state_vm.app_delay<=0) {
+  //   for (size_t i = 0; i < state_vm.vm->threads.count; i++) {
+  //     dink_thread_t* thread = &state_vm.vm->threads.data[i];
+  //     if(thread->state!=DEAD && thread->func) {
+  //       printf("Thread #%d: id: %d state: %d func: %s %s pc: %u\n", i, thread->id, thread->state, thread->func->func->script_name, thread->func->func->name, thread->func->pc);
+  //     }
+  //   }
+  //   state_vm.app_delay = 1.f;
+  // }
   for (size_t i = 0; i < state_vm.vm->threads.count; i++) {
     dink_thread_t* thread = &state_vm.vm->threads.data[i];
     if(thread->dying) {

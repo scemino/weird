@@ -13,6 +13,9 @@ static struct {
         ng_point_t pos;
     } cursor;
     bool start;
+    uint8_t pan_enabled;
+    uint8_t pan_button_enabled;
+    ng_point_t pan_pos;
 } state = {0};
 
 static void app_init(void) {
@@ -46,8 +49,10 @@ static void app_init(void) {
     sgl_setup(&(sgl_desc_t){ .logger.func = slog_func });
     sspine_setup(&(sspine_desc){ .logger.func = slog_func });
     
-    simgui_desc_t simgui_desc = { };
-    simgui_desc.logger.func = slog_func;
+    simgui_desc_t simgui_desc = { 
+        .ini_filename = "imgui.ini",
+        .logger.func = slog_func
+    };
     simgui_setup(&simgui_desc);
     igGetIO()->ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
@@ -79,14 +84,14 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "PLATFORM", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "TEST_BRANCH", ng_integer(arena, 0));
     ng_dict_set(arena, ng_dict(vm->root_table), "RESTARTING_GAME", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(arena, 640));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(arena, 480));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(arena, 1280));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(arena, 960));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(arena, 960));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(arena, SCREEN_WIDTH/2));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(arena, SCREEN_HEIGHT/2));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(arena, SCREEN_WIDTH));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(arena, SCREEN_HEIGHT));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(arena, SCREEN_HEIGHT));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_BOTTOM", ng_integer(arena, 0));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_LEFT", ng_integer(arena, 0));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(arena, 1280));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(arena, SCREEN_WIDTH));
     ng_dict_set(arena, ng_dict(vm->root_table), "STEAM", ng_integer(arena, 1));
 
     // run boot scripts
@@ -119,8 +124,15 @@ static void app_event(const sapp_event* event) {
     // handle events here
     switch(event->type) {
         case SAPP_EVENTTYPE_MOUSE_MOVE: {
-            state.cursor.pos.x = event->mouse_x * 1280.0f / event->window_width;
-            state.cursor.pos.y = event->mouse_y * 960.0f / event->window_height;
+            if (state.pan_button_enabled) {
+                ng_point_t delta = (ng_point_t){state.pan_pos.x - event->mouse_x,
+                                            event->mouse_y - state.pan_pos.y};
+                scene_state.camera_pos = (ng_point_t){scene_state.camera_pos.x + delta.x,
+                                                scene_state.camera_pos.y - delta.y};
+                state.pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
+            }
+            state.cursor.pos.x = event->mouse_x * SCREEN_WIDTH / event->window_width;
+            state.cursor.pos.y = event->mouse_y * SCREEN_HEIGHT / event->window_height;
             for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
                 ng_button* btn = scene_state.buttons.data[i];
                 if(btn->deleted)
@@ -148,6 +160,10 @@ static void app_event(const sapp_event* event) {
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_DOWN: {
+            if (state.pan_enabled) {
+                state.pan_button_enabled = true;
+                state.pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
+            }
             for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
                 ng_button* btn = scene_state.buttons.data[i];
                 if(btn->deleted)
@@ -166,6 +182,7 @@ static void app_event(const sapp_event* event) {
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_UP: {
+            state.pan_button_enabled = false;
             for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
                 ng_button* btn = scene_state.buttons.data[i];
                 if(btn->deleted)
@@ -174,10 +191,14 @@ static void app_event(const sapp_event* event) {
             }
             break;
         }
+        case SAPP_EVENTTYPE_KEY_DOWN:
         case SAPP_EVENTTYPE_KEY_UP:
             switch(event->key_code) {
+                case SAPP_KEYCODE_SPACE:
+                    state.pan_enabled = event->type == SAPP_EVENTTYPE_KEY_DOWN;
+                break;
                 case SAPP_KEYCODE_R:
-                    if(!state.start) {
+                    if(event->type == SAPP_EVENTTYPE_KEY_DOWN && !state.start) {
                         state.thread->state = RUNNING;
                         vm_run_function(state.arena, state.thread, vm_closure(state.arena, state.system_helpers_main, 0, state.thread->vm->root_table));
                         state.start = true;
@@ -196,7 +217,7 @@ static void app_event(const sapp_event* event) {
 
 static void app_frame(void) {
 
-    simgui_new_frame(&(simgui_frame_desc_t){ 1280.f, 960.f, sapp_frame_duration(), sapp_dpi_scale() });
+    simgui_new_frame(&(simgui_frame_desc_t){ SCREEN_WIDTH, SCREEN_HEIGHT, sapp_frame_duration(), sapp_dpi_scale() });
 
     double frame_time_s = stm_sec(stm_laptime(&state.last_time));
     float dw = sapp_widthf();
@@ -217,17 +238,12 @@ static void app_frame(void) {
     sgl_enable_texture();
     sgl_matrix_mode_projection();
     sgl_load_identity();
-    sgl_ortho(0.0f, 1280.f, 960.f, 0.0f, -1.0f, +1.0f);
+    sgl_ortho(0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 0.0f, -1.0f, +1.0f);
     gfx_draw_sprite(state.cursor.image, state.cursor.pos, 1.0f);
     font_flush();
 
-    if(room) {
-        dw = room->room_size.x;
-        dh = room->room_size.y;
-    }
-
     const sspine_layer_transform tform = {
-        .size = { .x = 1280, .y = 960 },
+        .size = { .x = SCREEN_WIDTH, .y = SCREEN_HEIGHT },
     };
 
     // render
@@ -238,7 +254,7 @@ static void app_frame(void) {
     sg_end_pass();
     sg_commit();
 
-    frame_time_s *= 10.0f; // speed up time for testing
+    frame_time_s *= game_state.game_speed;
     game_state.game_time += frame_time_s;
     ng_room_update(room, frame_time_s);
     scene_update(frame_time_s);

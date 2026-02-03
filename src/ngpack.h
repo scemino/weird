@@ -123,8 +123,8 @@ static ng_value_t *ng_pack_read_value(_ng_pack *pack) {
   case NG_PACK_STRING:
     pack->current++;
     const char* str = _ng_pack_read_str(pack);
-    // TODO: chnage this code to return ng_string with size
-    return ng_string(pack->arena, (const uint8_t *)str, strlen(str)+1);
+    // TODO: change this code to return ng_string with size
+    return ng_string(pack->arena, (const uint8_t *)str, strlen(str));
   case NG_PACK_INTEGER:
     pack->current++;
     return ng_integer(pack->arena, atol(_ng_pack_read_str(pack)));
@@ -208,10 +208,14 @@ static void _ng_pack_init(arena_t *arena, const char *path, ng_pack *pack) {
     ng_dictionary_t *jFile = ng_arr_dict(jFiles, i);
     NG_ASSERT(jFile);
     ng_string_t filename = ng_dict_str(jFile, "filename");
+    char* slot_key = ARENA_ALLOC_ARRAY(arena, char, filename.size + 1);
+    memcpy(slot_key, filename.data, filename.size);
+    slot_key[filename.size] = '\0';
+
     uint32_t offset = (uint32_t)ng_dict_int(jFile, "offset");
     uint32_t size = (uint32_t)ng_dict_int(jFile, "size");
     ng_pack_file_info info = {.offset = offset, .len = size};
-    stbds_shput(pack->files, (char*)filename.data, info);
+    stbds_shput(pack->files, slot_key, info);
   }
 
   //ng_free_tracked(data);

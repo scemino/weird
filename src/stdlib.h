@@ -142,6 +142,22 @@ static int32_t cmdArrayFindRemove(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdArrayFind(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *v_arr = vm_get(thread, 0);
+  ng_value_t *v = vm_get(thread, 1);
+  ng_array_t *arr = ng_arr(v_arr);
+  uint32_t count = ng_arr_count(arr);
+  for (uint32_t i = 0; i < count; i++) {
+    if(ng_arr_v(arr, i) == v) {
+      arr_remove_at(arr, i);
+      vm_push(thread, ng_integer(thread->vm->arena, i));
+      return 1;
+    }
+  }
+  vm_push_null(thread);
+  return 1;
+}
+
 static int32_t cmdArrayPrepend(dink_thread_t *thread, uint32_t num_params) {
   ng_array_t *arr = ng_arr(vm_get(thread, 0));
   ng_value_t *v = vm_get(thread, 1);
@@ -226,7 +242,7 @@ static int32_t cmdAsFloat(dink_thread_t *thread, uint32_t num_params) {
     vm_push(thread, v);
     break;
     case NGInteger:
-    vm_push(thread, ng_float(thread->vm->arena, (float)ng_int(v)));
+    vm_push(thread, ng_float(thread->vm->arena, to_float(v)));
     break;
     default:
     vm_push_null(thread);
@@ -239,13 +255,10 @@ static int32_t cmdAsInt(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t* v = vm_get(thread, 0);
   switch(v->type) {
     case NGFloat:
-    vm_push(thread, v);
+    vm_push(thread, ng_integer(thread->vm->arena, to_int(v)));
     break;
     case NGInteger:
-    vm_push(thread, ng_float(thread->vm->arena, (float)ng_int(v)));
-    break;
-    case NGString:
-    vm_push(thread, ng_float(thread->vm->arena, (float)strtof(ng_str(v).data, 0)));
+    vm_push(thread, v);
     break;
     default:
     vm_push_null(thread);
@@ -282,6 +295,7 @@ static int32_t cmdRegexCapture(dink_thread_t *thread, uint32_t num_params) {
   
   int num_groups = pm_getgroups(regex);
   pm_Group* capture_groups = malloc(sizeof(pm_Group) * num_groups);  
+  NG_ASSERT(capture_groups);
   memset(capture_groups, 0, sizeof(pm_Group) * num_groups);  
 
   ng_value_t *v_array = ng_array(thread->vm->arena);
@@ -635,6 +649,7 @@ void stdlib_init(void) {
     vm_add_native_func("arrayremovefirst", 1, 1, cmdArrayRemoveFirst);
     vm_add_native_func("arrayremovelast", 1, 1, cmdArrayRemoveLast);
     vm_add_native_func("arrayfindremove", 2, 2, cmdArrayFindRemove);
+    vm_add_native_func("arrayfind", 2, 2, cmdArrayFind);
     vm_add_native_func("arrayprepend", 2, 2, cmdArrayPrepend);
     vm_add_native_func("getuserpref", 1, 2, cmdGetUserPref);
     vm_add_native_func("setuserpref", 2, 2, cmdSetUserPref);

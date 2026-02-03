@@ -1,6 +1,8 @@
 static struct {
    float game_time;
-} game_state = {0};
+   float game_speed;
+} game_state = {0, 1.0f};
+static uint8_t inputState = 1;
 
 static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdInCutscene
@@ -20,7 +22,11 @@ static int32_t cmdGetLanguage(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
-static uint8_t inputState = 1;
+static int32_t cmdGetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdGetLanguageVO
+  vm_push(thread, NG_STR(thread->vm->arena, "en"));
+  return 1;
+}
 
 static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdInputState
@@ -138,8 +144,11 @@ static int32_t cmdRefreshUI(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
    ng_value_t* value = vm_get(thread, 0);
    ng_string_t translated_text;
-   if(value->type == NGInteger) {
-      int text_id = ng_int(value);
+   if(value->type == NGNull) {
+      vm_push_null(thread->vm->arena);
+      return 1;
+   } else if(value->type == NGInteger || value->type == NGFloat) {
+      int text_id = to_int(value);
       translated_text = translate_id(thread->vm->arena, text_id);
    } else if(value->type == NGString) {
       ng_string_t text = ng_str(value);
@@ -175,6 +184,7 @@ void gamelib_init(void) {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
     vm_add_native_func("getLanguage", 0, 0, cmdGetLanguage);
+    vm_add_native_func("getLanguageVO", 0, 0, cmdGetLanguageVO);
     vm_add_native_func("inputState", 0, 1, cmdInputState);
     vm_add_native_func("stringToKey", 1, 1, cmdStringToKey);
     vm_add_native_func("startYack", 1, 3, cmdStartYack);

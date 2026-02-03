@@ -11,11 +11,6 @@ static struct{
 static void dbg_init(void) {
 }
 
-static uint8_t ng_str_eq(ng_string_t a, ng_string_t b) {
-  if(a.size != b.size) return 0;
-  return memcmp(a.data, b.data, a.size) == 0;
-}
-
 static void _dbg_add_var(ng_string_t name, ng_value_t* value) {
   for (uint32_t i = 0; i < _dbg_state.vars.count; i++) {
     if(ng_str_eq(_dbg_state.vars.data[i].name, name)) {
@@ -167,7 +162,12 @@ static void _dbg_img_node(ng_game_image* image) {
       s = image->text;
     }
 
-    if(igTreeNode(cstr_format("Image %p (%.*s) (%.1f,%.1f)", image, (int)s.size, s.data, image->pos.x, image->pos.y))) {
+    igPushIDPtr(image);
+    if(igTreeNode(cstr_format("Image %p (%.*s)", image, (int)s.size, s.data))) {
+      igText("Type: %s", image->type == IMG_IMAGE ? "Image" : image->type == IMG_TEXT ? "Text" : "Shape");
+      igText("Position: %.1f, %.1f", image->pos.x, image->pos.y);
+      igText("Scale: %.2f, %.2f", image->scale.x, image->scale.y);
+      igText("Color: R%.2f G%.2f B%.2f A%.2f", image->color.r, image->color.g, image->color.b, image->color.a);
       igCheckbox("hidden", &image->hidden); igSameLine(); igCheckbox("untouchable", &image->untouchable); 
       for (uint32_t i = 0; i < scene_state.images.count; i++) {
         ng_game_image* child = scene_state.images.data[i];
@@ -177,6 +177,7 @@ static void _dbg_img_node(ng_game_image* image) {
       }
       igTreePop();
     }
+    igPopID();
 }
 
 static void dbg_images(void) {
@@ -207,10 +208,33 @@ static void dbg_room(void) {
     if(scene_state.room) {
       igText("Room: %.*s(%u)", (int)scene_state.room->name.size, scene_state.room->name.data, scene_state.room->id);
     }
-    igText("Game time: %f", game_state.game_time);
-    igText("Camera: %.1f,%.1f", scene_state.camera_pos.x, scene_state.camera_pos.y);
+    igText("Game time: %.1f", game_state.game_time);
+    igSameLine();
+    if(igSmallButton("x1")) {
+      game_state.game_speed = 1.0f;
+    }
+    igSameLine();
+    if(igSmallButton("x5")) {
+      game_state.game_speed = 5.0f;
+    }
+    igSameLine();
+    if(igSmallButton("x10")) {
+      game_state.game_speed = 10.0f;
+    }
+    igDragFloat2("Camera pos", &scene_state.camera_pos.x);
     if(scene_state.room) {
       igText("Room bounds: %d,%d x %d,%d", scene_state.room->room_bounds.pos.x, scene_state.room->room_bounds.pos.y, scene_state.room->room_bounds.size.x, scene_state.room->room_bounds.size.y);
+      igText("Room layers:");
+      for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
+        if(!scene_state.room->layer_images[layer]) continue;
+        const char* name = cstr_format("Hide %s %d", layer >= 5 ? "Background" : "Foreground", layer - 5);
+        if(igTreeNode(name)) {
+          igCheckbox("Hide", &scene_state.room->layer_hidden[layer]);
+          igDragFloat2("Parallax", &scene_state.room->layer_parallax[layer].x);
+          igDragFloat2("Offset", &scene_state.room->layer_offset[layer].x);
+          igTreePop();
+        }
+      }
     }
   }
   igEnd();

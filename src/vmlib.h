@@ -41,10 +41,14 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t* v1 = vm_get(thread, 0);
+  ng_string_t v1 = ng_str(vm_get(thread, 0));
   ng_value_t* v2 = num_params>=2 ? vm_get(thread, 1) : ng_null(thread->vm->arena);
   ng_value_t* v3 = num_params == 3 ? vm_get(thread, 2) : ng_null(thread->vm->arena);
-  ng_log("gameprop(%.*s, %u, %u)\n", (int)ng_str(v1).size, ng_str(v1).data, v2->type, v3->type);
+  ng_log("gameprop(%.*s, %u, %u)\n", (int)v1.size, v1.data, v2->type, v3->type);
+  if(ng_str_eq(v1, NG_STRING("sayline_mode"))) {
+    vm_push(thread, ng_integer(thread->vm->arena, 2));
+    return 1;  
+  }
   vm_push(thread, v2);
   return 1;
 }
