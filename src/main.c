@@ -127,8 +127,8 @@ static void app_event(const sapp_event* event) {
             if (state.pan_button_enabled) {
                 ng_point_t delta = (ng_point_t){state.pan_pos.x - event->mouse_x,
                                             event->mouse_y - state.pan_pos.y};
-                scene_state.camera_pos = (ng_point_t){scene_state.camera_pos.x + delta.x,
-                                                scene_state.camera_pos.y - delta.y};
+                gfx_state.camera_pos = (ng_point_t){gfx_state.camera_pos.x + delta.x,
+                                                gfx_state.camera_pos.y - delta.y};
                 state.pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
             state.cursor.pos.x = event->mouse_x * SCREEN_WIDTH / event->window_width;
@@ -177,6 +177,7 @@ static void app_event(const sapp_event* event) {
                     closure->pc = 0;
                     vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
                     btn->is_pressed = 1;
+                    break;
                 }
             }
             break;
@@ -233,13 +234,13 @@ static void app_frame(void) {
     font_clear_state();
     
     ng_room *room = scene_get_room();
-    ng_room_render(room, scene_state.camera_pos);
+    ng_room_render(room, gfx_state.camera_pos);
     scene_render();
     sgl_enable_texture();
     sgl_matrix_mode_projection();
     sgl_load_identity();
     sgl_ortho(0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 0.0f, -1.0f, +1.0f);
-    gfx_draw_sprite(state.cursor.image, state.cursor.pos, 1.0f);
+    gfx_draw_sprite(state.cursor.image, state.cursor.pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
     font_flush();
 
     const sspine_layer_transform tform = {

@@ -1,7 +1,8 @@
 static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
   entity_t *entity = vm_get_entity(thread, 0);
   float alpha = ng_flt(vm_get(thread, 1));
-  entity->color.a = alpha;
+  NG_ASSERT(entity->sprite);
+  entity->sprite->color.a = alpha;
   return 0;
 }
 
@@ -230,12 +231,17 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdCreateTextObject
   ng_font* font = ng_ptr(vm_get(thread, 0));
   ng_value_t* text_value = vm_get(thread, 1);
   ng_string_t text = text_value->type == NGString ? ng_str(text_value) : (ng_string_t){0};
   uint32_t flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
   entity_t* e = ntt_new_with_text(state_vm.vm->arena, font, text, flags);
+  ng_room* current_room = scene_get_room();
+  NG_ASSERT(current_room);
+  // TODO create method attach to layer
+  NG_ASSERT(current_room->layer_entities[5].count < MAX_OBJECTS_BY_LAYER);
+  current_room->layer_entities[5].data[current_room->layer_entities[5].count++] = e;
+  
   vm_push(thread, ng_integer(state_vm.vm->arena, e->id));
   return 1;
 }

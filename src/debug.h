@@ -51,7 +51,8 @@ static void dbg_objects(void) {
               memcpy(var_key.data, obj_key, len);
               _dbg_add_var(var_key, ent->table);
             }
-            igText("Room position: %.1f,%.1f", ent->pos.x,  ent->pos.y);
+            igDragFloat2("Room position", &ent->pos.x);
+            igDragFloat2("Origin", &ent->origin.x);
             igCheckbox("hidden", &ent->hidden);
             igTreePop();
           }
@@ -169,8 +170,8 @@ static void _dbg_img_node(ng_game_image* image) {
       igText("Scale: %.2f, %.2f", image->scale.x, image->scale.y);
       igText("Color: R%.2f G%.2f B%.2f A%.2f", image->color.r, image->color.g, image->color.b, image->color.a);
       igCheckbox("hidden", &image->hidden); igSameLine(); igCheckbox("untouchable", &image->untouchable); 
-      for (uint32_t i = 0; i < scene_state.images.count; i++) {
-        ng_game_image* child = scene_state.images.data[i];
+      for (uint32_t i = 0; i < gfx_state.images.count; i++) {
+        ng_game_image* child = gfx_state.images.data[i];
         if(child->parent == image) {
           _dbg_img_node(child);
         }
@@ -185,8 +186,8 @@ static void dbg_images(void) {
 
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("UI Images", &images_open, 0)) {
-    for (uint32_t i = 0; i < scene_state.images.count; i++) {
-      ng_game_image* image = scene_state.images.data[i];
+    for (uint32_t i = 0; i < gfx_state.images.count; i++) {
+      ng_game_image* image = gfx_state.images.data[i];
       if(!image->parent) {
         _dbg_img_node(image);
       }
@@ -194,6 +195,7 @@ static void dbg_images(void) {
     igSeparator();
     for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
       ng_button* button = scene_state.buttons.data[i];
+      if(button->deleted) continue;
       igText("Button %p for image %p parent %p", button->id, button->img, button->parent);
     }
   }
@@ -221,7 +223,7 @@ static void dbg_room(void) {
     if(igSmallButton("x10")) {
       game_state.game_speed = 10.0f;
     }
-    igDragFloat2("Camera pos", &scene_state.camera_pos.x);
+    igDragFloat2("Camera pos", &gfx_state.camera_pos.x);
     if(scene_state.room) {
       igText("Room bounds: %d,%d x %d,%d", scene_state.room->room_bounds.pos.x, scene_state.room->room_bounds.pos.y, scene_state.room->room_bounds.size.x, scene_state.room->room_bounds.size.y);
       igText("Room layers:");

@@ -23,6 +23,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 0) {
     ng_image* image = ARENA_ALLOC(thread->vm->arena, ng_image);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
+    game_image->type = IMG_IMAGE;
     game_image->image = image;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
@@ -41,6 +42,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     }
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
+    game_image->type = IMG_IMAGE;
     game_image->image = img;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
@@ -52,6 +54,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_image *img = room_get_image(thread->vm->arena, sheet, name);
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
+    game_image->type = IMG_IMAGE;
     game_image->image = img;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);

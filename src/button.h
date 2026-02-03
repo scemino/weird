@@ -1,6 +1,3 @@
-#define SCREEN_WIDTH (1280.f)
-#define SCREEN_HEIGHT (960.f)
-
 typedef struct ng_button {
   ng_value_t* id;
   ng_game_image* img;
@@ -65,8 +62,8 @@ static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
     ng_point_t pos = btn_pos(button);
     float bounds[4] = {0.f};
     btn_bounds(button, bounds);
-    if(cursor_pos.x >= pos.x + bounds[0] && cursor_pos.x <= pos.x + bounds[2] &&
-       cursor_pos.y >= pos.y + bounds[1] && cursor_pos.y <= pos.y + bounds[3]) {
+    if(cursor_pos.x >= pos.x && cursor_pos.x <= pos.x + bounds[2] - bounds[0] &&
+       cursor_pos.y >= pos.y && cursor_pos.y <= pos.y + bounds[3] - bounds[1]) {
         return 1;
     }
     return 0;

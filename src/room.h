@@ -13,15 +13,8 @@ static struct {
 } state_cache;
 
 char* to_cstr(ng_string_t str);
-void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, float alpha);
 ng_room* scene_get_room(void);
 void ng_room_exit(arena_t *arena, ng_room* room);
-
-typedef struct ng_image {
-    sg_view view;
-    ng_spritesheet_image* ss_img;
-    struct ng_image* next;
-} ng_image;
 
 typedef struct ng_rooms {
   ng_room data[MAX_ROOMS];
@@ -518,7 +511,8 @@ void ng_room_update(ng_room* room, float elapsed_s) {
       entity_t* entity = room->layer_entities[layer].data[i];
       if(entity->alpha_motor.enabled) {
         ng_motor_update(&entity->alpha_motor, elapsed_s);
-        entity->color.a = entity->alpha_motor.alpha;
+        NG_ASSERT(entity->sprite);
+        entity->sprite->color.a = entity->alpha_motor.alpha;
       }
       if(entity->pos_motor.enabled) {
         ng_motor_update(&entity->pos_motor, elapsed_s);
@@ -536,7 +530,7 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
     return;
   sgl_matrix_mode_projection();
   sgl_load_identity();
-  sgl_ortho(0, room->room_source_size.x, room->room_source_size.y, 0, -1.0f, 1.0f);
+  gfx_screensize(room->room_source_size.x, room->room_source_size.y);
 
   for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
     ng_image* layer_image = room->layer_images[layer];
@@ -544,7 +538,8 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
       ng_point_t offset = room->layer_offset[layer];
       ng_point_t parallax_pos = (ng_point_t){camera_pos.x * room->layer_parallax[layer].x, camera_pos.y * room->layer_parallax[layer].y};
       ng_point_t layer_pos = (ng_point_t){offset.x + room->room_source_size.x*0.5f - parallax_pos.x, offset.y - room->room_source_size.y*0.5f - parallax_pos.y};
-      gfx_draw_sprite(layer_image, layer_pos, 1.0f);
+      // TODO: create white color
+      gfx_draw_sprite(layer_image, layer_pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
 
       for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
         entity_t* entity = room->layer_entities[layer].data[i];
@@ -553,13 +548,13 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
           sspine_set_position(entity->instance, (sspine_vec2){ .x=entity->pos.x + room->room_source_size.x*0.5f - parallax_pos.x, .y=entity->pos.y - parallax_pos.y });
           sspine_draw_instance_in_layer(entity->instance, 0);
         } else {
-          ng_image* image = entity->sprite;
+          ng_game_image* image = entity->sprite;
           if(image) {
             ng_point_t pos =  (ng_point_t){
               entity->pos.x - entity->origin.x + room->room_source_size.x * 0.5f - parallax_pos.x,
               entity->pos.y - entity->origin.y + room->room_source_size.y * 0.5f - parallax_pos.y,
             };
-            gfx_draw_sprite(image, pos, entity->color.a);
+            gfx_draw_image(image, pos);
           }
         }
       }

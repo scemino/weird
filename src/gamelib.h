@@ -145,7 +145,7 @@ static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
    ng_value_t* value = vm_get(thread, 0);
    ng_string_t translated_text;
    if(value->type == NGNull) {
-      vm_push_null(thread->vm->arena);
+      vm_push_null(thread);
       return 1;
    } else if(value->type == NGInteger || value->type == NGFloat) {
       int text_id = to_int(value);

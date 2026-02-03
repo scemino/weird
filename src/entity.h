@@ -19,8 +19,7 @@ typedef struct entity_t {
     ng_motor alpha_motor;
     ng_motor pos_motor;
     int32_t layer;
-    color_t color;
-    ng_image* sprite;
+    ng_game_image* sprite;
     uint8_t spine;
     sspine_atlas atlas;
     sspine_skeleton skeleton;
@@ -81,7 +80,6 @@ entity_t *ntt_new_from_table(ng_string_t key, ng_value_t* table, ng_string_t she
     entity->key = key;
     entity->layer = ng_dict_int(ng_dict(table), "layer");
     entity->sheet = sheet;
-    entity->color = (color_t){1.f, 1.f, 1.f, 1.f};
     entities.object_id.next_id++;
     return entity;
 }
@@ -106,8 +104,13 @@ entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uin
     uint8_t* buf = ARENA_ALLOC_ARRAY(arena, uint8_t, 64);
     sprintf((char*)buf, "text-%u", entity->id);
     entity->key = NG_STRING((char*)buf);
-    // TODO: create text sprite
-    // entity->sprite = 
+    ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
+    game_image->type = IMG_TEXT;
+    game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
+    game_image->font = font;
+    game_image->text = translate_text(arena, text);
+    game_image->flags = flags;
+    entity->sprite = game_image;
     entities.actor_id.next_id++;
     return entity;
 }
@@ -220,12 +223,13 @@ void ntt_create_images(arena_t* arena, entity_t* entity) {
     // type: 3: prop, 4: spot, trigger: 5, emitter: 7
     int is_prop = ng_dict_int(ng_dict(entity->j_dict), "prop");
     int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");
+    int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
     ng_point_t pos = ng_parse_fvec(ng_dict_str(ng_dict(entity->j_dict), "pos"));
 
     if (is_spine) {
         ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), "spinefile");
         load_spine(arena, spine_file, entity);
-    } else if(is_prop) {
+    } else if(!is_emitter) {
         ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
         if(!ng_arr_count(j_animations)) {
             ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
@@ -238,7 +242,11 @@ void ntt_create_images(arena_t* arena, entity_t* entity) {
         // TODO: WIP, improve this
         if(ng_arr_count(j_frames)) {
             ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
-            entity->sprite = room_get_image(arena, entity->sheet, j_frame);
+            ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
+            game_image->type = IMG_IMAGE;
+            game_image->image = room_get_image(arena, entity->sheet, j_frame);
+            game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
+            entity->sprite = game_image;
         }
     }
     
