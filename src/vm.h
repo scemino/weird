@@ -101,6 +101,8 @@ static float to_float(ng_value_t *value) {
 
 static int to_int(ng_value_t *value) {
   switch(value->type) {
+    case NGNull:
+      return 0;
     case NGFloat:
       return (int)ng_flt(value);
     case NGInteger:
@@ -112,7 +114,7 @@ static int to_int(ng_value_t *value) {
 }
 
 static void ng_log(const char *format, ...) {
-#if 1
+#if 0
   NG_ASSERT(state_vm.log_file);
   va_list args;
   va_start(args, format);
@@ -747,12 +749,18 @@ void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t *a, ng_value_
   switch (opcode) {
     case 0x2b: // add
       if(a->type == NGInteger && b->type == NGInteger) {
+        // ng_log(" += ");
+        // dump(b,1);
         vm_push(thread, ng_integer(thread->vm->arena, a->value.integer += b->value.integer));
       } else if(a->type == NGFloat && b->type == NGFloat) {
+        // ng_log(" += ");
+        // dump(b,1);
         vm_push(thread, ng_float(thread->vm->arena, a->value.fvalue += b->value.fvalue));
       } else if(a->type == NGPoint && b->type == NGPoint) {
         a->value.point.x += b->value.point.x;
         a->value.point.y += b->value.point.y;
+        // ng_log(" += ");
+        // dump(b,1);
         vm_push(thread, a);
       } else {
         NG_ASSERT(0 && "Invalid types for ADD");
@@ -760,16 +768,26 @@ void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t *a, ng_value_
     break;
     case 0x2d: // sub
      if(a->type == NGInteger && b->type == NGInteger) {
+        // ng_log(" -= ");
+        // dump(b,1);
         vm_push(thread, ng_integer(thread->vm->arena, a->value.integer -= b->value.integer));
       } else if(a->type == NGFloat && b->type == NGFloat) {
+        // ng_log(" -= ");
+        // dump(b,1);
         vm_push(thread, ng_float(thread->vm->arena, a->value.fvalue -= b->value.fvalue));
       } else if(a->type == NGFloat && b->type == NGInteger) {
+        // ng_log(" -= ");
+        // dump(b,1);
         vm_push(thread, ng_float(thread->vm->arena, a->value.fvalue -= b->value.integer));
       } else if(a->type == NGInteger && b->type == NGFloat) {
+        // ng_log(" -= ");
+        // dump(b,1);
         a->type = NGFloat;
         a->value.fvalue = (float)a->value.integer - b->value.fvalue;
         vm_push(thread, a);
       } else if(a->type == NGPoint && b->type == NGPoint) {
+        // ng_log(" -= ");
+        // dump(b,1);
         a->value.point.x -= b->value.point.x;
         a->value.point.y -= b->value.point.y;
         vm_push(thread, a);
@@ -800,7 +818,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
   while (thread->state == RUNNING && thread->func->pc < thread->func->func->insts.count) {
     inst = &thread->func->func->insts.data[thread->func->pc++];
     // dump_stack(thread);
-    // ng_log("%04u: op: %s (stack: %u, callstask: %u)\n", thread->func->pc-1, opcode_names[inst->opcode], thread->stack.count, thread->callstack.count);
+    // ng_log("%s:%s:%04u: op: %s (stack: %u, callstask: %u)\n", fun->func->name, fun->func->script_name, thread->func->pc-1, opcode_names[inst->opcode], thread->stack.count, thread->callstack.count);
     switch (inst->opcode) {
     case OP_PUSH_CONST: {
       ng_value_t *v = thread->func->func->consts.data[inst->param3];
@@ -849,13 +867,16 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
     }
     case OP_PUSH_LOCALREF: {
       ng_value_t *local = thread->func->locals.data[inst->param3];
-      ng_value_t *ref_value = ng_reference(thread->vm->arena, local);
+      const char* name = cstr_format("local_ref_%u", inst->param3);
+      ng_value_t *ref_value = ng_reference(thread->vm->arena, local, NG_STRING(name));
       vm_push(thread, ref_value);
       break;
     }
     case OP_ADD_LOCAL: {
       ng_value_t *local1 = thread->func->locals.data[inst->param2];
       ng_value_t *v = _vm_get_const(thread->func->func, inst->param3);
+      // ng_log("local %u", inst->param2);
+      NG_ASSERT(local1->type == NGInteger && v->type == NGInteger && "Invalid types for ADD_LOCAL");
       thread->func->locals.data[inst->param2] = ng_integer(thread->vm->arena, ng_int(local1) + ng_int(v));
       break;
     }
@@ -998,8 +1019,8 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
     case OP_STORE_LOCAL: {
       thread->func->locals.data[inst->param3] = _vm_pop(thread);
       // ng_log("Storing local: %d = ", inst->param3);
-      dump(thread->func->locals.data[inst->param3], 1);
-      ng_log("\n");
+      // dump(thread->func->locals.data[inst->param3], 1);
+      // ng_log("\n");
       break;
     }
     case OP_SET_LOCAL: {
@@ -1305,15 +1326,18 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
     case OP_MATH_REF: {
       ng_value_t* c = _vm_pop(thread);
       ng_value_t* a;
+      ng_string_t name;
 
       if(c->type == NGReference) {
-        a = c->value.ref_value;
+        a = c->value.ref_value.value;
+        name = c->value.ref_value.name;
       } else {
         a = 0;
       }
       ng_value_t* b = (inst->param3 == 0x1ff) ? _vm_pop(thread) : thread->func->func->consts.data[inst->param3];
 
       // TODO: check this
+      // ng_log("%.*s", name.size, name.data);
       vm_math_ref(thread, inst->param2, a, b);
       break;
     }

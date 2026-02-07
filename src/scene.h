@@ -39,14 +39,24 @@ uint8_t scene_is_image_valid(ng_game_image* image) {
 }
 
 void scene_delete_image(ng_game_image* image) {
+    // mark buttons associated with this image as deleted first
     for(uint32_t i = 0; i < scene_state.buttons.count; i++) {
         if(scene_state.buttons.data[i]->img == image) {
             scene_state.buttons.data[i]->deleted = 1;
         }
+        if(scene_state.buttons.data[i]->parent == image) {
+            scene_state.buttons.data[i]->deleted = 1;
+        }
     }
+    // then mark image as deleted as well as its children
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
         if(gfx_state.images.data[i] == image) {
             gfx_state.images.data[i]->deleted = 1;
+        }
+    }
+    for(uint32_t i = 0; i < gfx_state.images.count; i++) {
+        if(gfx_state.images.data[i]->parent == image) {
+            scene_delete_image(gfx_state.images.data[i]);
         }
     }
 }
@@ -79,7 +89,7 @@ void scene_img_push_pop_frozen(int32_t delta) {
 
 void scene_update(float elapsed_s) {
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
-        if(!gfx_state.images.data[i]->deleted) {
+        if(!gfx_state.images.data[i]->deleted && !gfx_state.images.data[i]->frozen) {
             ng_game_image* img = gfx_state.images.data[i];
             if(img->alpha_motor.enabled) {
                 ng_motor_update(&img->alpha_motor, elapsed_s);
@@ -91,4 +101,13 @@ void scene_update(float elapsed_s) {
             }
         }
     }
+}
+
+static ng_point_t screen_to_room(ng_point_t pos) {
+    ng_room* room = scene_get_room();
+    if(!room) return (ng_point_t){0, 0};
+    ng_point_t screen_size = room->room_size;
+	float x = pos.x * screen_size.x / SCREEN_WIDTH + gfx_state.camera_pos.x;
+	float y = (SCREEN_HEIGHT - pos.y) * screen_size.y / SCREEN_HEIGHT + gfx_state.camera_pos.y;
+    return (ng_point_t){x, y};
 }

@@ -19,7 +19,7 @@ static ng_point_t btn_pos(ng_button* button) {
 }
 
 static void img_bounds(ng_game_image* img, float bounds[4]) {
-    if(!img) {
+    if(!img || img->type == IMG_SPINE) {
         bounds[0] = 0.0f;
         bounds[1] = 0.0f;
         bounds[2] = 0.0f;
@@ -62,6 +62,18 @@ static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
     ng_point_t pos = btn_pos(button);
     float bounds[4] = {0.f};
     btn_bounds(button, bounds);
+    if(cursor_pos.x >= pos.x && cursor_pos.x <= pos.x + bounds[2] - bounds[0] &&
+       cursor_pos.y >= pos.y && cursor_pos.y <= pos.y + bounds[3] - bounds[1]) {
+        return 1;
+    }
+    return 0;
+}
+
+static uint8_t is_hover_image(ng_game_image* image, ng_point_t cursor_pos) {
+    if(!image || !image->image) return 0;
+    ng_point_t pos = image->pos;
+    float bounds[4] = {0.f};
+    img_bounds(image, bounds);
     if(cursor_pos.x >= pos.x && cursor_pos.x <= pos.x + bounds[2] - bounds[0] &&
        cursor_pos.y >= pos.y && cursor_pos.y <= pos.y + bounds[3] - bounds[1]) {
         return 1;

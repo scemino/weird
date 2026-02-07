@@ -8,7 +8,7 @@ typedef struct ng_image_entry {
 } ng_image_entry;
 
 static struct {
-  ng_dictionary_t spritesheets;
+  ng_spritesheet* spritesheets;
   ng_image_entry* images;
 } state_cache;
 
@@ -190,19 +190,16 @@ ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
   for (int n = 0; n < 9; n++) {
     const char *spritesheet_name = cstr_format("%.*s%d-hd.json", (int)sheet.size, sheet.data, n);
     // check in cache first
-    ng_value_t* j_spritesheet = ng_dict_get(&state_cache.spritesheets, spritesheet_name);
-    if(!j_spritesheet) {
+    ng_spritesheet* spritesheet = ng_dict_get(&state_cache.spritesheets, spritesheet_name);
+    if(!spritesheet) {
       // not in cache, load it
-      j_spritesheet = ng_packs_read_dict(spritesheet_name);
-      if(j_spritesheet) {
-        ng_dict_set(state_vm.vm->arena, &state_cache.spritesheets, (char*)spritesheet_name, j_spritesheet);
-      } else {
-        continue;
-      }
+      ng_value_t* j_spritesheet = ng_packs_read_dict(spritesheet_name);
+      if(!j_spritesheet) continue;
+      ng_dictionary_t *j_spritesheet_obj = ng_dict(j_spritesheet);
+      spritesheet = ng_read_spritesheet(j_spritesheet_obj);
+      ng_dict_set(state_vm.vm->arena, &state_cache.spritesheets, (char*)spritesheet_name, spritesheet);
     }
-
-    ng_dictionary_t *j_spritesheet_obj = ng_dict(j_spritesheet);
-    ng_spritesheet *spritesheet = ng_read_spritesheet(j_spritesheet_obj);
+    
     char* ss_image_name = cstr_format("%.*s%d-hd.ktxbz", (int)sheet.size, sheet.data, n);
     ng_image_entry* entry = stbds_shgetp_null(state_cache.images, ss_image_name);
     if(!entry) {
@@ -518,9 +515,10 @@ void ng_room_update(ng_room* room, float elapsed_s) {
         ng_motor_update(&entity->pos_motor, elapsed_s);
         entity->pos = entity->pos_motor.pos;
       }
-      if(entity->spine && sspine_instance_valid(entity->instance)) {
-        sspine_update_instance(entity->instance, elapsed_s/10.f);
-      }
+      // TODO: update entity
+      // if(entity->sprite->type == IMG_SPINE && sspine_instance_valid(entity->sprite->spine.instance)) {
+      //   sspine_update_instance(entity->sprite->spine.instance, elapsed_s/10.f);
+      // }
     }
   }
 }
@@ -530,32 +528,27 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
     return;
   sgl_matrix_mode_projection();
   sgl_load_identity();
-  gfx_screensize(room->room_source_size.x, room->room_source_size.y);
+  gfx_screensize(room->room_size.x, room->room_size.y);
 
   for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
     ng_image* layer_image = room->layer_images[layer];
     if(layer_image && !room->layer_hidden[layer]) {
       ng_point_t offset = room->layer_offset[layer];
       ng_point_t parallax_pos = (ng_point_t){camera_pos.x * room->layer_parallax[layer].x, camera_pos.y * room->layer_parallax[layer].y};
-      ng_point_t layer_pos = (ng_point_t){offset.x + room->room_source_size.x*0.5f - parallax_pos.x, offset.y - room->room_source_size.y*0.5f - parallax_pos.y};
+      ng_point_t layer_pos = (ng_point_t){offset.x + room->room_size.x*0.5f - parallax_pos.x, offset.y - parallax_pos.y};
       // TODO: create white color
       gfx_draw_sprite(layer_image, layer_pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
 
       for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
         entity_t* entity = room->layer_entities[layer].data[i];
         if(entity->hidden) continue;
-        if(entity->spine && sspine_instance_valid(entity->instance)) {
-          sspine_set_position(entity->instance, (sspine_vec2){ .x=entity->pos.x + room->room_source_size.x*0.5f - parallax_pos.x, .y=entity->pos.y - parallax_pos.y });
-          sspine_draw_instance_in_layer(entity->instance, 0);
-        } else {
-          ng_game_image* image = entity->sprite;
-          if(image) {
-            ng_point_t pos =  (ng_point_t){
-              entity->pos.x - entity->origin.x + room->room_source_size.x * 0.5f - parallax_pos.x,
-              entity->pos.y - entity->origin.y + room->room_source_size.y * 0.5f - parallax_pos.y,
-            };
-            gfx_draw_image(image, pos);
-          }
+        ng_game_image* image = entity->sprite;
+        if(image) {
+          ng_point_t pos =  (ng_point_t){
+            entity->pos.x - entity->origin.x - parallax_pos.x,
+            entity->pos.y - entity->origin.y - parallax_pos.y,
+          };
+          gfx_draw_image(image, pos);
         }
       }
     }

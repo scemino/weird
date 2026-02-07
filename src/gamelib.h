@@ -22,6 +22,16 @@ static int32_t cmdGetLanguage(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdSetLanguage(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdSetLanguage
+  return 0;
+}
+
+static int32_t cmdSetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdSetLanguageVO
+  return 0;
+}
+
 static int32_t cmdGetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdGetLanguageVO
   vm_push(thread, NG_STR(thread->vm->arena, "en"));
@@ -183,6 +193,8 @@ static int32_t cmdWalkboxSettings(dink_thread_t *thread, uint32_t num_params) {
 void gamelib_init(void) {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
+    vm_add_native_func("setLanguage", 1, 1, cmdSetLanguage);
+    vm_add_native_func("setLanguageVO", 1, 1, cmdSetLanguageVO);
     vm_add_native_func("getLanguage", 0, 0, cmdGetLanguage);
     vm_add_native_func("getLanguageVO", 0, 0, cmdGetLanguageVO);
     vm_add_native_func("inputState", 0, 1, cmdInputState);

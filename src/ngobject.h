@@ -29,7 +29,8 @@ typedef struct ng_image ng_image;
 typedef enum ng_game_image_type {
   IMG_IMAGE,
   IMG_TEXT,
-  IMG_SHAPE
+  IMG_SHAPE,
+  IMG_SPINE
 } ng_game_image_type;
 
 typedef struct color_t {
@@ -71,7 +72,7 @@ ng_value_t *ng_point(arena_t *arena, int x, int y);
 ng_value_t* ng_function(arena_t* arena, dink_func_closure_t* func);
 ng_value_t* ng_nat_function(arena_t* arena, dink_nat_func_t* nat_func);
 ng_value_t *ng_pointer(arena_t *arena, void *ptr);
-ng_value_t *ng_reference(arena_t *arena, ng_value_t *value);
+ng_value_t *ng_reference(arena_t *arena, ng_value_t *value, ng_string_t name);
 
 ng_string_t ng_str(ng_value_t *value);
 int ng_int(ng_value_t *value);
@@ -139,6 +140,11 @@ typedef struct ng_game_image {
       ng_rect rect;
       float radius;
     } shape;
+    struct {
+      sspine_atlas atlas;
+      sspine_skeleton skeleton;
+      sspine_instance instance;
+    } spine;
     ng_image* image;
   };
 
@@ -182,7 +188,10 @@ typedef union ng_value_value {
   dink_nat_func_t* nat_function;
   ng_game_image* image;
   void* nat_ptr;
-  ng_value_t* ref_value;
+  struct {
+    ng_value_t* value;
+    ng_string_t name;
+  } ref_value;
 } ng_value_value;
 
 struct ng_value_t {
@@ -375,7 +384,7 @@ void *ng_ptr(ng_value_t *value) {
 ng_value_t* ng_ref(ng_value_t *value) {
   NG_ASSERT(value && value->type == NGReference);
   if(!value || value->type != NGReference) return 0;
-  return value->value.ref_value;
+  return value->value.ref_value.value;
 }
 
 void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t *value) {
@@ -553,9 +562,10 @@ ng_value_t *ng_pointer(arena_t *arena, void *ptr) {
 }
 
 
-ng_value_t *ng_reference(arena_t *arena, ng_value_t *value) {
+ng_value_t *ng_reference(arena_t *arena, ng_value_t *value, ng_string_t name) {
   ng_value_t *new_value = ARENA_ALLOC(arena, ng_value_t);
   new_value->type = NGReference;
-  new_value->value.ref_value = value;
+  new_value->value.ref_value.value = value;
+  new_value->value.ref_value.name = name;
   return new_value;
 }

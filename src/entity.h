@@ -20,16 +20,13 @@ typedef struct entity_t {
     ng_motor pos_motor;
     int32_t layer;
     ng_game_image* sprite;
-    uint8_t spine;
-    sspine_atlas atlas;
-    sspine_skeleton skeleton;
-    sspine_instance instance;
     ng_point_t pos;
     ng_point_t origin;
     uint8_t use_walkbox_set;
     uint8_t hidden;
     uint8_t touchable;
     int zsort;
+    uint8_t is_hover;
 } entity_t;
 
 typedef struct ng_entities_t {
@@ -154,35 +151,36 @@ static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity)
   ng_pack_data atlas_data = ng_packs_read(atlas);
 
   // create atlas from file data
-  entity->atlas = sspine_make_atlas(&(sspine_atlas_desc){
+  entity->sprite = ARENA_ALLOC(arena, ng_game_image);
+  entity->sprite->type = IMG_SPINE;
+  entity->sprite->spine.atlas = sspine_make_atlas(&(sspine_atlas_desc){
       .data = (sspine_range){atlas_data.data, atlas_data.size},
   });
-  NG_ASSERT(sspine_atlas_valid(entity->atlas));
-
+  NG_ASSERT(sspine_atlas_valid(entity->sprite->spine.atlas));
   // create a skeleton object, the skeleton data might be either JSON or binary
   const char *skel_json = cstr_format("%s.anim", p);
   ng_pack_data skel_json_data = ng_packs_read(skel_json);
-  entity->skeleton = sspine_make_skeleton(&(sspine_skeleton_desc){
-      .atlas = entity->atlas,
+  entity->sprite->spine.skeleton = sspine_make_skeleton(&(sspine_skeleton_desc){
+      .atlas = entity->sprite->spine.atlas,
       .json_data = (char*)skel_json_data.data,
   });
-  NG_ASSERT(sspine_skeleton_valid(entity->skeleton));
+  NG_ASSERT(sspine_skeleton_valid(entity->sprite->spine.skeleton));
 
   // create a skeleton instance
-  entity->instance = sspine_make_instance(&(sspine_instance_desc){
-      .skeleton = entity->skeleton,
+  entity->sprite->spine.instance = sspine_make_instance(&(sspine_instance_desc){
+      .skeleton = entity->sprite->spine.skeleton,
   });
-  NG_ASSERT(sspine_instance_valid(entity->instance));
+  NG_ASSERT(sspine_instance_valid(entity->sprite->spine.instance));
 
   if (skin_name) {
-    sspine_skin skin = sspine_skin_by_name(entity->skeleton, skin_name);
-    sspine_set_skin(entity->instance, skin);
+    sspine_skin skin = sspine_skin_by_name(entity->sprite->spine.skeleton, skin_name);
+    sspine_set_skin(entity->sprite->spine.instance, skin);
   }
 
   // load atlas images
-  const int num_images = sspine_num_images(entity->atlas);
+  const int num_images = sspine_num_images(entity->sprite->spine.atlas);
   for (int img_index = 0; img_index < num_images; img_index++) {
-    const sspine_image img = sspine_image_by_index(entity->atlas, img_index);
+    const sspine_image img = sspine_image_by_index(entity->sprite->spine.atlas, img_index);
     sspine_image_info img_info = sspine_get_image_info(img);
     NG_ASSERT(img_info.valid);
     NG_ASSERT(!img_info.filename.truncated);
@@ -201,14 +199,12 @@ static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity)
   }
 
   // load 1st animation if any
-    sspine_anim anim = sspine_anim_by_index(entity->skeleton, 0);
+    sspine_anim anim = sspine_anim_by_index(entity->sprite->spine.skeleton, 0);
     if (sspine_anim_valid(anim)) {
-        sspine_set_animation(entity->instance, anim, 0, true);
+        sspine_set_animation(entity->sprite->spine.instance, anim, 0, true);
     } else {
         printf("anim not found in spine\n");
     }
-
-    entity->spine = 1;
 }
 
 ng_point_t ng_parse_fvec(ng_string_t str) {
@@ -251,5 +247,4 @@ void ntt_create_images(arena_t* arena, entity_t* entity) {
     }
     
     entity->pos = pos;
-    entity->origin = pos;
 }

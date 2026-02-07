@@ -23,7 +23,6 @@
 #define STBDS_NO_SHORT_NAMES
 #include "stb_ds.h"
 #include "motor.h"
-#include "ngobject.h"
 #define CSTR_IMPLEMENTATION
 #include "../libs/mgustavsson/cstr.h"
 #define DIR_IMPLEMENTATION
@@ -71,6 +70,7 @@
 
 #include "../libs/pico-match/picomatch.c"
 
+#include "ngobject.h"
 #include "str.h"
 #include "ngpath.h"
 #include "ngpack.h"
@@ -96,4 +96,5 @@
 #include "soundlib.h"
 #include "imagelib.h"
 #include "vmlib.h"
+#include "app.h"
 #include "debug.h"

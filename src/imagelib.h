@@ -144,6 +144,7 @@ static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
   button->code = code;
   button->is_hover = 0;
   button->parent = parent;
+  img->parent = parent;
   scene_add_button(button);
   vm_push(thread, ng_pointer(thread->vm->arena, button));
   return 1;
@@ -154,6 +155,9 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t* text_value = vm_get(thread, 1);
   ng_string_t text = text_value->type == NGString ? ng_str(text_value) : (ng_string_t){0};
   uint32_t flags = ng_int(vm_get(thread, 2));
+  if(!flags) {
+    flags = ALIGN_CENTER;
+  }
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
   game_image->type = IMG_TEXT;
   game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
@@ -177,6 +181,8 @@ static int32_t cmdImageAlpha(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image1 = ng_ptr(vm_get(thread, 0));
   ng_game_image* game_image2 = ng_ptr(vm_get(thread, 1));
+  NG_ASSERT(game_image1);
+  NG_ASSERT(game_image2);
   if(game_image2) {
     game_image2->parent = game_image1;
   }
@@ -218,7 +224,13 @@ static int32_t cmdImageRotate(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageHide(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageHide
+  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  int hide = to_int(vm_get(thread, 1));
+  int frozen = num_params == 3 ? to_int(vm_get(thread, 2)) : 0;
+  if(game_image) {
+    game_image->hidden = hide;
+    game_image->frozen = frozen;
+  }
   return 0;
 }
 

@@ -152,23 +152,32 @@ static void dbg_vars(void) {
   }
 }
 
+static const char* _dbg_img_name(ng_game_image_type type) {
+  switch(type) {
+    case IMG_IMAGE: return "Image";
+    case IMG_TEXT: return "Text";
+    case IMG_SHAPE: return "Shape";
+    case IMG_SPINE: return "Spine";
+    default: return "Unknown";
+  }
+}
+
 static void _dbg_img_node(ng_game_image* image) {
   if(image->deleted)
       return;
     ng_string_t s = {0,0};
-    if(image->image && image->image->ss_img) {
+    if(image->type == IMG_IMAGE && image->image && image->image->ss_img) {
      s = image->image->ss_img->name;
-    }
-    if(image->type == IMG_TEXT) {
+    } else if(image->type == IMG_TEXT) {
       s = image->text.text;
     }
 
     igPushIDPtr(image);
     if(igTreeNode(cstr_format("Image %p (%.*s)", image, (int)s.size, s.data))) {
-      igText("Type: %s", image->type == IMG_IMAGE ? "Image" : image->type == IMG_TEXT ? "Text" : "Shape");
-      igText("Position: %.1f, %.1f", image->pos.x, image->pos.y);
-      igText("Scale: %.2f, %.2f", image->scale.x, image->scale.y);
-      igText("Color: R%.2f G%.2f B%.2f A%.2f", image->color.r, image->color.g, image->color.b, image->color.a);
+      igText("Type: %s", _dbg_img_name(image->type));
+      igDragFloat2("Position", &image->pos.x);
+      igDragFloat2("Scale", &image->scale.x);
+      igColorEdit4("Color picker", (float*)&image->color.r, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
       igCheckbox("hidden", &image->hidden); igSameLine(); igCheckbox("untouchable", &image->untouchable); 
       for (uint32_t i = 0; i < gfx_state.images.count; i++) {
         ng_game_image* child = gfx_state.images.data[i];
@@ -188,7 +197,7 @@ static void dbg_images(void) {
   if(igBegin("UI Images", &images_open, 0)) {
     for (uint32_t i = 0; i < gfx_state.images.count; i++) {
       ng_game_image* image = gfx_state.images.data[i];
-      if(!image->parent) {
+      if(!image->parent && !image->deleted) {
         _dbg_img_node(image);
       }
     }
@@ -224,6 +233,9 @@ static void dbg_room(void) {
       game_state.game_speed = 10.0f;
     }
     igDragFloat2("Camera pos", &gfx_state.camera_pos.x);
+    igText("Mouse pos: %.1f, %.1f", state.cursor.pos.x, state.cursor.pos.y);
+    ng_point_t room_pos = screen_to_room(state.cursor.pos);
+    igText("Room pos: %.1f, %.1f", room_pos.x, room_pos.y);
     if(scene_state.room) {
       igText("Room bounds: %d,%d x %d,%d", scene_state.room->room_bounds.pos.x, scene_state.room->room_bounds.pos.y, scene_state.room->room_bounds.size.x, scene_state.room->room_bounds.size.y);
       igText("Room layers:");

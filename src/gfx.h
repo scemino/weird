@@ -122,10 +122,20 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
         _draw_rect_radius(parent_pos.x + img->pos.x + img->shape.rect.pos.x, (parent_pos.y + img->pos.y + img->shape.rect.pos.y), img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
         sgl_end();
         sgl_enable_texture();
-    } else if(img->image && img->image->ss_img) {
-        float x = parent_pos.x + img->pos.x;
-        float y = gfx_state.height - (parent_pos.y + img->pos.y);
-        gfx_draw_sprite(img->image, (ng_point_t){x, y}, img->color);
+    } else if(img->type == IMG_IMAGE) {
+        if(img->image && img->image->ss_img) {
+            float x = parent_pos.x + img->pos.x;
+            float y = gfx_state.height - (parent_pos.y + img->pos.y);
+            gfx_draw_sprite(img->image, (ng_point_t){x, y}, img->color);
+        }
+    } else if(img->type == IMG_SPINE) {
+        if(sspine_instance_valid(img->spine.instance)) {
+          sspine_set_color(img->spine.instance, (sg_color){img->color.r, img->color.g, img->color.b, img->color.a});
+          sspine_set_position(img->spine.instance, (sspine_vec2){ .x=img->pos.x + parent_pos.x, .y=img->pos.y + parent_pos.y });
+          sspine_draw_instance_in_layer(img->spine.instance, 0);
+        }
+    } else {
+        NG_ASSERT(0 && "Invalid image type");
     }
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
         ng_game_image* child = gfx_state.images.data[i];
