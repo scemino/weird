@@ -8,9 +8,8 @@ typedef struct ng_button {
   uint8_t deleted;
 } ng_button;
 
-static ng_point_t btn_pos(ng_button* button) {
+static ng_point_t img_pos(ng_game_image* img) {
     ng_point_t pos = (ng_point_t){0, 0};
-    ng_game_image* img=button->img;
     while(img) {
         pos = ng_add(pos, img->pos);
         img = img->parent;
@@ -59,11 +58,11 @@ static void btn_bounds(ng_button* button, float* bounds) {
 static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
     cursor_pos.y = SCREEN_HEIGHT - cursor_pos.y;
     if(!button->img) return 0;
-    ng_point_t pos = btn_pos(button);
+    ng_point_t pos = img_pos(button->img);
     float bounds[4] = {0.f};
     btn_bounds(button, bounds);
-    if(cursor_pos.x >= pos.x && cursor_pos.x <= pos.x + bounds[2] - bounds[0] &&
-       cursor_pos.y >= pos.y && cursor_pos.y <= pos.y + bounds[3] - bounds[1]) {
+    if(cursor_pos.x >= (pos.x + bounds[0]) && cursor_pos.x <= (pos.x + bounds[2]) &&
+       cursor_pos.y >= (pos.y + bounds[1]) && cursor_pos.y <= (pos.y + bounds[3])) {
         return 1;
     }
     return 0;
@@ -71,11 +70,11 @@ static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
 
 static uint8_t is_hover_image(ng_game_image* image, ng_point_t cursor_pos) {
     if(!image || !image->image) return 0;
-    ng_point_t pos = image->pos;
+    ng_point_t pos = img_pos(image);
     float bounds[4] = {0.f};
     img_bounds(image, bounds);
-    if(cursor_pos.x >= pos.x && cursor_pos.x <= pos.x + bounds[2] - bounds[0] &&
-       cursor_pos.y >= pos.y && cursor_pos.y <= pos.y + bounds[3] - bounds[1]) {
+    if(cursor_pos.x >= (pos.x + bounds[0]) && cursor_pos.x <= (pos.x + bounds[2]) &&
+       cursor_pos.y >= (pos.y + bounds[1]) && cursor_pos.y <= (pos.y + bounds[3])) {
         return 1;
     }
     return 0;

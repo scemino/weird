@@ -47,45 +47,7 @@ void font_flush() {
     sfons_flush(font_state.fons);
 }
 
-void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* bounds) {
-    if(text.size == 0) {
-        bounds[0] = 0.0f;
-        bounds[1] = 0.0f;
-        bounds[2] = 0.0f;
-        bounds[3] = 0.0f;
-        return;
-    }
-    FONScontext* fs = font_state.fons;
-    fonsTextBounds(fs, 0, 0, (char*)text.data, (char*)text.data + text.size, bounds);
-    float w = bounds[2] - bounds[0];
-    float h = bounds[3] - bounds[1];
-    switch(flags & 0x70000000) {
-        case ALIGN_CENTER:
-            bounds[0] = -w*0.5f;
-            bounds[2] = w*0.5f;
-            break;
-        case ALIGN_RIGHT:
-            bounds[0] = -w;
-            bounds[2] = 0;
-            break;
-        default:
-            break;
-    }
-    switch(flags & 0x0F000000) {
-        case ALIGN_TOP:
-            bounds[1] = -h*0.5f;
-            bounds[3] = h*0.5f;
-            break;
-        case ALIGN_BOTTOM:
-            bounds[1] = -h*0.5f;
-            bounds[3] = h*0.5f;
-            break;
-        default:
-            break;
-    }
-}
-
-int _font_to_align(uint32_t flags) {
+static int _font_to_align(uint32_t flags) {
     int align = 0;
     switch(flags & 0x70000000) {
         case ALIGN_LEFT:
@@ -98,7 +60,7 @@ int _font_to_align(uint32_t flags) {
             align |= FONS_ALIGN_RIGHT;
             break;
         default:
-            align |= FONS_ALIGN_LEFT;
+            align |= FONS_ALIGN_CENTER;
             break;
     }
     switch(flags & 0x0F000000) {
@@ -112,10 +74,29 @@ int _font_to_align(uint32_t flags) {
             align |= FONS_ALIGN_BOTTOM;
             break;
         default:
-            align |= FONS_ALIGN_BASELINE;
+            align |= FONS_ALIGN_MIDDLE;
             break;
     }
     return align;
+}
+
+void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* bounds) {
+    if(text.size == 0 || font->font == FONS_INVALID) {
+        bounds[0] = 0.0f;
+        bounds[1] = 0.0f;
+        bounds[2] = 0.0f;
+        bounds[3] = 0.0f;
+        return;
+    }
+    FONScontext* fs = font_state.fons;
+    int align = _font_to_align(flags);
+    const float dpis = font_state.dpi_scale;
+    fonsPushState(fs);
+    fonsSetAlign(fs, align);
+    fonsSetFont(fs, font->font);
+    fonsSetSize(fs, font->size*dpis);
+    fonsTextBounds(fs, 0, 0, (char*)text.data, (char*)text.data + text.size, bounds);
+    fonsPopState(fs);
 }
 
 void font_render(ng_font* font, float x, float y, float scalex, ng_string_t text, color_t color, uint32_t flags) {
