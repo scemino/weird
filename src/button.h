@@ -36,10 +36,10 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
         if(img->image && img->image->ss_img) {
             ng_ivec2 pos = img->image->ss_img->frame.pos;
             ng_ivec2 size = img->image->ss_img->frame.size;
-            bounds[0] = (float)pos.x;
-            bounds[1] = (float)pos.y;
-            bounds[2] = (float)pos.x+size.x;
-            bounds[3] = (float)pos.y+size.y;
+            bounds[0] = 0.f;
+            bounds[1] = 0.f;
+            bounds[2] = (float)size.x;
+            bounds[3] = (float)size.y;
         } else {
             bounds[0] = 0.0f;
             bounds[1] = 0.0f;

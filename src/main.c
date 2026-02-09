@@ -14,7 +14,6 @@ static void app_init(void) {
 
     dink_func_t *boot_root = dink_get_func(dink, "Boot.dinky", "$root$", 0);
     state.system_helpers_main = dink_get_func(dink, "SystemHelpers.dinky", "_main", 0);
-    state.start_game = dink_get_func(dink, "StartScreen.dinky", "start_game", 0);
     state._hoverObject = dink_get_func(dink, "HoverHelpers.dinky", "_hoverObject", 0);
 
     dink_vm_t *vm = vm_init(arena, dink);
@@ -158,21 +157,34 @@ static void app_event(const sapp_event* event) {
                         // if(e->sprite)
                         //     e->sprite->color = is_hover ? red : white;
 
-                        if(is_hover && !e->is_hover) {
-                            // mouse enter
-                            dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, 0, state.thread->vm->root_table);
-                            closure->locals.count = 4;
-                            closure->locals.data[1] = ng_integer(state_vm.vm->arena, HOVER_ENTER);
-                            closure->locals.data[2] = ng_integer(state_vm.vm->arena, e->id);
-                            closure->locals.data[3] = ng_point(state_vm.vm->arena, room_pos.x, room_pos.y);
-                            closure->pc = 0;
-                            vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                        if(is_hover) {
+                            if(!e->is_hover) {
+                                // mouse enter  
+                                dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, 0, state.thread->vm->root_table);
+                                closure->locals.count = 4;
+                                closure->locals.data[0] = state_vm.vm->root_table;
+                                closure->locals.data[1] = ng_integer(state_vm.vm->arena, HOVER_ENTER);
+                                closure->locals.data[2] = e->table;
+                                closure->locals.data[3] = ng_point(state_vm.vm->arena, room_pos.x, room_pos.y);
+                                closure->pc = 0;
+                                vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                            } else {
+                                dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, 0, state.thread->vm->root_table);
+                                closure->locals.count = 4;
+                                closure->locals.data[0] = state_vm.vm->root_table;
+                                closure->locals.data[1] = ng_integer(state_vm.vm->arena, HOVER_LOITER);
+                                closure->locals.data[2] = e->table;
+                                closure->locals.data[3] = ng_point(state_vm.vm->arena, room_pos.x, room_pos.y);
+                                closure->pc = 0;
+                                vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                            }
                         } else if(!is_hover && e->is_hover) {
                             // mouse leave
                             dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, 0, state.thread->vm->root_table);
                             closure->locals.count = 4;
+                            closure->locals.data[0] = state_vm.vm->root_table;
                             closure->locals.data[1] = ng_integer(state_vm.vm->arena, HOVER_LEAVE);
-                            closure->locals.data[2] = ng_integer(state_vm.vm->arena, e->id);
+                            closure->locals.data[2] = e->table;
                             closure->locals.data[3] = ng_point(state_vm.vm->arena, room_pos.x, room_pos.y);
                             closure->pc = 0;
                             vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
@@ -242,7 +254,7 @@ static void app_event(const sapp_event* event) {
 
 static void app_frame(void) {
 
-    simgui_new_frame(&(simgui_frame_desc_t){ SCREEN_WIDTH, SCREEN_HEIGHT, sapp_frame_duration(), sapp_dpi_scale() });
+    simgui_new_frame(&(simgui_frame_desc_t){ sapp_width(), sapp_height(), sapp_frame_duration(), sapp_dpi_scale() });
 
     double frame_time_s = stm_sec(stm_laptime(&state.last_time));
     float dw = sapp_widthf();

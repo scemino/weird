@@ -28,11 +28,48 @@ static int32_t cmdSayLine(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int _test_flags(int state, int bit) {
+  return state & (1 << bit);
+}
+
 static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
   // TODO: object state
-  if(num_params==1) {
-    vm_push(thread, ng_integer(thread->vm->arena, 0));
+  entity_t* e = vm_get_entity(thread, 0);
+  if(num_params == 1) {
+    vm_push(thread, ng_integer(thread->vm->arena, e->state));
     return 1;
+  } else {
+    ng_value_t* state = vm_get(thread, 1);
+    if(state->type == NGInteger || state->type == NGFloat) {
+      int state_i = to_int(state);
+      // TODO:
+    } else if(state->type == NGString) {
+      // TODO:
+      ng_dict_set(thread->vm->arena, ng_dict(e->table), "state", state);
+    }
+    int flags = 0;
+    if(num_params == 3) {
+      flags = ng_int(vm_get(thread, 2));
+      if(_test_flags(flags, 0xb)) {
+        e->touchable = 1;
+      }
+      if(_test_flags(flags, 0xc)) {
+        e->touchable = 0;
+      }
+      if(_test_flags(flags, 0x9)) {
+        e->hidden = 1;
+      }
+      if(_test_flags(flags, 0xa)) {
+        e->hidden = 0;
+      }
+    }
+    // dink_thread_t* thread = vm_new_thread();
+    // dink_func_closure_t * func =_vm_find_table_func(thread, "receiveStateChange");
+    // func->pc = 0;
+    // func->table = e->table;
+    // func->locals.data[1] = ng_integer(thread->vm->arena, _test_flags(flags, 0xd) ? 1 : 0);
+    // func->locals.count = 2;
+    // vm_run_function(thread->vm->arena, thread, func);
   }
   return 0;
 }
@@ -226,6 +263,17 @@ static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params)
 }
 
 static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  ng_string_t anim = ng_str(vm_get(thread, 1));
+  int loop = ng_int(vm_get(thread, 2));
+  float start = 0;
+  float end = 0;
+  if(num_params >= 4) {
+    start = ng_flt(vm_get(thread, 3));
+  }
+  if(num_params == 5) {
+    end = ng_flt(vm_get(thread, 4));
+  }
   // TODO: cmdPlayAnimation
   return 0;
 }
@@ -234,6 +282,11 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   ng_font* font = ng_ptr(vm_get(thread, 0));
   ng_value_t* text_value = vm_get(thread, 1);
   ng_string_t text = text_value->type == NGString ? ng_str(text_value) : (ng_string_t){0};
+  str_find_result_t res = str_find(text, '#');
+  if(res.found) {
+    text.data = text.data + res.index+1;
+    text.size -= (res.index+1);
+  }
   uint32_t flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
   entity_t* e = ntt_new_with_text(state_vm.vm->arena, font, text, flags);
   ng_room* current_room = scene_get_room();

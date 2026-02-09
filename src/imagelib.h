@@ -283,6 +283,11 @@ static int32_t cmdImageAlign(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdImageOffsetNoise(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdImageOffsetNoise
+  return 0;
+}
+
 void imagelib_init(void) {
     vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
     vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
@@ -305,4 +310,5 @@ void imagelib_init(void) {
     vm_add_native_func("imageWiggle", 4, 4, cmdImageWiggle);
     vm_add_native_func("imageMoveFromTo", 5, 5, cmdImageMoveFromTo);
     vm_add_native_func("imageAlign", 2, 2, cmdImageAlign);
+    vm_add_native_func("imageOffsetNoise", 2, 2, cmdImageOffsetNoise);
 }

@@ -92,6 +92,17 @@ static int32_t cmdPreloadSheet(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdRoomToScreen(dink_thread_t *thread, uint32_t num_params) {
+  ng_room* room = scene_get_room();
+  if(room) {
+    ng_point_t room_pos = ng_pt(vm_get(thread, 0));
+    ng_point_t screen_pos = room_to_screen(room_pos);
+    vm_push(thread, ng_point(thread->vm->arena, screen_pos.x, screen_pos.y));
+    return 1;
+  }
+  return 0;
+}
+
 void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 1, cmdEnterRoom);
@@ -99,4 +110,5 @@ void roomlib_init(void) {
     vm_add_native_func("findRoom", 1, 1, cmdFindRoom);
     vm_add_native_func("findAllObjects", 1, 1, cmdFindAllObjects);
     vm_add_native_func("preloadSheet", 1, 1, cmdPreloadSheet);
+    vm_add_native_func("roomToScreen", 1, 1, cmdRoomToScreen);
 }

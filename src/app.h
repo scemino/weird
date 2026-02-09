@@ -5,7 +5,6 @@ static struct {
     arena_t* arena;
     dink_thread_t* thread;
     dink_func_t *system_helpers_main;
-    dink_func_t *start_game;
     dink_func_t *_hoverObject;
     const char* pack_path;
     struct {

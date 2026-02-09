@@ -505,6 +505,8 @@ int ng_equals(ng_value_t* a, ng_value_t* b) {
     case NGDictionary:
       // check this code
       return a == b;
+    case NGPoint:
+      return (int)a->value.point.x == (int)b->value.point.x && (int)a->value.point.y == (int)b->value.point.y;
     default:
       NG_ASSERT(0 && "Equality not implemented for this type");
       return 0;

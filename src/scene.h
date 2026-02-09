@@ -111,3 +111,12 @@ static ng_point_t screen_to_room(ng_point_t pos) {
 	float y = (SCREEN_HEIGHT - pos.y) * screen_size.y / SCREEN_HEIGHT + gfx_state.camera_pos.y;
     return (ng_point_t){x, y};
 }
+
+static ng_point_t room_to_screen(ng_point_t pos) {
+    ng_room* room = scene_get_room();
+    if(!room) return (ng_point_t){0, 0};
+    ng_point_t screen_size = room->room_size;
+	float x = (pos.x - gfx_state.camera_pos.x) * SCREEN_WIDTH / screen_size.x;
+	float y = SCREEN_HEIGHT - ((pos.y - gfx_state.camera_pos.y) * SCREEN_HEIGHT / screen_size.y);
+    return (ng_point_t){x, y};
+}

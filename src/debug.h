@@ -54,6 +54,7 @@ static void dbg_objects(void) {
             igDragFloat2("Room position", &ent->pos.x);
             igDragFloat2("Origin", &ent->origin.x);
             igCheckbox("hidden", &ent->hidden);
+            igText("Is hover: %s", ent->is_hover ? "yes" : "no");
             igTreePop();
           }
         }

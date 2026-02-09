@@ -27,6 +27,7 @@ typedef struct entity_t {
     uint8_t touchable;
     int zsort;
     uint8_t is_hover;
+    uint32_t state;
 } entity_t;
 
 typedef struct ng_entities_t {
