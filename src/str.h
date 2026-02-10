@@ -116,3 +116,11 @@ static str_parse_f32_result_t str_parse_f32(ng_string_t s) {
   result.success = 1;
   return result;
 }
+
+static ng_string_t str_trim_start(ng_string_t s) {
+  uint32_t i = 0;
+  while (i < s.size && s.data[i] == ' ') {
+    i++;
+  }
+  return (ng_string_t){s.data+i, s.size-i};
+}

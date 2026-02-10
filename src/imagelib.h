@@ -50,7 +50,8 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     return 1;
    } else if(num_params == 2) {
     ng_string_t sheet = ng_str(vm_get(thread, 0));
-    ng_string_t name = ng_str(vm_get(thread, 1));
+    // HACK: I have to trim this string due to a bug in regex capture ("@image fmod")
+    ng_string_t name = str_trim_start(ng_str(vm_get(thread, 1)));
     ng_image *img = room_get_image(thread->vm->arena, sheet, name);
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
@@ -182,7 +183,7 @@ static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image1 = ng_ptr(vm_get(thread, 0));
   ng_game_image* game_image2 = ng_ptr(vm_get(thread, 1));
   NG_ASSERT(game_image1);
-  NG_ASSERT(game_image2);
+  // NG_ASSERT(game_image2);
   if(game_image2) {
     game_image2->parent = game_image1;
   }

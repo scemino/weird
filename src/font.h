@@ -100,15 +100,15 @@ void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* boun
 }
 
 void font_render(ng_font* font, float x, float y, float scalex, ng_string_t text, color_t color, uint32_t flags) {
-    const float dpis = font_state.dpi_scale;
-    FONScontext* fs = font_state.fons;
     int max_width = flags & 0xFFFFFF;
     // TODO: use max_width
-    int align = _font_to_align(flags);
-    fonsSetAlign(fs, align);
     
     float lh;
     if (font->font != FONS_INVALID && text.size) {
+        int align = _font_to_align(flags);
+        const float dpis = font_state.dpi_scale;
+        FONScontext* fs = font_state.fons;
+        fonsSetAlign(fs, align);
         fonsSetFont(fs, font->font);
         fonsSetSize(fs, font->size*dpis*scalex);
         fonsVertMetrics(fs, 0, 0, &lh);

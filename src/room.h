@@ -277,21 +277,18 @@ void ng_room_create_images(arena_t *arena, ng_room *room) {
   room->room_source_size = (ng_point_t){w, h};
 }
 
-static int _sort_objects(const void* a, const void* b) {
-  entity_t* entt_a = *(entity_t**)a;
-  entity_t* entt_b = *(entity_t**)b;
-  if(entt_a->zsort < entt_b->zsort)
-    return -1;
-  else if(entt_a->zsort > entt_b->zsort)
-    return 1;
-  return 0;
-}
+typedef struct sort_entity_t {
+  entity_t* e;
+  uint32_t index;
+} sort_entity_t;
 
-void ng_room_sort_objects(ng_room* room) {
-  for (uint32_t layer = 0; layer < MAX_LAYERS; layer++)
-  {
-    qsort(room->layer_entities[layer].data, room->layer_entities[layer].count, sizeof(entity_t*), _sort_objects);
+static int _sort_objects(const void* a, const void* b) {
+  sort_entity_t* e1 = (sort_entity_t*)a;
+  sort_entity_t* e2 = (sort_entity_t*)b;
+  if(e1->e->zsort == e2->e->zsort) {
+    return e2->index - e1->index;
   }
+  return (e2->e->zsort - e1->e->zsort);
 }
 
 void ng_room_create_objects(arena_t *arena, ng_room *room) {
@@ -327,7 +324,6 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
     NG_ASSERT(room->layer_entities[layer].count<MAX_OBJECTS_BY_LAYER);
     room->layer_entities[layer].data[room->layer_entities[layer].count++] = obj;
   }
-  ng_room_sort_objects(room);
 }
 
 ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
@@ -463,6 +459,10 @@ void ng_room_exit(arena_t *arena, ng_room* room) {
       func->locals.data[1] = e->table;
       func->locals.count = 2;
       vm_run_function(arena, thread, func);
+
+      if(e->temporary) {
+        e->deleted = 1;
+      }
     }
   }
   
@@ -539,9 +539,19 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
       // TODO: create white color
       gfx_draw_sprite(layer_image, layer_pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
 
+      // sort objects
+      sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities[layer].count);
+      NG_ASSERT(nodes);
       for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
-        entity_t* entity = room->layer_entities[layer].data[i];
-        if(entity->hidden) continue;
+        entity_t* e = room->layer_entities[layer].data[i];
+        nodes[i].e = e;
+        nodes[i].index = i;
+      }
+      qsort(nodes, room->layer_entities[layer].count, sizeof(nodes[0]), _sort_objects);
+
+      for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
+        entity_t* entity = nodes[i].e;
+        if(entity->hidden || entity->deleted) continue;
         ng_game_image* image = entity->sprite;
         if(image) {
           ng_point_t pos =  (ng_point_t){
@@ -551,6 +561,7 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
           gfx_draw_image(image, pos);
         }
       }
+      free(nodes);
     }
   }
 }

@@ -25,8 +25,11 @@ typedef struct entity_t {
     uint8_t use_walkbox_set;
     uint8_t hidden;
     uint8_t touchable;
-    int zsort;
     uint8_t is_hover;
+    uint8_t temporary; // 1: temporary object (deleted when exit room)
+    uint8_t deleted;
+    int zsort;
+    uint8_t zsort_fixed;
     uint32_t state;
 } entity_t;
 
@@ -214,6 +217,49 @@ ng_point_t ng_parse_fvec(ng_string_t str) {
   float x, y;
   sscanf(str.data, "(%f,%f)", &x, &y);
   return (ng_point_t){x, y};
+}
+
+void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
+    if(!entity->sprite)
+        return;
+    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
+    if(!ng_arr_count(j_animations)) {
+        entity->sprite = 0;
+        return;
+    }
+    for (uint32_t i = 0; i < ng_arr_count(j_animations); i++) {
+        ng_dictionary_t *j_animation = ng_arr_dict(j_animations, i);
+        ng_string_t name = ng_dict_str(j_animation, "name");
+        if(ng_str_eq(name, anim)) {
+            ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
+            if(ng_arr_count(j_frames)) {
+                ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
+                entity->sprite->image = room_get_image(arena, entity->sheet, j_frame);
+                return;
+            }    
+        }
+    }
+    entity->sprite->image = 0;
+}
+
+void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
+    if(!entity->sprite)
+        return;
+    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
+    if(!ng_arr_count(j_animations)) {
+        entity->sprite = 0;
+        return;
+    }
+    ng_dictionary_t *j_animation = ng_arr_dict(j_animations, anim);
+    ng_string_t name = ng_dict_str(j_animation, "name");
+    
+    ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
+    if(ng_arr_count(j_frames)) {
+        ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
+        entity->sprite->image = room_get_image(arena, entity->sheet, j_frame);
+        return;
+    }    
+    entity->sprite->image = 0;
 }
 
 void ntt_create_images(arena_t* arena, entity_t* entity) {

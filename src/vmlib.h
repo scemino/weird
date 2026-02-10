@@ -49,10 +49,10 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
     vm_push(thread, ng_integer(thread->vm->arena, 2));
     return 1;  
   }
-  if(ng_str_eq(v1, NG_STRING("is_controllerui_active"))) {
-    vm_push(thread, ng_integer(thread->vm->arena, 1));
-    return 1;  
-  }
+  // if(ng_str_eq(v1, NG_STRING("is_controllerui_active"))) {
+  //   vm_push(thread, ng_integer(thread->vm->arena, 1));
+  //   return 1;  
+  // }
   vm_push(thread, v2);
   return 1;
 }

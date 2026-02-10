@@ -32,6 +32,15 @@ static int _test_flags(int state, int bit) {
   return state & (1 << bit);
 }
 
+static void set_state(arena_t* arena, entity_t* e, ng_string_t anim) {
+  if(e->sprite) {
+    ng_game_image* img = e->sprite;
+    if(img->type == IMG_IMAGE) {
+      img->image = room_get_image(arena, e->room->sheet, anim);
+    }
+  }
+}
+
 static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
   // TODO: object state
   entity_t* e = vm_get_entity(thread, 0);
@@ -42,14 +51,15 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
     ng_value_t* state = vm_get(thread, 1);
     if(state->type == NGInteger || state->type == NGFloat) {
       int state_i = to_int(state);
+      set_anim_index(thread->vm->arena, e, state_i);
       // TODO:
     } else if(state->type == NGString) {
       // TODO:
       ng_dict_set(thread->vm->arena, ng_dict(e->table), "state", state);
+      set_anim(thread->vm->arena, e, ng_str(state));
     }
-    int flags = 0;
     if(num_params == 3) {
-      flags = ng_int(vm_get(thread, 2));
+      int flags = ng_int(vm_get(thread, 2));
       if(_test_flags(flags, 0xb)) {
         e->touchable = 1;
       }
@@ -250,6 +260,9 @@ static int32_t cmdObjectProp(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdDeleteObject(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
+  if(e) e->deleted = 1;
+  if(e && e->sprite)
+    scene_delete_image(e->sprite);
   // TODO: cmdDeleteObject
   return 0;
 }
@@ -274,6 +287,7 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 5) {
     end = ng_flt(vm_get(thread, 4));
   }
+  set_state(thread->vm->arena, e, anim);
   // TODO: cmdPlayAnimation
   return 0;
 }
@@ -289,6 +303,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   }
   uint32_t flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
   entity_t* e = ntt_new_with_text(state_vm.vm->arena, font, text, flags);
+  e->temporary = 1;
   ng_room* current_room = scene_get_room();
   NG_ASSERT(current_room);
   // TODO create method attach to layer
@@ -314,7 +329,14 @@ static int32_t cmdObjectPosition(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdEntityZSort(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdEntityZSort
+  entity_t* e = vm_get_entity(thread, 0);
+  if(num_params == 1) {
+    vm_push(thread, ng_integer(thread->vm->arena, e->zsort));
+    return 1;
+  }
+  int sort = ng_int(vm_get(thread, 1));
+  e->zsort = sort;
+  e->zsort_fixed = num_params == 3 && ng_int(vm_get(thread, 2));
   return 0;
 }
 
