@@ -30,6 +30,7 @@ typedef enum ng_game_image_type {
   IMG_IMAGE,
   IMG_TEXT,
   IMG_SHAPE,
+  IMG_LINE,
   IMG_SPINE
 } ng_game_image_type;
 
@@ -140,6 +141,11 @@ typedef struct ng_game_image {
       ng_rect rect;
       float radius;
     } shape;
+    struct {
+      ng_point_t p1;
+      ng_point_t p2;
+      float width;
+    } line;
     struct {
       sspine_atlas atlas;
       sspine_skeleton skeleton;

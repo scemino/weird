@@ -92,12 +92,31 @@ static int32_t cmdPreloadSheet(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdFindObjectsAround(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdFindObjectsAround
+  ng_value_t* arr = ng_array(thread->vm->arena);
+  // ng_arr_append(thread->vm->arena, ng_arr(arr), ng_null(thread->vm->arena));
+  vm_push(thread, arr);
+  return 1;
+}
+
 static int32_t cmdRoomToScreen(dink_thread_t *thread, uint32_t num_params) {
   ng_room* room = scene_get_room();
   if(room) {
     ng_point_t room_pos = ng_pt(vm_get(thread, 0));
     ng_point_t screen_pos = room_to_screen(room_pos);
     vm_push(thread, ng_point(thread->vm->arena, screen_pos.x, screen_pos.y));
+    return 1;
+  }
+  return 0;
+}
+
+static int32_t cmdScreenToRoom(dink_thread_t *thread, uint32_t num_params) {
+  ng_room* room = scene_get_room();
+  if(room) {
+    ng_point_t screen_pos = ng_pt(vm_get(thread, 0));
+    ng_point_t room_pos = screen_to_room(screen_pos);
+    vm_push(thread, ng_point(thread->vm->arena, room_pos.x, room_pos.y));
     return 1;
   }
   return 0;
@@ -111,4 +130,6 @@ void roomlib_init(void) {
     vm_add_native_func("findAllObjects", 1, 1, cmdFindAllObjects);
     vm_add_native_func("preloadSheet", 1, 1, cmdPreloadSheet);
     vm_add_native_func("roomToScreen", 1, 1, cmdRoomToScreen);
+    vm_add_native_func("screenToRoom", 1, 1, cmdScreenToRoom);
+    vm_add_native_func("findObjectsAround", 2, 2, cmdFindObjectsAround);
 }

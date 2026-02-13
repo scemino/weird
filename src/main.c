@@ -1,8 +1,9 @@
 #include "nglib.h"
 
-#define HOVER_ENTER     1
-#define HOVER_LEAVE     2
-#define HOVER_LOITER    3
+#define HOVER_ENTER         1
+#define HOVER_LEAVE         2
+#define HOVER_LOITER        3
+#define BUTTON_MOUSE_LEFT   1
 
 static void app_init(void) {
     arena_t *arena = arena_init(MB(6));
@@ -14,7 +15,10 @@ static void app_init(void) {
 
     dink_func_t *boot_root = dink_get_func(dink, "Boot.dinky", "$root$", 0);
     state.system_helpers_main = dink_get_func(dink, "SystemHelpers.dinky", "_main", 0);
+    state._hover_root = dink_get_func(dink, "HoverHelpers.dinky", "$root$", 0);
     state._hoverObject = dink_get_func(dink, "HoverHelpers.dinky", "_hoverObject", 0);
+    state._receiveClickedDownAt = dink_get_func(dink, "InputHelpers.dinky", "_receiveClickedDownAt", 0);
+    state._receiveClickedUpAt = dink_get_func(dink, "InputHelpers.dinky", "_receiveClickedUpAt", 0);
 
     dink_vm_t *vm = vm_init(arena, dink);
     load_translations(arena);
@@ -148,50 +152,38 @@ static void app_event(const sapp_event* event) {
             ng_room* room = scene_get_room();
             if(room) {
                 ng_point_t room_pos = screen_to_room(state.cursor.pos);
-                for (int layer = MAX_LAYERS; layer >= 0; layer--) {
-                    for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
-                        entity_t* e = room->layer_entities[layer].data[i];
-                        uint8_t is_hover = is_hover_image(e->sprite, (ng_point_t){room_pos.x - e->pos.x, room_pos.y - e->pos.y});
-                        // color_t red = (color_t){1.0f, 0.0f, 0.0f, 1.0f};
-                        // color_t white = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
-                        // if(e->sprite)
-                        //     e->sprite->color = is_hover ? red : white;
-
-                        if(is_hover) {
-                            if(!e->is_hover) {
-                                // mouse enter  
-                                dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, 0, state.thread->vm->root_table);
-                                closure->locals.count = 4;
-                                closure->locals.data[0] = state_vm.vm->root_table;
-                                closure->locals.data[1] = ng_integer(state_vm.vm->arena, HOVER_ENTER);
-                                closure->locals.data[2] = e->table;
-                                closure->locals.data[3] = ng_point(state_vm.vm->arena, room_pos.x, room_pos.y);
-                                closure->pc = 0;
-                                vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
-                            } else {
-                                dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, 0, state.thread->vm->root_table);
-                                closure->locals.count = 4;
-                                closure->locals.data[0] = state_vm.vm->root_table;
-                                closure->locals.data[1] = ng_integer(state_vm.vm->arena, HOVER_LOITER);
-                                closure->locals.data[2] = e->table;
-                                closure->locals.data[3] = ng_point(state_vm.vm->arena, room_pos.x, room_pos.y);
-                                closure->pc = 0;
-                                vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
-                            }
-                        } else if(!is_hover && e->is_hover) {
-                            // mouse leave
-                            dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, 0, state.thread->vm->root_table);
-                            closure->locals.count = 4;
-                            closure->locals.data[0] = state_vm.vm->root_table;
-                            closure->locals.data[1] = ng_integer(state_vm.vm->arena, HOVER_LEAVE);
-                            closure->locals.data[2] = e->table;
-                            closure->locals.data[3] = ng_point(state_vm.vm->arena, room_pos.x, room_pos.y);
-                            closure->pc = 0;
-                            vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
-                        }
-                        e->is_hover = is_hover;
+                entity_t* e = find_object_at(room_pos);
+                if(state.hover_entity != e) {
+                    if(state.hover_entity) {
+                        // mouse leave
+                        dink_func_closure_t* parent_closure = vm_closure(state_vm.vm->arena, state._hover_root, 0, state.thread->vm->root_table);
+                        dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, parent_closure, state.thread->vm->root_table);
+                        vm_run_with_args(closure, 
+                            state_vm.vm->root_table,
+                            ng_integer(state_vm.vm->arena, HOVER_LEAVE),
+                            state.hover_entity->table,
+                            ng_point(state_vm.vm->arena, room_pos.x, room_pos.y), 0);
                     }
+                    if(e) {
+                        // mouse enter  
+                        dink_func_closure_t* parent_closure = vm_closure(state_vm.vm->arena, state._hover_root, 0, state.thread->vm->root_table);
+                        dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, parent_closure, state.thread->vm->root_table);
+                        vm_run_with_args(closure, 
+                            state_vm.vm->root_table,
+                            ng_integer(state_vm.vm->arena, HOVER_ENTER),
+                            e->table,
+                            ng_point(state_vm.vm->arena, room_pos.x, room_pos.y), 0);
+                    }
+                } else if(e) {
+                    dink_func_closure_t* parent_closure = vm_closure(state_vm.vm->arena, state._hover_root, 0, state.thread->vm->root_table);
+                    dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, parent_closure, state.thread->vm->root_table);
+                    vm_run_with_args(closure, 
+                        state_vm.vm->root_table,
+                        ng_integer(state_vm.vm->arena, HOVER_LOITER),
+                        e->table,
+                        ng_point(state_vm.vm->arena, room_pos.x, room_pos.y), 0);
                 }
+                state.hover_entity = e;
             }
             break;
         }
@@ -200,6 +192,20 @@ static void app_event(const sapp_event* event) {
                 state.pan_button_enabled = true;
                 state.pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
+            
+            // _receiveClickedDownAt
+            ng_point_t room_pos = screen_to_room(state.cursor.pos);
+            entity_t* e = find_object_at(room_pos);
+            if(e) {
+                dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._receiveClickedDownAt, 0, state.thread->vm->root_table);
+                vm_run_with_args(closure,
+                    state_vm.vm->root_table, 
+                    ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y),
+                    e->table,
+                    ng_integer(state_vm.vm->arena, BUTTON_MOUSE_LEFT), 0);
+                
+            }
+
             for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
                 ng_button* btn = scene_state.buttons.data[i];
                 if(btn->deleted)
@@ -207,11 +213,10 @@ static void app_event(const sapp_event* event) {
                 uint8_t is_hover = is_in_button(btn, state.cursor.pos);
                 if(is_hover && !btn->is_pressed) {
                     dink_func_closure_t* closure = ng_func(btn->code);
-                    closure->locals.count = 3;
-                    closure->locals.data[1] = btn->id;
-                    closure->locals.data[2] = ng_integer(state_vm.vm->arena, 4);
-                    closure->pc = 0;
-                    vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                    vm_run_with_args(closure,
+                        state_vm.vm->root_table,
+                        btn->id,
+                        ng_integer(state_vm.vm->arena, 4), 0);
                     btn->is_pressed = 1;
                     break;
                 }
@@ -225,6 +230,18 @@ static void app_event(const sapp_event* event) {
                 if(btn->deleted)
                     continue;
                 btn->is_pressed = 0;
+            }
+            // _receiveClickedUpAt
+            ng_point_t room_pos = screen_to_room(state.cursor.pos);
+            entity_t* e = find_object_at(room_pos);
+            if(e) {
+                dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._receiveClickedUpAt, 0, state.thread->vm->root_table);
+                vm_run_with_args(closure,
+                    state_vm.vm->root_table, 
+                    ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y),
+                    e->table,
+                    ng_integer(state_vm.vm->arena, BUTTON_MOUSE_LEFT), 0);
+                
             }
             break;
         }

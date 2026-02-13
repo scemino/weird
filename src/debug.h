@@ -52,7 +52,7 @@ static void dbg_objects(void) {
             if(igSmallButton("Table...")) {
               char* obj_key = cstr_format("%.*s.%.*s", (int)scene_state.room->name.size, scene_state.room->name.data, (int)key.size, key.data);
               uint32_t len = strlen(obj_key);
-              ng_string_t var_key = {ARENA_ALLOC_ARRAY(state_vm.vm->arena, char, len), len};
+              ng_string_t var_key = {ARENA_ALLOC_ARRAY(state_vm.vm->arena, uint8_t, len), len};
               memcpy(var_key.data, obj_key, len);
               _dbg_add_var(var_key, ent->table);
             }
@@ -60,7 +60,6 @@ static void dbg_objects(void) {
             igDragFloat2("Origin", &ent->origin.x);
             igDragInt("Zsort", &ent->zsort);
             igCheckbox("hidden", &ent->hidden);
-            igText("Is hover: %s", ent->is_hover ? "yes" : "no");
             igTreePop();
           }
         }
@@ -165,6 +164,7 @@ static const char* _dbg_img_name(ng_game_image_type type) {
     case IMG_TEXT: return "Text";
     case IMG_SHAPE: return "Shape";
     case IMG_SPINE: return "Spine";
+    case IMG_LINE: return "Line";
     default: return "Unknown";
   }
 }
@@ -225,6 +225,11 @@ static void dbg_room(void) {
   if(igBegin("Room info", &room_open, 0)) {
     if(scene_state.room) {
       igText("Room: %.*s(%u)", (int)scene_state.room->name.size, scene_state.room->name.data, scene_state.room->id);
+    }
+    if(!state.hover_entity) {
+      igText("Entity hover: (none)");  
+    } else {
+      igText("Entity hover: %.*s", (int)state.hover_entity->key.size, state.hover_entity->key.data);
     }
     igText("Game time: %.1f", game_state.game_time);
     igSameLine();

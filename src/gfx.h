@@ -122,6 +122,15 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
         _draw_rect_radius(parent_pos.x + img->pos.x + img->shape.rect.pos.x, (parent_pos.y + img->pos.y + img->shape.rect.pos.y), img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
         sgl_end();
         sgl_enable_texture();
+    } else if(img->type == IMG_LINE) {
+        // TODO:
+        sgl_c4f(img->color.r, img->color.g, img->color.b, img->color.a);
+        sgl_disable_texture();
+        sgl_begin_lines();
+        sgl_v2f(img->line.p1.x, img->line.p1.y);
+        sgl_v2f(img->line.p2.x, img->line.p2.y);
+        sgl_end();
+        sgl_enable_texture();
     } else if(img->type == IMG_IMAGE) {
         if(img->image && img->image->ss_img) {
             float x = parent_pos.x + img->pos.x;

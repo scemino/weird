@@ -1,6 +1,31 @@
 /// @file str.h
 /// @brief String parsing utilities.
 
+typedef struct str_parse_i32_result_t {
+  uint8_t success;
+  int32_t value;
+} str_parse_i32_result_t;
+
+static str_parse_i32_result_t str_parse_i32(ng_string_t s) {
+  int32_t v = 0;
+  int32_t sign = 1;
+  uint32_t pos = 0;
+  str_parse_i32_result_t result={0};
+  if(s.data[pos]=='-') {
+    sign = -1;
+  }
+  while (s.data[pos] >= '0' && s.data[pos] <= '9') {
+    v = v * 10 + (s.data[pos] - '0');
+    pos++;
+  }
+  if(pos != s.size) {
+    return result;
+  }
+  result.value = sign * v;
+  result.success = 1;
+  return result;
+}
+
 typedef struct str_parse_u32_result_t {
   uint8_t success;
   uint32_t value;

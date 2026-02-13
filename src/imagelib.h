@@ -68,6 +68,22 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdCreateLineImage(dink_thread_t *thread, uint32_t num_params) {
+  ng_point_t p1 = ng_pt(vm_get(thread, 0));
+  ng_point_t p2 = ng_pt(vm_get(thread, 1));
+  color_t color = to_color_v(vm_get(thread, 2));
+  int width = ng_int(vm_get(thread, 3));
+  ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
+  game_image->type = IMG_LINE;
+  game_image->line.p1 = p1;
+  game_image->line.p2 = p2;
+  game_image->line.width = width;
+  game_image->color = color_a(color, 1.f);
+  scene_add(game_image);
+  vm_push(thread, ng_pointer(thread->vm->arena, game_image));
+  return 1;
+}
+
 static ng_game_image* to_image(ng_value_t* value) {
   if(value->type == NGInteger && ng_int(value) == -1) {
     return 0;
@@ -99,21 +115,6 @@ static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
   } else {
     NG_ASSERT(0 && "Invalid number of parameters");
   }
-}
-
-static color_t to_color(uint32_t value) {
-  uint8_t b = (value & 0x000000FF);
-  uint8_t g = (value & 0x0000FF00) >> 8;
-  uint8_t r = (value & 0x00FF0000) >> 16;
-  return (color_t){r / 255.0f, g / 255.0f, b / 255.0f, 1.0f};
-}
-
-static color_t to_color_v(ng_value_t* value) {
-  return to_color(ng_int(value));
-}
-
-static color_t color_a(color_t color, float alpha) {
-  return (color_t){color.r, color.g, color.b, alpha};
 }
 
 static int32_t cmdImageColor(dink_thread_t *thread, uint32_t num_params) {
@@ -293,6 +294,7 @@ void imagelib_init(void) {
     vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
     vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
     vm_add_native_func("createImage", 0, 4, cmdCreateImage);
+    vm_add_native_func("createLineImage", 4, 4, cmdCreateLineImage);
     vm_add_native_func("imageAt", 1, 3, cmdImageAt);
     vm_add_native_func("imageColor", 2, 2, cmdImageColor);
     vm_add_native_func("imageSort", 1, 2, cmdImageSort);

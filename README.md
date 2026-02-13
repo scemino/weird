@@ -107,7 +107,7 @@ Stdlib:
 * [ ] randomodds
 * [x] randomseed
 * [x] randomfrom
-* [ ] distance
+* [x] distance
 * [x] normalize
 * [ ] angle
 * [ ] plot
@@ -273,8 +273,8 @@ RoomLib:
 
 * [ ] defineRoom
 * [ ] enterRoom
-* [ ] roomToScreen
-* [ ] screenToRoom
+* [x] roomToScreen
+* [x] screenToRoom
 * [ ] cameraFollow
 * [ ] cameraAt
 * [ ] cameraZoomFromTo

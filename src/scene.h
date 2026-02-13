@@ -120,3 +120,24 @@ static ng_point_t room_to_screen(ng_point_t pos) {
 	float y = SCREEN_HEIGHT - ((pos.y - gfx_state.camera_pos.y) * SCREEN_HEIGHT / screen_size.y);
     return (ng_point_t){x, y};
 }
+
+static entity_t* find_object_at(ng_point_t room_pos) {
+    ng_room* room = scene_get_room();
+    int zsort = INT_MIN;
+    entity_t* result = 0;
+    if(!room) return 0;
+    for (int layer = MAX_LAYERS; layer >= 0; layer--) {
+        for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
+            entity_t* e = room->layer_entities[layer].data[i];
+            if(e->deleted || e->hidden) continue;
+            uint8_t is_hover = is_hover_image(e->sprite, (ng_point_t){room_pos.x - e->pos.x, room_pos.y - e->pos.y});
+            if(is_hover) {
+                if(e->zsort > zsort) {
+                    result = e;
+                    zsort = e->zsort;
+                }
+            }
+        }
+    }
+    return result;
+}

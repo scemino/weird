@@ -71,6 +71,7 @@
 #include "../libs/pico-match/picomatch.c"
 
 #include "ngobject.h"
+#include "color.h"
 #include "str.h"
 #include "ngpath.h"
 #include "ngpack.h"

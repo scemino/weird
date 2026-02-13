@@ -133,6 +133,25 @@ static void ng_load_ktx_data(ng_pack_data data, const char *label, sg_view view)
   }
 }
 
+static void ng_load_png_data(ng_pack_data data, const char *label, sg_view view) {
+  int x, y, comp;
+  uint8_t* pixels = stbi_load_from_memory(data.data, data.size, &x, &y, &comp, 4);
+  sg_image image = sg_alloc_image();
+  sg_image_data img_data = {0};
+  img_data.mip_levels[0].ptr = pixels;
+  img_data.mip_levels[0].size = 4*x*y;
+  sg_init_image(image, &(sg_image_desc){
+    .width = x,
+    .height = y,
+    .pixel_format = SG_PIXELFORMAT_RGBA8,
+    .data = img_data,
+    .label = label});
+  sg_init_view(view, &(sg_view_desc){
+    .texture = { .image = image },
+  });
+  free(pixels);
+}
+
 void ng_load_ktx(arena_t* arena, const char *entry, sg_view view) {
   ng_pack_data data = ng_packs_read(entry);
   ng_load_ktx_data(data, entry, view);
@@ -200,10 +219,20 @@ ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
       ng_dict_set(state_vm.vm->arena, &state_cache.spritesheets, (char*)spritesheet_name, spritesheet);
     }
     
+    // TODO: check settings to use the correct quality: sd, hd, 4k
     char* ss_image_name = cstr_format("%.*s%d-hd.ktxbz", (int)sheet.size, sheet.data, n);
     ng_image_entry* entry = stbds_shgetp_null(state_cache.images, ss_image_name);
     if(!entry) {
-      ng_load_ktx(arena, ss_image_name, spritesheet->view);
+      ng_pack_data data = ng_packs_read(ss_image_name);
+      if(data.size) {
+        ng_load_ktx_data(data, ss_image_name, spritesheet->view);
+      } else {
+        ss_image_name = cstr_format("%.*s%d-hd.png", (int)sheet.size, sheet.data, n);
+        ng_pack_data data = ng_packs_read(ss_image_name);
+        if(data.size) {
+          ng_load_png_data(data, ss_image_name, spritesheet->view);
+        }
+      }
       stbds_shput(state_cache.images, ss_image_name, spritesheet->view);
     } else {
       spritesheet->view = entry->value;

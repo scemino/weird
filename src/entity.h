@@ -25,7 +25,6 @@ typedef struct entity_t {
     uint8_t use_walkbox_set;
     uint8_t hidden;
     uint8_t touchable;
-    uint8_t is_hover;
     uint8_t temporary; // 1: temporary object (deleted when exit room)
     uint8_t deleted;
     int zsort;
