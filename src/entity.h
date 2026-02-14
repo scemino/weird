@@ -21,6 +21,7 @@ typedef struct entity_t {
     int32_t layer;
     ng_game_image* sprite;
     ng_point_t pos;
+    ng_point_t use_pos;
     ng_point_t origin;
     uint8_t use_walkbox_set;
     uint8_t hidden;
@@ -140,17 +141,17 @@ entity_t* ntt_from_id(uint32_t id) {
 }
 
 void ng_load_ktx(arena_t* arena, const char *entry, sg_view view);
+char* to_cstr(ng_string_t str);
 
 static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity) {
-  const char *p = strchr((char*)spine_file.data, ':');
-  const char *skin_name = 0;
-  if (p) {
-    skin_name = p + 1;
-    p = cstr_n((char*)spine_file.data, (size_t)(p - (char*)spine_file.data));
-  } else {
-    p = (char*)spine_file.data;
+  str_find_result_t res = str_find(spine_file, ':');
+  ng_string_t skin_name = {0};
+  if (res.found) {
+    skin_name = (ng_string_t){spine_file.data+res.index, spine_file.size - res.index};
+    spine_file = (ng_string_t){spine_file.data, res.index - 1};
   }
-  const char *atlas = cstr_format("%s-hd.atlas", p);
+  char* spine_file_c = to_cstr(spine_file);
+  const char *atlas = cstr_format("%s-hd.atlas", spine_file_c);
   ng_pack_data atlas_data = ng_packs_read(atlas);
 
   // create atlas from file data
@@ -161,7 +162,7 @@ static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity)
   });
   NG_ASSERT(sspine_atlas_valid(entity->sprite->spine.atlas));
   // create a skeleton object, the skeleton data might be either JSON or binary
-  const char *skel_json = cstr_format("%s.anim", p);
+  const char *skel_json = cstr_format("%s.anim", spine_file_c);
   ng_pack_data skel_json_data = ng_packs_read(skel_json);
   entity->sprite->spine.skeleton = sspine_make_skeleton(&(sspine_skeleton_desc){
       .atlas = entity->sprite->spine.atlas,
@@ -175,8 +176,8 @@ static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity)
   });
   NG_ASSERT(sspine_instance_valid(entity->sprite->spine.instance));
 
-  if (skin_name) {
-    sspine_skin skin = sspine_skin_by_name(entity->sprite->spine.skeleton, skin_name);
+  if (skin_name.size) {
+    sspine_skin skin = sspine_skin_by_name(entity->sprite->spine.skeleton, to_cstr(skin_name));
     sspine_set_skin(entity->sprite->spine.instance, skin);
   }
 

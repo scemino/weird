@@ -233,8 +233,8 @@ GameLib:
 ~~* [ ] endCutScene~~
 * [ ] pauseYack
 * [ ] yackChoice
-* [ ] cutscene
-* [ ] inCutscene
+* [x] cutscene
+* [x] inCutscene
 * [ ] inYack
 * [ ] cutsceneDoOverride
 * [ ] yackDoOverride
@@ -271,8 +271,8 @@ GameLib:
 
 RoomLib:
 
-* [ ] defineRoom
-* [ ] enterRoom
+* [x] defineRoom
+* [x] enterRoom
 * [x] roomToScreen
 * [x] screenToRoom
 * [ ] cameraFollow
@@ -438,7 +438,7 @@ EntityLib:
 * [ ] objectRotateTo
 * [ ] objectRotateFromTo
 * [x] objectAlpha
-* [ ] objectAlphaTo
+* [x] objectAlphaTo
 * [x] objectAlphaFromTo
 * [ ] actorScale
 * [ ] actorScaleTo

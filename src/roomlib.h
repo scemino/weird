@@ -34,16 +34,19 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdEnterRoom
   ng_room *room = vm_get_room(thread, 0);
   NG_ASSERT(room && "Invalid room");
   ng_room_enter(thread->vm->arena, room);
   ng_log("%*sBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->func->func->script_name, thread->func->func->name, thread->func->pc);
-  scene_set_room(room);
   return 0;
 }
 
 static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  ng_room* room = scene_get_room();
+  if(room != e->room) {
+    ng_room_enter(thread->vm->arena, e->room);
+  }
   // TODO:
   return 0;
 }
@@ -122,14 +125,44 @@ static int32_t cmdScreenToRoom(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdPreloadRoom(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdPreloadRoom
+  return 0;
+}
+
+static int32_t cmdCameraZoom(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdCameraZoom
+  return 0;
+}
+
+static int32_t cmdWalkboxHidden(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdWalkboxHidden
+  return 0;
+}
+
+static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdCameraAt
+  return 0;
+}
+
+static int32_t cmdRoomProp(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdRoomProp
+  return 0;
+}
+
 void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 1, cmdEnterRoom);
-    vm_add_native_func("cameraFollow", 1, 1, cmdCameraFollow);
+    vm_add_native_func("cameraFollow", 1, 2, cmdCameraFollow);
     vm_add_native_func("findRoom", 1, 1, cmdFindRoom);
     vm_add_native_func("findAllObjects", 1, 1, cmdFindAllObjects);
     vm_add_native_func("preloadSheet", 1, 1, cmdPreloadSheet);
     vm_add_native_func("roomToScreen", 1, 1, cmdRoomToScreen);
     vm_add_native_func("screenToRoom", 1, 1, cmdScreenToRoom);
     vm_add_native_func("findObjectsAround", 2, 2, cmdFindObjectsAround);
+    vm_add_native_func("preloadRoom", 1, 1, cmdPreloadRoom);
+    vm_add_native_func("cameraZoomFromTo", 3, 4, cmdCameraZoom);
+    vm_add_native_func("walkboxHidden", 2, 2, cmdWalkboxHidden);
+    vm_add_native_func("cameraAt", 0, 1, cmdCameraAt);
+    vm_add_native_func("roomprop", 1, 2, cmdRoomProp);
 }

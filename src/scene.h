@@ -14,6 +14,7 @@ static struct {
     ng_room* room;
     ng_game_buttons buttons;
     ng_pos_stack pos_stack;
+    entity_t* actor;
 } scene_state = {0};
 
 void scene_set_room(ng_room* room) {
@@ -140,4 +141,11 @@ static entity_t* find_object_at(ng_point_t room_pos) {
         }
     }
     return result;
+}
+
+static void scene_set_actor(entity_t* e) {
+    if(scene_state.actor == e)
+        return;
+    scene_state.actor = e;
+    vm_run_with_args2("_selectedActorChanged", state_vm.vm->root_table, e ? e->table : ng_null(state_vm.vm->arena), 0);
 }

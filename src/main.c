@@ -133,7 +133,6 @@ static void app_event(const sapp_event* event) {
                 if(is_hover && !btn->is_hover) {
                     // mouse enter
                     dink_func_closure_t* closure = ng_func(btn->code);
-                    closure->locals.count = 3;
                     closure->locals.data[1] = btn->id;
                     closure->locals.data[2] = ng_integer(state_vm.vm->arena, 1);
                     closure->pc = 0;
@@ -141,7 +140,6 @@ static void app_event(const sapp_event* event) {
                 } else if(!is_hover && btn->is_hover) {
                     // mouse leave
                     dink_func_closure_t* closure = ng_func(btn->code);
-                    closure->locals.count = 3;
                     closure->locals.data[1] = btn->id;
                     closure->locals.data[2] = ng_integer(state_vm.vm->arena, 0);
                     closure->pc = 0;
@@ -156,9 +154,7 @@ static void app_event(const sapp_event* event) {
                 if(state.hover_entity != e) {
                     if(state.hover_entity) {
                         // mouse leave
-                        dink_func_closure_t* parent_closure = vm_closure(state_vm.vm->arena, state._hover_root, 0, state.thread->vm->root_table);
-                        dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, parent_closure, state.thread->vm->root_table);
-                        vm_run_with_args(closure, 
+                        vm_run_with_args2("_hoverObject", 
                             state_vm.vm->root_table,
                             ng_integer(state_vm.vm->arena, HOVER_LEAVE),
                             state.hover_entity->table,
@@ -166,18 +162,14 @@ static void app_event(const sapp_event* event) {
                     }
                     if(e) {
                         // mouse enter  
-                        dink_func_closure_t* parent_closure = vm_closure(state_vm.vm->arena, state._hover_root, 0, state.thread->vm->root_table);
-                        dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, parent_closure, state.thread->vm->root_table);
-                        vm_run_with_args(closure, 
+                        vm_run_with_args2("_hoverObject", 
                             state_vm.vm->root_table,
                             ng_integer(state_vm.vm->arena, HOVER_ENTER),
                             e->table,
                             ng_point(state_vm.vm->arena, room_pos.x, room_pos.y), 0);
                     }
                 } else if(e) {
-                    dink_func_closure_t* parent_closure = vm_closure(state_vm.vm->arena, state._hover_root, 0, state.thread->vm->root_table);
-                    dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._hoverObject, parent_closure, state.thread->vm->root_table);
-                    vm_run_with_args(closure, 
+                    vm_run_with_args2("_hoverObject", 
                         state_vm.vm->root_table,
                         ng_integer(state_vm.vm->arena, HOVER_LOITER),
                         e->table,
@@ -197,8 +189,7 @@ static void app_event(const sapp_event* event) {
             ng_point_t room_pos = screen_to_room(state.cursor.pos);
             entity_t* e = find_object_at(room_pos);
             if(e) {
-                dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._receiveClickedDownAt, 0, state.thread->vm->root_table);
-                vm_run_with_args(closure,
+                vm_run_with_args2("_receiveClickedDownAt",
                     state_vm.vm->root_table, 
                     ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y),
                     e->table,
@@ -235,8 +226,7 @@ static void app_event(const sapp_event* event) {
             ng_point_t room_pos = screen_to_room(state.cursor.pos);
             entity_t* e = find_object_at(room_pos);
             if(e) {
-                dink_func_closure_t* closure = vm_closure(state_vm.vm->arena, state._receiveClickedUpAt, 0, state.thread->vm->root_table);
-                vm_run_with_args(closure,
+                vm_run_with_args2("_receiveClickedUpAt",
                     state_vm.vm->root_table, 
                     ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y),
                     e->table,

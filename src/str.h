@@ -64,6 +64,24 @@ static str_find_result_t str_find(ng_string_t s, char c) {
   return result;
 }
 
+static str_find_result_t str_find_str(ng_string_t s, ng_string_t sub) {
+  str_find_result_t result={0};
+  int j=0;
+  for (uint32_t i = 0; i < s.size; i++) {
+    if(s.data[i]==sub.data[j]) {
+      j++;
+      if(j==sub.size) {
+        result.found = 1;
+        result.index = i - j + 1;
+        break;
+      }
+    } else {
+      j = 0;
+    }
+  }
+  return result;
+}
+
 typedef struct str_parse_f32_result_t {
   uint8_t success;
   float value;

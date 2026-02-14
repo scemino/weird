@@ -283,7 +283,11 @@ void ng_room_create_images(arena_t *arena, ng_room *room) {
     room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), "hidden");
     ng_value_t* j_parallax = ng_dict_get(ng_dict(j_layer), "parallax");
     if(j_parallax) {
-      room->layer_parallax[zsort+5] = _ng_read_point(j_parallax);
+      if(j_parallax->type == NGPoint) {
+        room->layer_parallax[zsort+5] = _ng_read_point(j_parallax);
+      } else if(j_parallax->type == NGFloat) {
+        room->layer_parallax[zsort+5] = (ng_point_t){ng_flt(j_parallax), ng_flt(j_parallax)};
+      }
     }
     ng_image *layer_image = room_get_image(arena, room->sheet, layer_name);
     if(!layer_image)
@@ -403,6 +407,8 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   return room;
 }
 
+void scene_set_room(ng_room* room);
+
 void ng_room_enter(arena_t *arena, ng_room* room) {
   ng_room* current_room = scene_get_room();
   if(current_room == room)
@@ -410,6 +416,7 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   if(current_room) {
     ng_room_exit(arena, current_room);
   }
+  scene_set_room(room);
 
   // call receiveEnterRoom(1)
   dink_thread_t* thread = vm_new_thread();
@@ -420,7 +427,6 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   ng_log("Entering room stage 1\n");
   func->locals.data[1] = room->table;
   func->locals.data[2] = ng_integer(arena, 1);
-  func->locals.count = 3;
   vm_run_function(arena, thread, func);
   
   ng_room_create_images(arena, room);
@@ -439,7 +445,6 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   func->table = room->table;
   func->locals.data[1] = room->table;
   func->locals.data[2] = ng_integer(arena, 2);
-  func->locals.count = 3;
   vm_run_function(arena, thread, func);
 
   // TODO: actors
@@ -449,13 +454,22 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   func->table = room->table;
   func->locals.data[1] = room->table;
   func->locals.data[2] = ng_integer(arena, 3);
-  func->locals.count = 3;
   vm_run_function(arena, thread, func);
 }
 
+void stop_local_threads() {
+  for (uint32_t i = 0; i < state_vm.vm->threads.count; i++) {
+    dink_thread_t* t = &state_vm.vm->threads.data[i];
+    if(!t->global) {
+      t->dying = 1;
+    }
+  }
+}
+
 void ng_room_exit(arena_t *arena, ng_room* room) {
-  // TODO: exit room
-  // - stop local threads
+  // stop local threads
+  stop_local_threads();
+  
   // release images
   for (size_t i = 0; i < MAX_LAYERS; i++) {
     room->layer_images[i] = 0;
@@ -470,7 +484,6 @@ void ng_room_exit(arena_t *arena, ng_room* room) {
   ng_log("Exiting room stage 1\n");
   func->locals.data[1] = room->table;
   func->locals.data[2] = ng_integer(arena, 1);
-  func->locals.count = 3;
   vm_run_function(arena, thread, func);
 
   // for all objects:
@@ -486,7 +499,6 @@ void ng_room_exit(arena_t *arena, ng_room* room) {
       func->pc = 0;
       func->table = room->table;
       func->locals.data[1] = e->table;
-      func->locals.count = 2;
       vm_run_function(arena, thread, func);
 
       if(e->temporary) {
@@ -509,7 +521,6 @@ void ng_room_exit(arena_t *arena, ng_room* room) {
   ng_log("Exiting room stage 2\n");
   func->locals.data[1] = room->table;
   func->locals.data[2] = ng_integer(arena, 2);
-  func->locals.count = 3;
   vm_run_function(arena, thread, func);
 
   // clean rendering list

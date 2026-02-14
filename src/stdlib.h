@@ -42,7 +42,6 @@ static int32_t cmdIsFloat(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdIsFunction(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *p = vm_get(thread, 0);
-  NG_ASSERT(p->type != NGNatFunction);
   if(num_params==1) {
     vm_push(thread, ng_integer(thread->vm->arena, (p->type == NGClosure)?1:0));
   } else if(num_params==2) {
@@ -271,6 +270,31 @@ static int32_t cmdAsInt(dink_thread_t *thread, uint32_t num_params) {
     }
     default:
     vm_push_null(thread);
+    break;
+  }
+  return 1;
+}
+
+static int32_t cmdAsString(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* v = vm_get(thread, 0);
+  switch(v->type) {
+    case NGString:
+    vm_push(thread, v);
+    break;
+    case NGInteger: {  
+      char* tmp = cstr_format("%d", ng_int(v));
+      uint8_t* data = ARENA_ALLOC_ARRAY(thread->vm->arena, uint8_t, strlen(tmp));
+      vm_push(thread, ng_string(thread->vm->arena, data, strlen(tmp)));
+      break;
+    }
+    case NGFloat: {
+      char* tmp_f = cstr_format("%f", ng_flt(v));
+      uint8_t* data_f = ARENA_ALLOC_ARRAY(thread->vm->arena, uint8_t, strlen(tmp_f));
+      vm_push(thread, ng_string(thread->vm->arena, data_f, strlen(tmp_f)));
+      break;
+    }
+    default:
+      vm_push_null(thread);
     break;
   }
   return 1;
@@ -669,6 +693,67 @@ static int32_t cmdDistance(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdSetprivatepref(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdSetprivatepref
+  return 0;
+}
+
+static int32_t cmdStrsplit(dink_thread_t *thread, uint32_t num_params) {
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  ng_string_t marker = ng_str(vm_get(thread, 1));
+  ng_value_t* arr = ng_array(thread->vm->arena);
+  uint32_t m = 0;
+  NG_ASSERT(marker.size == 1);
+  str_find_result_t res;
+  do {
+    res = str_find(str, marker.data[0]);
+    if(!res.found) break;
+    ng_arr_append(thread->vm->arena, ng_arr(arr), ng_string(thread->vm->arena, str.data, res.index));
+    str.data += res.index+1; 
+    str.size -= (res.index+1);
+  } while(1);
+  ng_arr_append(thread->vm->arena, ng_arr(arr), ng_string(thread->vm->arena, str.data, str.size));
+  vm_push(thread, arr);
+  return 1;
+}
+
+static int32_t cmdHash(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdHash
+  return 0;
+}
+
+static int32_t cmdStrReplace(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdStrReplace
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  ng_string_t str2 = str;
+  ng_string_t find = ng_str(vm_get(thread, 1));
+  ng_string_t replace = ng_str(vm_get(thread, 2));
+  int count = 0;
+  do {
+    str_find_result_t res = str_find_str(str, find);
+    if(!res.found) break;
+    str.data+=res.index+find.size;
+    str.size-=res.index+find.size;
+    count++;
+  } while(1);
+
+  int new_size = str2.size - count*find.size + count*replace.size;
+  uint8_t* data = ARENA_ALLOC_ARRAY(thread->vm->arena, uint8_t, new_size);
+  ng_string_t s = (ng_string_t){data, new_size};
+  do {
+    str_find_result_t res = str_find_str(str2, find);
+    if(!res.found) break;
+    memcpy(data, str2.data, res.index);
+    str2.data+=res.index+find.size;
+    str2.size-=res.index+find.size;
+    data += res.index;
+    memcpy(data, replace.data, replace.size);
+  } while(1);
+  memcpy(data, str2.data, str2.size);
+  vm_push(thread, ng_string(thread->vm->arena, s.data, s.size));
+  return 1;
+}
+
 void stdlib_init(void) {
     vm_add_native_func("abs", 1, 1, cmdAbs);
     vm_add_native_func("min", 2, 2, cmdMin);
@@ -697,6 +782,7 @@ void stdlib_init(void) {
     vm_add_native_func("strfind", 2, 2, cmdStrFind);
     vm_add_native_func("as_float", 1, 1, cmdAsFloat);
     vm_add_native_func("as_int", 1, 1, cmdAsInt);
+    vm_add_native_func("as_string", 1, 1, cmdAsString);
     vm_add_native_func("getprivatepref", 1, 2, cmdGetPrivatePref);
     vm_add_native_func("regexcompile", 1, 1, cmdRegexCompile);
     vm_add_native_func("regexcapture", 2, 2, cmdRegexCapture);
@@ -721,4 +807,8 @@ void stdlib_init(void) {
     vm_add_native_func("loadtsvarray", 1, 1, cmdLoadTsvArray);
     vm_add_native_func("loadarray", 1, 1, cmdLoadArray);
     vm_add_native_func("distance", 1, 2, cmdDistance);
+    vm_add_native_func("setprivatepref", 2, 2, cmdSetprivatepref);
+    vm_add_native_func("strsplit", 2, 2, cmdStrsplit);
+    vm_add_native_func("hash", 1, 1, cmdHash);
+    vm_add_native_func("strreplace", 3, 3, cmdStrReplace);
 }

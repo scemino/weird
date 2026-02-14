@@ -2,6 +2,7 @@ static int32_t cmdDeleteImage(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t* value = vm_get(thread, 0);
   if(value->type == NGNull) return 0;
   if(value->type == NGInteger && ng_int(value) == 0) return 0;
+  NG_ASSERT(value->type == NGNatPtr);
   scene_delete_image(ng_ptr(value));
   vm_push(thread, ng_integer(thread->vm->arena, 0));
   return 1;

@@ -2,13 +2,24 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
   dink_thread_t *new_thread = vm_new_thread();
   new_thread->vm = thread->vm;
   new_thread->global = global;
-  ng_value_t *v_func = vm_get(thread, 0);
-  dink_func_closure_t * func = ng_func(v_func);
-  func->locals.data[0] = thread->func->table;
-  for (uint32_t i = 1; i < num_params; i++) {
+  ng_value_t *v = vm_get(thread, 0);
+  ng_value_t* this_table;
+  dink_func_closure_t * func;
+  uint32_t start_args;
+  if(v->type == NGDictionary) {
+    this_table = v;
+    func = ng_func(vm_get(thread, 1));
+    start_args = 2;
+  } else {
+    this_table = thread->func->table;
+    func = ng_func(v);
+    start_args = 1;
+  }
+  
+  func->locals.data[0] = this_table;
+  for (uint32_t i = start_args; i < start_args+num_params-1; i++) {
     func->locals.data[i] = vm_get(thread, i);
   }
-  func->locals.count = num_params;
   vm_run_function(thread->vm->arena, new_thread, func);
   ng_log("%*sT#%uBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->id, thread->func->func->script_name, thread->func->func->name, thread->func->pc);
   vm_push(thread, ng_integer(thread->vm->arena, new_thread->id));
@@ -33,10 +44,17 @@ static int32_t cmdStopThread(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t *time = vm_get(thread, 0);
+  float time;
+  if(num_params == 1) {
+    time = to_float(vm_get(thread, 0));
+  } else {
+    float from = to_float(vm_get(thread, 0));
+    float to = to_float(vm_get(thread, 1));
+    time = rnd_random_rngf(from, to);
+  }
   thread->state = PAUSED;
   thread->break_kind = BK_TIME;
-  thread->break_time = to_float(time);
+  thread->break_time = time;
   return 0;
 }
 
@@ -116,15 +134,54 @@ static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) 
   return 0;
 }
 
+static int32_t cmdBreakWhileTalking(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdBreakWhileTalking
+  if(thread->state != DEAD) {
+    thread->state = PAUSED;
+    thread->break_kind = BK_TALKING;
+  }
+  return 0;
+}
+
+static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
+  int tid = ng_int(vm_get(thread, 0));
+  int alive = 0;
+  for (uint32_t i = 0; i < state_vm.vm->threads.count; i++) {
+    if(state_vm.vm->threads.data[i].id == tid && state_vm.vm->threads.data[i].state != DEAD) {
+      alive = 1;
+      break;
+    }
+  }
+  vm_push(thread, ng_integer(thread->vm->arena, alive));
+  return 1;
+}
+
+static int32_t cmdThreadpauseglobal(dink_thread_t *thread, uint32_t num_params) {
+  int pause = ng_int(vm_get(thread, 0)) > 0 ? 1 : -1;
+  int count = 0;
+  for (uint32_t i = 0; i < state_vm.vm->threads.count; i++) {
+    dink_thread_t* t = &state_vm.vm->threads.data[i];
+    if(t->state != DEAD && t->global && t->pauseable) {
+      count++;
+      t->paused += pause;
+    }
+  }
+  vm_push(thread, ng_integer(thread->vm->arena, count));
+  return 1;
+}
+
 void vmlib_init(void) {
     vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
     vm_add_native_func("startglobalthread", 1, 0x63, cmdStartGlobalThread);
     vm_add_native_func("stopthread", 1, 1, cmdStopThread);
-    vm_add_native_func("breaktime", 1, 1, cmdBreakTime);
+    vm_add_native_func("breaktime", 1, 2, cmdBreakTime);
     vm_add_native_func("gameprop", 1, 3, cmdGameProp);
     vm_add_native_func("printlog", 1, 0x63, cmdPrintlog);
     vm_add_native_func("breakhere", 0, 1, cmdBreakHere);
     vm_add_native_func("breakwhilerunning", 1, 1, cmdBreakWhileRunning);
     vm_add_native_func("breakwhileanimating", 2, 2, cmdBreakWhileAnimating);
     vm_add_native_func("breakwhileyacking", 0, 0, cmdBreakWhileYacking);
+    vm_add_native_func("breakwhiletalking", 0, 1, cmdBreakWhileTalking);
+    vm_add_native_func("threadrunning", 1, 1, cmdThreadrunning);
+    vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadpauseglobal);
 }

@@ -1,8 +1,16 @@
 static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
-  entity_t *entity = vm_get_entity(thread, 0);
-  float alpha = ng_flt(vm_get(thread, 1));
-  NG_ASSERT(entity->sprite);
-  entity->sprite->color.a = alpha;
+  if(num_params == 2) {
+    entity_t *entity = vm_get_entity(thread, 0);
+    float alpha = to_float(vm_get(thread, 1));
+    NG_ASSERT(entity->sprite);
+    entity->sprite->color.a = alpha;
+  } else if(num_params == 4) {
+    entity_t *e = vm_get_entity(thread, 0);
+    int method = ng_int(vm_get(thread, 1));
+    float time = to_float(vm_get(thread, 2));
+    float alpha = to_float(vm_get(thread, 3));
+    ng_motor_alpha_from_to(&e->alpha_motor, e->sprite->color.a, alpha, time);
+  }
   return 0;
 }
 
@@ -78,7 +86,6 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
     // func->pc = 0;
     // func->table = e->table;
     // func->locals.data[1] = ng_integer(thread->vm->arena, _test_flags(flags, 0xd) ? 1 : 0);
-    // func->locals.count = 2;
     // vm_run_function(thread->vm->arena, thread, func);
   }
   return 0;
@@ -142,6 +149,18 @@ static int32_t cmdEntityUsePos(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
+  // TODO: fix this
+  if(!e) return 0;
+  if(num_params == 3) {
+    ng_room *room = vm_get_room(thread, 1);
+    ng_value_t* pos_v = vm_get(thread, 2);
+    if(pos_v->type == NGPoint) {
+      ng_point_t pos = ng_pt(pos_v);
+      e->pos = pos;
+    }
+    e->room = room;
+    e->room_id = room->id;
+  }
   // TODO: cmdEntityAt
   return 0;
 }
@@ -160,7 +179,7 @@ static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdEntityScale(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdActorOffset
+  // TODO: cmdEntityScale
   return 0;
 }
 
@@ -223,6 +242,8 @@ static int32_t cmdEntityUseLighting(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdSetSelectedActor(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  scene_set_actor(e);
   // TODO: cmdSetSelectedActor
   return 0;
 }
@@ -283,7 +304,7 @@ static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params)
 static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   ng_string_t anim = ng_str(vm_get(thread, 1));
-  int loop = ng_int(vm_get(thread, 2));
+  int loop = num_params > 2 ? ng_int(vm_get(thread, 2)) : 0;
   float start = 0;
   float end = 0;
   if(num_params >= 4) {
@@ -294,6 +315,16 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
   }
   set_state(thread->vm->arena, e, anim);
   // TODO: cmdPlayAnimation
+  return 0;
+}
+
+static int32_t cmdActorStopWalking(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdActorStopWalking
+  return 0;
+}
+
+static int32_t cmdActorFace(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdActorFace
   return 0;
 }
 
@@ -328,8 +359,16 @@ static int32_t cmdObjectPosition(dink_thread_t *thread, uint32_t num_params) {
     vm_push(thread, ng_point(thread->vm->arena, e->pos.x, e->pos.y));
     return 1;
   } else if(num_params == 2) {
-    ng_point_t pos = ng_pt(vm_get(thread, 1));
-    e->pos = pos;
+    ng_value_t* p = vm_get(thread, 1);
+    if(p->type == NGPoint) {
+      ng_point_t pos = ng_pt(p);
+      e->pos = pos;
+    } else if(p->type == NGDictionary) {
+      entity_t* e2 = vm_get_entity(thread, 1);
+      e->pos = e2->use_pos;
+    } else {
+      NG_ASSERT(0);
+    }
   }
   return 0;
 }
@@ -371,8 +410,29 @@ static int32_t cmdObjectTargetPos(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdObjectRotate(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdObjectRotate
+  return 0;
+}
+
+static int32_t cmdEntityAttachEmitter(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdEntityAttachEmitter
+  return 0;
+}
+
+static int32_t cmdActorSetScreenSpace(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdActorSetScreenSpace
+  return 0;
+}
+
+static int32_t cmdIsActorTalking(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdIsActorTalking
+  return 0;
+}
+
 void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
+    vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
     vm_add_native_func("objectAlphaFromTo", 5, 5, cmdObjectAlphaFromTo);
     vm_add_native_func("objectState", 1, 3, cmdObjectState);
     vm_add_native_func("objectTouchable", 1, 2, cmdObjectTouchable);
@@ -381,6 +441,7 @@ void entitylib_init(void) {
     vm_add_native_func("objectAt", 2, 3, cmdEntityAt);
     vm_add_native_func("objectOffset", 2, 2, cmdObjectOffset);
     vm_add_native_func("objectScale", 1, 3, cmdEntityScale);
+    vm_add_native_func("objectScaleFromTo", 5, 5, cmdEntityScale);
     vm_add_native_func("objectRenderOffset", 2, 2, cmdObjectRenderOffset);
     vm_add_native_func("objectProp", 3, 3, cmdObjectProp);
     vm_add_native_func("objectPosition", 1, 2, cmdObjectPosition);
@@ -389,6 +450,8 @@ void entitylib_init(void) {
     vm_add_native_func("objectOffsetFromTo", 5, 5, cmdObjectOffset);
     vm_add_native_func("objectTargetPos", 1, 1, cmdObjectTargetPos);
     vm_add_native_func("deleteObject", 1, 1, cmdDeleteObject);
+    vm_add_native_func("objectRotateFromTo", 5, 5, cmdObjectRotate);
+    vm_add_native_func("objectAttachEmitter", 3, 3, cmdEntityAttachEmitter);
     
     vm_add_native_func("actorTouchable", 1, 2, cmdObjectTouchable);
     vm_add_native_func("actorHidden", 1, 2, cmdObjectHidden);
@@ -415,6 +478,10 @@ void entitylib_init(void) {
     vm_add_native_func("setCameraOffset", 1, 2, cmdActorSetCameraOffset);
     vm_add_native_func("sayLine", 0, 0x63, cmdSayLine);
     vm_add_native_func("playAnimation", 1, 5, cmdPlayAnimation);
+    vm_add_native_func("actorStopWalking", 1, 1, cmdActorStopWalking);
+    vm_add_native_func("actorFace", 2, 2, cmdActorFace);
+    vm_add_native_func("actorSetScreenSpace", 2, 2, cmdActorSetScreenSpace);
+    vm_add_native_func("isActorTalking", 0, 1, cmdIsActorTalking);
 
     vm_add_native_func("createActor", 2, 3, cmdCreateActor);
     vm_add_native_func("createSpineActor", 2, 3, cmdCreateSpineActor);
