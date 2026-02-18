@@ -92,14 +92,7 @@ void scene_update(float elapsed_s) {
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
         if(!gfx_state.images.data[i]->deleted && !gfx_state.images.data[i]->frozen) {
             ng_game_image* img = gfx_state.images.data[i];
-            if(img->alpha_motor.enabled) {
-                ng_motor_update(&img->alpha_motor, elapsed_s);
-                img->color.a = img->alpha_motor.alpha;
-            }
-            if(img->pos_motor.enabled) {
-                ng_motor_update(&img->pos_motor, elapsed_s);
-                img->pos = img->pos_motor.pos;
-            }
+            img_update(img, elapsed_s);
         }
     }
 }
@@ -141,6 +134,10 @@ static entity_t* find_object_at(ng_point_t room_pos) {
         }
     }
     return result;
+}
+
+static entity_t* scene_get_actor() {
+    return scene_state.actor;
 }
 
 static void scene_set_actor(entity_t* e) {

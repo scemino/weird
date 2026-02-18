@@ -9,7 +9,7 @@ static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
     int method = ng_int(vm_get(thread, 1));
     float time = to_float(vm_get(thread, 2));
     float alpha = to_float(vm_get(thread, 3));
-    ng_motor_alpha_from_to(&e->alpha_motor, e->sprite->color.a, alpha, time);
+    ng_motor_alpha_from_to(&e->sprite->alpha_motor, e->sprite->color.a, alpha, time);
   }
   return 0;
 }
@@ -21,7 +21,7 @@ static int32_t cmdObjectAlphaFromTo(dink_thread_t *thread, uint32_t num_params) 
   float time = ng_flt(vm_get(thread, 2));
   float from = ng_flt(vm_get(thread, 3));
   float to = ng_flt(vm_get(thread, 4));
-  ng_motor_alpha_from_to(&entity->alpha_motor, from, to, time);
+  ng_motor_alpha_from_to(&entity->sprite->alpha_motor, from, to, time);
   return 0;
 }
 
@@ -44,7 +44,7 @@ static void set_state(arena_t* arena, entity_t* e, ng_string_t anim) {
   if(e->sprite) {
     ng_game_image* img = e->sprite;
     if(img->type == IMG_IMAGE) {
-      img->image = room_get_image(arena, e->room->sheet, anim);
+      img->image.image = room_get_image(arena, e->room->sheet, anim);
     }
   }
 }
@@ -80,13 +80,8 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
       if(_test_flags(flags, 0xa)) {
         e->hidden = 0;
       }
+      // TODO: vm_run_with_args2("receiveStateChange", e->table, ng_integer(thread->vm->arena, _test_flags(flags, 0xd) ? 1 : 0), 0);
     }
-    // dink_thread_t* thread = vm_new_thread();
-    // dink_func_closure_t * func =_vm_find_table_func(thread, "receiveStateChange");
-    // func->pc = 0;
-    // func->table = e->table;
-    // func->locals.data[1] = ng_integer(thread->vm->arena, _test_flags(flags, 0xd) ? 1 : 0);
-    // vm_run_function(thread->vm->arena, thread, func);
   }
   return 0;
 }
@@ -173,7 +168,17 @@ static int32_t cmdActorSpineCostume(dink_thread_t *thread, uint32_t num_params) 
 
 static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdActorOffset
+  if(num_params == 2) {
+    ng_point_t to = ng_pt(vm_get(thread, 1));
+    e->offset = to;
+  } else if(num_params == 5) {
+    int method = ng_int(vm_get(thread, 1));
+    float time = ng_flt(vm_get(thread, 2));
+    ng_point_t from = ng_pt(vm_get(thread, 3));
+    ng_point_t to = ng_pt(vm_get(thread, 4));
+    ng_motor_offset_from_to(&e->offset_motor, from, to, time);
+  }
+  // TODO: cmdObjectOffset
   return 0;
 }
 
@@ -287,9 +292,9 @@ static int32_t cmdObjectProp(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdDeleteObject(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(e) e->deleted = 1;
-  if(e && e->sprite)
+  if(e && e->sprite) {
     scene_delete_image(e->sprite);
-  // TODO: cmdDeleteObject
+  }
   return 0;
 }
 
@@ -340,14 +345,15 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   // TODO create method attach to layer
   NG_ASSERT(current_room->layer_entities[5].count < MAX_OBJECTS_BY_LAYER);
   current_room->layer_entities[5].data[current_room->layer_entities[5].count++] = e;
+  e->layer = 5;
   
-  vm_push(thread, ng_integer(state_vm.vm->arena, e->id));
+  vm_push(thread, e->table);
   return 1;
 }
 
 static int32_t cmdEntityPos(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdEntityPos
-  vm_push(thread, ng_point(thread->vm->arena, 0, 0));
+  entity_t* e = vm_get_entity(thread, 0);
+  vm_push(thread, ng_point(thread->vm->arena, e->pos.x, e->pos.y));
   return 1;
 }
 
@@ -365,7 +371,7 @@ static int32_t cmdObjectPosition(dink_thread_t *thread, uint32_t num_params) {
       e->pos = pos;
     } else if(p->type == NGDictionary) {
       entity_t* e2 = vm_get_entity(thread, 1);
-      e->pos = e2->use_pos;
+      e->pos = e2->pos;
     } else {
       NG_ASSERT(0);
     }

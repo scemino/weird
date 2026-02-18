@@ -1,7 +1,7 @@
 typedef struct ng_button {
   ng_value_t* id;
   ng_game_image* img;
-  ng_value_t* parent;
+  ng_game_image* parent;
   ng_value_t* code;
   uint8_t is_hover;
   uint8_t is_pressed;
@@ -33,9 +33,9 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
         bounds[2] = (float)img->shape.rect.pos.x+img->shape.rect.size.x;
         bounds[3] = (float)img->shape.rect.pos.y+img->shape.rect.size.y;
     } else if(img->type == IMG_IMAGE) {
-        if(img->image && img->image->ss_img) {
-            ng_ivec2 pos = img->image->ss_img->frame.pos;
-            ng_ivec2 size = img->image->ss_img->frame.size;
+        if(img->image.image && img->image.image->ss_img) {
+            ng_ivec2 pos = img->image.image->ss_img->frame.pos;
+            ng_ivec2 size = img->image.image->ss_img->frame.size;
             bounds[0] = 0.f;
             bounds[1] = 0.f;
             bounds[2] = (float)size.x;
@@ -69,7 +69,7 @@ static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
 }
 
 static uint8_t is_hover_image(ng_game_image* image, ng_point_t cursor_pos) {
-    if(!image || !image->image) return 0;
+    if(!image || !image->image.image) return 0;
     ng_point_t pos = img_pos(image);
     float bounds[4] = {0.f};
     img_bounds(image, bounds);

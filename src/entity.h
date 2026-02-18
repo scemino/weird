@@ -16,13 +16,13 @@ typedef struct entity_t {
     ng_string_t sheet;
     uint32_t room_id;
     ng_room *room;
-    ng_motor alpha_motor;
-    ng_motor pos_motor;
+    ng_motor offset_motor;
     int32_t layer;
     ng_game_image* sprite;
     ng_point_t pos;
     ng_point_t use_pos;
     ng_point_t origin;
+    ng_point_t offset;
     uint8_t use_walkbox_set;
     uint8_t hidden;
     uint8_t touchable;
@@ -111,8 +111,11 @@ entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uin
     game_image->text.font = font;
     game_image->text.text = translate_text(arena, text);
     game_image->text.flags = flags;
+    game_image->origin = (ng_point_t){0, 0};
     entity->sprite = game_image;
     entities.actor_id.next_id++;
+    entity->table = ng_dictionary(arena);
+    ng_dict_set(arena, ng_dict(entity->table), "_id", ng_integer(arena, entity->id));
     return entity;
 }
 
@@ -234,12 +237,12 @@ void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
             ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
             if(ng_arr_count(j_frames)) {
                 ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
-                entity->sprite->image = room_get_image(arena, entity->sheet, j_frame);
+                entity->sprite->image.image = room_get_image(arena, entity->sheet, j_frame);
                 return;
             }    
         }
     }
-    entity->sprite->image = 0;
+    entity->sprite->image.image = 0;
 }
 
 void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
@@ -256,42 +259,8 @@ void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
     ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
     if(ng_arr_count(j_frames)) {
         ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
-        entity->sprite->image = room_get_image(arena, entity->sheet, j_frame);
+        entity->sprite->image.image = room_get_image(arena, entity->sheet, j_frame);
         return;
     }    
-    entity->sprite->image = 0;
-}
-
-void ntt_create_images(arena_t* arena, entity_t* entity) {
-    // type: 3: prop, 4: spot, trigger: 5, emitter: 7
-    int is_prop = ng_dict_int(ng_dict(entity->j_dict), "prop");
-    int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");
-    int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
-    ng_point_t pos = ng_parse_fvec(ng_dict_str(ng_dict(entity->j_dict), "pos"));
-
-    if (is_spine) {
-        ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), "spinefile");
-        load_spine(arena, spine_file, entity);
-    } else if(!is_emitter) {
-        ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
-        if(!ng_arr_count(j_animations)) {
-            ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
-            dump(entity->j_dict, 1);
-            ng_log("\n");
-            return;
-        }
-        ng_dictionary_t *j_animation = ng_arr_dict(j_animations, 0);
-        ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
-        // TODO: WIP, improve this
-        if(ng_arr_count(j_frames)) {
-            ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
-            ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
-            game_image->type = IMG_IMAGE;
-            game_image->image = room_get_image(arena, entity->sheet, j_frame);
-            game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
-            entity->sprite = game_image;
-        }
-    }
-    
-    entity->pos = pos;
+    entity->sprite->image.image = 0;
 }

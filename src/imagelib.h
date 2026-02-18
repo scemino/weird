@@ -25,7 +25,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_image* image = ARENA_ALLOC(thread->vm->arena, ng_image);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
-    game_image->image = image;
+    game_image->image.image = image;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
     vm_push(thread, ng_pointer(thread->vm->arena, game_image));
@@ -44,7 +44,9 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
-    game_image->image = img;
+    game_image->image.image = img;
+    game_image->flip = FLIP_Y;
+    game_image->origin = (ng_point_t){img->ss_img->frame.size.x * 0.5f, img->ss_img->frame.size.y * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
     vm_push(thread, ng_pointer(thread->vm->arena, game_image));
@@ -57,7 +59,9 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
-    game_image->image = img;
+    game_image->image.image = img;
+    game_image->flip = FLIP_Y;
+    game_image->origin = (ng_point_t){img->ss_img->frame.size.x * 0.5f, img->ss_img->frame.size.y * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
     vm_push(thread, ng_pointer(thread->vm->arena, game_image));
@@ -163,6 +167,7 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
   }
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
   game_image->type = IMG_TEXT;
+  game_image->flip = FLIP_Y;
   game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
   game_image->text.font = font;
   game_image->text.text = translate_text(thread->vm->arena, text);

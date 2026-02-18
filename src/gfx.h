@@ -1,5 +1,5 @@
 #define SCREEN_WIDTH (1280.f)
-#define SCREEN_HEIGHT (960.f)
+#define SCREEN_HEIGHT (720.f)
 
 typedef struct ng_image {
     sg_view view;
@@ -92,13 +92,13 @@ void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, color_t color) {
   ng_spritesheet_image* ss_img = sprite->ss_img;
   float tx0 = (float)(ss_img->frame.pos.x) / desc.width;
   float ty0 = (float)(ss_img->frame.pos.y) / desc.height;
-  float tx1 = tx0 + (float)(ss_img->frame.size.x) / desc.width;
-  float ty1 = ty0 + (float)(ss_img->frame.size.y) / desc.height;
+  float tx1 = (float)(ss_img->frame.pos.x + ss_img->frame.size.x) / desc.width;
+  float ty1 = (float)(ss_img->frame.pos.y + ss_img->frame.size.y) / desc.height;
 
-  float px0 = ss_img->spriteSourceSize.pos.x + pos.x - ss_img->spriteSourceSize.size.x * 0.5f;
-  float py0 = ss_img->spriteSourceSize.pos.y + pos.y - ss_img->spriteSourceSize.size.y * 0.5f;
-  float px1 = px0 + ss_img->frame.size.x;
-  float py1 = py0 + ss_img->frame.size.y;
+  float px0 = pos.x + ss_img->spriteSourceSize.pos.x;
+  float py0 = pos.y + ss_img->spriteSourceSize.pos.y;
+  float px1 = px0 + ss_img->spriteSourceSize.size.x;
+  float py1 = py0 + ss_img->spriteSourceSize.size.y;
   
   sgl_begin_quads();
   sgl_v2f_t2f_c4f(px0, py0, tx0, ty0, color.r, color.g, color.b, color.a);
@@ -111,36 +111,48 @@ void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, color_t color) {
 void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
     if(img->deleted || img->hidden)
         return;
+
+    float x = parent_pos.x + img->pos.x;
+    float y = parent_pos.y + img->pos.y;
+    
     if(img->type == IMG_TEXT) {
+        float local_y = y;
         float scalex = img->scale.x;
         if(img->scale.x == 0) scalex = 1.0f;
-        font_render(img->text.font, parent_pos.x + img->pos.x, gfx_state.height - (parent_pos.y + img->pos.y), scalex, img->text.text, img->color, img->text.flags);
+        if(img->flip == FLIP_Y) {
+            local_y = gfx_state.height - y;
+        }
+        font_render(img->text.font, x, local_y, scalex, img->text.text, img->color, img->text.flags);
     } else if(img->type == IMG_SHAPE) {
         sgl_c4f(img->color.r, img->color.g, img->color.b, img->color.a);
         sgl_disable_texture();
         sgl_begin_triangle_strip();
-        _draw_rect_radius(parent_pos.x + img->pos.x + img->shape.rect.pos.x, (parent_pos.y + img->pos.y + img->shape.rect.pos.y), img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
+        _draw_rect_radius(x + img->shape.rect.pos.x, y + img->shape.rect.pos.y, img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
         sgl_end();
         sgl_enable_texture();
     } else if(img->type == IMG_LINE) {
         // TODO:
         sgl_c4f(img->color.r, img->color.g, img->color.b, img->color.a);
+        sgl_point_size(img->line.width);
         sgl_disable_texture();
         sgl_begin_lines();
-        sgl_v2f(img->line.p1.x, img->line.p1.y);
-        sgl_v2f(img->line.p2.x, img->line.p2.y);
+        sgl_v2f(x + img->line.p1.x, y + img->line.p1.y);
+        sgl_v2f(x + img->line.p2.x, y + img->line.p2.y);
         sgl_end();
         sgl_enable_texture();
     } else if(img->type == IMG_IMAGE) {
-        if(img->image && img->image->ss_img) {
-            float x = parent_pos.x + img->pos.x;
-            float y = gfx_state.height - (parent_pos.y + img->pos.y);
-            gfx_draw_sprite(img->image, (ng_point_t){x, y}, img->color);
+        if(img->image.image && img->image.image->ss_img) {
+            float local_y = y;
+            local_y -= img->origin.y;
+            if(img->flip == FLIP_Y) {
+                local_y = gfx_state.height - y;
+            }
+            gfx_draw_sprite(img->image.image, (ng_point_t){x - img->origin.x, local_y}, img->color);
         }
     } else if(img->type == IMG_SPINE) {
         if(sspine_instance_valid(img->spine.instance)) {
           sspine_set_color(img->spine.instance, (sg_color){img->color.r, img->color.g, img->color.b, img->color.a});
-          sspine_set_position(img->spine.instance, (sspine_vec2){ .x=img->pos.x + parent_pos.x, .y=img->pos.y + parent_pos.y });
+          sspine_set_position(img->spine.instance, (sspine_vec2){ .x = x, .y = y });
           sspine_draw_instance_in_layer(img->spine.instance, 0);
         }
     } else {
@@ -149,7 +161,7 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
         ng_game_image* child = gfx_state.images.data[i];
         if(child->parent == img && !child->deleted) {
-            gfx_draw_image(child, ng_add(img->pos, parent_pos));
+            gfx_draw_image(child, (ng_point_t){ .x = x, .y = y });
         }
     }
 }
@@ -158,4 +170,38 @@ void gfx_screensize(float width, float height) {
     gfx_state.width = width;
     gfx_state.height = height;
     sgl_ortho(0.0f, width, height, 0.0f, -1.0f, +1.0f);
+}
+
+void ntt_create_images(arena_t* arena, entity_t* entity) {
+    // type: 3: prop, 4: spot, trigger: 5, emitter: 7
+    int is_prop = ng_dict_int(ng_dict(entity->j_dict), "prop");
+    int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");
+    int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
+    ng_point_t pos = ng_parse_fvec(ng_dict_str(ng_dict(entity->j_dict), "pos"));
+    entity->pos = pos;
+    entity->origin = pos;
+    if (is_spine) {
+        ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), "spinefile");
+        load_spine(arena, spine_file, entity);
+    } else if(!is_emitter) {
+        ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
+        if(!ng_arr_count(j_animations)) {
+            ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
+            dump(entity->j_dict, 1);
+            ng_log("\n");
+            return;
+        }
+        ng_dictionary_t *j_animation = ng_arr_dict(j_animations, 0);
+        ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
+        // TODO: WIP, improve this
+        if(ng_arr_count(j_frames)) {
+            ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
+            ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
+            game_image->type = IMG_IMAGE;
+            game_image->image.image = room_get_image(arena, entity->sheet, j_frame);
+            // game_image->origin = (ng_point_t){game_image->image.image->ss_img->frame.size.x*0.5f, game_image->image.image->ss_img->frame.size.y*0.5f};
+            game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
+            entity->sprite = game_image;
+        }
+    }
 }

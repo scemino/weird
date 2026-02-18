@@ -85,6 +85,7 @@
 #include "entity.h"
 #include "vm.h"
 #include "gfx.h"
+#include "app.h"
 #include "room.h"
 #include "button.h"
 #include "scene.h"
@@ -97,5 +98,4 @@
 #include "soundlib.h"
 #include "imagelib.h"
 #include "vmlib.h"
-#include "app.h"
 #include "debug.h"

@@ -1,4 +1,5 @@
 typedef struct ng_font {
+    const char* name;
     int font;
     float size;
 } ng_font;
@@ -36,6 +37,7 @@ ng_font* font_create(arena_t* arena, const char* name, float size) {
     ng_font* font = ARENA_ALLOC(arena, ng_font);
     font->font = font_normal;
     font->size = size;
+    font->name = name;
     return font;
 }
 

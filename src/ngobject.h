@@ -129,8 +129,14 @@ typedef struct ng_rect {
     struct ng_ivec2 size;
 } ng_rect;
 
+typedef enum ng_game_flip_type {
+  FLIP_NONE,
+  FLIP_Y,
+} ng_game_flip_type;
+
 typedef struct ng_game_image {
   ng_game_image_type type;
+  ng_game_flip_type flip;
   union {
     struct {
       ng_font* font;
@@ -151,12 +157,15 @@ typedef struct ng_game_image {
       sspine_skeleton skeleton;
       sspine_instance instance;
     } spine;
-    ng_image* image;
+    struct {
+      ng_image* image;
+    } image;
   };
 
   color_t color;
   uint32_t sort;
   ng_point_t pos;
+  ng_point_t origin;
   ng_game_image* parent;
   ng_motor alpha_motor;
   ng_motor pos_motor;

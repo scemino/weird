@@ -112,7 +112,8 @@ static void app_init(void) {
 }
 
 static void app_event(const sapp_event* event) {
-    simgui_handle_event(event);
+    if(simgui_handle_event(event))
+        return;
     // handle events here
     switch(event->type) {
         case SAPP_EVENTTYPE_MOUSE_MOVE: {
@@ -283,7 +284,10 @@ static void app_frame(void) {
     sgl_matrix_mode_projection();
     sgl_load_identity();
     sgl_ortho(0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 0.0f, -1.0f, +1.0f);
-    gfx_draw_sprite(state.cursor.image, state.cursor.pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    ng_point_t cursor_pos = { 
+        .x = state.cursor.pos.x - state.cursor.image->ss_img->frame.size.x * 0.5f,
+        .y = state.cursor.pos.y - state.cursor.image->ss_img->frame.size.y * 0.5f };
+    gfx_draw_sprite(state.cursor.image, cursor_pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
     font_flush();
 
     const sspine_layer_transform tform = {
@@ -309,6 +313,7 @@ int main(int argc, char **argv) {
   if (argc == 2) {
     state.pack_path = argv[1];
     sapp_desc desc = sokol_main(argc, argv);
+    // TODO: desc.high_dpi = true;
     desc.window_title = "Weird";
     desc.init_cb = app_init;
     desc.frame_cb = app_frame;

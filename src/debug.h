@@ -33,6 +33,8 @@ static void _dbg_remove_var(ng_string_t name) {
   }
 }
 
+static void _dbg_img_node(ng_game_image* image);
+
 static void dbg_objects(void) {
   static bool objects_open = true;
   static int hidden = 2;
@@ -59,7 +61,12 @@ static void dbg_objects(void) {
             igDragFloat2("Room position", &ent->pos.x);
             igDragFloat2("Origin", &ent->origin.x);
             igDragInt("Zsort", &ent->zsort);
+            igText("Layer %u", ent->layer);
             igCheckbox("hidden", &ent->hidden);
+            if(ent->sprite) {
+              igColorEdit4("Color", (float*)&ent->sprite->color.r, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
+            }
+            _dbg_img_node(ent->sprite);
             igTreePop();
           }
         }
@@ -170,11 +177,11 @@ static const char* _dbg_img_name(ng_game_image_type type) {
 }
 
 static void _dbg_img_node(ng_game_image* image) {
-  if(image->deleted)
+  if(!image || image->deleted)
       return;
     ng_string_t s = {0,0};
-    if(image->type == IMG_IMAGE && image->image && image->image->ss_img) {
-     s = image->image->ss_img->name;
+    if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
+     s = image->image.image->ss_img->name;
     } else if(image->type == IMG_TEXT) {
       s = image->text.text;
     }
@@ -183,7 +190,12 @@ static void _dbg_img_node(ng_game_image* image) {
     if(igTreeNode(cstr_format("Image %p (%.*s)", image, (int)s.size, s.data))) {
       igText("Type: %s", _dbg_img_name(image->type));
       igDragFloat2("Position", &image->pos.x);
+      igDragFloat2("Origin", &image->origin.x);
       igDragFloat2("Scale", &image->scale.x);
+      if(image->type == IMG_TEXT) {
+        igText("Font name: %s", image->text.font->name);
+        igText("Font size: %.1f", image->text.font->size);
+      }
       igColorEdit4("Color picker", (float*)&image->color.r, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
       igCheckbox("hidden", &image->hidden); igSameLine(); igCheckbox("untouchable", &image->untouchable); 
       for (uint32_t i = 0; i < gfx_state.images.count; i++) {
@@ -233,6 +245,10 @@ static void dbg_room(void) {
     }
     igText("Game time: %.1f", game_state.game_time);
     igSameLine();
+    if(igSmallButton("x0")) {
+      game_state.game_speed = 0.0f;
+    }
+    igSameLine();
     if(igSmallButton("x1")) {
       game_state.game_speed = 1.0f;
     }
@@ -250,6 +266,7 @@ static void dbg_room(void) {
     igText("Room pos: %.1f, %.1f", room_pos.x, room_pos.y);
     if(scene_state.room) {
       igText("Room bounds: %d,%d x %d,%d", scene_state.room->room_bounds.pos.x, scene_state.room->room_bounds.pos.y, scene_state.room->room_bounds.size.x, scene_state.room->room_bounds.size.y);
+      igText("Room size: %d,%d", (int)scene_state.room->room_size.x, (int)scene_state.room->room_size.y);
       igText("Room layers:");
       for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
         if(!scene_state.room->layer_images[layer]) continue;
@@ -289,7 +306,7 @@ static void dbg_draw(void) {
         igTableNextColumn();
         igText("%5u", thread->id);
         igTableNextColumn();
-        igText("%s", thread->func->func->name);
+        igText("%s (%s)", thread->func->func->name, thread->func->func->uid);
         igTableNextColumn();
         igText("%s:%u", thread->func->func->script_name, thread->func->pc);
     }

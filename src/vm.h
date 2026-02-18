@@ -1069,6 +1069,23 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       closure->locals.data[inst->param3] = value;
       break;
     }
+    // case OP_STORE_VAR: {
+    //   ng_value_t *v = _vm_get_const(thread->func->func, inst->param3);
+    //   ng_string_t var_name = ng_str(v);
+    //   char* var_key = to_cstr(var_name);
+    //   ng_value_t* value = _vm_pop(thread);
+    //   ng_value_t *value_ref = vm_get_var(thread, var_key);
+    //   if(!value_ref) {
+    //     ng_log("Variable not found: %s\n", var_key);
+    //   }
+    //   NG_ASSERT(value_ref && "Variable not found");
+    //   // ng_log("Storing variable: \"%s\" = ", var_key);
+    //   // dump(value, 1);
+    //   // ng_log("\n");
+    //   value_ref->type = value->type;
+    //   value_ref->value = value->value;
+    //   break;
+    // }
     case OP_STORE_VAR: {
       ng_value_t *v = _vm_get_const(thread->func->func, inst->param3);
       ng_string_t var_name = ng_str(v);
@@ -1488,7 +1505,7 @@ void vm_run_with_args(dink_func_closure_t *fun, ...) {
   va_list args;
   va_start(args, fun);
   ng_value_t* v;
-  while(v = va_arg(args, ng_value_t*)) {
+  while((v = va_arg(args, ng_value_t*))) {
     fun->locals.data[i] = v;
     i++;
   }
@@ -1502,9 +1519,16 @@ void vm_run_with_args2(const char* name, ...) {
   dink_func_closure_t* closure = _vm_find_table_func(t, name);
   int i = 0;
   va_list args;
-  va_start(args, closure);
+  // va_start(args, name);
+  // ng_value_t* table = va_arg(args, ng_value_t*);
+  // dink_func_closure_t* closure = ng_dict_get(ng_dict(table), name);
+  // if(!closure) {
+  //   closure = _vm_find_table_func(t, name);
+  // }
+  // va_end(args);
+  va_start(args, name);
   ng_value_t* v;
-  while(v = va_arg(args, ng_value_t*)) {
+  while((v = va_arg(args, ng_value_t*))) {
     closure->locals.data[i] = v;
     i++;
   }
