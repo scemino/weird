@@ -6,22 +6,21 @@ static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
     entity->sprite->color.a = alpha;
   } else if(num_params == 4) {
     entity_t *e = vm_get_entity(thread, 0);
-    int method = ng_int(vm_get(thread, 1));
+    int easing = ng_int(vm_get(thread, 1));
     float time = to_float(vm_get(thread, 2));
     float alpha = to_float(vm_get(thread, 3));
-    ng_motor_alpha_from_to(&e->sprite->alpha_motor, e->sprite->color.a, alpha, time);
+    ng_motor_from_to_float(&e->sprite->alpha_motor, e->sprite->color.a, alpha, time, easing);
   }
   return 0;
 }
 
 static int32_t cmdObjectAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
   entity_t *entity = vm_get_entity(thread, 0);
-  // TODO: use method
-  int method = ng_int(vm_get(thread, 1));
+  int easing = ng_int(vm_get(thread, 1));
   float time = ng_flt(vm_get(thread, 2));
   float from = ng_flt(vm_get(thread, 3));
   float to = ng_flt(vm_get(thread, 4));
-  ng_motor_alpha_from_to(&entity->sprite->alpha_motor, from, to, time);
+  ng_motor_from_to_float(&entity->sprite->alpha_motor, from, to, time, easing);
   return 0;
 }
 
@@ -176,7 +175,7 @@ static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
     float time = ng_flt(vm_get(thread, 2));
     ng_point_t from = ng_pt(vm_get(thread, 3));
     ng_point_t to = ng_pt(vm_get(thread, 4));
-    ng_motor_offset_from_to(&e->offset_motor, from, to, time);
+    ng_motor_from_to_point(&e->offset_motor, from, to, time, method);
   }
   // TODO: cmdObjectOffset
   return 0;
@@ -184,7 +183,30 @@ static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdEntityScale(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdEntityScale
+  if(num_params == 1) {
+    vm_push(thread, ng_float(thread->vm->arena, e->scale.x));
+    return 1;
+  } else if(num_params == 2) {
+    float scale = to_float(vm_get(thread, 1));
+    e->scale = (ng_point_t){scale, scale};
+  } else if(num_params == 3) {
+    float scale = to_float(vm_get(thread, 1));
+    float time = to_float(vm_get(thread, 2));
+    ng_motor_from_to_point(&e->scale_motor, e->scale, (ng_point_t){scale, scale}, time, NG_MOTOR_EASING_LINEAR);
+  } else if(num_params == 4) {
+    int easing = ng_int(vm_get(thread, 1));
+    float time = to_float(vm_get(thread, 2));
+    float to = to_float(vm_get(thread, 3));
+    ng_motor_from_to_point(&e->scale_motor, e->scale, (ng_point_t){to, to}, time, easing);
+  } else if(num_params == 5) {
+    int easing = ng_int(vm_get(thread, 1));
+    float time = to_float(vm_get(thread, 2));
+    float from = to_float(vm_get(thread, 3));
+    float to = to_float(vm_get(thread, 4));
+    ng_motor_from_to_point(&e->scale_motor, (ng_point_t){from, from}, (ng_point_t){to, to}, time, easing);
+  } else {
+    NG_ASSERT(0 && "Invalid number parameters");
+  }
   return 0;
 }
 
@@ -472,6 +494,7 @@ void entitylib_init(void) {
     vm_add_native_func("actorOffset", 2, 2, cmdObjectOffset);
     vm_add_native_func("actorRenderOffset", 2, 2, cmdObjectRenderOffset);
     vm_add_native_func("actorScale", 1, 3, cmdEntityScale);
+    vm_add_native_func("actorScaleFromTo", 5, 5, cmdEntityScale);
     vm_add_native_func("actorLockFacing", 2, 2, cmdActorLockFacing);
     vm_add_native_func("actorSpineSkin", 2, 2, cmdActorSpineSkin);
     vm_add_native_func("actorPos", 1, 1, cmdEntityPos);

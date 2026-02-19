@@ -261,6 +261,7 @@ static void dbg_room(void) {
       game_state.game_speed = 10.0f;
     }
     igDragFloat2("Camera pos", &gfx_state.camera_pos.x);
+    igDragFloatEx("Camera zoom", &gfx_state.zoom_motor.float_value, 0.01f, 0.0f, 10.0f, "%.1f", ImGuiSliderFlags_None);
     igText("Mouse pos: %.1f, %.1f", state.cursor.pos.x, state.cursor.pos.y);
     ng_point_t room_pos = screen_to_room(state.cursor.pos);
     igText("Room pos: %.1f, %.1f", room_pos.x, room_pos.y);

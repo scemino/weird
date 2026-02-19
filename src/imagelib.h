@@ -199,16 +199,11 @@ static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdImageAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
-  int interpolation = ng_int(vm_get(thread, 1));
+  int easing = ng_int(vm_get(thread, 1));
   float time = to_float(vm_get(thread, 2));
   float from = to_float(vm_get(thread, 3));
   float to = to_float(vm_get(thread, 4));
-  ng_motor_alpha_from_to(&game_image->alpha_motor, from, to, time);
-  return 0;
-}
-
-static int32_t cmdIsSavegame(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdIsSavegame
+  ng_motor_from_to_float(&game_image->alpha_motor, from, to, time, easing);
   return 0;
 }
 
@@ -282,7 +277,7 @@ static int32_t cmdImageMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
   float time = to_float(vm_get(thread, 2));
   ng_point_t from = ng_pt(vm_get(thread, 3));
   ng_point_t to = ng_pt(vm_get(thread, 4));
-  ng_motor_pos_from_to(&game_image->pos_motor, from, to, time);
+  ng_motor_from_to_point(&game_image->pos_motor.point_value, from, to, time, type);
   return 0;
 }
 
@@ -311,7 +306,6 @@ void imagelib_init(void) {
     vm_add_native_func("imageParentChild", 2, 2, cmdImageParentChild);
     vm_add_native_func("imageAlphaFromTo", 5, 5, cmdImageAlphaFromTo);
     vm_add_native_func("imageScale", 2, 3, cmdImageScale);
-    vm_add_native_func("isSavegame", 1, 1, cmdIsSavegame);
     vm_add_native_func("imageRotate", 2, 2, cmdImageRotate);
     vm_add_native_func("imageHide", 2, 3, cmdImageHide);
     vm_add_native_func("imagePushPopFrozen", 1, 1, cmdImagePushPopFrozen);

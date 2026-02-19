@@ -723,7 +723,6 @@ static int32_t cmdHash(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdStrReplace(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdStrReplace
   ng_string_t str = ng_str(vm_get(thread, 0));
   ng_string_t str2 = str;
   ng_string_t find = ng_str(vm_get(thread, 1));

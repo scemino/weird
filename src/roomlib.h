@@ -131,7 +131,21 @@ static int32_t cmdPreloadRoom(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdCameraZoom(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdCameraZoom
+  if(num_params == 1) {
+    float zoom = to_float(vm_get(thread, 0));
+    gfx_state.zoom_motor.float_value = zoom;
+  } else if(num_params == 3 || num_params == 4) {
+    float time = to_float(vm_get(thread, 0));
+    float start = to_float(vm_get(thread, 1));
+    float end = to_float(vm_get(thread, 2));
+    ng_motor_from_to_float(&gfx_state.zoom_motor, start, end, time, NG_MOTOR_EASING_LINEAR);
+  } else if(num_params == 3 || num_params == 4) {
+    int easing = ng_int(vm_get(thread, 0));
+    float time = to_float(vm_get(thread, 1));
+    float start = to_float(vm_get(thread, 2));
+    float end = to_float(vm_get(thread, 3));
+    ng_motor_from_to_float(&gfx_state.zoom_motor, start, end, time, easing);
+  }
   return 0;
 }
 
@@ -161,6 +175,7 @@ void roomlib_init(void) {
     vm_add_native_func("screenToRoom", 1, 1, cmdScreenToRoom);
     vm_add_native_func("findObjectsAround", 2, 2, cmdFindObjectsAround);
     vm_add_native_func("preloadRoom", 1, 1, cmdPreloadRoom);
+    vm_add_native_func("cameraZoom", 1, 1, cmdCameraZoom);
     vm_add_native_func("cameraZoomFromTo", 3, 4, cmdCameraZoom);
     vm_add_native_func("walkboxHidden", 2, 2, cmdWalkboxHidden);
     vm_add_native_func("cameraAt", 0, 1, cmdCameraAt);

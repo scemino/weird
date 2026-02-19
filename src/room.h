@@ -560,11 +560,11 @@ void _ng_room_add_to_render_list(ng_image* image) {
 void img_update(ng_game_image* img, float elapsed_s) {
     if(img->alpha_motor.enabled) {
         ng_motor_update(&img->alpha_motor, elapsed_s);
-        img->color.a = img->alpha_motor.alpha;
+        img->color.a = img->alpha_motor.float_value;
     }
     if(img->pos_motor.enabled) {
         ng_motor_update(&img->pos_motor, elapsed_s);
-        img->pos = img->pos_motor.pos;
+        img->pos = img->pos_motor.point_value;
     }
 }
 
@@ -579,7 +579,7 @@ void ng_room_update(ng_room* room, float elapsed_s) {
       }
       if(entity->offset_motor.enabled) {
         ng_motor_update(&entity->offset_motor, elapsed_s);
-        entity->offset = entity->offset_motor.offset;
+        entity->offset = entity->offset_motor.point_value;
       }
       // TODO: update entity
       // if(entity->sprite->type == IMG_SPINE && sspine_instance_valid(entity->sprite->spine.instance)) {

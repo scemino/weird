@@ -31,6 +31,8 @@ typedef struct entity_t {
     int zsort;
     uint8_t zsort_fixed;
     uint32_t state;
+    ng_point_t scale;
+    ng_motor scale_motor;
 } entity_t;
 
 typedef struct ng_entities_t {

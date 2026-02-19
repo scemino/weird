@@ -18,6 +18,7 @@ static struct {
   ng_point_t camera_pos;
   float width;
   float height;
+  ng_motor zoom_motor;
 } gfx_state;
 
 static void _draw_rect(float x, float y, float w, float h){
@@ -169,7 +170,13 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
 void gfx_screensize(float width, float height) {
     gfx_state.width = width;
     gfx_state.height = height;
+    float zoom = gfx_state.zoom_motor.float_value <= 0 ? 1.0f : gfx_state.zoom_motor.float_value;
     sgl_ortho(0.0f, width, height, 0.0f, -1.0f, +1.0f);
+    sgl_matrix_mode_modelview();
+    sgl_load_identity();
+    sgl_translate(width*0.5f, height*0.5f, 0.0f);
+    sgl_scale(zoom, zoom, 1.0f);
+    sgl_translate(-width*0.5f, -height*0.5f, 0.0f);
 }
 
 void ntt_create_images(arena_t* arena, entity_t* entity) {
