@@ -167,3 +167,24 @@ static ng_string_t str_trim_start(ng_string_t s) {
   }
   return (ng_string_t){s.data+i, s.size-i};
 }
+
+static uint8_t str_any(char c, ng_string_t chars) {
+  for (uint32_t i = 0; i < chars.size; i++) {
+    if(chars.data[i] == c) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+static ng_string_t str_trim(ng_string_t s, ng_string_t left, ng_string_t right) {
+  uint32_t start = 0;
+  while (start < s.size && str_any(s.data[start], left)) {
+    start++;
+  }
+  uint32_t end = s.size;
+  while (end > start && str_any(s.data[end - 1], right)) {
+    end--;
+  }
+  return (ng_string_t){s.data + start, end - start};
+}

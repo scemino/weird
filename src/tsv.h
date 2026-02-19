@@ -27,6 +27,24 @@ static ng_value_t* _parse_cell(arena_t* arena, ng_string_t cell) {
   return ng_string(arena, cell.data, cell.size);
 }
 
+static ng_value_t* load_tsv(arena_t* arena, ng_pack_data data) {
+  ng_value_t* arr_value = ng_array(arena);
+  ng_array_t* arr = ng_arr(arr_value);
+  uint64_t pos = 0;
+  uint64_t last_pos = 0;
+  while(pos < data.size) {
+    char c = data.data[pos++];
+    switch(c) {
+      case '\n': {
+        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_arr_append(arena, arr, ng_string(arena, s.data, s.size));
+        last_pos=pos;
+      } break;
+    }
+  }
+  return arr_value;
+}
+
 static ng_value_t* load_tsv_array_dict(arena_t* arena, ng_pack_data data) {
   uint64_t pos = 0;
   uint64_t last_pos = 0;

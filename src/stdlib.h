@@ -589,9 +589,10 @@ static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdLoadTsv(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdLoadTsv
-  ng_value_t* array = ng_array(thread->vm->arena);
-  vm_push(thread, array);
+  ng_string_t filename = ng_str(vm_get(thread, 0));
+  ng_pack_data text_data = ng_packs_read(filename.data);
+  ng_value_t* value = load_tsv(thread->vm->arena, text_data);
+  vm_push(thread, value);
   return 1;
 }
 
@@ -753,6 +754,15 @@ static int32_t cmdStrReplace(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdStrtrim(dink_thread_t *thread, uint32_t num_params) {
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  ng_string_t left = ng_str(vm_get(thread, 1));
+  ng_string_t right = ng_str(vm_get(thread, 2));
+  str = str_trim(str, left, right);
+  vm_push(thread, ng_string(thread->vm->arena, str.data, str.size));
+  return 1;
+}
+
 void stdlib_init(void) {
     vm_add_native_func("abs", 1, 1, cmdAbs);
     vm_add_native_func("min", 2, 2, cmdMin);
@@ -810,4 +820,5 @@ void stdlib_init(void) {
     vm_add_native_func("strsplit", 2, 2, cmdStrsplit);
     vm_add_native_func("hash", 1, 1, cmdHash);
     vm_add_native_func("strreplace", 3, 3, cmdStrReplace);
+    vm_add_native_func("strtrim", 3, 3, cmdStrtrim);
 }
