@@ -118,6 +118,22 @@ static int to_int(ng_value_t *value) {
   }
 }
 
+static ng_point_t to_point(ng_value_t *value) {
+  switch(value->type) {
+    case NGNull:
+      return (ng_point_t){0.f, 0.f};
+    case NGFloat:
+      return (ng_point_t){to_float(value), to_float(value)};
+    case NGInteger:
+      return (ng_point_t){to_float(value), to_float(value)};
+    case NGPoint:
+      return ng_pt(value);
+    default:
+      NG_ASSERT(0 && "Invalid type for to_point");
+      return (ng_point_t){0.f, 0.f};
+  }
+}
+
 static void ng_log(const char *format, ...) {
 #if 0
   NG_ASSERT(state_vm.log_file);
@@ -245,6 +261,16 @@ entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx) {
   return ntt_from_id(id);
 }
 
+ng_point_t vm_get_point(dink_thread_t *thread, int32_t idx) {
+  ng_value_t* value = vm_get(thread, idx);
+  if(value->type == NGDictionary) {
+    entity_t* e = vm_get_entity(thread, idx);
+    NG_ASSERT(e);
+    return e->use_pos;
+  }
+  return to_point(value);
+}
+
 static ng_value_t *_vm_pop(dink_thread_t *thread) {
   NG_ASSERT(thread->stack.count > 0 && "Stack underflow");
   return thread->stack.data[--thread->stack.count];
@@ -361,6 +387,13 @@ dink_vm_t *vm_init(arena_t *arena, dink_t* dink) {
 void vm_add_native_func(const char* name, int32_t min_params, int32_t max_params, cmdNativeFunc func) {
   NG_ASSERT(state_vm.vm->nat_funcs.count < MAX_NAT_FUNCS && "Native function limit reached");
   state_vm.vm->nat_funcs.data[state_vm.vm->nat_funcs.count++] = (dink_nat_func_t){func, ng_str(NG_STR(state_vm.vm->arena, name)), min_params, max_params};
+}
+
+static int str_cequals(ng_string_t a, const char* b) {
+  if (a.size != strlen(b)) {
+    return 0;
+  }
+  return memcmp(a.data, b, a.size) == 0;
 }
 
 static int str_equals(ng_string_t a, ng_string_t b) {

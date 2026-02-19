@@ -111,21 +111,31 @@ static int32_t cmdObjectHidden(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-static int32_t cmdActorProp(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdActorProp
-  return 0;
-}
-
 static int32_t cmdActorWalkSpeed(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdActorWalkSpeed
+  if(num_params == 1) {
+    vm_push(thread, ng_point(thread->vm->arena, e->walk_speed.x, e->walk_speed.y));
+    return 1;
+  } else if(num_params == 2) {
+    e->walk_speed = to_point(vm_get(thread, 1));
+    return 0;
+  } else {
+    NG_ASSERT(0 && "Invalid number parameters");
+  }
   return 0;
 }
 
 static int32_t cmdActorMasterScale(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdActorMasterScale
+  if(num_params == 1) {
+    vm_push(thread, ng_point(thread->vm->arena, e->walk_speed.x, e->walk_speed.y));
+    return 1;
+  } else if(num_params == 2) {
+    e->master_scale = to_point(vm_get(thread, 1));
+    return 0;
+  } else {
+    NG_ASSERT(0 && "Invalid number parameters");
+  }
   return 0;
 }
 
@@ -137,25 +147,37 @@ static int32_t cmdActorRemapAnimation(dink_thread_t *thread, uint32_t num_params
 
 static int32_t cmdEntityUsePos(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdEntityUsePos
+  if(num_params == 1) {
+    vm_push(thread, ng_point(thread->vm->arena, e->use_pos.x, e->use_pos.y));
+    return 1;
+  } else if(num_params == 2) {
+    e->use_pos = vm_get_point(thread, 1);
+    return 0;
+  } else {
+    NG_ASSERT(0 && "Invalid number parameters");
+  }
   return 0;
 }
 
 static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: check this method
   entity_t* e = vm_get_entity(thread, 0);
-  // TODO: fix this
-  if(!e) return 0;
-  if(num_params == 3) {
+  if(num_params == 2) {
     ng_room *room = vm_get_room(thread, 1);
-    ng_value_t* pos_v = vm_get(thread, 2);
-    if(pos_v->type == NGPoint) {
-      ng_point_t pos = ng_pt(pos_v);
-      e->pos = pos;
+    if(room) {
+      e->room = room;
+      e->room_id = room->id;
+    } else {
+      e->pos = vm_get_point(thread, 1);
     }
+  } else if(num_params == 3) {
+    ng_room *room = vm_get_room(thread, 1);
     e->room = room;
     e->room_id = room->id;
+    e->pos = vm_get_point(thread, 2);
+  } else {
+    NG_ASSERT(0 && "Invalid number parameters");
   }
-  // TODO: cmdEntityAt
   return 0;
 }
 
@@ -306,8 +328,23 @@ static int32_t cmdObjectRenderOffset(dink_thread_t *thread, uint32_t num_params)
 }
 
 static int32_t cmdObjectProp(dink_thread_t *thread, uint32_t num_params) {
+  NG_ASSERT(num_params == 3);
   entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdObjectProp
+  ng_string_t name = ng_str(vm_get(thread, 1));
+  ng_value_t* value = vm_get(thread, 2);
+
+  if(str_cequals(name, "talkdist")) {
+    e->talk_dist = to_point(value);
+  } else if(str_cequals(name, "givedist")) {
+    e->give_dist = to_point(value);
+  } else if(str_cequals(name, "controller_dist")) {
+    e->controller_dist = to_float(value);
+  } else if(str_cequals(name, "turntime")) {
+    e->turn_time = to_float(value);
+  } else {
+    NG_ASSERT(0 && "Invalid property name");
+  }
+  
   return 0;
 }
 
@@ -483,7 +520,7 @@ void entitylib_init(void) {
     
     vm_add_native_func("actorTouchable", 1, 2, cmdObjectTouchable);
     vm_add_native_func("actorHidden", 1, 2, cmdObjectHidden);
-    vm_add_native_func("actorProp", 3, 3, cmdActorProp);
+    vm_add_native_func("actorProp", 3, 3, cmdObjectProp);
     vm_add_native_func("actorWalkSpeed", 1, 2, cmdActorWalkSpeed);
     vm_add_native_func("actorMasterScale", 2, 2, cmdActorMasterScale);
     vm_add_native_func("actorRemapAnimation", 2, 3, cmdActorRemapAnimation);

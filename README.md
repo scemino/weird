@@ -73,25 +73,26 @@ VMlib:
 * [x] stopthread
 * [ ] threadid
 * [ ] threadpause
-* [ ] threadpauseglobal
+* [x] threadpauseglobal
 * [ ] threadpauselocal
 * [ ] threadpauseable
-* [ ] threadrunning
+* [x] threadrunning
 * [x] breakhere
 * [x] breaktime
-* [x] breakwhilerunning
 * [x] printlog
 * [ ] loglevel
 * [ ] addconsolebutton
 * [ ] watchvar
 * [ ] compilestring
+* [x] breakwhilerunning
 * [ ] breakwhilesound
-* [ ] breakwhiletalking
+* [x] breakwhiletalking
+* [x] breakwhileyacking
 * [ ] breakwhilewalking
 * [ ] breakwhileinputoff
 * [ ] breakwhileyacking
 * [ ] breakwhilecutscene
-* [ ] breakwhileanimating
+* [x] breakwhileanimating
 * [ ] breakwhilecamera
 * [ ] breakuntilevent
 * [ ] triggerevent
@@ -113,7 +114,7 @@ Stdlib:
 * [ ] plot
 * [x] min
 * [x] max
-* [ ] lerp
+* [x] lerp
 * [ ] motor
 * [x] clamp
 * [x] sin
@@ -124,17 +125,17 @@ Stdlib:
 * [ ] chr
 * [x] as_int
 * [x] as_float
-* [ ] as_string
+* [x] as_string
 * [ ] as_point
 * [x] regexcompile
 * [ ] regexmatch
 * [x] regexcapture
 * [ ] regexcaptureall
-* [ ] strreplace
+* [x] strreplace
 * [x] strfind
 * [ ] strfindi
 * [ ] strlines
-* [ ] strsplit
+* [x] strsplit
 * [ ] strseperate
 * [ ] strjoin
 * [ ] strfirst
@@ -142,8 +143,8 @@ Stdlib:
 * [ ] strcount
 * [ ] strlen
 * [ ] strhash
-* [ ] strslice
-* [ ] format
+* [x] strslice
+* [x] format
 * [ ] strlower
 * [x] strupper
 * [ ] strfromunicode
@@ -152,13 +153,13 @@ Stdlib:
 * [x] strstartswith
 * [x] strendswith
 * [ ] strfill
-* [ ] strtrim
+* [x] strtrim
 * [x] arrayappend
 * [x] arrayprepend
 * [ ] arrayadd
 * [ ] arrayextend
 * [x] arrayresize
-* [ ] arrayfind
+* [x] arrayfind
 * [ ] arrayremoveindex
 * [x] arrayfindremove
 * [ ] arrayinsertbefore
@@ -197,6 +198,7 @@ Stdlib:
 * [x] loadtsv
 * [ ] loadtsvtable
 * [x] loadtsvarray
+* [x] loadarray
 
 GameLib:
 
@@ -276,9 +278,9 @@ RoomLib:
 * [x] roomToScreen
 * [x] screenToRoom
 * [ ] cameraFollow
-* [ ] cameraAt
-* [ ] cameraZoomFromTo
-* [ ] cameraZoom
+* [x] cameraAt
+* [x] cameraZoomFromTo
+* [x] cameraZoom
 * [ ] cameraRotateFromTo
 * [ ] cameraRotate
 * [ ] cameraOffset
@@ -364,8 +366,8 @@ EntityLib:
 * [ ] actorHasAnimation
 * [ ] sayLine
 * [ ] actorStopTalking
-* [ ] actorAt
-* [ ] objectAt
+* [x] actorAt
+* [x] objectAt
 * [ ] actorRoom
 * [ ] actorRoomScale
 * [ ] createActor
@@ -392,7 +394,7 @@ EntityLib:
 * [ ] actorTurnTo
 * [ ] setSelectedActor
 * [ ] actorDistanceTo
-* [ ] actorWalkSpeed
+* [x] actorWalkSpeed
 * [ ] actorScaledWalkSpeed
 * [x] objectHidden
 * [x] objectTouchable
@@ -405,8 +407,8 @@ EntityLib:
 * [ ] objectUseDir2
 * [ ] objectCenterPos
 * [ ] objectTargetPos
-* [ ] actorUsePos
-* [ ] objectUsePos
+* [x] actorUsePos
+* [x] objectUsePos
 * [ ] actorUsePos2
 * [ ] objectUsePos2
 * [ ] objectUseLighting
@@ -423,7 +425,7 @@ EntityLib:
 * [ ] isActorInTrigger
 * [ ] isSpineAnimationPlaying
 * [ ] actorRenderOffset
-* [ ] actorMasterScale
+* [x] actorMasterScale
 * [ ] actorSkew
 * [ ] objectOffset
 * [ ] objectOffsetTo
@@ -431,18 +433,18 @@ EntityLib:
 * [ ] actorOffset
 * [ ] actorOffsetTo
 * [ ] actorOffsetFromTo
-* [ ] objectScale
+* [x] objectScale
 * [ ] objectScaleTo
-* [ ] objectScaleFromTo
+* [x] objectScaleFromTo
 * [ ] objectRotate
 * [ ] objectRotateTo
 * [ ] objectRotateFromTo
 * [x] objectAlpha
 * [x] objectAlphaTo
 * [x] objectAlphaFromTo
-* [ ] actorScale
+* [x] actorScale
 * [ ] actorScaleTo
-* [ ] actorScaleFromTo
+* [x] actorScaleFromTo
 * [ ] actorRotate
 * [ ] actorRotateTo
 * [ ] actorRotateFromTo
@@ -458,8 +460,8 @@ EntityLib:
 * [ ] createTextObject
 * [ ] objectSetText
 * [ ] deleteObject
-* [ ] actorProp
-* [ ] objectProp
+* [x] actorProp
+* [x] objectProp
 * [ ] actorMouthFrames
 * [ ] actorAttachImage
 * [ ] actorDetachImage

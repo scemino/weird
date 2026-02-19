@@ -33,6 +33,12 @@ typedef struct entity_t {
     uint32_t state;
     ng_point_t scale;
     ng_motor scale_motor;
+    float controller_dist;
+    float turn_time;
+    ng_point_t talk_dist;
+    ng_point_t give_dist;
+    ng_point_t walk_speed;
+    ng_point_t master_scale;
 } entity_t;
 
 typedef struct ng_entities_t {

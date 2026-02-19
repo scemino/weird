@@ -720,7 +720,8 @@ static int32_t cmdStrsplit(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdHash(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdHash
-  return 0;
+  vm_push(thread, ng_integer(thread->vm->arena, 1));
+  return 1;
 }
 
 static int32_t cmdStrReplace(dink_thread_t *thread, uint32_t num_params) {

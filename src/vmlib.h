@@ -59,6 +59,7 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdGameProp
   ng_string_t v1 = ng_str(vm_get(thread, 0));
   ng_value_t* v2 = num_params>=2 ? vm_get(thread, 1) : ng_null(thread->vm->arena);
   ng_value_t* v3 = num_params == 3 ? vm_get(thread, 2) : ng_null(thread->vm->arena);
@@ -117,7 +118,6 @@ static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdBreakWhileAnimating
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_ANIMATING;
@@ -126,7 +126,6 @@ static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params
 }
 
 static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdBreakWhileYacking
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_YACKING;
@@ -135,7 +134,6 @@ static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdBreakWhileTalking(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdBreakWhileTalking
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_TALKING;

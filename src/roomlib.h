@@ -155,8 +155,15 @@ static int32_t cmdWalkboxHidden(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
+  if(num_params==1) {
+    NG_ASSERT(vm_get(thread, 0)->type == NGDictionary);
+    entity_t* e = vm_get_entity(thread, 0);
+    gfx_state.camera_pos = e->pos; // TODO: check
+  } else {
+    NG_ASSERT(0 && "Invalid number of parameters for cmdCameraAt");
+  }
   // TODO: cmdCameraAt
-  return 0;
+     return 0;
 }
 
 static int32_t cmdRoomProp(dink_thread_t *thread, uint32_t num_params) {
