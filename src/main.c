@@ -117,10 +117,20 @@ static void app_init(void) {
     vm_run_function(arena, thread, vm_closure(arena, boot_root, 0, thread->vm->root_table));
     state.thread = thread;
 
+    // enable all debug flags
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_abundant_collectables", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_room_enters", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_gestures", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_room_enters", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_print_idles", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_print_collectables", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_print_input_change", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_collectables", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_jumping", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_framed_people", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_stick_ui", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_selection_offset", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_unframed_pics_in_inventory", ng_integer(arena, 1));
     printf("Game booted!\n");
 }
 

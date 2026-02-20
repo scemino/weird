@@ -134,6 +134,15 @@ static ng_point_t to_point(ng_value_t *value) {
   }
 }
 
+static void ng_logf(FILE* f, const char *format, ...) {
+  NG_ASSERT(f);
+  va_list args;
+  va_start(args, format);
+  vfprintf(f, format, args);
+  va_end(args);
+  fflush(f);
+}
+
 static void ng_log(const char *format, ...) {
 #if 0
   NG_ASSERT(state_vm.log_file);
@@ -145,77 +154,81 @@ static void ng_log(const char *format, ...) {
 #endif
 }
 
-void dump(ng_value_t *value, int type) {
+void dumpf(FILE* f, ng_value_t *value, int type) {
   if(!value) {
-    ng_log("null");
+    ng_logf(f, "null");
     return;
   }
   switch (value->type) {
   case NGNull:
-    ng_log("null");
+    ng_logf(f, "null");
     break;
   case NGInteger:
-    ng_log("%d", value->value.integer);
+    ng_logf(f, "%d", value->value.integer);
     break;
   case NGString:
-    ng_log("\"%.*s\"", value->value.string.size, value->value.string.data);
+    ng_logf(f, "\"%.*s\"", (int)value->value.string.size, value->value.string.data);
     break;
   case NGFloat:
-    ng_log("%f", value->value.fvalue);
+    ng_logf(f, "%f", value->value.fvalue);
     break;
   case NGArray: {
     ng_array_t *arr = ng_arr(value);
-    ng_log("[");
+    ng_logf(f, "[");
     for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
       ng_value_t *elem = ng_arr_v(arr, i);
-      dump(elem, type);
+      dumpf(f, elem, type);
       if (elem->type == NGDictionary || elem->type == NGArray) {
-        ng_log("\n");
+        ng_logf(f, "\n");
       }
       if (i < ng_arr_count(arr) - 1) {
-        ng_log(", ");
+        ng_logf(f, ", ");
       }
     }
-    ng_log("]");
+    ng_logf(f, "]");
     break;
   }
   case NGDictionary: {
     if(type == 1) {
-      ng_log("(dict: 0x%x)", value);
+      ng_logf(f, "(dict: 0x%x)", value);
       break;
     } else {
       ng_dictionary_t *dict = ng_dict(value);
-      ng_log("{\n");
+      ng_logf(f, "{\n");
       ng_dict_iter_t iter = ng_dict_iter(dict);
       char *key = 0;
       while ((key = ng_dict_next(&iter))) {
         ng_value_t *val = ng_dict_get(dict, key);
-        ng_log("  \"%s\": ", key);
-        dump(val, type);
-        ng_log(",\n");
+        ng_logf(f, "  \"%s\": ", key);
+        dumpf(f, val, type);
+        ng_logf(f, ",\n");
       }
-      ng_log("}");
+      ng_logf(f, "}");
     }
     break;
   }
   case NGClosure:
-    ng_log("(closure)");
+    ng_logf(f, "(closure)");
     break;
   case NGPoint: {
     ng_point_t point = ng_pt(value);
-    ng_log("POINT(%f, %f)", point.x, point.y);
+    ng_logf(f, "POINT(%f, %f)", point.x, point.y);
     break;
   }
   case NGNatFunction: 
-    ng_log("(native function: %.*s)", (int)value->value.nat_function->name.size, value->value.nat_function->name.data);
+    ng_logf(f, "(native function: %.*s)", (int)value->value.nat_function->name.size, value->value.nat_function->name.data);
     break;
   case NGNatPtr: 
-    ng_log("(native pointer: 0x%p)", value->value.nat_ptr);
+    ng_logf(f, "(native pointer: 0x%p)", value->value.nat_ptr);
     break;
   default:
-    ng_log("(unknown type)");
+    ng_logf(f, "(unknown type)");
     break;
   }
+}
+
+void dump(ng_value_t *value, int type) {
+  dumpf(state_vm.log_file, value, type);
 }
 
 static ng_value_type _vm_get_type(dink_thread_t *thread, int32_t idx) {
