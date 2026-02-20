@@ -71,7 +71,7 @@ VMlib:
 * [x] startthread
 * [x] startglobalthread
 * [x] stopthread
-* [ ] threadid
+* [x] threadid
 * [ ] threadpause
 * [x] threadpauseglobal
 * [ ] threadpauselocal
@@ -322,11 +322,11 @@ ImageLib:
 * [ ] createLineImage
 * [ ] imageName
 * [ ] imageReplaceText
-* [ ] deleteImage
+* [x] deleteImage
 ~~* [ ] detachImage~~
 ~~* [ ] deleteImagesChildren~~
 * [x] imageScale
-* [ ] imageScaleFromTo
+* [x] imageScaleFromTo
 ~~* [ ] imageQuickPop~~
 ~~* [ ] imageTextDropShadow~~
 * [ ] imageTextOutline
@@ -353,7 +353,7 @@ ImageLib:
 * [x] isImageValid
 ~~* [ ] isImageHidden~~
 * [ ] findButtonAt
-* [ ] createButton
+* [x] createButton
 * [ ] buttonAdjust
 
 EntityLib:

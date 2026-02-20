@@ -8,8 +8,19 @@ void dump(ng_value_t *value, int type);
 
 typedef struct ng_room ng_room;
 
+typedef enum entity_type_t {
+    ENTITY_TYPE_ACTOR = 1,
+    ENTITY_TYPE_OBJECT = 2,
+    ENTITY_TYPE_PROP = 3,
+    ENTITY_TYPE_SPOT = 4,
+    ENTITY_TYPE_TRIGGER = 5,
+    ENTITY_TYPE_CODE = 6,
+    ENTITY_TYPE_EMITTER = 7,
+} entity_type_t;
+
 typedef struct entity_t {
     ng_value_t* table;
+    entity_type_t type;
     ng_value_t* j_dict;
     uint32_t id;
     ng_string_t key;

@@ -209,14 +209,14 @@ static int32_t cmdImageAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdImageScale(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
-  ng_value_t* scale = vm_get(thread, 1);
-  if(scale->type == NGInteger || scale->type == NGFloat) {
-    float value = to_float(scale);
-    game_image->scale = (ng_point_t){value, value};
-  } else if(scale->type == NGPoint) {
-    game_image->scale = ng_pt(scale);
-  } else {
-    NG_ASSERT(0 && "Invalid scale type");
+  if(num_params == 2) {
+    ng_point_t scale = vm_get_point(thread, 1);
+    game_image->scale = scale;
+  } else if(num_params == 4) {
+    float time = to_float(vm_get(thread, 1));
+    ng_point_t from = vm_get_point(thread, 2);
+    ng_point_t to = vm_get_point(thread, 3);
+    ng_motor_from_to_point(&game_image->scale_motor, from, to, time, NG_MOTOR_EASING_LINEAR);
   }
   return 0;
 }
@@ -306,6 +306,7 @@ void imagelib_init(void) {
     vm_add_native_func("imageParentChild", 2, 2, cmdImageParentChild);
     vm_add_native_func("imageAlphaFromTo", 5, 5, cmdImageAlphaFromTo);
     vm_add_native_func("imageScale", 2, 3, cmdImageScale);
+    vm_add_native_func("imageScaleFromTo", 4, 4, cmdImageScale);
     vm_add_native_func("imageRotate", 2, 2, cmdImageRotate);
     vm_add_native_func("imageHide", 2, 3, cmdImageHide);
     vm_add_native_func("imagePushPopFrozen", 1, 1, cmdImagePushPopFrozen);

@@ -168,6 +168,11 @@ static int32_t cmdThreadpauseglobal(dink_thread_t *thread, uint32_t num_params) 
   return 1;
 }
 
+static int32_t cmdThreadId(dink_thread_t *thread, uint32_t num_params) {
+  vm_push(thread, ng_integer(thread->vm->arena, thread->id));
+  return 1;
+}
+
 void vmlib_init(void) {
     vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
     vm_add_native_func("startglobalthread", 1, 0x63, cmdStartGlobalThread);
@@ -182,4 +187,5 @@ void vmlib_init(void) {
     vm_add_native_func("breakwhiletalking", 0, 1, cmdBreakWhileTalking);
     vm_add_native_func("threadrunning", 1, 1, cmdThreadrunning);
     vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadpauseglobal);
+    vm_add_native_func("threadid", 0, 0, cmdThreadId);
 }

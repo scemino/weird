@@ -4,11 +4,6 @@ static struct {
     uint64_t last_time;
     arena_t* arena;
     dink_thread_t* thread;
-    dink_func_t *system_helpers_main;
-    dink_func_t *_hover_root;
-    dink_func_t *_hoverObject;
-    dink_func_t *_receiveClickedDownAt;
-    dink_func_t *_receiveClickedUpAt;
     const char* pack_path;
     struct {
         ng_image * image;
