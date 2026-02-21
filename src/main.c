@@ -149,27 +149,30 @@ static void app_event(const sapp_event* event) {
             }
             state.cursor.pos.x = event->mouse_x * SCREEN_WIDTH / event->window_width;
             state.cursor.pos.y = event->mouse_y * SCREEN_HEIGHT / event->window_height;
-            for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
-                ng_button* btn = scene_state.buttons.data[i];
-                if(btn->deleted)
-                    continue;
-                uint8_t is_hover = is_in_button(btn, state.cursor.pos);
-                if(is_hover && !btn->is_hover) {
-                    // mouse enter
-                    dink_func_closure_t* closure = ng_func(btn->code);
-                    closure->locals.data[1] = btn->id;
-                    closure->locals.data[2] = ng_integer(state_vm.vm->arena, 1);
-                    closure->pc = 0;
-                    vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
-                } else if(!is_hover && btn->is_hover) {
-                    // mouse leave
-                    dink_func_closure_t* closure = ng_func(btn->code);
-                    closure->locals.data[1] = btn->id;
-                    closure->locals.data[2] = ng_integer(state_vm.vm->arena, 0);
-                    closure->pc = 0;
-                    vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+
+            if(game_state.input_state & INPUT_BUTTONS) {
+                for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
+                    ng_button* btn = scene_state.buttons.data[i];
+                    if(btn->deleted)
+                        continue;
+                    uint8_t is_hover = is_in_button(btn, state.cursor.pos);
+                    if(is_hover && !btn->is_hover) {
+                        // mouse enter
+                        dink_func_closure_t* closure = ng_func(btn->code);
+                        closure->locals.data[1] = btn->id;
+                        closure->locals.data[2] = ng_integer(state_vm.vm->arena, 1);
+                        closure->pc = 0;
+                        vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                    } else if(!is_hover && btn->is_hover) {
+                        // mouse leave
+                        dink_func_closure_t* closure = ng_func(btn->code);
+                        closure->locals.data[1] = btn->id;
+                        closure->locals.data[2] = ng_integer(state_vm.vm->arena, 0);
+                        closure->pc = 0;
+                        vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                    }
+                    btn->is_hover = is_hover;
                 }
-                btn->is_hover = is_hover;
             }
             ng_room* room = scene_get_room();
             if(room) {
@@ -221,44 +224,48 @@ static void app_event(const sapp_event* event) {
                 
             }
 
-            for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
-                ng_button* btn = scene_state.buttons.data[i];
-                if(btn->deleted)
-                    continue;
-                uint8_t is_hover = is_in_button(btn, state.cursor.pos);
-                if(is_hover && !btn->is_pressed) {
-                    dink_func_closure_t* closure = ng_func(btn->code);
-                    vm_run_with_args(closure,
-                        state_vm.vm->root_table,
-                        btn->id, // button id
-                        ng_integer(state_vm.vm->arena, BUTTON_EVENT_DOWN), // event
-                        ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y), // pos
-                        ng_integer(state_vm.vm->arena, BUTTON_MOUSE_LEFT), // flags
-                        0);
-                    btn->is_pressed = 1;
-                    break;
+            if(game_state.input_state & INPUT_BUTTONS) {
+                for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
+                    ng_button* btn = scene_state.buttons.data[i];
+                    if(btn->deleted)
+                        continue;
+                    uint8_t is_hover = is_in_button(btn, state.cursor.pos);
+                    if(is_hover && !btn->is_pressed) {
+                        dink_func_closure_t* closure = ng_func(btn->code);
+                        vm_run_with_args(closure,
+                            state_vm.vm->root_table,
+                            btn->id, // button id
+                            ng_integer(state_vm.vm->arena, BUTTON_EVENT_DOWN), // event
+                            ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y), // pos
+                            ng_integer(state_vm.vm->arena, BUTTON_MOUSE_LEFT), // flags
+                            0);
+                        btn->is_pressed = 1;
+                        break;
+                    }
                 }
             }
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_UP: {
             state.pan_button_enabled = false;
-            for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
-                ng_button* btn = scene_state.buttons.data[i];
-                if(btn->deleted)
-                    continue;
-                uint8_t is_hover = is_in_button(btn, state.cursor.pos);
-                if(is_hover && btn->is_pressed) {
-                    dink_func_closure_t* closure = ng_func(btn->code);
-                    vm_run_with_args(closure,
-                        state_vm.vm->root_table,
-                        btn->id, // button id
-                        ng_integer(state_vm.vm->arena, BUTTON_EVENT_UP), // event
-                        ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y), // pos
-                        ng_integer(state_vm.vm->arena, BUTTON_MOUSE_LEFT), // flags
-                        0);
-                    btn->is_pressed = 0;
-                    break;
+            if(game_state.input_state & INPUT_BUTTONS) {
+                for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
+                    ng_button* btn = scene_state.buttons.data[i];
+                    if(btn->deleted)
+                        continue;
+                    uint8_t is_hover = is_in_button(btn, state.cursor.pos);
+                    if(is_hover && btn->is_pressed) {
+                        dink_func_closure_t* closure = ng_func(btn->code);
+                        vm_run_with_args(closure,
+                            state_vm.vm->root_table,
+                            btn->id, // button id
+                            ng_integer(state_vm.vm->arena, BUTTON_EVENT_UP), // event
+                            ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y), // pos
+                            ng_integer(state_vm.vm->arena, BUTTON_MOUSE_LEFT), // flags
+                            0);
+                        btn->is_pressed = 0;
+                        break;
+                    }
                 }
             }
             // _receiveClickedUpAt
@@ -325,7 +332,9 @@ static void app_frame(void) {
     ng_point_t cursor_pos = { 
         .x = state.cursor.pos.x - state.cursor.image->ss_img->frame.size.x * 0.5f,
         .y = state.cursor.pos.y - state.cursor.image->ss_img->frame.size.y * 0.5f };
-    gfx_draw_sprite(state.cursor.image, cursor_pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    if(game_state.input_state & INPUT_CURSOR) {
+        gfx_draw_sprite(state.cursor.image, cursor_pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    }
     font_flush();
 
     const sspine_layer_transform tform = {

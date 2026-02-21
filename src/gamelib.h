@@ -61,16 +61,17 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
    // TODO: cmdInputState
    if(num_params == 1) {
       int input_state = ng_int(vm_get(thread, 0)) != 0;
-      if((input_state & INPUT_PUSH)) {
-         NG_ASSERT(game_state.input_states.count < MAX_INPUT_STATES);
-         game_state.input_states.data[game_state.input_states.count++] = game_state.input_state;
-         game_state.input_state = input_state & 0xFF;
-      } else if((input_state & INPUT_POP)) {
-         NG_ASSERT(game_state.input_states.count > 0);
-         game_state.input_state = game_state.input_states.data[--game_state.input_states.count];
-      } else {
-         game_state.input_state = input_state & 0xFF;
-      }
+      // TODO
+      // if((input_state & INPUT_PUSH)) {
+      //    NG_ASSERT(game_state.input_states.count < MAX_INPUT_STATES);
+      //    game_state.input_states.data[game_state.input_states.count++] = game_state.input_state;
+      //    game_state.input_state = input_state & 0xFF;
+      // } else if((input_state & INPUT_POP)) {
+      //    NG_ASSERT(game_state.input_states.count > 0);
+      //    game_state.input_state = game_state.input_states.data[--game_state.input_states.count];
+      // } else {
+      //    game_state.input_state = input_state & 0xFF;
+      // }
       return 0;
    } else if(num_params == 0) {
       vm_push(thread, ng_integer(thread->vm->arena, game_state.input_state));
