@@ -756,12 +756,22 @@ static int32_t cmdStrReplace(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdStrtrim(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t* v = vm_get(thread, 0);
+  if(v->type != NGString) {
+    vm_push_null(thread);
+    return 1;
+  }
   ng_string_t str = ng_str(vm_get(thread, 0));
   ng_string_t left = ng_str(vm_get(thread, 1));
   ng_string_t right = ng_str(vm_get(thread, 2));
   str = str_trim(str, left, right);
   vm_push(thread, ng_string(thread->vm->arena, str.data, str.size));
   return 1;
+}
+
+static int32_t cmdSyncPrefs(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdSyncPrefs
+  return 0;
 }
 
 void stdlib_init(void) {
@@ -822,4 +832,5 @@ void stdlib_init(void) {
     vm_add_native_func("hash", 1, 1, cmdHash);
     vm_add_native_func("strreplace", 3, 3, cmdStrReplace);
     vm_add_native_func("strtrim", 3, 3, cmdStrtrim);
+    vm_add_native_func("syncprefs", 0, 0, cmdSyncPrefs);
 }

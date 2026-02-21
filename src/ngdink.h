@@ -5,6 +5,11 @@
 #define MAX_INSTS 4096
 #define MAX_PARAM_DEFAULTS 8
 
+#define NG_PARAM1(inst)  (inst>>7)
+#define NG_PARAM2(inst) ((inst>>0x0F) & 0xFF)
+#define NG_PARAM3(inst) (inst>>0x17)
+#define NG_OP(inst) ((enum dink_opcode_t)(inst & 0x3F))
+
 typedef enum dink_opcode_t {
 	OP_NOP = 0x00,
 	OP_PUSH_CONST = 0x01,
@@ -87,15 +92,8 @@ typedef struct dink_consts_t {
 	uint32_t count;
 } dink_consts_t;
 
-typedef struct dink_inst_t {
-	dink_opcode_t opcode;
-	uint32_t param1;
-	uint8_t param2;
-	uint32_t param3;
-} dink_inst_t;
-
 typedef struct dink_insts_t {
-	dink_inst_t data[MAX_INSTS];
+	uint32_t data[MAX_INSTS];
 	uint32_t count;
 } dink_insts_t;
 
@@ -283,17 +281,7 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_t* dink) {
 				uint32_t end = s.pos + len;
 				while(s.pos<end) {
 					NG_ASSERT(func->insts.count<MAX_INSTS);
-					uint32_t inst = read_uint32(&s);
-					uint32_t param1 = (inst>> 7);
-					uint32_t param2 = (inst>>0x0F);
-					uint32_t param3 = inst>>0x17;
-					enum dink_opcode_t op = (enum dink_opcode_t)(inst & 0x3F);
-					func->insts.data[func->insts.count++] = (dink_inst_t){
-						.opcode = op,
-						.param1 = param1,
-						.param2 = param2,
-						.param3 = param3,
-					};
+					func->insts.data[func->insts.count++] = read_uint32(&s);
 				}
 				break;
 			}
@@ -361,7 +349,7 @@ const char* dink_func_tostr(uint32_t index, dink_t* dink) {
 	}
 	uint32_t last_line = 0xFFFFFFFF;
 	for(uint32_t i=0; i<func->insts.count; i++) {
-		dink_inst_t* inst = &func->insts.data[i];
+		uint32_t inst = func->insts.data[i];
 		// display instruction index and source code line
 		uint32_t line = _dink_get_line(func, i);
 		if(line != 0xFFFFFFFF && line != last_line) {
@@ -371,31 +359,31 @@ const char* dink_func_tostr(uint32_t index, dink_t* dink) {
 			result = cstr_cat(result, cstr_format("%04u:       ", i));
 		}
 		// display instruction byte codes
-		result = cstr_cat(result, cstr_format("%08x ", inst->param1));
+		result = cstr_cat(result, cstr_format("%08x ", NG_PARAM1(inst)));
 
-		switch(inst->opcode) {
+		switch(NG_OP(inst)) {
 			case OP_JUMP: {
-				int jumpAmount = (int)((inst->param1 & 0xFFFF) - 0x7FFF);
+				int jumpAmount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
 				result = cstr_cat(result, cstr_format("JUMP %d\n", jumpAmount));
 			}
 			break;
 			case OP_JUMP_FALSE: {
-				int jumpAmount = (int)((inst->param1 & 0xFFFF) - 0x7FFF);
+				int jumpAmount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
 				result = cstr_cat(result, cstr_format("JUMP_FALSE %d\n", jumpAmount));
 			}
 			break;
 			case OP_JUMP_TOPFALSE: {
-				int jumpAmount = (int)((inst->param1 & 0xFFFF) - 0x7FFF);
+				int jumpAmount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
 				result = cstr_cat(result, cstr_format("JUMP_TOPFALSE %d\n", jumpAmount));
 			}
 			break;
 			case OP_JUMP_TOPTRUE: {
-				int jumpAmount = (int)((inst->param1 & 0xFFFF) - 0x7FFF);
+				int jumpAmount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
 				result = cstr_cat(result, cstr_format("JUMP_TOPTRUE %d\n", jumpAmount));
 			}
 			break;
 			case OP_JUMP_TRUE: {
-				int jumpAmount = (int)((inst->param1 & 0xFFFF) - 0x7FFF);
+				int jumpAmount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
 				result = cstr_cat(result, cstr_format("JUMP_TRUE %d\n", jumpAmount));
 			}
 			break;
@@ -409,28 +397,28 @@ const char* dink_func_tostr(uint32_t index, dink_t* dink) {
 				result = cstr_cat(result, "PUSH_NULL\n");
 				break;
 			case OP_PUSH_VAR:           
-                result = cstr_cat(result, cstr_format("PUSH_VAR %s\n", _dink_const_str(func, inst->param3)));
+                result = cstr_cat(result, cstr_format("PUSH_VAR %s\n", _dink_const_str(func, NG_PARAM3(inst))));
 				break;
 			case OP_PUSH_CONST:        
-                result = cstr_cat(result, cstr_format("PUSH_CONST %s\n", _dink_const_str(func, inst->param3)));
+                result = cstr_cat(result, cstr_format("PUSH_CONST %s\n", _dink_const_str(func, NG_PARAM3(inst))));
 				break;
 			case OP_PUSH_LOCAL:        
-                result = cstr_cat(result, cstr_format("PUSH_LOCAL %u\n", inst->param3));
+                result = cstr_cat(result, cstr_format("PUSH_LOCAL %u\n", NG_PARAM3(inst)));
 				break; 
 			case OP_PUSH_GLOBAL:        
-                result = cstr_cat(result, cstr_format("PUSH_GLOBAL ::%s\n", _dink_const_str(func, inst->param3)));
+                result = cstr_cat(result, cstr_format("PUSH_GLOBAL ::%s\n", _dink_const_str(func, NG_PARAM3(inst))));
 				break;
 			case OP_PUSH_FUNCTION:        
-                result = cstr_cat(result, cstr_format("PUSH_FUNCTION %s\n", _dink_const_str(func, inst->param3)));
+                result = cstr_cat(result, cstr_format("PUSH_FUNCTION %s\n", _dink_const_str(func, NG_PARAM3(inst))));
 				break;
 			case OP_PUSH_GLOBALREF:        
-                result = cstr_cat(result, cstr_format("PUSH_GLOBALREF &::%s\n", _dink_const_str(func, inst->param3)));
+                result = cstr_cat(result, cstr_format("PUSH_GLOBALREF &::%s\n", _dink_const_str(func, NG_PARAM3(inst))));
 				break;
 			case OP_PUSH_LOCALREF:        
-                result = cstr_cat(result, cstr_format("PUSH_LOCALREF &%s\n", _dink_const_str(func, inst->param3)));
+                result = cstr_cat(result, cstr_format("PUSH_LOCALREF &%s\n", _dink_const_str(func, NG_PARAM3(inst))));
 				break;
 			case OP_PUSH_VARREF:
-				result = cstr_cat(result, cstr_format("PUSH_VARREF &%s\n", _dink_const_str(func, inst->param3)));
+				result = cstr_cat(result, cstr_format("PUSH_VARREF &%s\n", _dink_const_str(func, NG_PARAM3(inst))));
 				break;
 			case OP_PUSH_INDEXREF:
                 result = cstr_cat(result, "PUSH_INDEXREF\n");
@@ -451,22 +439,22 @@ const char* dink_func_tostr(uint32_t index, dink_t* dink) {
 				result = cstr_cat(result, "UONECOMP\n");
 				break;
 			case OP_CALL:
-				result = cstr_format("%sCALL %d\n", result, inst->param3);
+				result = cstr_format("%sCALL %d\n", result, NG_PARAM3(inst));
 				break;
 			case OP_CALL_NATIVE:
-				result = cstr_format("%sCALL_NATIVE %u %u\n", result, inst->param1, inst->param3);
+				result = cstr_format("%sCALL_NATIVE %u %u\n", result, NG_PARAM1(inst), NG_PARAM3(inst));
 				break;
 			case OP_FCALL_NATIVE:
-				result = cstr_format("%sFCALL_NATIVE %u %u\n", result, inst->param1, inst->param3);
+				result = cstr_format("%sFCALL_NATIVE %u %u\n", result, NG_PARAM1(inst), NG_PARAM3(inst));
 				break;
 			case OP_CALLINDEXED:
-				result = cstr_format("%sCALLINDEXED %d\n", result, inst->param3);
+				result = cstr_format("%sCALLINDEXED %d\n", result, NG_PARAM3(inst));
 				break;
 			case OP_FCALL:
-				result = cstr_format("%sFCALL %d\n", result, inst->param3);
+				result = cstr_format("%sFCALL %d\n", result, NG_PARAM3(inst));
 				break;
 			case OP_MATH:
-				result = cstr_format("%sMATH 0x%x (TODO)\n", result, inst->param3);
+				result = cstr_format("%sMATH 0x%x (TODO)\n", result, NG_PARAM3(inst));
 				break;
 			case OP_LAND:
 				result = cstr_format("%sLAND\n", result);
@@ -475,85 +463,85 @@ const char* dink_func_tostr(uint32_t index, dink_t* dink) {
 				result = cstr_format("%sLOR\n", result);
 				break;
 			case OP_PUSH_UPVAR:  {
-					if (inst->param2 != 0) {
-						result = cstr_format("%sPUSH_UPVAR ( local %d in Closure %d)\n", result, inst->param3, inst->param2);
+					if (NG_PARAM2(inst) != 0) {
+						result = cstr_format("%sPUSH_UPVAR ( local %d in Closure %d)\n", result, NG_PARAM3(inst), NG_PARAM2(inst));
 					}
-					result = cstr_format("%sPUSH_UPVAR %s\n", result, _dink_const_str(func, inst->param3));
+					result = cstr_format("%sPUSH_UPVAR %s\n", result, _dink_const_str(func, NG_PARAM3(inst)));
 				}
 				break;
 			case OP_PUSH_UPVARREF:  {
-					if (inst->param2 != 0) {
-						result = cstr_format("%sPUSH_UPVAR &( local %d in Closure %d)\n", result, inst->param3, inst->param2);
+					if (NG_PARAM2(inst) != 0) {
+						result = cstr_format("%sPUSH_UPVAR &( local %d in Closure %d)\n", result, NG_PARAM3(inst), NG_PARAM2(inst));
 					}
-					result = cstr_format("%sPUSH_UPVAR &%s\n", result, _dink_const_str(func, inst->param3));
+					result = cstr_format("%sPUSH_UPVAR &%s\n", result, _dink_const_str(func, NG_PARAM3(inst)));
 				}
 				break;
 			case OP_STORE_LOCAL:
-                result = cstr_format("%sSTORE_LOCAL slot %u\n", result, inst->param3);
+                result = cstr_format("%sSTORE_LOCAL slot %u\n", result, NG_PARAM3(inst));
 				break;
 			case OP_STORE_ROOT:
-                result = cstr_format("%sSTORE_ROOT slot %s\n", result, _dink_const_str(func, inst->param3));
+                result = cstr_format("%sSTORE_ROOT slot %s\n", result, _dink_const_str(func, NG_PARAM3(inst)));
 				break;
 			case OP_STORE_UPVAR:
-                result = cstr_format("%sSTORE_UPVAR slot %s in Closure %u\n", result, _dink_const_str(func, inst->param3), inst->param2);
+                result = cstr_format("%sSTORE_UPVAR slot %s in Closure %u\n", result, _dink_const_str(func, NG_PARAM3(inst)), NG_PARAM2(inst));
 				break;
 			case OP_STORE_VAR:
-                result = cstr_format("%sSTORE_VAR slot %s\n", result, _dink_const_str(func, inst->param3));
+                result = cstr_format("%sSTORE_VAR slot %s\n", result, _dink_const_str(func, NG_PARAM3(inst)));
 				break;
 			case OP_SET_LOCAL:
-                result = cstr_format("%sSET_LOCAL %u <-- %s\n", result, inst->param2, _dink_const_str(func, inst->param3));
+                result = cstr_format("%sSET_LOCAL %u <-- %s\n", result, NG_PARAM2(inst), _dink_const_str(func, NG_PARAM3(inst)));
 				break;
 			case OP_NULL_LOCAL:
-                result = cstr_format("%sSET_LOCAL %s <-- null\n", result, _dink_const_str(func, inst->param3));
+                result = cstr_format("%sSET_LOCAL %s <-- null\n", result, _dink_const_str(func, NG_PARAM3(inst)));
 				break;
 			case OP_ADD_LOCAL:
-                result = cstr_format("%sADD_LOCAL %s %s\n", result, _dink_const_str(func, inst->param3), _dink_const_str(func, inst->param2));
+                result = cstr_format("%sADD_LOCAL %s %s\n", result, _dink_const_str(func, NG_PARAM3(inst)), _dink_const_str(func, NG_PARAM2(inst)));
 				break;
 			case OP_TERNARY:
-                result = cstr_format("%sTERNARY true -> %d, false -> %d\n", result, inst->param3 - 0x80, inst->param2 - 0x80);
+                result = cstr_format("%sTERNARY true -> %d, false -> %d\n", result, NG_PARAM3(inst) - 0x80, NG_PARAM2(inst) - 0x80);
 				break;
 			case OP_NEW_THIS_SLOT:
-				result = cstr_format("%sNEW_THIS_SLOT slot %s\n", result, _dink_const_str(func, inst->param3));
+				result = cstr_format("%sNEW_THIS_SLOT slot %s\n", result, _dink_const_str(func, NG_PARAM3(inst)));
 				break;
 			case OP_NEW_SLOT:
-				result = cstr_format("%sNEW_SLOT slot %s\n", result, _dink_const_str(func, inst->param3));
+				result = cstr_format("%sNEW_SLOT slot %s\n", result, _dink_const_str(func, NG_PARAM3(inst)));
 				break;
 			case OP_INDEX:
-				if (((inst->param1 >> 1) & 1) == 0) {
+				if (((NG_PARAM1(inst) >> 1) & 1) == 0) {
 					result = cstr_format("%sINDEX (stack)\n", result);
 				} else {
-					result = cstr_format("%sINDEX %u\n", result, inst->param3);
+					result = cstr_format("%sINDEX %u\n", result, NG_PARAM3(inst));
 				}
 				break;
 			case OP_ITERATE:
-				result = cstr_format("%sITERATE %s\n", result, _dink_const_str(func, inst->param3));
+				result = cstr_format("%sITERATE %s\n", result, _dink_const_str(func, NG_PARAM3(inst)));
 				break;
 			case OP_ITERATEKV:
-				result = cstr_format("%sITERATEKV %s\n", result, _dink_const_str(func, inst->param3));
+				result = cstr_format("%sITERATEKV %s\n", result, _dink_const_str(func, NG_PARAM3(inst)));
 				break;
 			case OP_MATH_REF:
-				result = cstr_format("%sMATH_REF %x\n", result, inst->param3);
+				result = cstr_format("%sMATH_REF %x\n", result, NG_PARAM3(inst));
 				break;
 			case OP_INC_REF:
-				result = cstr_format("%sINC_REF %x\n", result, inst->param3);
+				result = cstr_format("%sINC_REF %x\n", result, NG_PARAM3(inst));
 				break;
 			case OP_DEC_REF:
-				result = cstr_format("%sDEC_REF %x\n", result, inst->param3);
+				result = cstr_format("%sDEC_REF %x\n", result, NG_PARAM3(inst));
 				break;
 			case OP_BREAKPOINT:
-                result = cstr_format("%sBREAKPOINT %u\n", result, inst->param3);
+                result = cstr_format("%sBREAKPOINT %u\n", result, NG_PARAM3(inst));
 				break;
 			case OP_NEW_ARRAY:
-                result = cstr_format("%sNEW_ARRAY %s\n", result, _dink_const_str(func, inst->param3));
+                result = cstr_format("%sNEW_ARRAY %s\n", result, _dink_const_str(func, NG_PARAM3(inst)));
 				break;
 			case OP_NEW_TABLE:
-                result = cstr_format("%sNEW_TABLE %u\n", result, inst->param3);
+                result = cstr_format("%sNEW_TABLE %u\n", result, NG_PARAM3(inst));
 				break;
 			case OP_STORE_INDEXED:
-				result = cstr_format("%sSTORE_INDEXED %u\n", result, inst->param3);
+				result = cstr_format("%sSTORE_INDEXED %u\n", result, NG_PARAM3(inst));
 				break;
 			default:
-				result = cstr_format("%sTODO: 0x%x\n", result, inst->opcode);
+				result = cstr_format("%sTODO: 0x%x\n", result, inst);
 				break;
 		}
 	}

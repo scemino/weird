@@ -291,6 +291,15 @@ static int32_t cmdImageOffsetNoise(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdImageTouchable(dink_thread_t *thread, uint32_t num_params) {
+  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  int touchable = to_int(vm_get(thread, 1));
+  if(game_image) {
+    game_image->untouchable = !touchable;
+  }
+  return 0;
+}
+
 void imagelib_init(void) {
     vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
     vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
@@ -315,4 +324,5 @@ void imagelib_init(void) {
     vm_add_native_func("imageMoveFromTo", 5, 5, cmdImageMoveFromTo);
     vm_add_native_func("imageAlign", 2, 2, cmdImageAlign);
     vm_add_native_func("imageOffsetNoise", 2, 2, cmdImageOffsetNoise);
+    vm_add_native_func("imageTouchable", 2, 2, cmdImageTouchable);
 }

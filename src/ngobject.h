@@ -97,6 +97,7 @@ ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index);
 
 ng_dictionary_t *ng_dict(ng_value_t *value);
 void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t *value);
+void ng_dict_rm(arena_t *arena, ng_dictionary_t *dict, char *key);
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, char *key);
 ng_value_t *ng_dict_get_i(ng_dictionary_t *dict, uint32_t index);
 ng_string_t ng_dict_str(ng_dictionary_t *dict, char *key);
@@ -407,6 +408,12 @@ void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t *v
   (void)arena;
   NG_ASSERT(key);
   stbds_shput(dict->map, key, value);
+}
+
+void ng_dict_rm(arena_t *arena, ng_dictionary_t *dict, char *key) {
+  (void)arena;
+  NG_ASSERT(key);
+  stbds_shdel(dict->map, key);
 }
 
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, char *key) {
