@@ -982,6 +982,14 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       vm_push(thread, ref_value);
       break;
     }
+    case OP_PUSH_UPVARREF: {
+      dink_func_closure_t* closure = vm_get_closure(thread, NG_PARAM2(inst));
+      ng_value_t *var = closure->locals.data[NG_PARAM3(inst)];
+      const char* name = cstr_format("upvar_ref_%u_%u", NG_PARAM2(inst), NG_PARAM3(inst));
+      ng_value_t *ref_value = ng_reference(thread->vm->arena, var, NG_STRING(name));
+      vm_push(thread, ref_value);
+      break;
+    }
     case OP_ADD_LOCAL: {
       ng_value_t *local1 = thread->func->locals.data[NG_PARAM2(inst)];
       ng_value_t *v = _vm_get_const(thread->func->func, NG_PARAM3(inst));
@@ -1363,9 +1371,9 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
         ng_array_t *arr = ng_arr(v_arr);
         uint32_t count = ng_arr_count(arr);
         NG_ASSERT(arr && "Invalid type for array in ITERATE");
+        thread->func->locals.data[NG_PARAM3(inst)] = ng_integer(arena, n+1);
         if(n < count) {
           vm_push(thread, ng_arr_v(arr, n));
-          thread->func->locals.data[NG_PARAM3(inst)] = ng_integer(arena, n+1);
         } else {
           int jumpAmount = _vm_get_jump_amount(inst);
           thread->func->pc += jumpAmount;
@@ -1418,10 +1426,10 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       } else if(v_table->type == NGArray) {
         ng_array_t *arr = ng_arr(v_table);
         NG_ASSERT(arr && "Invalid type for array in ITERATEKV");
+        thread->func->locals.data[NG_PARAM3(inst)] = ng_integer(arena, n+1);
         if(n < ng_arr_count(arr)) {
           vm_push(thread, ng_arr_v(arr, n));
           vm_push(thread, ng_integer(arena, n));
-          thread->func->locals.data[NG_PARAM3(inst)] = ng_integer(arena, n+1);
         } else {
           int jumpAmount = _vm_get_jump_amount(inst);
           thread->func->pc += jumpAmount;
@@ -1439,10 +1447,12 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       NG_ASSERT(a && "Invalid value for UNOT");
       // ng_log(" !");
       // dump(a,1);
-      if(a && a->type == NGClosure) {
+      if(a->type == NGClosure) {
         vm_push(thread, ng_integer(arena, ng_func(a) ? 0 : 1));
+      } else if(a->type == NGNull) {
+        vm_push(thread, ng_integer(arena, 1));
       } else {
-        vm_push(thread, ng_integer(arena, ng_int(a)?0:1));
+        vm_push(thread, ng_integer(arena, 0));
       }
       break;
     }
@@ -1492,6 +1502,16 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       ng_string_t name = c->value.ref_value.name;
       ng_value_t* b = ng_integer(thread->vm->arena, NG_PARAM3(inst));
       vm_math_ref(thread, 0x2b, a, b); // +
+      break;
+    }
+    case OP_DEC_REF: {
+      ng_value_t* c = _vm_pop(thread);
+
+      NG_ASSERT(c->type == NGReference);
+      ng_value_t* a = c->value.ref_value.value;
+      ng_string_t name = c->value.ref_value.name;
+      ng_value_t* b = ng_integer(thread->vm->arena, NG_PARAM3(inst));
+      vm_math_ref(thread, 0x2d, a, b); // -
       break;
     }
     case OP_PUSH_FUNCTION: {

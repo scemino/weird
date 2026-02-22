@@ -4,6 +4,7 @@ typedef struct translation_entry_t {
 } translation_entry_t;
 
 static translation_entry_t* _translations = 0;
+void dumpf(FILE* f, ng_value_t *value, int type);
 
 static char* _to_cstr(arena_t* arena, ng_string_t str) {
   char* slot_key = ARENA_ALLOC_ARRAY(arena, char, str.size + 1);
@@ -32,13 +33,25 @@ static ng_value_t* load_tsv(arena_t* arena, ng_pack_data data) {
   ng_array_t* arr = ng_arr(arr_value);
   uint64_t pos = 0;
   uint64_t last_pos = 0;
+
+  ng_value_t* arr_line_v = ng_array(arena);
+  ng_array_t* arr_line = ng_arr(arr_line_v);
   while(pos < data.size) {
     char c = data.data[pos++];
     switch(c) {
+      case '\t': {
+        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_arr_append(arena, arr_line, ng_string(arena, s.data, s.size));
+        last_pos=pos;
+      } break;
+      case '\r':
       case '\n': {
         ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
-        ng_arr_append(arena, arr, ng_string(arena, s.data, s.size));
+        ng_arr_append(arena, arr_line, ng_string(arena, s.data, s.size));
+        ng_arr_append(arena, arr, arr_line_v);
         last_pos=pos;
+        arr_line_v = ng_array(arena);
+        arr_line = ng_arr(arr_line_v);
       } break;
     }
   }

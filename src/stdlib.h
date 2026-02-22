@@ -125,6 +125,18 @@ static int32_t cmdArrayRemoveLast(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdArrayRemoveIndex(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t *v_arr = vm_get(thread, 0);
+  ng_array_t *arr = ng_arr(v_arr);
+  uint32_t index = ng_int(vm_get(thread, 1));
+  uint32_t count = ng_arr_count(arr);
+  if(index < count) {
+    ng_value_t* v = ng_arr_v(arr, index);
+    arr_remove_at(arr, index);
+  }
+  return 0;
+}
+
 static int32_t cmdArrayFindRemove(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t *v_arr = vm_get(thread, 0);
   ng_value_t *v = vm_get(thread, 1);
@@ -302,6 +314,13 @@ static int32_t cmdAsString(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdGetPrivatePref(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdGetPrivatePref
+  ng_string_t s = ng_str(vm_get(thread, 0));
+  // printf("getPrivatePref: %.*s\n", (int)s.size, s.data);
+  if(num_params == 2) {
+    ng_value_t* default_value = vm_get(thread, 1);
+    vm_push(thread, default_value);
+    return 1;
+  }
   vm_push_null(thread);
   return 1;
 }
@@ -769,6 +788,16 @@ static int32_t cmdStrtrim(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdStrLast(dink_thread_t *thread, uint32_t num_params) {
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  if(str.size == 0) {
+    vm_push_null(thread);
+    return 1;
+  }
+  vm_push(thread, ng_string(thread->vm->arena, &str.data[str.size-1], 1));
+  return 1;
+}
+
 static int32_t cmdSyncPrefs(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdSyncPrefs
   return 0;
@@ -793,6 +822,7 @@ void stdlib_init(void) {
     vm_add_native_func("arrayresize", 2, 3, cmdArrayResize);
     vm_add_native_func("arrayremovefirst", 1, 1, cmdArrayRemoveFirst);
     vm_add_native_func("arrayremovelast", 1, 1, cmdArrayRemoveLast);
+    vm_add_native_func("arrayremoveindex", 2, 2, cmdArrayRemoveIndex);
     vm_add_native_func("arrayfindremove", 2, 2, cmdArrayFindRemove);
     vm_add_native_func("arrayfind", 2, 2, cmdArrayFind);
     vm_add_native_func("arrayprepend", 2, 2, cmdArrayPrepend);
@@ -832,5 +862,6 @@ void stdlib_init(void) {
     vm_add_native_func("hash", 1, 1, cmdHash);
     vm_add_native_func("strreplace", 3, 3, cmdStrReplace);
     vm_add_native_func("strtrim", 3, 3, cmdStrtrim);
+    vm_add_native_func("strlast", 1, 1, cmdStrLast);
     vm_add_native_func("syncprefs", 0, 0, cmdSyncPrefs);
 }
