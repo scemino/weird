@@ -932,8 +932,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
         if(table_func) {
           vm_push(thread, ng_function(arena, table_func));
         } else {
-          ng_string_t str_var_name = ng_str(var_name);
-          dink_nat_func_t *nat_func = _vm_find_func(str_var_name);
+          dink_nat_func_t *nat_func = _vm_find_func(slot_str_key);
           if(nat_func) {
             vm_push(thread, ng_nat_function(arena, nat_func));
           } else {
@@ -1122,23 +1121,6 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       closure->locals.data[NG_PARAM3(inst)] = value;
       break;
     }
-    // case OP_STORE_VAR: {
-    //   ng_value_t *v = _vm_get_const(thread->func->func, NG_PARAM3(inst));
-    //   ng_string_t var_name = ng_str(v);
-    //   char* var_key = to_cstr(var_name);
-    //   ng_value_t* value = _vm_pop(thread);
-    //   ng_value_t *value_ref = vm_get_var(thread, var_key);
-    //   if(!value_ref) {
-    //     ng_log("Variable not found: %s\n", var_key);
-    //   }
-    //   NG_ASSERT(value_ref && "Variable not found");
-    //   // ng_log("Storing variable: \"%s\" = ", var_key);
-    //   // dump(value, 1);
-    //   // ng_log("\n");
-    //   value_ref->type = value->type;
-    //   value_ref->value = value->value;
-    //   break;
-    // }
     case OP_STORE_VAR: {
       ng_value_t *v = _vm_get_const(thread->func->func, NG_PARAM3(inst));
       ng_string_t var_name = ng_str(v);

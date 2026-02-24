@@ -278,7 +278,7 @@ static int32_t cmdImageMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
   float time = to_float(vm_get(thread, 2));
   ng_point_t from = ng_pt(vm_get(thread, 3));
   ng_point_t to = ng_pt(vm_get(thread, 4));
-  ng_motor_from_to_point(&game_image->pos_motor.point_value, from, to, time, type);
+  ng_motor_from_to_point(&game_image->pos_motor, from, to, time, type);
   return 0;
 }
 

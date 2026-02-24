@@ -115,15 +115,11 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
 
     float x = parent_pos.x + img->pos.x;
     float y = parent_pos.y + img->pos.y;
-    
+
     if(img->type == IMG_TEXT) {
-        float local_y = y;
         float scalex = img->scale.x;
         if(img->scale.x == 0) scalex = 1.0f;
-        if(img->flip == FLIP_Y) {
-            local_y = gfx_state.height - y;
-        }
-        font_render(img->text.font, x, local_y, scalex, img->text.text, img->color, img->text.flags);
+        font_render(img->text.font, x, gfx_state.height - y, scalex, img->text.text, img->color, img->text.flags);
     } else if(img->type == IMG_SHAPE) {
         sgl_c4f(img->color.r, img->color.g, img->color.b, img->color.a);
         sgl_disable_texture();
@@ -143,12 +139,9 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
         sgl_enable_texture();
     } else if(img->type == IMG_IMAGE) {
         if(img->image.image && img->image.image->ss_img) {
-            float local_y = y;
-            local_y -= img->origin.y;
-            if(img->flip == FLIP_Y) {
-                local_y = gfx_state.height - y;
-            }
-            gfx_draw_sprite(img->image.image, (ng_point_t){x - img->origin.x, local_y}, img->color);
+            float local_x = x - img->origin.x;
+            float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
+            gfx_draw_sprite(img->image.image, (ng_point_t){local_x, local_y}, img->color);
         }
     } else if(img->type == IMG_SPINE) {
         if(sspine_instance_valid(img->spine.instance)) {
@@ -167,10 +160,36 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
     }
 }
 
+// static void ortho_off_center(float left, float right, float bottom, float top, float z_near, float z_far) {
+//     float m[4][4];
+//     m[0][0] = 2.0f / (right - left);
+//     m[0][1] = 0.0f;
+//     m[0][2] = 0.0f;
+//     m[0][3] = 0.0f;
+
+//     m[1][0] = 0.0f;
+//     m[1][1] = 2.0f / (top - bottom);
+//     m[1][2] = 0.0f;
+//     m[1][3] = 0.0f;
+
+//     m[2][0] = 0.0f;
+//     m[2][1] = 0.0f;
+//     m[2][2] = 1.0f / (z_near - z_far);
+//     m[2][3] = 0.0f;
+
+//     m[3][0] = (left + right) / (left - right);
+//     m[3][1] = (bottom + top) / (bottom - top);
+//     m[3][2] = z_near / (z_near - z_far);
+//     m[3][3] = 1.0f;
+//     sgl_matrix_mode_projection();
+//     sgl_load_matrix(m);
+// }
+
 void gfx_screensize(float width, float height) {
     gfx_state.width = width;
     gfx_state.height = height;
     float zoom = gfx_state.zoom_motor.float_value <= 0 ? 1.0f : gfx_state.zoom_motor.float_value;
+    // ortho_off_center(0.0f, width, height, 0.0f, 0.0f, 10.0f);
     sgl_ortho(0.0f, width, height, 0.0f, -1.0f, +1.0f);
     sgl_matrix_mode_modelview();
     sgl_load_identity();
@@ -186,7 +205,9 @@ void ntt_create_images(arena_t* arena, entity_t* entity) {
     int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
     ng_point_t pos = ng_parse_fvec(ng_dict_str(ng_dict(entity->j_dict), "pos"));
     entity->pos = pos;
-    entity->origin = pos;
+    if(is_prop) {
+        entity->origin = pos;
+    }
     if (is_spine) {
         ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), "spinefile");
         load_spine(arena, spine_file, entity);
@@ -206,7 +227,10 @@ void ntt_create_images(arena_t* arena, entity_t* entity) {
             ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
             game_image->type = IMG_IMAGE;
             game_image->image.image = room_get_image(arena, entity->sheet, j_frame);
-            // game_image->origin = (ng_point_t){game_image->image.image->ss_img->frame.size.x*0.5f, game_image->image.image->ss_img->frame.size.y*0.5f};
+            if(!is_prop) {
+                game_image->flip = FLIP_Y;
+            }
+            // game_image->origin = (ng_point_t){game_image->image.image->ss_img->spriteSourceSize.size.x*0.5f, game_image->image.image->ss_img->spriteSourceSize.size.y*0.5f};
             game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
             entity->sprite = game_image;
         }

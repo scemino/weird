@@ -71,7 +71,7 @@ typedef struct ng_room {
     ng_point_t layer_parallax[MAX_LAYERS];
     ng_point_t layer_offset[MAX_LAYERS];
     ng_image* layer_images[MAX_LAYERS];
-    ng_entities_t layer_entities[MAX_LAYERS];
+    ng_entities_t layer_entities;
     ng_value_t *table;
     ng_value_t* j_room;
     ng_image *render_list;
@@ -132,9 +132,12 @@ entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uin
     game_image->text.flags = flags;
     game_image->origin = (ng_point_t){0, 0};
     entity->sprite = game_image;
+    entity->type = ENTITY_TYPE_OBJECT;
     entities.actor_id.next_id++;
     entity->table = ng_dictionary(arena);
     ng_dict_set(arena, ng_dict(entity->table), "_id", ng_integer(arena, entity->id));
+    ng_dict_set(arena, ng_dict(entity->table), "_key", ng_string(arena, entity->key.data, entity->key.size));
+    ng_dict_set(arena, ng_dict(entity->table), "_type", ng_integer(arena, (int)entity->type));
     return entity;
 }
 

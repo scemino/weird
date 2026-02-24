@@ -259,8 +259,17 @@ static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
   vm_run_with_args2("_endCutscene", state_vm.vm->root_table, 0);
   return 0;
 }
+
 static int32_t cmdIsSavegame(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdIsSavegame
+  return 0;
+}
+
+static int32_t cmdQuickMessage(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdQuickMessage
+  if(num_params == 2) {
+   ng_string_t s = ng_str(vm_get(thread, 0));
+  }
   return 0;
 }
 
@@ -289,4 +298,5 @@ void gamelib_init(void) {
     vm_add_native_func("cameraShake", 1, 2, cmdCameraShake);
     vm_add_native_func("cutscene", 1, 2, cmdCutscene);
     vm_add_native_func("isSavegame", 1, 1, cmdIsSavegame);
+    vm_add_native_func("quickMessage", 1, 2, cmdQuickMessage);
 }

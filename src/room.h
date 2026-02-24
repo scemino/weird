@@ -322,10 +322,14 @@ typedef struct sort_entity_t {
 static int _sort_objects(const void* a, const void* b) {
   sort_entity_t* e1 = (sort_entity_t*)a;
   sort_entity_t* e2 = (sort_entity_t*)b;
-  if(e1->e->zsort == e2->e->zsort) {
-    return e2->index - e1->index;
+
+  if(e1->e->layer == e2->e->layer) {
+    if(e1->e->zsort == e2->e->zsort) {
+      return e2->index - e1->index;
+    }
+    return (e2->e->zsort - e1->e->zsort);
   }
-  return (e2->e->zsort - e1->e->zsort);
+  return (e2->e->layer - e1->e->layer);
 }
 
 void ng_room_create_objects(arena_t *arena, ng_room *room) {
@@ -358,8 +362,19 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
     ng_string_t tmp_key = ng_dict_str(ng_dict(obj_table), "_key");
     ng_log("Creating object 0x%x %.*s (%.*s) in layer %d\n", obj->id, (int)key.size, key.data, (int)tmp_key.size, tmp_key.data, layer);
 
-    NG_ASSERT(room->layer_entities[layer].count<MAX_OBJECTS_BY_LAYER);
-    room->layer_entities[layer].data[room->layer_entities[layer].count++] = obj;
+    obj->type = ENTITY_TYPE_OBJECT;
+    if(ng_int(ng_dict_get(j_object, "prop"))) {
+      obj->type = ENTITY_TYPE_PROP;
+    } else if(ng_int(ng_dict_get(j_object, "spot"))) {
+      obj->type = ENTITY_TYPE_SPOT;
+    } else if(ng_int(ng_dict_get(j_object, "trigger"))) {
+      obj->type = ENTITY_TYPE_TRIGGER;
+    } else if(ng_int(ng_dict_get(j_object, "emitter"))) {
+      obj->type = ENTITY_TYPE_EMITTER;
+    }
+
+    NG_ASSERT(room->layer_entities.count<MAX_OBJECTS_BY_LAYER);
+    room->layer_entities.data[room->layer_entities.count++] = obj;
     obj->layer = layer;
   }
 }
@@ -411,6 +426,20 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   return room;
 }
 
+void ng_entity_enter_room(entity_t* e) {
+  if (e->type == ENTITY_TYPE_SPOT)
+    return;
+
+  if(e->type == ENTITY_TYPE_ACTOR) {
+    vm_run_with_args2("_receiveEnterActor", state_vm.vm->root_table, e->table);
+  } else {
+    vm_run_with_args2("_receiveEnterObject", state_vm.vm->root_table, e->table);
+  }
+  if(e->type != ENTITY_TYPE_TRIGGER) {
+    // TODO: play default state animation
+  }
+}
+
 void ng_room_enter(arena_t *arena, ng_room* room) {
   ng_room* current_room = scene_get_room();
   if(current_room == room)
@@ -430,46 +459,51 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
 
   scene_set_room(room);
 
-  // call receiveEnterRoom(1)
-  dink_thread_t* thread = vm_new_thread();
-  dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveEnterRoom");
-  thread->state = RUNNING;
-  func->pc = 0;
-  func->table = room->table;
-  ng_log("Entering room stage 1\n");
-  func->locals.data[1] = room->table;
-  func->locals.data[2] = ng_integer(arena, 1);
-  vm_run_function(arena, thread, func);
-  
+  // TODO: remove all triggers
   ng_room_create_images(arena, room);
+  // TODO: build walkboxgraph
+
+  // for each actor: set room pos + reset animation
+
+  // call receiveEnterRoom(1)
+  ng_log("Entering room stage 1\n");
+  vm_run_with_args2("_receiveEnterRoom", state_vm.vm->root_table, room->table, ng_integer(arena, 1));
+
   gfx_state.camera_pos = (ng_point_t){ (room->room_source_size.x - room->room_size.x) * .5f, room->room_size.y * .5f };
 
-  // create images for all entities
-  for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
-    for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
-      ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities[layer].data[i]->key.size, room->layer_entities[layer].data[i]->key.data, room->layer_entities[layer].data[i]->id);
-      // dump(room->layer_entities[layer].data[i]->table);
-      // ng_log("\n");
-      ntt_create_images(arena, room->layer_entities[layer].data[i]);
-    }
+  // create images for all objects
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities.data[i]->key.size, room->layer_entities.data[i]->key.data, room->layer_entities.data[i]->id);
+    // dump(room->layer_entities[layer].data[i]->table);
+    // ng_log("\n");
+    ntt_create_images(arena, room->layer_entities.data[i]);
+  }
+
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    ng_entity_enter_room(room->layer_entities.data[i]);
   }
 
   ng_log("Entering room stage 2\n");
-  thread->state = RUNNING;
-  func->pc = 0;
-  func->table = room->table;
-  func->locals.data[1] = room->table;
-  func->locals.data[2] = ng_integer(arena, 2);
-  vm_run_function(arena, thread, func);
+  vm_run_with_args2("_receiveEnterRoom", state_vm.vm->root_table, room->table, ng_integer(arena, 2));
+
+  // TODO: create images for all actors
+  // for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
+  //   for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
+  //     ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities[layer].data[i]->key.size, room->layer_entities[layer].data[i]->key.data, room->layer_entities[layer].data[i]->id);
+  //     // dump(room->layer_entities[layer].data[i]->table);
+  //     // ng_log("\n");
+  //     ntt_create_images(arena, room->layer_entities[layer].data[i]);
+  //   }
+  // }
+
+  // for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
+  //   for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
+  //         ng_entity_enter_room(room->layer_entities[layer].data[i]);
+  //   }
+  // }
 
   // TODO: actors
-  ng_log("Entering room stage 3\n");
-  thread->state = RUNNING;
-  func->pc = 0;
-  func->table = room->table;
-  func->locals.data[1] = room->table;
-  func->locals.data[2] = ng_integer(arena, 3);
-  vm_run_function(arena, thread, func);
+  vm_run_with_args2("_receiveEnterRoom", state_vm.vm->root_table, room->table, ng_integer(arena, 3));
   
   // TODO: ...
 }
@@ -508,19 +542,17 @@ void ng_room_exit(arena_t *arena, ng_room* room) {
   // - detach from layer
   // - release images
   // - exit room
-  for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
-    for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
-      entity_t* e = room->layer_entities[layer].data[i];
-      dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveExitObject");
-      thread->state = RUNNING;
-      func->pc = 0;
-      func->table = room->table;
-      func->locals.data[1] = e->table;
-      vm_run_function(arena, thread, func);
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    entity_t* e = room->layer_entities.data[i];
+    dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveExitObject");
+    thread->state = RUNNING;
+    func->pc = 0;
+    func->table = room->table;
+    func->locals.data[1] = e->table;
+    vm_run_function(arena, thread, func);
 
-      if(e->temporary) {
-        e->deleted = 1;
-      }
+    if(e->temporary) {
+      e->deleted = 1;
     }
   }
   
@@ -571,21 +603,19 @@ void img_update(ng_game_image* img, float elapsed_s) {
 void ng_room_update(ng_room* room, float elapsed_s) {
   if(!room)
     return;
-  for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
-    for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
-      entity_t* entity = room->layer_entities[layer].data[i];
-      if(entity->sprite && !entity->deleted) {
-        img_update(entity->sprite, elapsed_s);
-      }
-      if(entity->offset_motor.enabled) {
-        ng_motor_update(&entity->offset_motor, elapsed_s);
-        entity->offset = entity->offset_motor.point_value;
-      }
-      // TODO: update entity
-      // if(entity->sprite->type == IMG_SPINE && sspine_instance_valid(entity->sprite->spine.instance)) {
-      //   sspine_update_instance(entity->sprite->spine.instance, elapsed_s/10.f);
-      // }
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    entity_t* entity = room->layer_entities.data[i];
+    if(entity->sprite && !entity->deleted) {
+      img_update(entity->sprite, elapsed_s);
     }
+    if(entity->offset_motor.enabled) {
+      ng_motor_update(&entity->offset_motor, elapsed_s);
+      entity->offset = entity->offset_motor.point_value;
+    }
+    // TODO: update entity
+    // if(entity->sprite->type == IMG_SPINE && sspine_instance_valid(entity->sprite->spine.instance)) {
+    //   sspine_update_instance(entity->sprite->spine.instance, elapsed_s/10.f);
+    // }
   }
 }
 
@@ -595,7 +625,18 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   sgl_matrix_mode_projection();
   sgl_load_identity();
   gfx_screensize(room->room_size.x, room->room_size.y);
-  // gfx_screensize(room->room_bounds.size.y*4.f/3.f, room->room_bounds.size.y);
+  // sg_apply_viewportf(0.0f, 0.0f, room->room_source_size.x, room->room_source_size.y, true);
+  // gfx_screensize(room->room_source_size.x, room->room_source_size.y);
+
+  // sort objects
+  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities.count);
+  NG_ASSERT(nodes);
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    entity_t* e = room->layer_entities.data[i];
+    nodes[i].e = e;
+    nodes[i].index = i;
+  }
+  qsort(nodes, room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
 
   for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
     if(!room->layer_hidden[layer]) {
@@ -614,20 +655,10 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
         } while(layer_image);
       }
 
-      // sort objects
-      sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities[layer].count);
-      NG_ASSERT(nodes);
-      for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
-        entity_t* e = room->layer_entities[layer].data[i];
-        nodes[i].e = e;
-        nodes[i].index = i;
-      }
-      qsort(nodes, room->layer_entities[layer].count, sizeof(nodes[0]), _sort_objects);
-
       // draw objects
-      for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
+      for (uint32_t i = 0; i < room->layer_entities.count; i++) {
         entity_t* entity = nodes[i].e;
-        if(entity->hidden || entity->deleted) continue;
+        if(entity->layer != layer || entity->hidden || entity->deleted) continue;
         ng_game_image* image = entity->sprite;
         if(image) {
           ng_point_t pos =  (ng_point_t){
@@ -637,7 +668,7 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
           gfx_draw_image(image, pos);
         }
       }
-      free(nodes);
     }
   }
+  free(nodes);
 }

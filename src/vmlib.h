@@ -17,8 +17,8 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
   }
   
   func->locals.data[0] = this_table;
-  for (uint32_t i = start_args; i < start_args+num_params-1; i++) {
-    func->locals.data[i] = vm_get(thread, i);
+  for (uint32_t i = 0; i < num_params - start_args; i++) {
+    func->locals.data[i + 1] = vm_get(thread, i + start_args);
   }
   vm_run_function(thread->vm->arena, new_thread, func);
   ng_log("%*sT#%uBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->id, thread->func->func->script_name, thread->func->func->name, thread->func->pc);
@@ -173,6 +173,11 @@ static int32_t cmdThreadId(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdQuitGame(dink_thread_t *thread, uint32_t num_params) {
+  sapp_quit();
+  return 0;
+}
+
 void vmlib_init(void) {
     vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
     vm_add_native_func("startglobalthread", 1, 0x63, cmdStartGlobalThread);
@@ -188,4 +193,5 @@ void vmlib_init(void) {
     vm_add_native_func("threadrunning", 1, 1, cmdThreadrunning);
     vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadpauseglobal);
     vm_add_native_func("threadid", 0, 0, cmdThreadId);
+    vm_add_native_func("quitgame", 0, 0, cmdQuitGame);
 }

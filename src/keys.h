@@ -5489,7 +5489,7 @@ static const uint8_t ng_xor_key2[65536] = {
 	0x6F, 0x1B, 0x48, 0xC0
 };
 
-unsigned char ng_xor_key3[1024] = {
+static const uint8_t ng_xor_key3[1024] = {
     0x1F, 0xB5, 0xD6, 0xE7, 0xA2, 0x88, 0x8D, 0x75,
     0xC1, 0xC4, 0xB9, 0x6B, 0x03, 0x04, 0x56, 0xD3,
     0x9E, 0xAD, 0x55, 0x83, 0x7E, 0xDD, 0xB6, 0xF7,
@@ -5620,6 +5620,17 @@ unsigned char ng_xor_key3[1024] = {
     0x61, 0xA8, 0xB5, 0x16, 0x53, 0x02, 0x7B, 0x3C
 };
 
+// key used by savegames
+static const uint8_t ng_savefile_key[] = {0x91, 0x6c, 0xf7, 0xa6, 0x2d, 0xec, 0x05, 0x0a, 0x01, 0xa1, 0x43, 0x54, 0x16, 0xf3, 0x29, 0x23};
+
+// key used by save.bin
+static const uint8_t ng_private_prefskey[] = {0x93, 0x9d, 0xab, 0x7a, 0x2a, 0x56, 0xf8, 0xaf, 0xb4, 0xdb, 0xa9, 0xb5, 0x22, 0xa3, 0x4b, 0x2b};
+
+// key used by db.sqlite (use ng_decrypt_privatedata with this key to decrypt the data)
+static const uint8_t ng_private_prefskey2[] = {0xd9, 0x9a, 0xab, 0x7a, 0x29, 0x56, 0xf8, 0xaf, 0xe4, 0xdb, 0xa9, 0xb5, 0xa2, 0xa3, 0x4b, 0x17};
+
+static void bt_decrypt(uint32_t *v, int n, const uint32_t *key);
+
 void ng_pack_xor(uint8_t* data, size_t length) {
     uint16_t var = (uint16_t)length + (uint16_t)0x78;
     for (size_t i = 0; i < length; i++) {
@@ -5634,4 +5645,22 @@ void ng_pack_xor_yack(uint8_t* data, size_t length, const char* filename) {
     for (size_t i = 0; i < length; i++) {
         data[i] ^= ng_xor_key3[(offset + i) & 0x3ff];
     }
+}
+
+void ng_decrypt_savefile_data(uint8_t* buffer, uint32_t length) { 
+	uint32_t idx = (uint32_t)length + 0x6c53a24a;
+	for(int i = 0; i < 16;)
+		idx ^= ng_savefile_key[i++] + (idx << 5) + (idx >> 2);
+
+	for (int i = 0; i < length; ++i) {
+		uint32_t y = ((uint32_t)i + 0x1664 + idx) & 0xFFFF;
+		buffer[i] = (uint8_t)(ng_xor_key2[y] ^ buffer[i]);
+	}
+}
+
+uint32_t ng_decrypt_privatedata(uint8_t* buffer, uint32_t length) {
+	bt_decrypt((uint32_t*)buffer, length/4, (uint32_t*)ng_private_prefskey);
+	uint32_t padding = buffer[length-1] + 1;
+	// TODO: check hash
+	return length - padding - 8;
 }

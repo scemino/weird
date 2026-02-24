@@ -45,25 +45,25 @@ Then build executable
 CoreLib:
 
 * [x] setdelegate
-* [ ] getdelegate
+~~* [ ] getdelegate~~
 * [x] roottable
-* [ ] suspendthread
+~~* [ ] suspendthread~~
 * [x] print
 * [x] sizeof
 * [x] array
 * [x] error
 * [x] dumpvar
 * [ ] dumpstack
-* [ ] safeget
-* [ ] clone
+~~* [ ] safeget~~
+~~* [ ] clone~~
 * [x] point
 * [x] pointx
 * [x] pointy
-* [ ] sysexit
-* [ ] dumpupvars
-* [ ] dumptable
-* [ ] tracef
-* [ ] halt
+~~* [ ] sysexit~~
+~~* [ ] dumpupvars~~
+~~* [ ] dumptable~~
+~~* [ ] tracef~~
+~~* [ ] halt~~
 
 VMlib:
 
@@ -80,10 +80,10 @@ VMlib:
 * [x] breakhere
 * [x] breaktime
 * [x] printlog
-* [ ] loglevel
+~~* [ ] loglevel~~
 * [ ] addconsolebutton
-* [ ] watchvar
-* [ ] compilestring
+~~* [ ] watchvar~~
+~~* [ ] compilestring~~
 * [x] breakwhilerunning
 * [ ] breakwhilesound
 * [x] breakwhiletalking
@@ -95,10 +95,10 @@ VMlib:
 * [x] breakwhileanimating
 * [ ] breakwhilecamera
 * [ ] breakuntilevent
-* [ ] triggerevent
-* [ ] getuserdata
+~~* [ ] triggerevent~~
+~~* [ ] getuserdata~~
 * [ ] gameprop
-* [ ] quitgame
+* [x] quitgame
 * [ ] _restartgame
 
 Stdlib:
@@ -111,7 +111,7 @@ Stdlib:
 * [x] distance
 * [x] normalize
 * [ ] angle
-* [ ] plot
+~~* [ ] plot~~
 * [x] min
 * [x] max
 * [x] lerp
@@ -121,34 +121,34 @@ Stdlib:
 * [x] cos
 * [x] abs
 * [x] pow
-* [ ] ord
+~~* [ ] ord~~
 * [ ] chr
 * [x] as_int
 * [x] as_float
 * [x] as_string
-* [ ] as_point
+~~* [ ] as_point~~
 * [x] regexcompile
-* [ ] regexmatch
+~~* [ ] regexmatch~~
 * [x] regexcapture
-* [ ] regexcaptureall
+~~* [ ] regexcaptureall~~
 * [x] strreplace
 * [x] strfind
 * [ ] strfindi
-* [ ] strlines
+~~* [ ] strlines~~
 * [x] strsplit
-* [ ] strseperate
-* [ ] strjoin
-* [ ] strfirst
-* [ ] strlast
-* [ ] strcount
-* [ ] strlen
+~~* [ ] strseperate~~
+~~* [ ] strjoin~~
+~~* [ ] strfirst~~
+* [x] strlast
+~~* [ ] strcount~~
+~~* [ ] strlen~~
 * [ ] strhash
 * [x] strslice
 * [x] format
-* [ ] strlower
+~~* [ ] strlower~~
 * [x] strupper
-* [ ] strfromunicode
-* [ ] strguid
+~~* [ ] strfromunicode~~
+~~* [ ] strguid~~
 * [x] strtime
 * [x] strstartswith
 * [x] strendswith
@@ -157,20 +157,20 @@ Stdlib:
 * [x] arrayappend
 * [x] arrayprepend
 * [ ] arrayadd
-* [ ] arrayextend
+~~* [ ] arrayextend~~
 * [x] arrayresize
 * [x] arrayfind
-* [ ] arrayremoveindex
+* [x] arrayremoveindex
 * [x] arrayfindremove
 * [ ] arrayinsertbefore
 * [ ] arrayinsertafter
 * [x] arrayshuffle
-* [ ] arrayfirst
+~~* [ ] arrayfirst~~
 * [ ] arraylast
 * [x] arrayremovefirst
 * [x] arrayremovelast
 * [ ] arrayfilter
-* [ ] arrayapply
+~~* [ ] arrayapply~~
 * [x] arraycount
 * [ ] arraysort
 * [ ] arrayrsort
@@ -319,7 +319,7 @@ ImageLib:
 * [x] createImage
 * [x] createTextImage
 * [x] createRectImage
-* [ ] createLineImage
+* [x] createLineImage
 * [ ] imageName
 * [ ] imageReplaceText
 * [x] deleteImage
@@ -344,12 +344,12 @@ ImageLib:
 * [ ] imageOffsetNoise
 ~~* [ ] imageScissor~~
 * [x] imageSort
-* [ ] imageHide
-* [ ] imageTouchable
+* [x] imageHide
+* [x] imageTouchable
 * [ ] imageClampToScreen
 * [x] imageParentChild
-* [ ] imagePushPopFrozen
-* [ ] imagePushPopHidden
+* [x] imagePushPopFrozen
+~~* [ ] imagePushPopHidden~~
 * [x] isImageValid
 ~~* [ ] isImageHidden~~
 * [ ] findButtonAt

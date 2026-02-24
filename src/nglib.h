@@ -18,6 +18,7 @@
 
 #include "core.h"
 #include "arena.h"
+#include "btea.h"
 #include "keys.h"
 #define STB_DS_IMPLEMENTATION
 #define STBDS_NO_SHORT_NAMES

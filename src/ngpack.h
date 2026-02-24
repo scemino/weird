@@ -72,7 +72,6 @@ ng_value_t* ng_packs_read_dict(const char* entry);
 ng_value_t* ng_packs_read_dict_buf(const char* entry, ng_pack_data buffer);
 
 static _ng_pack ng_pack_intern_init(arena_t *arena, void *data, size_t length) {
-  ng_pack_xor((uint8_t *)data, length);
   uint32_t signature = *(uint32_t *)data;
   _ng_pack pack = (_ng_pack){.data = (uint8_t *)data,
                              .length = length,
@@ -195,6 +194,7 @@ static void _ng_pack_init(arena_t *arena, const char *path, ng_pack *pack) {
   uint8_t *data = ARENA_ALLOC_ARRAY(arena, uint8_t, len);
   fread(data, 1, len, pack->file);
 
+  ng_pack_xor((void *)data, len);
   _ng_pack pack_intern = ng_pack_intern_init(arena, data, len);
 
   ng_value_t *jPack = ng_pack_read_value(&pack_intern);
@@ -279,7 +279,6 @@ ng_value_t *ng_pack_read_dict(ng_pack *pack, const char *entry, ng_pack_data buf
   fseek(pack->file, info.offset, SEEK_SET);
   NG_ASSERT(info.len <= buf.size);
   fread((void *)buf.data, 1, info.len, pack->file);
-  ng_pack_xor((void *)buf.data, info.len);
   ng_pack_xor((void *)buf.data, info.len);
 
   _ng_pack pack_intern = ng_pack_intern_init(pack->arena, (void *)buf.data, info.len);
@@ -380,4 +379,11 @@ ng_value_t *ng_packs_read_dict_buf(const char *entry, ng_pack_data buf) {
       return value;
   }
   return 0;
+}
+
+ng_value_t *ng_read_savedata(arena_t* arena, ng_pack_data data) {
+  ng_decrypt_savefile_data(data.data, data.size);
+  _ng_pack pack_intern = ng_pack_intern_init(arena, (void *)data.data, data.size);
+  ng_value_t *jPack = ng_pack_read_value(&pack_intern);
+  return jPack;
 }

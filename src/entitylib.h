@@ -104,7 +104,9 @@ static int32_t cmdObjectHidden(dink_thread_t *thread, uint32_t num_params) {
     vm_push(thread, ng_integer(thread->vm->arena, e->hidden));
     return 1;
   } else if(num_params == 2) {
-    e->hidden = ng_int(vm_get(thread, 1));
+    if(e) {
+      e->hidden = ng_int(vm_get(thread, 1));
+    }
   } else {
     NG_ASSERT(0 && "Invalid number parameters");
   }
@@ -278,9 +280,16 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
   ng_log("Creating actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
   entity_t *e = ntt_new_with_anim(key, anim);
   e->table = table;
+  e->type = ENTITY_TYPE_ACTOR;
   ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(state_vm.vm->arena, e->id));
   NG_ASSERT(!ng_dict_get(ng_dict(e->table), "_key"));
   ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_key", ng_string(state_vm.vm->arena, key.data, key.size));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_type", ng_integer(state_vm.vm->arena, (int)e->type));
+  ng_room* room = scene_get_room();
+  if(room) {
+    e->room = room;
+    e->room_id = room->id;
+  }
   return 0;
 }
 
@@ -307,9 +316,16 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
   ng_log("Creating spine actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
   entity_t *e = ntt_new_with_anim(key, anim);
   e->table = table;
+  e->type = ENTITY_TYPE_ACTOR;
   ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(state_vm.vm->arena, e->id));
   NG_ASSERT(!ng_dict_get(ng_dict(e->table), "_key"));
   ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_key", ng_string(state_vm.vm->arena, key.data, key.size));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_type", ng_integer(state_vm.vm->arena, (int)e->type));
+  ng_room* room = scene_get_room();
+  if(room) {
+    e->room = room;
+    e->room_id = room->id;
+  }
   return 0;
 }
 
@@ -402,9 +418,11 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   ng_room* current_room = scene_get_room();
   NG_ASSERT(current_room);
   // TODO create method attach to layer
-  NG_ASSERT(current_room->layer_entities[5].count < MAX_OBJECTS_BY_LAYER);
-  current_room->layer_entities[5].data[current_room->layer_entities[5].count++] = e;
+  current_room->layer_entities.data[current_room->layer_entities.count++] = e;
   e->layer = 5;
+  e->room = current_room;
+  e->room_id = current_room->id;
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_room_id", ng_integer(state_vm.vm->arena, e->room_id));
   
   vm_push(thread, e->table);
   return 1;

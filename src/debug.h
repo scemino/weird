@@ -35,6 +35,18 @@ static void _dbg_remove_var(ng_string_t name) {
 
 static void _dbg_img_node(ng_game_image* image);
 
+static const char* _dbg_get_entity_type_str(entity_type_t type) {
+  switch (type) {
+    case ENTITY_TYPE_ACTOR: return "Actor";
+    case ENTITY_TYPE_OBJECT: return "Object";
+    case ENTITY_TYPE_PROP: return "Prop";
+    case ENTITY_TYPE_SPOT: return "Spot";
+    case ENTITY_TYPE_TRIGGER: return "Trigger";
+    case ENTITY_TYPE_EMITTER: return "Emitter"; 
+    default: return "Unknown";
+  }
+}
+
 static void dbg_objects(void) {
   static bool objects_open = true;
   static int hidden = 2;
@@ -45,30 +57,29 @@ static void dbg_objects(void) {
       hidden = (hidden+1)%3;
     }
     if(scene_state.room) {
-      for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
-        for (uint32_t i = 0; i < scene_state.room->layer_entities[layer].count; i++) {
-          entity_t* ent = scene_state.room->layer_entities[layer].data[i];
-          if(ent->deleted || ent->hidden == hidden) continue;
-          ng_string_t key = ng_dict_str(ng_dict(ent->table), "_key");
-          if(igTreeNode(cstr_format("Object %p: %.*s (%u)", ent, (int)ent->key.size, ent->key.data, ent->id))) {
-            if(igSmallButton("Table...")) {
-              char* obj_key = cstr_format("%.*s.%.*s", (int)scene_state.room->name.size, scene_state.room->name.data, (int)key.size, key.data);
-              uint32_t len = strlen(obj_key);
-              ng_string_t var_key = {ARENA_ALLOC_ARRAY(state_vm.vm->arena, uint8_t, len), len};
-              memcpy(var_key.data, obj_key, len);
-              _dbg_add_var(var_key, ent->table);
-            }
-            igDragFloat2("Room position", &ent->pos.x);
-            igDragFloat2("Origin", &ent->origin.x);
-            igDragInt("Zsort", &ent->zsort);
-            igText("Layer %u", ent->layer);
-            igCheckbox("hidden", &ent->hidden);
-            if(ent->sprite) {
-              igColorEdit4("Color", (float*)&ent->sprite->color.r, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
-            }
-            _dbg_img_node(ent->sprite);
-            igTreePop();
+      for (uint32_t i = 0; i < scene_state.room->layer_entities.count; i++) {
+        entity_t* ent = scene_state.room->layer_entities.data[i];
+        if(ent->deleted || ent->hidden == hidden) continue;
+        ng_string_t key = ng_dict_str(ng_dict(ent->table), "_key");
+        if(igTreeNode(cstr_format("Object %p: %.*s (%u)", ent, (int)ent->key.size, ent->key.data, ent->id))) {
+          if(igSmallButton("Table...")) {
+            char* obj_key = cstr_format("%.*s.%.*s", (int)scene_state.room->name.size, scene_state.room->name.data, (int)key.size, key.data);
+            uint32_t len = strlen(obj_key);
+            ng_string_t var_key = {ARENA_ALLOC_ARRAY(state_vm.vm->arena, uint8_t, len), len};
+            memcpy(var_key.data, obj_key, len);
+            _dbg_add_var(var_key, ent->table);
           }
+          igText("Type: %s", _dbg_get_entity_type_str(ent->type));
+          igDragFloat2("Room position", &ent->pos.x);
+          igDragFloat2("Origin", &ent->origin.x);
+          igDragInt("Zsort", &ent->zsort);
+          igText("Layer %u", ent->layer);
+          igCheckbox("hidden", &ent->hidden);
+          if(ent->sprite) {
+            igColorEdit4("Color", (float*)&ent->sprite->color.r, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
+          }
+          _dbg_img_node(ent->sprite);
+          igTreePop();
         }
       }
     }

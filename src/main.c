@@ -82,8 +82,6 @@ static void app_init(void) {
 
     state.cursor.image = room_get_image(arena, NG_STRING("GameSheet"), NG_STRING("cursor")); // or touch_cursor
     
-    dink_thread_t *thread = vm_new_thread();
-    
     // init constants
     ng_dict_set(arena, ng_dict(vm->root_table), "PLATFORM", ng_integer(arena, MAC));
     ng_dict_set(arena, ng_dict(vm->root_table), "TEST_BRANCH", ng_integer(arena, 0));
@@ -98,8 +96,12 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(arena, SCREEN_WIDTH));
     ng_dict_set(arena, ng_dict(vm->root_table), "STEAM", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "USING_PACKFILES", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "ENGINE_BUILD_NUM", ng_integer(arena, 573));
+    ng_dict_set(arena, ng_dict(vm->root_table), "GAME_BUILD_NUM", ng_integer(arena, 741)); // read this from userinfo.json
+    
 
     // run boot scripts
+    dink_thread_t *thread = vm_new_thread();
     thread->state = RUNNING;
     for (uint32_t i = 0; i < dink->funcs.count; i++) {
         if (strcmp(dink->funcs.data[i].script_name, "Boot.dinky") && !strcmp(dink->funcs.data[i].name, "$root$")) {
@@ -131,6 +133,8 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_stick_ui", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_selection_offset", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_unframed_pics_in_inventory", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_hint_system", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_disable_walkbox_filtering", ng_integer(arena, 1));
     printf("Game booted!\n");
 }
 
@@ -315,7 +319,7 @@ static void app_frame(void) {
 
     dbg_draw();
     
-    sgl_viewport(0, 0, dw, dh, false);
+    sgl_viewportf(0, 0, dw, dh, false);
     sgl_defaults();
     sgl_load_pipeline(state.pip);
     sgl_enable_texture();
@@ -326,9 +330,12 @@ static void app_frame(void) {
     ng_room_render(room, gfx_state.camera_pos);
     scene_render();
     sgl_enable_texture();
+
+    sgl_viewportf(0, 0, dw, dh, false);
     sgl_matrix_mode_projection();
     sgl_load_identity();
     sgl_ortho(0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 0.0f, -1.0f, +1.0f);
+    sgl_matrix_mode_modelview();
     ng_point_t cursor_pos = { 
         .x = state.cursor.pos.x - state.cursor.image->ss_img->frame.size.x * 0.5f,
         .y = state.cursor.pos.y - state.cursor.image->ss_img->frame.size.y * 0.5f };
