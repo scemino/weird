@@ -75,6 +75,7 @@ static void dbg_objects(void) {
           igDragInt("Zsort", &ent->zsort);
           igText("Layer %u", ent->layer);
           igCheckbox("hidden", &ent->hidden);
+          igCheckbox("touchable", &ent->touchable);
           if(ent->sprite) {
             igColorEdit4("Color", (float*)&ent->sprite->color.r, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
           }

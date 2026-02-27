@@ -228,7 +228,7 @@ void dumpf(FILE* f, ng_value_t *value, int type) {
 }
 
 void dump(ng_value_t *value, int type) {
-  dumpf(state_vm.log_file, value, type);
+  // dumpf(state_vm.log_file, value, type);
 }
 
 static ng_value_type _vm_get_type(dink_thread_t *thread, int32_t idx) {
@@ -392,8 +392,8 @@ dink_vm_t *vm_init(arena_t *arena, dink_t* dink) {
   vm->root_table = ng_dictionary(arena);
   vm->dink = dink;
   state_vm.vm = vm;
-  state_vm.log_file = fopen("weird.log", "w");
-  NG_ASSERT(state_vm.log_file);
+  //state_vm.log_file = fopen("weird.log", "w");
+  // NG_ASSERT(state_vm.log_file);
   return vm;
 }
 
@@ -471,7 +471,9 @@ static ng_value_t * vm_get_var_from_table(ng_value_t* table, char* slot_key) {
 }
 
 static ng_value_t * vm_get_var(dink_thread_t *thread, char* slot_key) {
-  ng_value_t *var_value =  vm_get_var_from_table(thread->func->table, slot_key);
+  ng_value_t *var_value =  vm_get_var_from_table(thread->func->locals.data[0], slot_key);
+  if(var_value) return var_value;
+  var_value =  vm_get_var_from_table(thread->func->table, slot_key);
   if(var_value) return var_value;
   var_value = vm_get_var_from_table(thread->vm->root_table, slot_key);
   return var_value;
@@ -756,42 +758,45 @@ void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t *a, ng_value_t *b
     break;
   }
   case 0x47: { // in
-    ng_value_t *value = b;
-    ng_value_t *v_str = a;
     // dump(value, 1);
     // ng_log(" IN ");
     // dump(v_str, 1);
-    NG_ASSERT(v_str->type == NGString && "Invalid type for IN operation");
-    if(value->type == NGDictionary) {
-      ng_dictionary_t *table = ng_dict(value);
-      ng_string_t str_key = ng_str(v_str);
-      char* slot_key = to_cstr(str_key);
-      ng_value_t *slot_value = ng_dict_get(table, slot_key);
-      // ng_log("IN operation: looking for key '%s' in dictionary => %s\n", slot_key, slot_value ? "found" : "not found");
-      vm_push(thread, ng_integer(thread->vm->arena, slot_value?1:0));
-    } else if(value->type == NGArray) {
-      ng_array_t *arr = ng_arr(value);
-      ng_string_t str_key = ng_str(v_str);
-      char* slot_key = to_cstr(str_key);
+    if(b->type == NGDictionary) {
+      if(a->type == NGString) {
+        ng_dictionary_t *table = ng_dict(b);
+        ng_string_t str_key = ng_str(a);
+        char* slot_key = to_cstr(str_key);
+        ng_value_t *slot_value = ng_dict_get(table, slot_key);
+        // ng_log("IN operation: looking for key '%s' in dictionary => %s\n", slot_key, slot_value ? "found" : "not found");
+        vm_push(thread, ng_integer(thread->vm->arena, (slot_value && slot_value->type != NGNull) ? 1 : 0));
+      } else if(a->type == NGInteger) {
+        ng_dictionary_t *table = ng_dict(b);
+        int index = ng_int(a);
+        char* slot_key = ng_dict_get_key(table, index);
+        ng_value_t *slot_value = ng_dict_get(table, slot_key);
+        // ng_log("IN operation: looking for key '%s' in dictionary => %s\n", slot_key, slot_value ? "found" : "not found");
+        vm_push(thread, ng_integer(thread->vm->arena, (slot_value && slot_value->type != NGNull) ? 1 : 0));
+      } else {
+        NG_ASSERT(0 && "IN operation with dictionary only supports string keys");
+      }
+      
+    } else if(b->type == NGArray) {
+      ng_array_t *arr = ng_arr(b);
       int found = 0;
       for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
         ng_value_t *elem = ng_arr_v(arr, i);
-        if(elem->type == NGString) {
-          ng_string_t elem_str = ng_str(elem);
-          if(elem_str.size == str_key.size && memcmp(elem_str.data, str_key.data, str_key.size) == 0) {
-            found = 1;
-            break;
-          }
-        }
+        found = ng_equals(elem, a);
+        if(found) break;
       }
       // ng_log("IN operation: looking for string '%s' in array => %s\n", slot_key, found ? "found" : "not found");
       vm_push(thread, ng_integer(thread->vm->arena, found ? 1 : 0));
-    } else if(value->type == NGNull) {
+    } else if(b->type == NGNull) {
       // ng_log("IN operation: value is null => not found\n");
       vm_push(thread, ng_integer(thread->vm->arena, 0));
-    } else if(value->type == NGString) {
-      ng_string_t str_value = ng_str(value);
-      ng_string_t str_key = ng_str(v_str);
+    } else if(b->type == NGString) {
+      ng_string_t str_value = ng_str(b);
+      NG_ASSERT(a->type == NGString && "IN operation with string only supports string keys");
+      ng_string_t str_key = ng_str(a);
       if(strstr((const char*)str_value.data, (const char*)str_key.data)) {
         // ng_log("IN operation: substring '%s' found in string '%s'\n", to_cstr(str_key), to_cstr(str_value));
         vm_push(thread, ng_integer(thread->vm->arena, 1));
@@ -971,7 +976,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       NG_ASSERT(global_name_const->type == NGString && "Invalid type for global name");
       ng_string_t global_name = ng_str(global_name_const);
       char* slot_key = to_cstr(global_name);
-      ng_value_t *global_value = vm_get_var_from_table(thread->vm->root_table, slot_key);
+      ng_value_t *global_value = ng_dict_get(ng_dict(thread->vm->root_table), slot_key);
       if(!global_value) {
         ng_log("Global not found: %s\n", slot_key);
         dump(thread->vm->root_table, 0);
@@ -1172,7 +1177,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       NG_ASSERT(global_name_const->type == NGString && "Invalid type for global name");
       ng_string_t global_name = ng_str(global_name_const);
       char* slot_key = to_cstr(global_name);
-      ng_value_t *global_value = vm_get_var_from_table(thread->vm->root_table, slot_key);
+      ng_value_t *global_value = ng_dict_get(ng_dict(thread->vm->root_table), slot_key);
       if(!global_value) {
         ng_log("Global not found: %s\n", slot_key);
         dump(thread->vm->root_table, 0);
@@ -1363,12 +1368,8 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       } else if (v_arr->type == NGDictionary) {
         ng_dictionary_t *dict = ng_dict(v_arr);
         NG_ASSERT(dict && "Invalid type for dictionary in ITERATE");
-        ng_dict_iter_t iter = ng_dict_iter(dict);
-        char *key = 0;
-        int j = 0;
-        while ((j++) <= n && (key = ng_dict_next(&iter))) {
-        }
-        thread->func->locals.data[NG_PARAM3(inst)] = ng_integer(arena, j - 1);
+        char *key = ng_dict_get_key(dict, n);
+        thread->func->locals.data[NG_PARAM3(inst)] = ng_integer(arena, n+1);
         if(key) {
           ng_value_t *val = NG_STR(arena, key);
           vm_push(thread, val);
@@ -1391,12 +1392,8 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       if(v_table->type == NGDictionary) {
         ng_dictionary_t *table = ng_dict(v_table);
         NG_ASSERT(table && "Invalid type for table in ITERATEKV");
-        ng_dict_iter_t iter = ng_dict_iter(table);
-        char *key = 0;
-        int j = 0;
-        while ((j++) <= n && (key = ng_dict_next(&iter))) {
-        }
-        thread->func->locals.data[NG_PARAM3(inst)] = ng_integer(arena, j - 1);
+        char *key = ng_dict_get_key(table, n);
+        thread->func->locals.data[NG_PARAM3(inst)] = ng_integer(arena, n+1);
         if(key) {
           ng_value_t *val = ng_dict_get(table, key);
           vm_push(thread, val);
@@ -1567,18 +1564,23 @@ void vm_run_with_args(dink_func_closure_t *fun, ...) {
 
 void vm_run_with_args2(const char* name, ...) {
   dink_thread_t* t = vm_new_thread();
-  dink_func_closure_t* closure = _vm_find_table_func(t, name);
-  int i = 0;
   va_list args;
-  // va_start(args, name);
-  // ng_value_t* table = va_arg(args, ng_value_t*);
-  // dink_func_closure_t* closure = ng_dict_get(ng_dict(table), name);
-  // if(!closure) {
-  //   closure = _vm_find_table_func(t, name);
-  // }
-  // va_end(args);
   va_start(args, name);
-  ng_value_t* v;
+  ng_value_t* table = va_arg(args, ng_value_t*);
+  ng_value_t* v = ng_dict_get(ng_dict(table), name);
+  dink_func_closure_t* closure;
+  if(!v) {
+    closure = _vm_find_table_func(t, name);
+  } else {
+    closure = ng_func(v);
+  }
+  va_end(args);
+  if(!closure) {
+    t->state = DEAD;
+    return;
+  }
+  va_start(args, name);
+  int i = 0;
   while((v = va_arg(args, ng_value_t*))) {
     closure->locals.data[i] = v;
     i++;

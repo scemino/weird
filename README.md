@@ -36,6 +36,7 @@ Then build executable
 * [ ] inputs
 * [ ] be more consistent in naming types, functions
 * [ ] max width in text
+* [ ] parse colors in text
 * [ ] font with outlining (only used with "Game Paused")
 * [x] add imgui
 * [x] draw rectangle with corner radius
@@ -334,7 +335,7 @@ ImageLib:
 * [ ] imageRotate
 * [x] imageSize
 * [x] imageAt
-* [ ] imageMoveFromTo
+* [x] imageMoveFromTo
 * [ ] imageAlign
 ~~* [ ] imageFilter~~
 * [x] imageAlpha

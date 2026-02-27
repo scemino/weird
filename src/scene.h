@@ -71,6 +71,8 @@ void scene_render(void) {
     sgl_matrix_mode_projection();
     sgl_load_identity();
     gfx_screensize(SCREEN_WIDTH, SCREEN_HEIGHT);
+    gfx_state.width = SCREEN_WIDTH;
+    gfx_state.height = SCREEN_HEIGHT;
 
     // render images
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
@@ -97,10 +99,19 @@ void scene_update(float elapsed_s) {
     }
 }
 
+static ng_point_t scene_screen_size() {
+    ng_room* room = scene_get_room();
+    if(!room) return (ng_point_t){SCREEN_WIDTH, SCREEN_HEIGHT};
+    const float aspect_ratio = 4.f / 3.f;
+    float w = room->room_source_size.y * aspect_ratio;
+    return (ng_point_t){w, room->room_source_size.y};
+}
+
 static ng_point_t screen_to_room(ng_point_t pos) {
     ng_room* room = scene_get_room();
     if(!room) return (ng_point_t){0, 0};
-    ng_point_t screen_size = room->room_size;
+
+    ng_point_t screen_size = scene_screen_size();
 	float x = pos.x * screen_size.x / SCREEN_WIDTH + gfx_state.camera_pos.x;
 	float y = (SCREEN_HEIGHT - pos.y) * screen_size.y / SCREEN_HEIGHT + gfx_state.camera_pos.y;
     return (ng_point_t){x, y};
@@ -109,7 +120,8 @@ static ng_point_t screen_to_room(ng_point_t pos) {
 static ng_point_t room_to_screen(ng_point_t pos) {
     ng_room* room = scene_get_room();
     if(!room) return (ng_point_t){0, 0};
-    ng_point_t screen_size = room->room_size;
+
+    ng_point_t screen_size = scene_screen_size();
 	float x = (pos.x - gfx_state.camera_pos.x) * SCREEN_WIDTH / screen_size.x;
 	float y = SCREEN_HEIGHT - ((pos.y - gfx_state.camera_pos.y) * SCREEN_HEIGHT / screen_size.y);
     return (ng_point_t){x, y};
@@ -123,7 +135,7 @@ static entity_t* find_object_at(ng_point_t room_pos) {
     for (int layer = MAX_LAYERS; layer >= 0; layer--) {
         for (uint32_t i = 0; i < room->layer_entities.count; i++) {
             entity_t* e = room->layer_entities.data[i];
-            if(e->layer != layer || e->deleted || e->hidden) continue;
+            if(e->layer != layer || e->deleted || e->hidden || !e->touchable) continue;
             uint8_t is_hover = is_hover_image(e->sprite, (ng_point_t){room_pos.x - e->pos.x, room_pos.y - e->pos.y});
             if(is_hover) {
                 if(e->zsort > zsort) {

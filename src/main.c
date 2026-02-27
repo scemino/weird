@@ -136,6 +136,8 @@ static void app_init(void) {
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_hint_system", ng_integer(arena, 1));
     ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_disable_walkbox_filtering", ng_integer(arena, 1));
     printf("Game booted!\n");
+
+    _dbg_add_var(NG_STRING("Root table"), state_vm.vm->root_table);
 }
 
 static void app_event(const sapp_event* event) {
@@ -143,6 +145,15 @@ static void app_event(const sapp_event* event) {
         return;
     // handle events here
     switch(event->type) {
+        case SAPP_EVENTTYPE_FOCUSED:
+        case SAPP_EVENTTYPE_UNFOCUSED: {
+            int state = event->type == SAPP_EVENTTYPE_FOCUSED;
+            vm_run_with_args2("_receiveGameFocus", 
+                state_vm.vm->root_table, 
+                ng_integer(state_vm.vm->arena, state));
+            // scene_pause_game(state ^ 1, 0x100);
+            break;
+        }
         case SAPP_EVENTTYPE_MOUSE_MOVE: {
             if (state.pan_button_enabled) {
                 ng_point_t delta = (ng_point_t){state.pan_pos.x - event->mouse_x,

@@ -59,11 +59,13 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
     if(state->type == NGInteger || state->type == NGFloat) {
       int state_i = to_int(state);
       set_anim_index(thread->vm->arena, e, state_i);
+      // printf("%s:%d Set anim %d for entity %.*s\n", thread->func->func->name, thread->func->pc, state_i, (int)e->key.size, e->key.data);
       // TODO:
     } else if(state->type == NGString) {
       // TODO:
       ng_dict_set(thread->vm->arena, ng_dict(e->table), "state", state);
       set_anim(thread->vm->arena, e, ng_str(state));
+      // printf("%s:%d Set anim %.*s for entity %.*s\n", thread->func->func->name, thread->func->pc, (int)ng_str(state).size, ng_str(state).data, (int)e->key.size, e->key.data);
     }
     if(num_params == 3) {
       int flags = ng_int(vm_get(thread, 2));
@@ -79,7 +81,7 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
       if(_test_flags(flags, 0xa)) {
         e->hidden = 0;
       }
-      // TODO: vm_run_with_args2("receiveStateChange", e->table, ng_integer(thread->vm->arena, _test_flags(flags, 0xd) ? 1 : 0), 0);
+      vm_run_with_args2("receiveStateChange", e->table, ng_integer(thread->vm->arena, _test_flags(flags, 0xd) ? 1 : 0), 0);
     }
   }
   return 0;
@@ -91,7 +93,9 @@ static int32_t cmdObjectTouchable(dink_thread_t *thread, uint32_t num_params) {
     vm_push(thread, ng_integer(thread->vm->arena, e->touchable));
     return 1;
   } else if(num_params == 2) {
-    e->touchable = ng_int(vm_get(thread, 1));
+    if(e) {
+      e->touchable = ng_int(vm_get(thread, 1));
+    }
   } else {
     NG_ASSERT(0 && "Invalid number parameters");
   }
@@ -105,7 +109,9 @@ static int32_t cmdObjectHidden(dink_thread_t *thread, uint32_t num_params) {
     return 1;
   } else if(num_params == 2) {
     if(e) {
-      e->hidden = ng_int(vm_get(thread, 1));
+      int hidden = ng_int(vm_get(thread, 1));
+      // printf("%s:%d %s entity %.*s\n", thread->func->func->name, thread->func->pc, hidden ? "Hide" : "Show", (int)e->key.size, e->key.data);
+      e->hidden = hidden;
     }
   } else {
     NG_ASSERT(0 && "Invalid number parameters");

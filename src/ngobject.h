@@ -100,6 +100,7 @@ void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t *v
 void ng_dict_rm(arena_t *arena, ng_dictionary_t *dict, char *key);
 ng_value_t *ng_dict_get(ng_dictionary_t *dict, char *key);
 ng_value_t *ng_dict_get_i(ng_dictionary_t *dict, uint32_t index);
+char* ng_dict_get_key(ng_dictionary_t *dict, uint32_t index);
 ng_string_t ng_dict_str(ng_dictionary_t *dict, char *key);
 int ng_dict_int(ng_dictionary_t *dict, char *key);
 float ng_dict_float(ng_dictionary_t *dict, char *key);
@@ -428,6 +429,11 @@ ng_value_t *ng_dict_get_i(ng_dictionary_t *dict, uint32_t index) {
   return dict->map[index].value;
 }
 
+char* ng_dict_get_key(ng_dictionary_t *dict, uint32_t index) {
+  if(index >= stbds_shlen(dict->map)) return 0;
+  return dict->map[index].key;
+}
+
 ng_string_t ng_dict_str(ng_dictionary_t *dict, char *key) {
   ng_value_t *value = ng_dict_get(dict, key);
   if (value && value->type == NGString) {
@@ -530,6 +536,8 @@ int ng_equals(ng_value_t* a, ng_value_t* b) {
       return a == b;
     case NGPoint:
       return (int)a->value.point.x == (int)b->value.point.x && (int)a->value.point.y == (int)b->value.point.y;
+    case NGClosure:
+      return a->value.function == b->value.function;
     default:
       NG_ASSERT(0 && "Equality not implemented for this type");
       return 0;

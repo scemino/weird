@@ -1,5 +1,5 @@
 #define SCREEN_WIDTH (1280.f)
-#define SCREEN_HEIGHT (720.f)
+#define SCREEN_HEIGHT (960.f)
 
 typedef struct ng_image {
     sg_view view;
@@ -121,20 +121,24 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
         if(img->scale.x == 0) scalex = 1.0f;
         font_render(img->text.font, x, gfx_state.height - y, scalex, img->text.text, img->color, img->text.flags);
     } else if(img->type == IMG_SHAPE) {
+        float local_x = x - img->origin.x;
+        float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
         sgl_c4f(img->color.r, img->color.g, img->color.b, img->color.a);
         sgl_disable_texture();
         sgl_begin_triangle_strip();
-        _draw_rect_radius(x + img->shape.rect.pos.x, y + img->shape.rect.pos.y, img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
+        _draw_rect_radius(local_x + img->shape.rect.pos.x, local_y + img->shape.rect.pos.y, img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
         sgl_end();
         sgl_enable_texture();
     } else if(img->type == IMG_LINE) {
         // TODO:
+        float local_x = x - img->origin.x;
+        float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
         sgl_c4f(img->color.r, img->color.g, img->color.b, img->color.a);
         sgl_point_size(img->line.width);
         sgl_disable_texture();
         sgl_begin_lines();
-        sgl_v2f(x + img->line.p1.x, y + img->line.p1.y);
-        sgl_v2f(x + img->line.p2.x, y + img->line.p2.y);
+        sgl_v2f(local_x + img->line.p1.x, local_y + img->line.p1.y);
+        sgl_v2f(local_x + img->line.p2.x, local_y + img->line.p2.y);
         sgl_end();
         sgl_enable_texture();
     } else if(img->type == IMG_IMAGE) {
@@ -146,7 +150,9 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
     } else if(img->type == IMG_SPINE) {
         if(sspine_instance_valid(img->spine.instance)) {
           sspine_set_color(img->spine.instance, (sg_color){img->color.r, img->color.g, img->color.b, img->color.a});
-          sspine_set_position(img->spine.instance, (sspine_vec2){ .x = x, .y = y });
+          float local_x = x - img->origin.x;
+          float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
+          sspine_set_position(img->spine.instance, (sspine_vec2){ .x = local_x, .y = local_y });
           sspine_draw_instance_in_layer(img->spine.instance, 0);
         }
     } else {
@@ -201,13 +207,13 @@ void gfx_screensize(float width, float height) {
 void ntt_create_images(arena_t* arena, entity_t* entity) {
     // type: 3: prop, 4: spot, trigger: 5, emitter: 7
     int is_prop = ng_dict_int(ng_dict(entity->j_dict), "prop");
-    int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");
-    int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
     ng_point_t pos = ng_parse_fvec(ng_dict_str(ng_dict(entity->j_dict), "pos"));
     entity->pos = pos;
     if(is_prop) {
         entity->origin = pos;
     }
+    int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");
+    int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
     if (is_spine) {
         ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), "spinefile");
         load_spine(arena, spine_file, entity);

@@ -624,9 +624,12 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
     return;
   sgl_matrix_mode_projection();
   sgl_load_identity();
-  gfx_screensize(room->room_size.x, room->room_size.y);
-  // sg_apply_viewportf(0.0f, 0.0f, room->room_source_size.x, room->room_source_size.y, true);
-  // gfx_screensize(room->room_source_size.x, room->room_source_size.y);
+  
+  const float aspect_ratio = 4.f / 3.f;
+  float w = room->room_source_size.y * aspect_ratio;
+  sgl_ortho(0.0f, w, room->room_source_size.y, 0.0f, -1.0f, +1.0f);
+  gfx_state.width = w;
+  gfx_state.height = room->room_source_size.y;
 
   // sort objects
   sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities.count);
