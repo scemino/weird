@@ -159,8 +159,7 @@ static int32_t cmdArrayFind(dink_thread_t *thread, uint32_t num_params) {
   ng_array_t *arr = ng_arr(v_arr);
   uint32_t count = ng_arr_count(arr);
   for (uint32_t i = 0; i < count; i++) {
-    if(ng_arr_v(arr, i) == v) {
-      arr_remove_at(arr, i);
+    if(ng_equals(ng_arr_v(arr, i), v)) {
       vm_push(thread, ng_integer(thread->vm->arena, i));
       return 1;
     }
