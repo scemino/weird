@@ -1,3 +1,5 @@
+typedef struct ng_button ng_button;
+
 static struct {
     sg_pass_action pass_action;
     sgl_pipeline pip;
@@ -14,4 +16,6 @@ static struct {
     uint8_t pan_button_enabled;
     ng_point_t pan_pos;
     entity_t* hover_entity;
+    ng_button* hover_button;
+    ng_game_image* hover_image;
 } state = {0};

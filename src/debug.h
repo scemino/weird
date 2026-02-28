@@ -1,3 +1,8 @@
+static void _dbg_add_var(ng_string_t name, ng_value_t* value);
+static void _dbg_remove_var(ng_string_t name);
+static void _dbg_img_node(ng_game_image* image);
+void dbg_add_log(const char *fmt, ...);
+
 static struct{
   struct {
     struct {
@@ -6,31 +11,301 @@ static struct{
     } data[256];
     uint32_t count;
   } vars;
+  struct {
+    char ** items;
+    ImGuiTextFilter filter;
+    uint8_t disabled;
+    bool p_open;
+    bool auto_scroll;
+    bool scroll_to_bottom;
+    char input_buf[256];
+  } console;
+  arena_t* dbg_arena;
 } _dbg_state;
 
+static void ng_log_force(const char *format, ...) {
+  uint8_t disabled = _dbg_state.console.disabled;
+  _dbg_state.console.disabled = 0;
+  va_list args;
+  va_start(args, format);
+  dbg_add_logv(format, args);
+  va_end(args);
+  _dbg_state.console.disabled = disabled;
+}
+
 static void dbg_init(void) {
+  _dbg_state.dbg_arena =  arena_init(MB(512));
+  dbg_add_log("Debug console initialized.");
+  ImGuiTextFilter_Clear(&_dbg_state.console.filter);
+  stbds_arrsetcap(_dbg_state.console.items, 1024*1024);
 }
 
-static void _dbg_add_var(ng_string_t name, ng_value_t* value) {
-  for (uint32_t i = 0; i < _dbg_state.vars.count; i++) {
-    if(ng_str_eq(_dbg_state.vars.data[i].name, name)) {
-      return;
-    }
-  }
-  if(_dbg_state.vars.count >= 256) return;
-  _dbg_state.vars.data[_dbg_state.vars.count++] = (typeof(_dbg_state.vars.data[0])){name, value};
+void dbg_add_log(const char *fmt, ...) {
+  va_list args;
+  va_start(args, fmt);
+  dbg_add_logv(fmt, args);
+  va_end(args);
 }
 
-static void _dbg_remove_var(ng_string_t name) {
-  for (uint32_t i = 0; i < _dbg_state.vars.count; i++) {
-    if(ng_str_eq(_dbg_state.vars.data[i].name, name)) {
-      if(i != 0) {
-        _dbg_state.vars.data[i] = _dbg_state.vars.data[_dbg_state.vars.count-1];
+void dbg_add_logv(const char *fmt, va_list args) {
+  if(_dbg_state.console.disabled) return;
+  char buf[1024];
+  vsnprintf(buf, IM_ARRAYSIZE(buf), fmt, args);
+  buf[IM_ARRAYSIZE(buf)- 1] = 0;
+  char* buf_copy = ARENA_ALLOC_ARRAY(_dbg_state.dbg_arena, char, strlen(buf)+1);
+  memcpy(buf_copy, buf, strlen(buf)+1);
+  stbds_arrput(_dbg_state.console.items, buf_copy);
+}
+
+static void dbg_clear_log() {
+  stbds_arrsetlen(_dbg_state.console.items, 0);
+  arena_reset(_dbg_state.dbg_arena);
+}
+
+int TextEditCallback(ImGuiInputTextCallbackData* data) {
+  //AddLog("cursor: %d, selection: %d-%d", data->CursorPos, data->SelectionStart, data->SelectionEnd);
+  switch (data->EventFlag) {
+  case ImGuiInputTextFlags_CallbackCompletion: {
+          // Example of TEXT COMPLETION
+          // Locate beginning of current word
+          // const char* word_end = data->Buf + data->CursorPos;
+          // const char* word_start = word_end;
+          // while (word_start > data->Buf)
+          // {
+          //     const char c = word_start[-1];
+          //     if (c == ' ' || c == '\t' || c == ',' || c == ';')
+          //         break;
+          //     word_start--;
+          // }
+          // // Build a list of candidates
+          // ImVector<const char*> candidates;
+          // for (int i = 0; i < Commands.Size; i++)
+          //     if (Strnicmp(Commands[i], word_start, (int)(word_end - word_start)) == 0)
+          //         candidates.push_back(Commands[i]);
+          // if (candidates.Size == 0)
+          // {
+          //     // No match
+          //     AddLog("No match for \"%.*s\"!\n", (int)(word_end - word_start), word_start);
+          // }
+          // else if (candidates.Size == 1)
+          // {
+          //     // Single match. Delete the beginning of the word and replace it entirely so we've got nice casing.
+          //     data->DeleteChars((int)(word_start - data->Buf), (int)(word_end - word_start));
+          //     data->InsertChars(data->CursorPos, candidates[0]);
+          //     data->InsertChars(data->CursorPos, " ");
+          // }
+          // else
+          // {
+          //     // Multiple matches. Complete as much as we can..
+          //     // So inputting "C"+Tab will complete to "CL" then display "CLEAR" and "CLASSIFY" as matches.
+          //     int match_len = (int)(word_end - word_start);
+          //     for (;;)
+          //     {
+          //         int c = 0;
+          //         bool all_candidates_matches = true;
+          //         for (int i = 0; i < candidates.Size && all_candidates_matches; i++)
+          //             if (i == 0)
+          //                 c = toupper(candidates[i][match_len]);
+          //             else if (c == 0 || c != toupper(candidates[i][match_len]))
+          //                 all_candidates_matches = false;
+          //         if (!all_candidates_matches)
+          //             break;
+          //         match_len++;
+          //     }
+          //     if (match_len > 0)
+          //     {
+          //         data->DeleteChars((int)(word_start - data->Buf), (int)(word_end - word_start));
+          //         data->InsertChars(data->CursorPos, candidates[0], candidates[0] + match_len);
+          //     }
+          //     // List matches
+          //     AddLog("Possible matches:\n");
+          //     for (int i = 0; i < candidates.Size; i++)
+          //         AddLog("- %s\n", candidates[i]);
+          // }
+          break;
       }
-      _dbg_state.vars.count--;
-      return;
-    }
+  case ImGuiInputTextFlags_CallbackHistory:
+      {
+          // // Example of HISTORY
+          // const int prev_history_pos = HistoryPos;
+          // if (data->EventKey == ImGuiKey_UpArrow)
+          // {
+          //     if (HistoryPos == -1)
+          //         HistoryPos = History.Size - 1;
+          //     else if (HistoryPos > 0)
+          //         HistoryPos--;
+          // }
+          // else if (data->EventKey == ImGuiKey_DownArrow)
+          // {
+          //     if (HistoryPos != -1)
+          //         if (++HistoryPos >= History.Size)
+          //             HistoryPos = -1;
+          // }
+          // // A better implementation would preserve the data on the current input line along with cursor position.
+          // if (prev_history_pos != HistoryPos)
+          // {
+          //     const char* history_str = (HistoryPos >= 0) ? History[HistoryPos] : "";
+          //     data->DeleteChars(0, data->BufTextLen);
+          //     data->InsertChars(0, history_str);
+          // }
+      }
   }
+  return 0;
+}
+
+void ExecCommand(const char* command_line)
+{
+    ng_log("# %s\n", command_line);
+    // Insert into history. First find match and delete it so it can be pushed to the back.
+    // This isn't trying to be smart or optimal.
+    // HistoryPos = -1;
+    // for (int i = _dbg_state.console.History.Size - 1; i >= 0; i--)
+    //     if (Stricmp(_dbg_state.console.History[i], command_line) == 0)
+    //     {
+    //         ImGui::MemFree(_dbg_state.console.History[i]);
+    //         _dbg_state.console.History.erase(_dbg_state.console.History.begin() + i);
+    //         break;
+    //     }
+    // _dbg_state.console.History.push_back(Strdup(command_line));
+    // Process command
+    if (strcmp(command_line, "CLEAR") == 0)
+    {
+        dbg_clear_log();
+    }
+    else if (!strncmp(command_line, "watch ", 6))
+    {
+      ng_value_t* value = ng_dict_get(ng_dict(state_vm.vm->root_table), command_line+6);
+      _dbg_add_var(NG_STRING(command_line+6), value);
+    }
+    // else if (Stricmp(command_line, "HELP") == 0)
+    // {
+    //     AddLog("Commands:");
+    //     for (int i = 0; i < _dbg_state.console.Commands.Size; i++)
+    //         AddLog("- %s", _dbg_state.console.Commands[i]);
+    // }
+    // else if (Stricmp(command_line, "HISTORY") == 0)
+    // {
+    //     int first = _dbg_state.console.History.Size - 10;
+    //     for (int i = first > 0 ? first : 0; i < _dbg_state.console.History.Size; i++)
+    //         AddLog("%3d: %s\n", i, _dbg_state.console.History[i]);
+    // }
+    else {
+        ng_log_force("[error]Unknown command: '%s'\n", command_line);
+    }
+    // On command input, we scroll to bottom even if AutoScroll==false
+    _dbg_state.console.scroll_to_bottom = true;
+}
+
+static void dbg_console(void) {
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
+  if (igBegin("Debug Console", &_dbg_state.console.p_open, 0)) {
+    // As a specific feature guaranteed by the library, after calling Begin() the last Item represent the title bar. So e.g. IsItemHovered() will return true when hovering the title bar.
+    // Here we create a context menu only available from the title bar.
+    if (igBeginPopupContextItem()) {
+      if (igMenuItem("Close Console"))
+        _dbg_state.console.p_open = false;
+      igEndPopup();
+    }
+
+    igTextWrapped("Enter 'HELP' for help, press TAB to use text completion.");
+
+    igCheckbox("Disabled", &_dbg_state.console.disabled);
+    igSameLine();
+    if (igSmallButton("Clear")) {
+      dbg_clear_log();
+    }
+    igSameLine();
+    bool copy_to_clipboard = igSmallButton("Copy");
+    igSeparator();
+
+    // Options menu
+    if (igBeginPopup("Options", 0)) {
+      igCheckbox("Auto-scroll", &_dbg_state.console.auto_scroll);
+      igEndPopup();
+    }
+
+    // Options, Filter
+    if (igButton("Options"))
+      igOpenPopup("Options", 0);
+    igSameLine();
+    ImGuiTextFilter_Draw(&_dbg_state.console.filter, "Filter (\"incl,-excl\") (\"error\")", 180);
+    igSeparator();
+
+    const float footer_height_to_reserve =
+        igGetStyle()->ItemSpacing.y + igGetFrameHeightWithSpacing(); // 1 separator, 1 input text
+    igBeginChild("ScrollingRegion",
+                      (ImVec2){0, -footer_height_to_reserve},
+                      false,
+                      ImGuiWindowFlags_HorizontalScrollbar); // Leave room for 1 separator + 1 InputText
+    if (igBeginPopupContextWindow()) {
+      if (igSelectable("Clear"))
+        dbg_clear_log();
+      igEndPopup();
+    }
+
+    // Display every line as a separate entry so we can change their color or add custom widgets. If you only want raw text you can use igTextUnformatted(log.begin(), log.end());
+    // NB- if you have thousands of entries this approach may be too inefficient and may require user-side clipping to only process visible items.
+    // You can seek and display only the lines that are visible using the ImGuiListClipper helper, if your elements are evenly spaced and you have cheap random access to the elements.
+    // To use the clipper we could replace the 'for (int i = 0; i < Items.Size; i++)' loop with:
+    //     ImGuiListClipper clipper(Items.Size);
+    //     while (clipper.Step())
+    //         for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+    // However, note that you can not use this code as is if a filter is active because it breaks the 'cheap random-access' property. We would need random-access on the post-filtered list.
+    // A typical application wanting coarse clipping and filtering may want to pre-compute an array of indices that passed the filtering test, recomputing this array when user changes the filter,
+    // and appending newly elements as they are inserted. This is left as a task to the user until we can manage to improve this example code!
+    // If your items are of variable size you may want to implement code similar to what ImGuiListClipper does. Or split your data into fixed height items to allow random-seeking into your list.
+    igPushStyleVarImVec2(ImGuiStyleVar_ItemSpacing, (ImVec2){4, 1}); // Tighten spacing
+    if (copy_to_clipboard)
+      igLogToClipboard(-1);
+    for (int i = MAX(0, stbds_arrlen(_dbg_state.console.items)-1024); i <  stbds_arrlen(_dbg_state.console.items); i++) {
+      const char *item = _dbg_state.console.items[i];
+      if (!ImGuiTextFilter_PassFilter(&_dbg_state.console.filter, item, 0))
+        continue;
+
+      // Normally you would store more information in your item (e.g. make Items[] an array of structure, store color/type etc.)
+      bool pop_color = false;
+      if (strstr(item, "[error]")) {
+        item += 7;
+        igPushStyleColorImVec4(ImGuiCol_Text, (ImVec4){1.0f, 0.4f, 0.4f, 1.0f});
+        pop_color = true;
+      } else if (strncmp(item, "> ", 2) == 0) {
+        igPushStyleColorImVec4(ImGuiCol_Text, (ImVec4){1.0f, 0.8f, 0.6f, 1.0f});
+        pop_color = true;
+      }
+      igTextUnformatted(item);
+      if (pop_color)
+        igPopStyleColor();
+    }
+    if (copy_to_clipboard)
+      igLogFinish();
+
+    if (_dbg_state.console.scroll_to_bottom || (_dbg_state.console.auto_scroll && igGetScrollY() >= igGetScrollMaxY()))
+      igSetScrollHereY(1.0f);
+    _dbg_state.console.scroll_to_bottom = false;
+
+    igPopStyleVar();
+    igEndChild();
+    igSeparator();
+
+    // Command-line
+      bool reclaim_focus = false;
+      ImGuiInputTextFlags input_text_flags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_EscapeClearsAll | ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory;
+      if (igInputTextEx("Input", _dbg_state.console.input_buf, IM_ARRAYSIZE(_dbg_state.console.input_buf), input_text_flags, TextEditCallback, 0)) {
+          char* s = _dbg_state.console.input_buf;
+          // Strtrim(s);
+          if (s[0])
+              ExecCommand(s);
+          strcpy(s, "");
+          reclaim_focus = true;
+      }
+
+
+    // Auto-focus on window apparition
+    igSetItemDefaultFocus();
+    if (reclaim_focus)
+      igSetKeyboardFocusHere(); // Auto focus previous widget
+  }
+  igEnd();
 }
 
 static void _dbg_img_node(ng_game_image* image);
@@ -108,10 +383,12 @@ static void _dbg_var_value(ng_value_t* value) {
         for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
           ng_value_t *val = ng_arr_v(arr, i);
           if(val->type == NGDictionary || val->type == NGArray) {
+            igPushIDPtr(val);
             if(igTreeNode(val->type == NGDictionary ? "{}" : "[]")) {
               _dbg_var_value(val);
               igTreePop();
             }
+            igPopID();
           } else {
             _dbg_var_value(val);
           }
@@ -158,6 +435,28 @@ static void _dbg_var_value(ng_value_t* value) {
     } else {
       igText("null");
     }
+}
+
+static void _dbg_add_var(ng_string_t name, ng_value_t* value) {
+  for (uint32_t i = 0; i < _dbg_state.vars.count; i++) {
+    if(ng_str_eq(_dbg_state.vars.data[i].name, name)) {
+      return;
+    }
+  }
+  if(_dbg_state.vars.count >= 256) return;
+  _dbg_state.vars.data[_dbg_state.vars.count++] = (typeof(_dbg_state.vars.data[0])){name, value};
+}
+
+static void _dbg_remove_var(ng_string_t name) {
+  for (uint32_t i = 0; i < _dbg_state.vars.count; i++) {
+    if(ng_str_eq(_dbg_state.vars.data[i].name, name)) {
+      if(i != 0) {
+        _dbg_state.vars.data[i] = _dbg_state.vars.data[_dbg_state.vars.count-1];
+      }
+      _dbg_state.vars.count--;
+      return;
+    }
+  }
 }
 
 static void dbg_var(ng_string_t name, ng_value_t* value) {
@@ -236,7 +535,7 @@ static void dbg_images(void) {
     for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
       ng_button* button = scene_state.buttons.data[i];
       if(button->deleted) continue;
-      igText("Button %p for image %p parent %p", button->id, button->img, button->parent);
+      igText("Button %p for image %p parent %p", button, button->img, button->parent);
     }
   }
   igEnd();
@@ -254,6 +553,22 @@ static void dbg_room(void) {
       igText("Entity hover: (none)");  
     } else {
       igText("Entity hover: %.*s", (int)state.hover_entity->key.size, state.hover_entity->key.data);
+    }
+    if(state.hover_button) {
+      ng_string_t s = {0,0};
+      ng_game_image* image = state.hover_button->img;
+      if(image) {
+        if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
+          s = image->image.image->ss_img->name;
+        } else if(image->type == IMG_TEXT) {
+          s = image->text.text;
+        }
+        igText("Button hover: %p (%.*s)", image, (int)s.size, s.data);
+      } else {
+        igText("Button hover: %p", state.hover_button);
+      }
+    } else {
+      igText("Button hover: (none)");
     }
     igText("Game time: %.1f", game_state.game_time);
     igSameLine();
@@ -298,6 +613,7 @@ static void dbg_room(void) {
 }
 
 static void dbg_draw(void) {
+  dbg_console();
   dbg_images();
   dbg_objects();
   dbg_vars();

@@ -4,7 +4,11 @@
 #define MAX_CALLSTACK (100)
 
 typedef struct dink_thread_t dink_thread_t;
+typedef struct ng_room ng_room;
+typedef struct dink_vm_t dink_vm_t;
+
 void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t *fun);
+ng_room* ng_room_by_id(uint32_t id);
 
 typedef int32_t (*cmdNativeFunc)(struct dink_thread_t *thread, uint32_t num_params);
 
@@ -14,8 +18,6 @@ typedef struct dink_nat_func_t {
   int32_t min_params;
   int32_t max_params;
 } dink_nat_func_t;
-
-typedef struct dink_vm_t dink_vm_t;
 
 typedef struct dink_callstack_t {
   dink_func_closure_t* data[100];
@@ -81,14 +83,9 @@ typedef struct dink_vm_t {
 
 static struct {
   dink_vm_t* vm;
-  float app_delay;
   FILE* log_file;
   ng_id thread_id;
-} state_vm = {0, 0.5f, 0, (ng_id){0x2710, 0x7fffffff, 0x2710}};
-
-typedef struct ng_room ng_room;
-
-ng_room* ng_room_by_id(uint32_t id);
+} state_vm = {0, 0, (ng_id){0x2710, 0x7fffffff, 0x2710}};
 
 static float to_float(ng_value_t *value) {
   switch(value->type) {
@@ -134,24 +131,20 @@ static ng_point_t to_point(ng_value_t *value) {
   }
 }
 
-static void ng_logf(FILE* f, const char *format, ...) {
-  NG_ASSERT(f);
-  va_list args;
-  va_start(args, format);
-  vfprintf(f, format, args);
-  va_end(args);
-  fflush(f);
-}
+void dbg_add_logv(const char *fmt, va_list args);
 
 static void ng_log(const char *format, ...) {
-#if 0
-  NG_ASSERT(state_vm.log_file);
   va_list args;
   va_start(args, format);
-  vfprintf(state_vm.log_file, format, args);
+  dbg_add_logv(format, args);
   va_end(args);
-  fflush(state_vm.log_file);
-#endif
+}
+
+static void ng_logf(FILE* f, const char *format, ...) {
+  va_list args;
+  va_start(args, format);
+  dbg_add_logv(format, args);
+  va_end(args);
 }
 
 void dumpf(FILE* f, ng_value_t *value, int type) {
@@ -1603,16 +1596,6 @@ dink_thread_t* vm_get_thread(uint32_t id) {
 }
 
 void vm_run_threads(float frame_time_s) {
-  // state_vm.app_delay-=frame_time_s;
-  // if(state_vm.app_delay<=0) {
-  //   for (size_t i = 0; i < state_vm.vm->threads.count; i++) {
-  //     dink_thread_t* thread = &state_vm.vm->threads.data[i];
-  //     if(thread->state!=DEAD && thread->func) {
-  //       printf("Thread #%d: id: %d state: %d func: %s %s pc: %u\n", i, thread->id, thread->state, thread->func->func->script_name, thread->func->func->name, thread->func->pc);
-  //     }
-  //   }
-  //   state_vm.app_delay = 1.f;
-  // }
   for (size_t i = 0; i < state_vm.vm->threads.count; i++) {
     dink_thread_t* thread = &state_vm.vm->threads.data[i];
     if(thread->dying) {

@@ -138,9 +138,9 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
    ng_string_t dialog = {0};
    entity_t* e1 = 0;
    entity_t* e2 = 0;
-   if(num_params==1) {
+   if(num_params == 1) {
       dialog = ng_str(vm_get(thread, 0));
-   } else if(num_params==3) {
+   } else if(num_params == 3) {
       entity_t* e1 = vm_get_entity(thread, 0);
       entity_t* e2 = vm_get_entity(thread, 1);
       dialog = ng_str(vm_get(thread, 2));
@@ -148,6 +148,18 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
       NG_ASSERT(0 && "Invalid number of parameters for startYack");
    }
   // TODO: cmdStartYack
+  str_find_result_t result = str_find(dialog, ':');
+  NG_ASSERT(result.found && "Invalid dialog format");
+  char buf[64];
+  strncpy(buf, dialog.data, result.index);
+  buf[result.index] = '\0';
+  strcat(buf, ".yack");
+  ng_pack_data data = ng_packs_read_yack(buf);
+  yack_t* yack = ARENA_ALLOC(thread->vm->arena, yack_t);
+  yack_parse(data, yack);
+//   yack_visitor_t visitor;
+//   yack_visit(yack, &visitor, 0);
+
   return 0;
 }
 

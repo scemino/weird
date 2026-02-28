@@ -166,11 +166,15 @@ static void app_event(const sapp_event* event) {
             state.cursor.pos.y = event->mouse_y * SCREEN_HEIGHT / event->window_height;
 
             if(game_state.input_state & INPUT_BUTTONS) {
+                ng_button* hover_button = 0;
                 for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
                     ng_button* btn = scene_state.buttons.data[i];
                     if(btn->deleted)
                         continue;
                     uint8_t is_hover = is_in_button(btn, state.cursor.pos);
+                    if(is_hover) {
+                        hover_button = btn;
+                    }
                     if(is_hover && !btn->is_hover) {
                         // mouse enter
                         dink_func_closure_t* closure = ng_func(btn->code);
@@ -188,6 +192,7 @@ static void app_event(const sapp_event* event) {
                     }
                     btn->is_hover = is_hover;
                 }
+                state.hover_button = hover_button;
             }
             ng_room* room = scene_get_room();
             if(room) {
