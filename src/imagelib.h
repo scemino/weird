@@ -1,22 +1,22 @@
 static int32_t cmdDeleteImage(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t* value = vm_get(thread, 0);
-  if(value->type == NGNull) return 0;
-  if(value->type == NGInteger && ng_int(value) == 0) return 0;
-  NG_ASSERT(value->type == NGNatPtr);
-  scene_delete_image(ng_ptr(value));
-  vm_push(thread, ng_integer(thread->vm->arena, 0));
+  ng_value_t value = vm_get(thread, 0);
+  if(to_int(value) !=0 ) {
+    NG_ASSERT(value.type == NGNatPtr);
+    scene_delete_image(ng_ptr(value));
+  }
+  vm_push(thread, ng_integer(0));
   return 1;
 }
 
 static int32_t cmdIsImageValid(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t* value = vm_get(thread, 0);
-  if(value->type == NGInteger) {
+  ng_value_t value = vm_get(thread, 0);
+  if(value.type == NGInteger) {
     if(ng_int(value) == 0) {
       vm_push_null(thread);
       return 1;
     }
   }
-  vm_push(thread, ng_integer(thread->vm->arena, scene_is_image_valid(ng_ptr(value))));
+  vm_push(thread, ng_integer(scene_is_image_valid(ng_ptr(value))));
   return 1;
 }
 
@@ -29,7 +29,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     game_image->flip = FLIP_Y;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
-    vm_push(thread, ng_pointer(thread->vm->arena, game_image));
+    vm_push(thread, ng_pointer(game_image));
     return 1;
   } else if(num_params == 1) {
     ng_string_t sheet_name = ng_str(vm_get(thread, 0));
@@ -50,7 +50,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, -img->ss_img->spriteSourceSize.size.y * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
-    vm_push(thread, ng_pointer(thread->vm->arena, game_image));
+    vm_push(thread, ng_pointer(game_image));
     return 1;
    } else if(num_params == 2) {
     ng_string_t sheet = ng_str(vm_get(thread, 0));
@@ -65,7 +65,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, -img->ss_img->spriteSourceSize.size.y * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
-    vm_push(thread, ng_pointer(thread->vm->arena, game_image));
+    vm_push(thread, ng_pointer(game_image));
     return 1;
    } else {
     NG_ASSERT(0 && "Invalid number of parameters for CreateImage");
@@ -86,12 +86,12 @@ static int32_t cmdCreateLineImage(dink_thread_t *thread, uint32_t num_params) {
   game_image->line.width = width;
   game_image->color = color_a(color, 1.f);
   scene_add(game_image);
-  vm_push(thread, ng_pointer(thread->vm->arena, game_image));
+  vm_push(thread, ng_pointer(game_image));
   return 1;
 }
 
-static ng_game_image* to_image(ng_value_t* value) {
-  if(value->type == NGInteger && ng_int(value) == -1) {
+static ng_game_image* to_image(ng_value_t value) {
+  if(value.type == NGInteger && ng_int(value) == -1) {
     return 0;
   }
   return ng_ptr(value);
@@ -101,9 +101,9 @@ static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
   if(num_params == 1) {
     if(img) {
-      vm_push(thread, ng_point(thread->vm->arena, img->pos.x, img->pos.y));
+      vm_push(thread, ng_point(img->pos.x, img->pos.y));
     } else {
-      vm_push(thread, ng_point(thread->vm->arena, 0, 0));
+      vm_push(thread, ng_point(0, 0));
     }
     return 1;
   } else if(num_params == 2) {
@@ -142,26 +142,26 @@ static int32_t cmdImageSort(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t* id = vm_get(thread, 0);
+  ng_value_t id = vm_get(thread, 0);
   ng_game_image* img = ng_ptr(vm_get(thread, 1));
   ng_game_image* parent = ng_ptr(vm_get(thread, 2));
-  ng_value_t* code = vm_get(thread, 3);
+  ng_value_t code = vm_get(thread, 3);
   ng_button* button = ARENA_ALLOC(thread->vm->arena, ng_button);
   button->id = id;
   button->img = img;
   button->code = code;
   button->is_hover = 0;
   button->parent = parent;
-  img->parent = parent;
+  // img->parent = parent;
   scene_add_button(button);
-  vm_push(thread, ng_pointer(thread->vm->arena, button));
+  vm_push(thread, ng_pointer(button));
   return 1;
 }
 
 static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
   ng_font* font = ng_ptr(vm_get(thread, 0));
-  ng_value_t* text_value = vm_get(thread, 1);
-  ng_string_t text = text_value->type == NGString ? ng_str(text_value) : (ng_string_t){0};
+  ng_value_t text_value = vm_get(thread, 1);
+  ng_string_t text = text_value.type == NGString ? ng_str(text_value) : (ng_string_t){0};
   uint32_t flags = ng_int(vm_get(thread, 2));
   if(!flags) {
     flags = ALIGN_CENTER;
@@ -174,7 +174,7 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
   game_image->text.text = translate_text(thread->vm->arena, text);
   game_image->text.flags = flags;
   scene_add(game_image);
-  vm_push(thread, ng_pointer(thread->vm->arena, game_image));
+  vm_push(thread, ng_pointer(game_image));
   return 1;
 }
 
@@ -191,7 +191,8 @@ static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image1 = ng_ptr(vm_get(thread, 0));
   ng_game_image* game_image2 = ng_ptr(vm_get(thread, 1));
   NG_ASSERT(game_image1);
-  // NG_ASSERT(game_image2);
+  NG_ASSERT(game_image2);
+  printf("Setting %p.parent = %p\n", game_image2, game_image1);
   if(game_image2) {
     game_image2->parent = game_image1;
   }
@@ -247,7 +248,7 @@ static int32_t cmdImageSize(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
   float bounds[4];
   img_bounds(img, bounds);
-  vm_push(thread, ng_point(thread->vm->arena, bounds[2]-bounds[0], bounds[3]-bounds[1]));
+  vm_push(thread, ng_point(bounds[2]-bounds[0], bounds[3]-bounds[1]));
   return 1;
 }
 
@@ -262,7 +263,7 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
   game_image->color = color_a(color, 1.f);
   game_image->shape.radius = radius;
   scene_add(game_image);
-  vm_push(thread, ng_pointer(thread->vm->arena, game_image));
+  vm_push(thread, ng_pointer(game_image));
   return 1;
 }
 

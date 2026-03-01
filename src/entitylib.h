@@ -52,18 +52,18 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
   // TODO: object state
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    vm_push(thread, ng_integer(thread->vm->arena, e->state));
+    vm_push(thread, ng_integer(e->state));
     return 1;
   } else {
-    ng_value_t* state = vm_get(thread, 1);
-    if(state->type == NGInteger || state->type == NGFloat) {
+    ng_value_t state = vm_get(thread, 1);
+    if(state.type == NGInteger || state.type == NGFloat) {
       int state_i = to_int(state);
       set_anim_index(thread->vm->arena, e, state_i);
       // printf("%s:%d Set anim %d for entity %.*s\n", thread->func->func->name, thread->func->pc, state_i, (int)e->key.size, e->key.data);
       // TODO:
-    } else if(state->type == NGString) {
+    } else if(state.type == NGString) {
       // TODO:
-      ng_dict_set(thread->vm->arena, ng_dict(e->table), "state", state);
+      vm_set(thread->vm->arena, e->table, "state", state);
       set_anim(thread->vm->arena, e, ng_str(state));
       // printf("%s:%d Set anim %.*s for entity %.*s\n", thread->func->func->name, thread->func->pc, (int)ng_str(state).size, ng_str(state).data, (int)e->key.size, e->key.data);
     }
@@ -81,7 +81,7 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
       if(_test_flags(flags, 0xa)) {
         e->hidden = 0;
       }
-      vm_run_with_args2("receiveStateChange", e->table, ng_integer(thread->vm->arena, _test_flags(flags, 0xd) ? 1 : 0), 0);
+      vm_run_with_args2("receiveStateChange", e->table, ng_integer(_test_flags(flags, 0xd) ? 1 : 0), 0);
     }
   }
   return 0;
@@ -90,7 +90,7 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdObjectTouchable(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    vm_push(thread, ng_integer(thread->vm->arena, e->touchable));
+    vm_push(thread, ng_integer(e->touchable));
     return 1;
   } else if(num_params == 2) {
     if(e) {
@@ -105,7 +105,7 @@ static int32_t cmdObjectTouchable(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdObjectHidden(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    vm_push(thread, ng_integer(thread->vm->arena, e->hidden));
+    vm_push(thread, ng_integer(e->hidden));
     return 1;
   } else if(num_params == 2) {
     if(e) {
@@ -122,7 +122,7 @@ static int32_t cmdObjectHidden(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdActorWalkSpeed(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    vm_push(thread, ng_point(thread->vm->arena, e->walk_speed.x, e->walk_speed.y));
+    vm_push(thread, ng_point(e->walk_speed.x, e->walk_speed.y));
     return 1;
   } else if(num_params == 2) {
     e->walk_speed = to_point(vm_get(thread, 1));
@@ -136,7 +136,7 @@ static int32_t cmdActorWalkSpeed(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdActorMasterScale(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    vm_push(thread, ng_point(thread->vm->arena, e->walk_speed.x, e->walk_speed.y));
+    vm_push(thread, ng_point(e->walk_speed.x, e->walk_speed.y));
     return 1;
   } else if(num_params == 2) {
     e->master_scale = to_point(vm_get(thread, 1));
@@ -156,7 +156,7 @@ static int32_t cmdActorRemapAnimation(dink_thread_t *thread, uint32_t num_params
 static int32_t cmdEntityUsePos(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    vm_push(thread, ng_point(thread->vm->arena, e->use_pos.x, e->use_pos.y));
+    vm_push(thread, ng_point(e->use_pos.x, e->use_pos.y));
     return 1;
   } else if(num_params == 2) {
     e->use_pos = vm_get_point(thread, 1);
@@ -214,7 +214,7 @@ static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdEntityScale(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    vm_push(thread, ng_float(thread->vm->arena, e->scale.x));
+    vm_push(thread, ng_float(e->scale.x));
     return 1;
   } else if(num_params == 2) {
     float scale = to_float(vm_get(thread, 1));
@@ -278,7 +278,7 @@ static int32_t cmdActorCameraOffset(dink_thread_t *thread, uint32_t num_params) 
 
 static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t key = ng_str(vm_get(thread, 0));
-  ng_value_t* table = vm_get(thread, 1);
+  ng_value_t table = vm_get(thread, 1);
   ng_string_t anim = {0, 0};
   if(num_params==3) {
     anim = ng_str(vm_get(thread, 2));
@@ -287,10 +287,9 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
   entity_t *e = ntt_new_with_anim(key, anim);
   e->table = table;
   e->type = ENTITY_TYPE_ACTOR;
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(state_vm.vm->arena, e->id));
-  NG_ASSERT(!ng_dict_get(ng_dict(e->table), "_key"));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(e->id));
   ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_key", ng_string(state_vm.vm->arena, key.data, key.size));
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_type", ng_integer(state_vm.vm->arena, (int)e->type));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_type", ng_integer((int)e->type));
   ng_room* room = scene_get_room();
   if(room) {
     e->room = room;
@@ -314,7 +313,7 @@ static int32_t cmdSetSelectedActor(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t key = ng_str(vm_get(thread, 0));
-  ng_value_t* table = vm_get(thread, 1);
+  ng_value_t table = vm_get(thread, 1);
   ng_string_t anim = {0, 0};
   if(num_params==3) {
     anim = ng_str(vm_get(thread, 2));
@@ -323,10 +322,9 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
   entity_t *e = ntt_new_with_anim(key, anim);
   e->table = table;
   e->type = ENTITY_TYPE_ACTOR;
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(state_vm.vm->arena, e->id));
-  NG_ASSERT(!ng_dict_get(ng_dict(e->table), "_key"));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(e->id));
   ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_key", ng_string(state_vm.vm->arena, key.data, key.size));
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_type", ng_integer(state_vm.vm->arena, (int)e->type));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_type", ng_integer((int)e->type));
   ng_room* room = scene_get_room();
   if(room) {
     e->room = room;
@@ -336,9 +334,9 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdEntityHotspot(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t* table = vm_get(thread, 0);
-  ng_value_t* lower_left = vm_get(thread, 1);
-  ng_value_t* upper_right = vm_get(thread, 2);
+  ng_value_t table = vm_get(thread, 0);
+  ng_value_t lower_left = vm_get(thread, 1);
+  ng_value_t upper_right = vm_get(thread, 2);
   // TODO: cmdEntityHotspot
   return 0;
 }
@@ -353,7 +351,7 @@ static int32_t cmdObjectProp(dink_thread_t *thread, uint32_t num_params) {
   NG_ASSERT(num_params == 3);
   entity_t* e = vm_get_entity(thread, 0);
   ng_string_t name = ng_str(vm_get(thread, 1));
-  ng_value_t* value = vm_get(thread, 2);
+  ng_value_t value = vm_get(thread, 2);
 
   if(str_cequals(name, "talkdist")) {
     e->talk_dist = to_point(value);
@@ -416,8 +414,8 @@ static int32_t cmdActorFace(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   ng_font* font = ng_ptr(vm_get(thread, 0));
-  ng_value_t* text_value = vm_get(thread, 1);
-  ng_string_t text = text_value->type == NGString ? ng_str(text_value) : (ng_string_t){0};
+  ng_value_t text_value = vm_get(thread, 1);
+  ng_string_t text = text_value.type == NGString ? ng_str(text_value) : (ng_string_t){0};
   uint32_t flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
   entity_t* e = ntt_new_with_text(state_vm.vm->arena, font, text, flags);
   e->temporary = 1;
@@ -428,7 +426,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   e->layer = 5;
   e->room = current_room;
   e->room_id = current_room->id;
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_room_id", ng_integer(state_vm.vm->arena, e->room_id));
+  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_room_id", ng_integer(e->room_id));
   
   vm_push(thread, e->table);
   return 1;
@@ -436,7 +434,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdEntityPos(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
-  vm_push(thread, ng_point(thread->vm->arena, e->pos.x, e->pos.y));
+  vm_push(thread, ng_point(e->pos.x, e->pos.y));
   return 1;
 }
 
@@ -445,14 +443,14 @@ static int32_t cmdObjectPosition(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
     // TODO: room position
-    vm_push(thread, ng_point(thread->vm->arena, e->pos.x, e->pos.y));
+    vm_push(thread, ng_point(e->pos.x, e->pos.y));
     return 1;
   } else if(num_params == 2) {
-    ng_value_t* p = vm_get(thread, 1);
-    if(p->type == NGPoint) {
+    ng_value_t p = vm_get(thread, 1);
+    if(p.type == NGPoint) {
       ng_point_t pos = ng_pt(p);
       e->pos = pos;
-    } else if(p->type == NGDictionary) {
+    } else if(p.type == NGDictionary) {
       entity_t* e2 = vm_get_entity(thread, 1);
       e->pos = e2->pos;
     } else {
@@ -465,7 +463,7 @@ static int32_t cmdObjectPosition(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdEntityZSort(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    vm_push(thread, ng_integer(thread->vm->arena, e->zsort));
+    vm_push(thread, ng_integer(e->zsort));
     return 1;
   }
   int sort = ng_int(vm_get(thread, 1));
@@ -495,7 +493,7 @@ static int32_t cmdActorWalkTo(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdObjectTargetPos(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdObjectTargetPos
-  vm_push(thread, ng_point(thread->vm->arena, 0, 0));
+  vm_push(thread, ng_point(0, 0));
   return 1;
 }
 

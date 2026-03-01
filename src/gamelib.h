@@ -25,13 +25,13 @@ static struct {
 } game_state = {0, 1.0f, 0, INPUT_ON};
 
 static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_integer(thread->vm->arena, game_state.cutscene_id != 0));
+  vm_push(thread, ng_integer(game_state.cutscene_id != 0));
   return 1;
 }
 
 static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdInYack
-  vm_push(thread, ng_integer(thread->vm->arena, 0));
+  vm_push(thread, ng_integer(0));
   return 1;
 }
 
@@ -74,7 +74,7 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
       // }
       return 0;
    } else if(num_params == 0) {
-      vm_push(thread, ng_integer(thread->vm->arena, game_state.input_state));
+      vm_push(thread, ng_integer(game_state.input_state));
       return 1;
    } else {
       NG_ASSERT(0 && "Invalid number of parameters for cmdInputState");
@@ -130,7 +130,7 @@ static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
      key |= 0x400f;
   }
   ng_log("stringToKey(%.*s) = %d\n", (int)s.size, s.data, key);
-  vm_push(thread, ng_integer(thread->vm->arena, key));
+  vm_push(thread, ng_integer(key));
   return 1;
 }
 
@@ -174,7 +174,7 @@ static int32_t cmdCreateFont(dink_thread_t *thread, uint32_t num_params) {
    float outline = num_params >= 3 ?to_float(vm_get(thread, 2)): 0.f;
    ng_font* font = font_create(thread->vm->arena, to_cstr(name), size);
    printf("Created font: %.*s %p, size=%f\n", (int)name.size, name.data, font, size);
-   vm_push(thread, ng_pointer(thread->vm->arena, font));
+   vm_push(thread, ng_pointer(font));
   return 1;
 }
 
@@ -198,15 +198,15 @@ static int32_t cmdRefreshUI(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
-   ng_value_t* value = vm_get(thread, 0);
+   ng_value_t value = vm_get(thread, 0);
    ng_string_t translated_text;
-   if(value->type == NGNull) {
+   if(value.type == NGNull) {
       vm_push_null(thread);
       return 1;
-   } else if(value->type == NGInteger || value->type == NGFloat) {
+   } else if(value.type == NGInteger || value.type == NGFloat) {
       int text_id = to_int(value);
       translated_text = translate_id(thread->vm->arena, text_id);
-   } else if(value->type == NGString) {
+   } else if(value.type == NGString) {
       ng_string_t text = ng_str(value);
       translated_text = translate_text(thread->vm->arena, text);
    } else {
@@ -266,7 +266,7 @@ static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
   if(override) {
    vm_run_function(thread->vm->arena, new_thread, override);
   }
-  vm_run_with_args2("_overrideCutscene", state_vm.vm->root_table, ng_integer(thread->vm->arena, override ? 1 : 0), 0);
+  vm_run_with_args2("_overrideCutscene", state_vm.vm->root_table, ng_integer(override ? 1 : 0), 0);
   game_state.cutscene_id = 0;
   vm_run_with_args2("_endCutscene", state_vm.vm->root_table, 0);
   return 0;

@@ -4,7 +4,7 @@
 
 static void ng_log(const char *format, ...);
 ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
-void dump(ng_value_t *value, int type);
+void dump(ng_value_t value, int type);
 
 typedef struct ng_room ng_room;
 
@@ -19,9 +19,9 @@ typedef enum entity_type_t {
 } entity_type_t;
 
 typedef struct entity_t {
-    ng_value_t* table;
+    ng_value_t table;
     entity_type_t type;
-    ng_value_t* j_dict;
+    ng_value_t j_dict;
     uint32_t id;
     ng_string_t key;
     ng_string_t sheet;
@@ -72,8 +72,8 @@ typedef struct ng_room {
     ng_point_t layer_offset[MAX_LAYERS];
     ng_image* layer_images[MAX_LAYERS];
     ng_entities_t layer_entities;
-    ng_value_t *table;
-    ng_value_t* j_room;
+    ng_value_t table;
+    ng_value_t j_room;
     ng_image *render_list;
 } ng_room;
 
@@ -90,7 +90,7 @@ static struct {
     ng_id actor_id;
 } entities = {{0}, 0, (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80}, (ng_id){0x4c4b40, 0x7fffffff, 0x4c4b40}};
 
-entity_t *ntt_new_from_table(ng_string_t key, ng_value_t* table, ng_string_t sheet) {
+entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(entities.count < MAX_ENTITIES);
     entity_t *entity = &entities.data[entities.count++];
     memset(entity, 0, sizeof(entity_t));
@@ -135,9 +135,9 @@ entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uin
     entity->type = ENTITY_TYPE_OBJECT;
     entities.actor_id.next_id++;
     entity->table = ng_dictionary(arena);
-    ng_dict_set(arena, ng_dict(entity->table), "_id", ng_integer(arena, entity->id));
+    ng_dict_set(arena, ng_dict(entity->table), "_id", ng_integer(entity->id));
     ng_dict_set(arena, ng_dict(entity->table), "_key", ng_string(arena, entity->key.data, entity->key.size));
-    ng_dict_set(arena, ng_dict(entity->table), "_type", ng_integer(arena, (int)entity->type));
+    ng_dict_set(arena, ng_dict(entity->table), "_type", ng_integer((int)entity->type));
     return entity;
 }
 

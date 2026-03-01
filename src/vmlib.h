@@ -2,11 +2,11 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
   dink_thread_t *new_thread = vm_new_thread();
   new_thread->vm = thread->vm;
   new_thread->global = global;
-  ng_value_t *v = vm_get(thread, 0);
-  ng_value_t* this_table;
+  ng_value_t v = vm_get(thread, 0);
+  ng_value_t this_table;
   dink_func_closure_t * func;
   uint32_t start_args;
-  if(v->type == NGDictionary) {
+  if(v.type == NGDictionary) {
     this_table = v;
     func = ng_func(vm_get(thread, 1));
     start_args = 2;
@@ -22,7 +22,7 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
   }
   vm_run_function(thread->vm->arena, new_thread, func);
   ng_log("%*sT#%uBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->id, thread->func->func->script_name, thread->func->func->name, thread->func->pc);
-  vm_push(thread, ng_integer(thread->vm->arena, new_thread->id));
+  vm_push(thread, ng_integer(new_thread->id));
   return 1;
 }
 
@@ -61,23 +61,23 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdGameProp
   ng_string_t v1 = ng_str(vm_get(thread, 0));
-  ng_value_t* v2 = num_params>=2 ? vm_get(thread, 1) : ng_null(thread->vm->arena);
-  ng_value_t* v3 = num_params == 3 ? vm_get(thread, 2) : ng_null(thread->vm->arena);
-  ng_log("gameprop(%.*s, %u, %u)\n", (int)v1.size, v1.data, v2->type, v3->type);
+  ng_value_t v2 = num_params>=2 ? vm_get(thread, 1) : ng_null();
+  ng_value_t v3 = num_params == 3 ? vm_get(thread, 2) : ng_null();
+  ng_log("gameprop(%.*s, %u, %u)\n", (int)v1.size, v1.data, v2.type, v3.type);
   if(ng_str_eq(v1, NG_STRING("sayline_mode"))) {
-    vm_push(thread, ng_integer(thread->vm->arena, 2));
+    vm_push(thread, ng_integer(2));
     return 1;  
   }
   // if(ng_str_eq(v1, NG_STRING("is_controller_active"))) {
-  //   vm_push(thread, ng_integer(thread->vm->arena, 1));
+  //   vm_push(thread, ng_integer(1));
   //   return 1;  
   // }
   if(ng_str_eq(v1, NG_STRING("is_mouse_active"))) {
-    vm_push(thread, ng_integer(thread->vm->arena, 1));
+    vm_push(thread, ng_integer(1));
     return 1;  
   }
   if(ng_str_eq(v1, NG_STRING("is_controllerui_active"))) {
-    vm_push(thread, ng_integer(thread->vm->arena, 1));
+    vm_push(thread, ng_integer(1));
     return 1;  
   }
   vm_push(thread, v2);
@@ -150,7 +150,7 @@ static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
       break;
     }
   }
-  vm_push(thread, ng_integer(thread->vm->arena, alive));
+  vm_push(thread, ng_integer(alive));
   return 1;
 }
 
@@ -164,12 +164,12 @@ static int32_t cmdThreadpauseglobal(dink_thread_t *thread, uint32_t num_params) 
       t->paused += pause;
     }
   }
-  vm_push(thread, ng_integer(thread->vm->arena, count));
+  vm_push(thread, ng_integer(count));
   return 1;
 }
 
 static int32_t cmdThreadId(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_integer(thread->vm->arena, thread->id));
+  vm_push(thread, ng_integer(thread->id));
   return 1;
 }
 

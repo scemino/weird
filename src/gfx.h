@@ -109,21 +109,38 @@ void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, color_t color) {
   sgl_end();
 }
 
-void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
+void color_mix(color_t* out, color_t a, color_t b, float t) {
+    out->r = a.r + (b.r - a.r) * t;
+    out->g = a.g + (b.g - a.g) * t;
+    out->b = a.b + (b.b - a.b) * t;
+    out->a = a.a + (b.a - a.a) * t;
+}
+
+color_t color_blend(color_t a, color_t b) {
+    // color_t out;
+    // out.r = (a.r * b.r);
+    // out.g = (a.g * b.g);
+    // out.b = (a.b * b.b);
+    // out.a = (a.a * b.a);
+    return a;
+}
+
+void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos, color_t color) {
     if(img->deleted || img->hidden)
         return;
 
     float x = parent_pos.x + img->pos.x;
     float y = parent_pos.y + img->pos.y;
+    color = color_blend(img->color, color);
 
     if(img->type == IMG_TEXT) {
         float scalex = img->scale.x;
         if(img->scale.x == 0) scalex = 1.0f;
-        font_render(img->text.font, x, gfx_state.height - y, scalex, img->text.text, img->color, img->text.flags);
+        font_render(img->text.font, x, gfx_state.height - y, scalex, img->text.text, color, img->text.flags);
     } else if(img->type == IMG_SHAPE) {
         float local_x = x - img->origin.x;
         float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
-        sgl_c4f(img->color.r, img->color.g, img->color.b, img->color.a);
+        sgl_c4f(color.r, color.g, color.b, color.a);
         sgl_disable_texture();
         sgl_begin_triangle_strip();
         _draw_rect_radius(local_x + img->shape.rect.pos.x, local_y + img->shape.rect.pos.y, img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
@@ -133,7 +150,7 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
         // TODO:
         float local_x = x - img->origin.x;
         float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
-        sgl_c4f(img->color.r, img->color.g, img->color.b, img->color.a);
+        sgl_c4f(color.r, color.g, color.b, color.a);
         sgl_point_size(img->line.width);
         sgl_disable_texture();
         sgl_begin_lines();
@@ -145,11 +162,11 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
         if(img->image.image && img->image.image->ss_img) {
             float local_x = x - img->origin.x;
             float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
-            gfx_draw_sprite(img->image.image, (ng_point_t){local_x, local_y}, img->color);
+            gfx_draw_sprite(img->image.image, (ng_point_t){local_x, local_y}, color);
         }
     } else if(img->type == IMG_SPINE) {
         if(sspine_instance_valid(img->spine.instance)) {
-          sspine_set_color(img->spine.instance, (sg_color){img->color.r, img->color.g, img->color.b, img->color.a});
+          sspine_set_color(img->spine.instance, (sg_color){color.r, color.g, color.b, color.a});
           float local_x = x - img->origin.x;
           float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
           sspine_set_position(img->spine.instance, (sspine_vec2){ .x = local_x, .y = local_y });
@@ -161,41 +178,15 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos) {
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
         ng_game_image* child = gfx_state.images.data[i];
         if(child->parent == img && !child->deleted) {
-            gfx_draw_image(child, (ng_point_t){ .x = x, .y = y });
+            gfx_draw_image(child, (ng_point_t){ .x = x, .y = y }, color);
         }
     }
 }
-
-// static void ortho_off_center(float left, float right, float bottom, float top, float z_near, float z_far) {
-//     float m[4][4];
-//     m[0][0] = 2.0f / (right - left);
-//     m[0][1] = 0.0f;
-//     m[0][2] = 0.0f;
-//     m[0][3] = 0.0f;
-
-//     m[1][0] = 0.0f;
-//     m[1][1] = 2.0f / (top - bottom);
-//     m[1][2] = 0.0f;
-//     m[1][3] = 0.0f;
-
-//     m[2][0] = 0.0f;
-//     m[2][1] = 0.0f;
-//     m[2][2] = 1.0f / (z_near - z_far);
-//     m[2][3] = 0.0f;
-
-//     m[3][0] = (left + right) / (left - right);
-//     m[3][1] = (bottom + top) / (bottom - top);
-//     m[3][2] = z_near / (z_near - z_far);
-//     m[3][3] = 1.0f;
-//     sgl_matrix_mode_projection();
-//     sgl_load_matrix(m);
-// }
 
 void gfx_screensize(float width, float height) {
     gfx_state.width = width;
     gfx_state.height = height;
     float zoom = gfx_state.zoom_motor.float_value <= 0 ? 1.0f : gfx_state.zoom_motor.float_value;
-    // ortho_off_center(0.0f, width, height, 0.0f, 0.0f, 10.0f);
     sgl_ortho(0.0f, width, height, 0.0f, -1.0f, +1.0f);
     sgl_matrix_mode_modelview();
     sgl_load_identity();

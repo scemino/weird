@@ -78,7 +78,7 @@ void scene_render(void) {
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
         ng_game_image* img = gfx_state.images.data[i];
         if(!img->parent && !img->deleted && !img->hidden) {
-            gfx_draw_image(img, (ng_point_t){0, 0});
+            gfx_draw_image(img, (ng_point_t){0, 0}, (color_t){1.f, 1.f, 1.f, 1.f});
         }
     }
 }
@@ -156,5 +156,5 @@ static void scene_set_actor(entity_t* e) {
     if(scene_state.actor == e)
         return;
     scene_state.actor = e;
-    vm_run_with_args2("_selectedActorChanged", state_vm.vm->root_table, e ? e->table : ng_null(state_vm.vm->arena), 0);
+    vm_run_with_args2("_selectedActorChanged", state_vm.vm->root_table, e ? e->table : ng_null(), 0);
 }

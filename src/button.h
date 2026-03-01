@@ -1,8 +1,8 @@
 typedef struct ng_button {
-  ng_value_t* id;
+  ng_value_t id;
   ng_game_image* img;
   ng_game_image* parent;
-  ng_value_t* code;
+  ng_value_t code;
   uint8_t is_hover;
   uint8_t is_pressed;
   uint8_t deleted;

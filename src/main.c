@@ -83,21 +83,21 @@ static void app_init(void) {
     state.cursor.image = room_get_image(arena, NG_STRING("GameSheet"), NG_STRING("cursor")); // or touch_cursor
     
     // init constants
-    ng_dict_set(arena, ng_dict(vm->root_table), "PLATFORM", ng_integer(arena, MAC));
-    ng_dict_set(arena, ng_dict(vm->root_table), "TEST_BRANCH", ng_integer(arena, 0));
-    ng_dict_set(arena, ng_dict(vm->root_table), "RESTARTING_GAME", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(arena, SCREEN_WIDTH * 0.5f));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(arena, SCREEN_HEIGHT * 0.5f));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(arena, SCREEN_WIDTH));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(arena, SCREEN_HEIGHT));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(arena, SCREEN_HEIGHT));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_BOTTOM", ng_integer(arena, 0));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_LEFT", ng_integer(arena, 0));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(arena, SCREEN_WIDTH));
-    ng_dict_set(arena, ng_dict(vm->root_table), "STEAM", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "USING_PACKFILES", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "ENGINE_BUILD_NUM", ng_integer(arena, 573));
-    ng_dict_set(arena, ng_dict(vm->root_table), "GAME_BUILD_NUM", ng_integer(arena, 741)); // read this from userinfo.json
+    ng_dict_set(arena, ng_dict(vm->root_table), "PLATFORM", ng_integer(MAC));
+    ng_dict_set(arena, ng_dict(vm->root_table), "TEST_BRANCH", ng_integer(0));
+    ng_dict_set(arena, ng_dict(vm->root_table), "RESTARTING_GAME", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(SCREEN_WIDTH * 0.5f));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(SCREEN_HEIGHT * 0.5f));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(SCREEN_WIDTH));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(SCREEN_HEIGHT));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(SCREEN_HEIGHT));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_BOTTOM", ng_integer(0));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_LEFT", ng_integer(0));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(SCREEN_WIDTH));
+    ng_dict_set(arena, ng_dict(vm->root_table), "STEAM", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "USING_PACKFILES", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "ENGINE_BUILD_NUM", ng_integer(573));
+    ng_dict_set(arena, ng_dict(vm->root_table), "GAME_BUILD_NUM", ng_integer(741)); // read this from userinfo.json
     
 
     // run boot scripts
@@ -120,21 +120,21 @@ static void app_init(void) {
     state.thread = thread;
 
     // enable all debug flags
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_abundant_collectables", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_room_enters", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_gestures", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_room_enters", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_print_idles", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_print_collectables", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_print_input_change", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_collectables", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_jumping", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_framed_people", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_stick_ui", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_selection_offset", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_unframed_pics_in_inventory", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_hint_system", ng_integer(arena, 1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_disable_walkbox_filtering", ng_integer(arena, 1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_abundant_collectables", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_room_enters", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_gestures", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_show_room_enters", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_print_idles", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_print_collectables", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_print_input_change", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_collectables", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_jumping", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_framed_people", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_stick_ui", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_selection_offset", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_unframed_pics_in_inventory", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_hint_system", ng_integer(1));
+    ng_dict_set(arena, ng_dict(vm->root_table), "_d_debug_disable_walkbox_filtering", ng_integer(1));
     printf("Game booted!\n");
 
     _dbg_add_var(NG_STRING("Root table"), state_vm.vm->root_table);
@@ -150,7 +150,7 @@ static void app_event(const sapp_event* event) {
             int state = event->type == SAPP_EVENTTYPE_FOCUSED;
             vm_run_with_args2("_receiveGameFocus", 
                 state_vm.vm->root_table, 
-                ng_integer(state_vm.vm->arena, state));
+                ng_integer(state), 0);
             // scene_pause_game(state ^ 1, 0x100);
             break;
         }
@@ -179,14 +179,14 @@ static void app_event(const sapp_event* event) {
                         // mouse enter
                         dink_func_closure_t* closure = ng_func(btn->code);
                         closure->locals.data[1] = btn->id;
-                        closure->locals.data[2] = ng_integer(state_vm.vm->arena, 1);
+                        closure->locals.data[2] = ng_integer(1);
                         closure->pc = 0;
                         vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
                     } else if(!is_hover && btn->is_hover) {
                         // mouse leave
                         dink_func_closure_t* closure = ng_func(btn->code);
                         closure->locals.data[1] = btn->id;
-                        closure->locals.data[2] = ng_integer(state_vm.vm->arena, 0);
+                        closure->locals.data[2] = ng_integer(0);
                         closure->pc = 0;
                         vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
                     }
@@ -203,24 +203,24 @@ static void app_event(const sapp_event* event) {
                         // mouse leave
                         vm_run_with_args2("_hoverObject", 
                             state_vm.vm->root_table,
-                            ng_integer(state_vm.vm->arena, HOVER_LEAVE),
+                            ng_integer(HOVER_LEAVE),
                             state.hover_entity->table,
-                            ng_point(state_vm.vm->arena, room_pos.x, room_pos.y), 0);
+                            ng_point(room_pos.x, room_pos.y), 0);
                     }
                     if(e) {
                         // mouse enter  
                         vm_run_with_args2("_hoverObject", 
                             state_vm.vm->root_table,
-                            ng_integer(state_vm.vm->arena, HOVER_ENTER),
+                            ng_integer(HOVER_ENTER),
                             e->table,
-                            ng_point(state_vm.vm->arena, room_pos.x, room_pos.y), 0);
+                            ng_point(room_pos.x, room_pos.y), 0);
                     }
                 } else if(e) {
                     vm_run_with_args2("_hoverObject", 
                         state_vm.vm->root_table,
-                        ng_integer(state_vm.vm->arena, HOVER_LOITER),
+                        ng_integer(HOVER_LOITER),
                         e->table,
-                        ng_point(state_vm.vm->arena, room_pos.x, room_pos.y), 0);
+                        ng_point(room_pos.x, room_pos.y), 0);
                 }
                 state.hover_entity = e;
             }
@@ -238,9 +238,9 @@ static void app_event(const sapp_event* event) {
             if(e) {
                 vm_run_with_args2("_receiveClickedDownAt",
                     state_vm.vm->root_table, 
-                    ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y),
+                    ng_point(state.cursor.pos.x, state.cursor.pos.y),
                     e->table,
-                    ng_integer(state_vm.vm->arena, BUTTON_MOUSE_LEFT), 0);
+                    ng_integer(BUTTON_MOUSE_LEFT), 0);
                 
             }
 
@@ -255,9 +255,9 @@ static void app_event(const sapp_event* event) {
                         vm_run_with_args(closure,
                             state_vm.vm->root_table,
                             btn->id, // button id
-                            ng_integer(state_vm.vm->arena, BUTTON_EVENT_DOWN), // event
-                            ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y), // pos
-                            ng_integer(state_vm.vm->arena, BUTTON_MOUSE_LEFT), // flags
+                            ng_integer(BUTTON_EVENT_DOWN), // event
+                            ng_point(state.cursor.pos.x, state.cursor.pos.y), // pos
+                            ng_integer(BUTTON_MOUSE_LEFT), // flags
                             0);
                         btn->is_pressed = 1;
                         break;
@@ -279,9 +279,9 @@ static void app_event(const sapp_event* event) {
                         vm_run_with_args(closure,
                             state_vm.vm->root_table,
                             btn->id, // button id
-                            ng_integer(state_vm.vm->arena, BUTTON_EVENT_UP), // event
-                            ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y), // pos
-                            ng_integer(state_vm.vm->arena, BUTTON_MOUSE_LEFT), // flags
+                            ng_integer(BUTTON_EVENT_UP), // event
+                            ng_point(state.cursor.pos.x, state.cursor.pos.y), // pos
+                            ng_integer(BUTTON_MOUSE_LEFT), // flags
                             0);
                         btn->is_pressed = 0;
                         break;
@@ -294,9 +294,9 @@ static void app_event(const sapp_event* event) {
             if(e) {
                 vm_run_with_args2("_receiveClickedUpAt",
                     state_vm.vm->root_table, 
-                    ng_point(state_vm.vm->arena, state.cursor.pos.x, state.cursor.pos.y),
+                    ng_point(state.cursor.pos.x, state.cursor.pos.y),
                     e->table,
-                    ng_integer(state_vm.vm->arena, BUTTON_MOUSE_LEFT), 0);
+                    ng_integer(BUTTON_MOUSE_LEFT), 0);
                 
             }
             break;

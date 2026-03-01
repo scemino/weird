@@ -4,7 +4,7 @@ typedef struct translation_entry_t {
 } translation_entry_t;
 
 static translation_entry_t* _translations = 0;
-void dumpf(FILE* f, ng_value_t *value, int type);
+void dumpf(FILE* f, ng_value_t value, int type);
 
 static char* _to_cstr(arena_t* arena, ng_string_t str) {
   char* slot_key = ARENA_ALLOC_ARRAY(arena, char, str.size + 1);
@@ -13,28 +13,28 @@ static char* _to_cstr(arena_t* arena, ng_string_t str) {
   return slot_key;
 }
 
-static ng_value_t* _parse_cell(arena_t* arena, ng_string_t cell) {
-  if(cell.size==0) return ng_null(arena);
+static ng_value_t _parse_cell(arena_t* arena, ng_string_t cell) {
+  if(cell.size==0) return ng_null();
   if(str_find(cell, '.').found) {
     str_parse_f32_result_t flt_result = str_parse_f32(cell);
     if(flt_result.success) {
-      return ng_float(arena, flt_result.value);
+      return ng_float(flt_result.value);
     }
   }
   str_parse_u32_result_t u32_result = str_parse_u32(cell);
   if(u32_result.success) {
-    return ng_integer(arena, u32_result.value);
+    return ng_integer(u32_result.value);
   }
   return ng_string(arena, cell.data, cell.size);
 }
 
-static ng_value_t* load_tsv(arena_t* arena, ng_pack_data data) {
-  ng_value_t* arr_value = ng_array(arena);
+static ng_value_t load_tsv(arena_t* arena, ng_pack_data data) {
+  ng_value_t arr_value = ng_array(arena);
   ng_array_t* arr = ng_arr(arr_value);
   uint64_t pos = 0;
   uint64_t last_pos = 0;
 
-  ng_value_t* arr_line_v = ng_array(arena);
+  ng_value_t arr_line_v = ng_array(arena);
   ng_array_t* arr_line = ng_arr(arr_line_v);
   while(pos < data.size) {
     char c = data.data[pos++];
@@ -58,7 +58,7 @@ static ng_value_t* load_tsv(arena_t* arena, ng_pack_data data) {
   return arr_value;
 }
 
-static ng_value_t* load_tsv_array_dict(arena_t* arena, ng_pack_data data) {
+static ng_value_t load_tsv_array_dict(arena_t* arena, ng_pack_data data) {
   uint64_t pos = 0;
   uint64_t last_pos = 0;
   ng_string_t fields[32];
@@ -80,8 +80,8 @@ static ng_value_t* load_tsv_array_dict(arena_t* arena, ng_pack_data data) {
       } break;
     }
   }
-  ng_value_t* dict_value = ng_dictionary(arena);
-  ng_value_t* arr_value = ng_array(arena);
+  ng_value_t dict_value = ng_dictionary(arena);
+  ng_value_t arr_value = ng_array(arena);
   ng_array_t* arr = ng_arr(arr_value);
   ng_dictionary_t * dict = ng_dict(dict_value);
   uint8_t field_index = 0;
@@ -91,14 +91,14 @@ static ng_value_t* load_tsv_array_dict(arena_t* arena, ng_pack_data data) {
       case '\t': {
         ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
         last_pos=pos;
-        ng_value_t* value = _parse_cell(arena, s);
+        ng_value_t value = _parse_cell(arena, s);
         ng_dict_set(arena, dict, _to_cstr(arena, fields[field_index]), value);
         field_index++;
       } break;
       case '\n': {
         ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
         last_pos=pos;
-        ng_value_t* value = _parse_cell(arena, s);
+        ng_value_t value = _parse_cell(arena, s);
         ng_dict_set(arena, dict, _to_cstr(arena, fields[field_index]), value);
         ng_arr_append(arena, arr, dict_value);
         dict_value = ng_dictionary(arena);
@@ -110,12 +110,12 @@ static ng_value_t* load_tsv_array_dict(arena_t* arena, ng_pack_data data) {
   return arr_value;
 }
 
-static ng_value_t* load_tsv_array_array(arena_t* arena, ng_pack_data data) {
+static ng_value_t load_tsv_array_array(arena_t* arena, ng_pack_data data) {
   uint64_t pos = 0;
   uint64_t last_pos = 0;
-  ng_value_t* main_arr_value = ng_array(arena);
+  ng_value_t main_arr_value = ng_array(arena);
   ng_array_t* main_arr = ng_arr(main_arr_value);
-  ng_value_t* arr_value = ng_array(arena);
+  ng_value_t arr_value = ng_array(arena);
   ng_array_t* arr = ng_arr(arr_value);
   while(pos < data.size) {
     char c = data.data[pos++];
@@ -128,7 +128,7 @@ static ng_value_t* load_tsv_array_array(arena_t* arena, ng_pack_data data) {
       case '\n': {
         ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
         ng_arr_append(arena, arr, _parse_cell(arena, s));
-        ng_arr_append(arena, main_arr, arr);
+        ng_arr_append(arena, main_arr, arr_value);
         last_pos=pos;
         arr_value = ng_array(arena);
         arr = ng_arr(arr_value);
@@ -138,10 +138,10 @@ static ng_value_t* load_tsv_array_array(arena_t* arena, ng_pack_data data) {
   return main_arr_value;
 }
 
-static ng_value_t* load_array(arena_t* arena, ng_pack_data data) {
+static ng_value_t load_array(arena_t* arena, ng_pack_data data) {
   uint64_t pos = 0;
   uint64_t last_pos = 0;
-  ng_value_t* arr_value = ng_array(arena);
+  ng_value_t arr_value = ng_array(arena);
   ng_array_t* arr = ng_arr(arr_value);
   while(pos < data.size) {
     char c = data.data[pos++];
@@ -151,7 +151,7 @@ static ng_value_t* load_array(arena_t* arena, ng_pack_data data) {
         if(s.size > 0) {
           ng_arr_append(arena, arr, ng_string(arena, s.data, s.size));
         } else {
-          ng_arr_append(arena, arr, ng_null(arena));
+          ng_arr_append(arena, arr, ng_null());
         }
         last_pos=pos;
       } break;

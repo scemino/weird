@@ -88,7 +88,7 @@ typedef struct line_infos_t {
 } line_infos_t;
 
 typedef struct dink_consts_t {
-	ng_value_t* data[MAX_CONSTS];
+	ng_value_t data[MAX_CONSTS];
 	uint32_t count;
 } dink_consts_t;
 
@@ -129,7 +129,7 @@ typedef struct dink_func_closure_t {
 	dink_func_t* func;
 	dink_func_closure_t* parent_closure;
   	uint32_t pc;
-	ng_value_t* table; /// the environment object
+	ng_value_t table; /// the environment object
 } dink_func_closure_t;
 
 typedef struct dink_funcs_t {
@@ -172,8 +172,8 @@ static const char* read_string(stream_t *s) {
   return (const char*)ptr;
 }
 
-static const char* _dink_const_tostr(dink_func_t* func, ng_value_t* local) {
-	switch (local->type)
+static const char* _dink_const_tostr(dink_func_t* func, ng_value_t local) {
+	switch (local.type)
 	{
 		case NGInteger:
 			// int
@@ -261,10 +261,10 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_t* dink) {
 					uint32_t value = read_uint32(&s);
 					switch(type) {
 						case 0x102:
-						func->consts.data[func->consts.count++] = ng_integer(arena, (int32_t)value);
+						func->consts.data[func->consts.count++] = ng_integer((int32_t)value);
 						break;
 						case 0x103:
-						func->consts.data[func->consts.count++] = ng_float(arena, *(float*)(uint32_t*)(&value));
+						func->consts.data[func->consts.count++] = ng_float(*(float*)(uint32_t*)(&value));
 						break;
 						case 0x204:
 						func->consts.data[func->consts.count++] = NG_STR(arena, (const char*)(func->strings.data + value));
@@ -344,8 +344,8 @@ const char* dink_func_tostr(uint32_t index, dink_t* dink) {
 	}
 	
 	for(uint32_t i=0; i<func->consts.count; i++) {
-		ng_value_t* local = func->consts.data[i];
-		result = cstr_cat(result, cstr_format("const %02u %s %s\n", i, _dink_type_to_str(local->type), _dink_const_tostr(func, local)));
+		ng_value_t local = func->consts.data[i];
+		result = cstr_cat(result, cstr_format("const %02u %s %s\n", i, _dink_type_to_str(local.type), _dink_const_tostr(func, local)));
 	}
 	uint32_t last_line = 0xFFFFFFFF;
 	for(uint32_t i=0; i<func->insts.count; i++) {

@@ -1,4 +1,4 @@
-static void _dbg_add_var(ng_string_t name, ng_value_t* value);
+static void _dbg_add_var(ng_string_t name, ng_value_t value);
 static void _dbg_remove_var(ng_string_t name);
 static void _dbg_img_node(ng_game_image* image);
 void dbg_add_log(const char *fmt, ...);
@@ -7,7 +7,7 @@ static struct{
   struct {
     struct {
       ng_string_t name;
-      ng_value_t* value;
+      ng_value_t value;
     } data[256];
     uint32_t count;
   } vars;
@@ -174,7 +174,7 @@ void ExecCommand(const char* command_line)
     }
     else if (!strncmp(command_line, "watch ", 6))
     {
-      ng_value_t* value = ng_dict_get(ng_dict(state_vm.vm->root_table), command_line+6);
+      ng_value_t value = ng_dict_get(ng_dict(state_vm.vm->root_table), command_line+6);
       _dbg_add_var(NG_STRING(command_line+6), value);
     }
     // else if (Stricmp(command_line, "HELP") == 0)
@@ -363,81 +363,77 @@ static void dbg_objects(void) {
   igEnd();
 }
 
-static void _dbg_var_value(ng_value_t* value) {
-  if(value) {
-      switch (value->type) {
-      case NGNull:
-        igText("null");
-        break;
-      case NGInteger:
-        igText("%d", value->value.integer);
-        break;
-      case NGString:
-        igText("\"%.*s\"", (int)value->value.string.size, value->value.string.data);
-        break;
-      case NGFloat:
-        igText("%f", value->value.fvalue);
-        break;
-      case NGArray: {
-        ng_array_t *arr = ng_arr(value);
-        for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
-          ng_value_t *val = ng_arr_v(arr, i);
-          if(val->type == NGDictionary || val->type == NGArray) {
-            igPushIDPtr(val);
-            if(igTreeNode(val->type == NGDictionary ? "{}" : "[]")) {
-              _dbg_var_value(val);
-              igTreePop();
-            }
-            igPopID();
-          } else {
-            _dbg_var_value(val);
-          }
+static void _dbg_var_value(ng_value_t value) {
+  switch (value.type) {
+  case NGNull:
+    igText("null");
+    break;
+  case NGInteger:
+    igText("%d", value.value.integer);
+    break;
+  case NGString:
+    igText("\"%.*s\"", (int)value.value.string->size, value.value.string->data);
+    break;
+  case NGFloat:
+    igText("%f", value.value.fvalue);
+    break;
+  case NGArray: {
+    ng_array_t *arr = ng_arr(value);
+    for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
+      ng_value_t val = ng_arr_v(arr, i);
+      if(val.type == NGDictionary || val.type == NGArray) {
+        igPushIDPtr(val.type == NGDictionary ? ng_dict(val) : ng_arr(val));
+        if(igTreeNode(val.type == NGDictionary ? "{}" : "[]")) {
+          _dbg_var_value(val);
+          igTreePop();
         }
-        break;
+        igPopID();
+      } else {
+        _dbg_var_value(val);
       }
-      case NGDictionary: {
-        ng_dictionary_t *dict = ng_dict(value);
-        ng_dict_iter_t iter = ng_dict_iter(dict);
-        char *key = 0;
-        while ((key = ng_dict_next(&iter))) {
-          ng_value_t *val = ng_dict_get(dict, key);
-          if(val->type == NGDictionary || val->type == NGArray) {
-            if(igTreeNode(cstr_format("%s = %s", key, val->type == NGDictionary ? "{}" : "[]"))) {
-              _dbg_var_value(val);
-              igTreePop();
-            }
-          } else {
-            igText("%s = ", key);
-            igSameLine();
-            _dbg_var_value(val);
-          }
-        }
-        break;
-      }
-      case NGClosure:
-        igText("(closure)");
-        break;
-      case NGPoint: {
-        ng_point_t point = ng_pt(value);
-        igText("POINT(%.1f, %.1f)", point.x, point.y);
-        break;
-      }
-      case NGNatFunction: 
-        igText("(native function: %.*s)", (int)value->value.nat_function->name.size, value->value.nat_function->name.data);
-        break;
-      case NGNatPtr: 
-        igText("(native pointer: 0x%p)", value->value.nat_ptr);
-        break;
-      default:
-        igText("(unknown type)");
-        break;
-      }
-    } else {
-      igText("null");
     }
+    break;
+  }
+  case NGDictionary: {
+    ng_dictionary_t *dict = ng_dict(value);
+    ng_dict_iter_t iter = ng_dict_iter(dict);
+    char *key = 0;
+    while ((key = ng_dict_next(&iter))) {
+      ng_value_t val = ng_dict_get(dict, key);
+      if(val.type == NGDictionary || val.type == NGArray) {
+        if(igTreeNode(cstr_format("%s = %s", key, val.type == NGDictionary ? "{}" : "[]"))) {
+          _dbg_var_value(val);
+          igTreePop();
+        }
+      } else {
+        igText("%s = ", key);
+        igSameLine();
+        _dbg_var_value(val);
+      }
+    }
+    break;
+  }
+  case NGClosure:
+    igText("(closure)");
+    break;
+  case NGPoint: {
+    ng_point_t point = ng_pt(value);
+    igText("POINT(%.1f, %.1f)", point.x, point.y);
+    break;
+  }
+  case NGNatFunction: 
+    igText("(native function: %.*s)", (int)value.value.nat_function->name.size, value.value.nat_function->name.data);
+    break;
+  case NGNatPtr: 
+    igText("(native pointer: 0x%p)", value.value.nat_ptr);
+    break;
+  default:
+    igText("(unknown type)");
+    break;
+  }
 }
 
-static void _dbg_add_var(ng_string_t name, ng_value_t* value) {
+static void _dbg_add_var(ng_string_t name, ng_value_t value) {
   for (uint32_t i = 0; i < _dbg_state.vars.count; i++) {
     if(ng_str_eq(_dbg_state.vars.data[i].name, name)) {
       return;
@@ -459,7 +455,7 @@ static void _dbg_remove_var(ng_string_t name) {
   }
 }
 
-static void dbg_var(ng_string_t name, ng_value_t* value) {
+static void dbg_var(ng_string_t name, ng_value_t value) {
   bool var_open = true;
   if(igBegin(cstr_format("Watch %.*s", (int)name.size, name.data), &var_open, 0)) {
     _dbg_var_value(value);

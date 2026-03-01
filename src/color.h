@@ -5,7 +5,7 @@ static color_t to_color(uint32_t value) {
   return (color_t){r / 255.0f, g / 255.0f, b / 255.0f, 1.0f};
 }
 
-static color_t to_color_v(ng_value_t* value) {
+static color_t to_color_v(ng_value_t value) {
   return to_color(ng_int(value));
 }
 

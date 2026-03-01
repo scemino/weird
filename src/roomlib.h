@@ -1,12 +1,12 @@
 static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t *table = vm_get(thread, 0);
+  ng_value_t table = vm_get(thread, 0);
   ng_string_t sheet = ng_dict_str(ng_dict(table), "_sheet");
   ng_room* room  = ng_room_read(thread->vm->arena, sheet);
   room->table = table;
 
   // set id
   ng_id *room_id = ng_room_next_id();
-  ng_dict_set(thread->vm->arena, ng_dict(table), "_id", ng_integer(thread->vm->arena, room_id->next_id));
+  ng_dict_set(thread->vm->arena, ng_dict(table), "_id", ng_integer(room_id->next_id));
   room->id = room_id->next_id;
   room_id->next_id++;
 
@@ -23,11 +23,11 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
       char* slot_key = to_cstr(entity->key);
       ng_dictionary_t* entity_table = ng_dict_dict(ng_dict(table), slot_key);
       if(!entity_table) {
-        ng_value_t *entity_table_v = ng_dictionary(thread->vm->arena);
+        ng_value_t entity_table_v = ng_dictionary(thread->vm->arena);
         ng_dict_set(thread->vm->arena, ng_dict(table), slot_key, entity_table_v);
         entity_table = ng_dict(entity_table_v);
       }
-      ng_dict_set(thread->vm->arena, entity_table, "_id", ng_integer(thread->vm->arena, entity->id));
+      ng_dict_set(thread->vm->arena, entity_table, "_id", ng_integer(entity->id));
     }
   }
   
@@ -53,13 +53,13 @@ static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdFindRoom(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t* v = vm_get(thread, 0);
+  ng_value_t v = vm_get(thread, 0);
   ng_room* room = 0;
-  if(v->type == NGString) {
+  if(v.type == NGString) {
     room = ng_room_by_name(ng_str(v));
-  } else if(v->type == NGInteger) {
+  } else if(v.type == NGInteger) {
     room = ng_room_by_id(ng_int(v));
-  } else if(v->type == NGDictionary) {
+  } else if(v.type == NGDictionary) {
     room = ng_room_by_table(v);
   } else {
     NG_ASSERT(0 && "Invalid room identifier type");
@@ -74,7 +74,7 @@ static int32_t cmdFindRoom(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
   ng_room *room = vm_get_room(thread, 0);
-  ng_value_t * v_arr = ng_array(thread->vm->arena);
+  ng_value_t v_arr = ng_array(thread->vm->arena);
   if(room) {
     // TODO get current room
     ng_log("Finding all objects in room: %s\n", to_cstr(room->key));
@@ -96,7 +96,7 @@ static int32_t cmdPreloadSheet(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdFindObjectsAround(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdFindObjectsAround
-  ng_value_t* arr = ng_array(thread->vm->arena);
+  ng_value_t arr = ng_array(thread->vm->arena);
   // ng_arr_append(thread->vm->arena, ng_arr(arr), ng_null(thread->vm->arena));
   vm_push(thread, arr);
   return 1;
@@ -107,7 +107,7 @@ static int32_t cmdRoomToScreen(dink_thread_t *thread, uint32_t num_params) {
   if(room) {
     ng_point_t room_pos = ng_pt(vm_get(thread, 0));
     ng_point_t screen_pos = room_to_screen(room_pos);
-    vm_push(thread, ng_point(thread->vm->arena, screen_pos.x, screen_pos.y));
+    vm_push(thread, ng_point(screen_pos.x, screen_pos.y));
     return 1;
   }
   return 0;
@@ -118,7 +118,7 @@ static int32_t cmdScreenToRoom(dink_thread_t *thread, uint32_t num_params) {
   if(room) {
     ng_point_t screen_pos = ng_pt(vm_get(thread, 0));
     ng_point_t room_pos = screen_to_room(screen_pos);
-    vm_push(thread, ng_point(thread->vm->arena, room_pos.x, room_pos.y));
+    vm_push(thread, ng_point(room_pos.x, room_pos.y));
     return 1;
   }
   return 0;
@@ -155,7 +155,7 @@ static int32_t cmdWalkboxHidden(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
   if(num_params==1) {
-    NG_ASSERT(vm_get(thread, 0)->type == NGDictionary);
+    NG_ASSERT(vm_get(thread, 0).type == NGDictionary);
     entity_t* e = vm_get_entity(thread, 0);
     gfx_state.camera_pos = e->pos; // TODO: check
   } else {
