@@ -11,7 +11,7 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
     func = ng_func(vm_get(thread, 1));
     start_args = 2;
   } else {
-    this_table = thread->func->table;
+    this_table = thread->closure->table;
     func = ng_func(v);
     start_args = 1;
   }
@@ -21,7 +21,7 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
     func->locals.data[i + 1] = vm_get(thread, i + start_args);
   }
   vm_run_function(thread->vm->arena, new_thread, func);
-  ng_log("%*sT#%uBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->id, thread->func->func->script_name, thread->func->func->name, thread->func->pc);
+  ng_log("%*sT#%uBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->id, thread->closure->func->script_name, thread->closure->func->name, thread->closure->pc);
   vm_push(thread, ng_integer(new_thread->id));
   return 1;
 }

@@ -632,9 +632,9 @@ static void dbg_draw(void) {
         igTableNextColumn();
         igText("%5u", thread->id);
         igTableNextColumn();
-        igText("%s (%s)", thread->func->func->name, thread->func->func->uid);
+        igText("%s (%s)", thread->closure->func->name, thread->closure->func->uid);
         igTableNextColumn();
-        igText("%s:%u", thread->func->func->script_name, thread->func->pc);
+        igText("%s:%u", thread->closure->func->script_name, thread->closure->pc);
     }
     igEndTable();
   }

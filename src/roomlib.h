@@ -38,7 +38,7 @@ static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_room *room = vm_get_room(thread, 0);
   NG_ASSERT(room && "Invalid room");
   ng_room_enter(thread->vm->arena, room);
-  ng_log("%*sBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->func->func->script_name, thread->func->func->name, thread->func->pc);
+  ng_log("%*sBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->closure->func->script_name, thread->closure->func->name, thread->closure->pc);
   return 0;
 }
 

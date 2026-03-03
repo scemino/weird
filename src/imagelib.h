@@ -301,6 +301,18 @@ static int32_t cmdImageTouchable(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdButtonAdjust(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdButtonAdjust
+  return 0;
+}
+
+static int32_t cmdImageReplaceText(dink_thread_t *thread, uint32_t num_params) {
+  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  ng_string_t text = ng_str(vm_get(thread, 1));
+  game_image->text.text = text;
+  return 0;
+}
+
 void imagelib_init(void) {
     vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
     vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
@@ -326,4 +338,6 @@ void imagelib_init(void) {
     vm_add_native_func("imageAlign", 2, 2, cmdImageAlign);
     vm_add_native_func("imageOffsetNoise", 2, 2, cmdImageOffsetNoise);
     vm_add_native_func("imageTouchable", 2, 2, cmdImageTouchable);
+    vm_add_native_func("buttonAdjust", 2, 3, cmdButtonAdjust);
+    vm_add_native_func("imageReplaceText", 2, 2, cmdImageReplaceText);
 }
