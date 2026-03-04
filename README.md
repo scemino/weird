@@ -54,7 +54,7 @@ CoreLib:
 * [x] array
 * [x] error
 * [x] dumpvar
-* [ ] dumpstack
+* [x] dumpstack
 ~~* [ ] safeget~~
 ~~* [ ] clone~~
 * [x] point
@@ -185,8 +185,8 @@ Stdlib:
 * [x] is_point
 * [ ] appendfile
 * [x] gametime
-* [ ] frametime
-* [ ] microtime
+* [x] frametime
+~~* [ ] microtime~~
 * [x] systemtime
 * [ ] hasuserpref
 * [ ] setuserpref
@@ -195,9 +195,9 @@ Stdlib:
 * [ ] getprivatepref
 * [ ] addprivatepref
 * [ ] syncprefs
-* [ ] assetexists
+~~* [ ] assetexists~~
 * [x] loadtsv
-* [ ] loadtsvtable
+~~* [ ] loadtsvtable~~
 * [x] loadtsvarray
 * [x] loadarray
 
@@ -220,7 +220,7 @@ GameLib:
 * [ ] roomFadeout
 * [ ] screenFadeout
 * [ ] roomFadein
-* [ ] screenFadein
+~~* [ ] screenFadein~~
 * [x] createFont
 * [ ] fontAddImage
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
@@ -294,8 +294,8 @@ RoomLib:
 * [ ] addTrigger
 * [ ] removeTrigger
 * [ ] enableTrigger
-* [ ] findObjectAt
-* [ ] findActorAt
+~~* [ ] findObjectAt~~
+~~* [ ] findActorAt~~
 * [ ] findObjectsAround
 * [ ] findActorObjectAt
 * [x] findAllObjects
@@ -322,7 +322,7 @@ ImageLib:
 * [x] createRectImage
 * [x] createLineImage
 * [ ] imageName
-* [ ] imageReplaceText
+* [x] imageReplaceText
 * [x] deleteImage
 ~~* [ ] detachImage~~
 ~~* [ ] deleteImagesChildren~~
@@ -458,9 +458,9 @@ EntityLib:
 * [ ] objectColor
 * [ ] actorCameraOffset
 * [ ] createObject
-* [ ] createTextObject
-* [ ] objectSetText
-* [ ] deleteObject
+* [x] createTextObject
+~~* [ ] objectSetText~~
+* [x] deleteObject
 * [x] actorProp
 * [x] objectProp
 * [ ] actorMouthFrames

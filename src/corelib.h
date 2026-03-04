@@ -100,6 +100,11 @@ static int32_t cmdArray(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdDumpStack(dink_thread_t *thread, uint32_t num_params) {
+  vm_dump_callstack(thread);
+  return 0;
+}
+
 void corelib_init(void) {
   vm_add_native_func("dumpvar", 1, 1, cmdDump);
   vm_add_native_func("roottable", 0, 0, cmdRootTable);
@@ -111,4 +116,5 @@ void corelib_init(void) {
   vm_add_native_func("print", 1, 0x63, cmdPrint);
   vm_add_native_func("setdelegate", 2, 2, cmdSetDelegate);
   vm_add_native_func("array", 1, 2, cmdArray);
+  vm_add_native_func("dumpstack", 0, 0, cmdDumpStack);
 }

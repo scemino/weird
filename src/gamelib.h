@@ -15,6 +15,7 @@
 
 static struct {
    float game_time;
+   float frame_time;
    float game_speed;
    int cutscene_id;
    uint8_t input_state;
@@ -22,7 +23,7 @@ static struct {
       uint8_t data[MAX_INPUT_STATES];
       uint32_t count;
    } input_states;
-} game_state = {0, 1.0f, 0, INPUT_ON};
+} game_state = {0, 0, 1.0f, 0, INPUT_ON};
 
 static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
   vm_push(thread, ng_integer(game_state.cutscene_id != 0));

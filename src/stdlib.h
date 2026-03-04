@@ -58,6 +58,11 @@ static int32_t cmdGametime(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdFrametime(dink_thread_t *thread, uint32_t num_params) {
+  vm_push(thread, ng_float(game_state.frame_time));
+  return 1;
+}
+
 static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
   // ng_log( "ArrayAppend called\n");
   ng_value_t v_arr = vm_get(thread, 0);
@@ -807,6 +812,7 @@ void stdlib_init(void) {
     vm_add_native_func("is_int", 1, 1, cmdIsInt);
     vm_add_native_func("is_float", 1, 1, cmdIsFloat);
     vm_add_native_func("gametime", 0, 0, cmdGametime);
+    vm_add_native_func("frametime", 0, 0, cmdFrametime);
     vm_add_native_func("arrayappend", 2, 2, cmdArrayAppend);
     vm_add_native_func("arrayshuffle", 1, 1, cmdArrayShuffle);
     vm_add_native_func("arrayresize", 2, 3, cmdArrayResize);

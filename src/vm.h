@@ -1554,11 +1554,11 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       NG_ASSERT(0 && "opcode not implemented");
     }
     }
-    }
-    if((!thread->closure || (thread->closure->pc >= thread->closure->func->insts.count)) && (thread->callstack.count==0)) {
-      thread->state = DEAD;
-    }
   }
+  if((!thread->closure || (thread->closure->pc >= thread->closure->func->insts.count)) && (thread->callstack.count==0)) {
+    thread->state = DEAD;
+  }
+}
 
 uint32_t _vm_thread_slot() {
   for (uint32_t i = 0; i < state_vm.vm->threads.count; i++) {
@@ -1690,5 +1690,20 @@ void vm_run_threads(float frame_time_s) {
     } else if(thread->state == RUNNING) {
         vm_run_function(state_vm.vm->arena, thread, thread->closure);
     }
+  }
+}
+
+static void vm_dump_callstack(dink_thread_t* t) {
+  printf("Callstack:\n");
+  if(!t->callstack.count) return;
+  int i = t->callstack.count - 1;
+  int line_index = 0;
+  for(; i >= 0; i--) {
+    const dink_func_closure_t* closure = &t->callstack.data[i];
+    const line_info_t* line = &closure->func->line_infos.data[line_index];
+    if(closure->pc > line->to) {
+      line = &closure->func->line_infos.data[++line_index];
+    }
+    printf("  %s @ %s(%d) pc: %d\n", closure->func->name, closure->func->script_name, line->line, closure->pc);
   }
 }
