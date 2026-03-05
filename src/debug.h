@@ -531,7 +531,7 @@ static void dbg_images(void) {
     for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
       ng_button* button = scene_state.buttons.data[i];
       if(button->deleted) continue;
-      igText("Button %p for image %p parent %p", button, button->img, button->parent);
+      igText("Button %p for image %p parent %p zsort %d", button, button->img, button->parent, button->zsort);
     }
   }
   igEnd();

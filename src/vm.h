@@ -491,6 +491,7 @@ void call_func(dink_thread_t *thread, ng_value_t table, dink_func_closure_t *ori
       ng_log("Expected return value on stack but count mismatch in function %s %s\n", closure->func->script_name, closure->func->name);
     }
   } else {
+    NG_ASSERT(thread->stack.count == count);
     if(thread->stack.count != count && closure->expect_return == 0) {
       thread->stack.count = count; // TODO: check this
     }
@@ -677,8 +678,10 @@ void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_value_t b) 
       float af = to_float(a);
       float bf = to_float(b);
       vm_push(thread, ng_integer(af < bf ? 1 : 0));
-    } else {
+    } else if(a.type == NGInteger || b.type == NGInteger) {
       vm_push(thread, ng_integer(ng_int(a) < ng_int(b) ? 1 : 0));
+    } else {
+      NG_ASSERT(0 && "Invalid types for <");
     }
     break;
   }
@@ -687,8 +690,10 @@ void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_value_t b) 
       float af = to_float(a);
       float bf = to_float(b);
       vm_push(thread, ng_integer(af > bf ? 1 : 0));
-    } else {
+    } else if(a.type == NGInteger || b.type == NGInteger) {
       vm_push(thread, ng_integer(ng_int(a) > ng_int(b) ? 1 : 0));
+    } else {
+      NG_ASSERT(0 && "Invalid types for >");
     }
     break;
   }
@@ -697,8 +702,10 @@ void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_value_t b) 
       float af = to_float(a);
       float bf = to_float(b);
       vm_push(thread, ng_integer(af <= bf ? 1 : 0));
-    } else {
+    } else if(a.type == NGInteger || b.type == NGInteger) {
       vm_push(thread, ng_integer(ng_int(a) <= ng_int(b) ? 1 : 0));
+    } else {
+      NG_ASSERT(0 && "Invalid types for <=");
     }
     break;
   }
@@ -707,8 +714,10 @@ void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_value_t b) 
       float af = to_float(a);
       float bf = to_float(b);
       vm_push(thread, ng_integer(af >= bf ? 1 : 0));
-    } else {
+    } else if(a.type == NGInteger || b.type == NGInteger) {
       vm_push(thread, ng_integer(ng_int(a) >= ng_int(b) ? 1 : 0));
+    } else {
+      NG_ASSERT(0 && "Invalid types for >=");
     }
     break;
   }
@@ -876,7 +885,7 @@ void update_value(arena_t* arena, ng_value_t table, char* ckey, ng_value_t value
   ng_value_t table_org = table;
   NG_ASSERT(table.type == NGDictionary && "Table must be a dictionary");
   NG_ASSERT(ckey && "Key must not be null");
-  printf("Updating table %p value for key '%s'\n", table_org.value.dictionary, ckey);
+  // printf("Updating table %p value for key '%s'\n", table_org.value.dictionary, ckey);
   ng_value_t* var_value = ng_dict_get_ref(ng_dict(table), ckey);
   if(var_value) {
     var_value->type = value.type;
@@ -1345,7 +1354,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       } else if(value.type == NGNull) {
         vm_push(thread, value);
       } else {
-        //NG_ASSERT(0 && "Invalid types for INDEX");
+        NG_ASSERT(0 && "Invalid types for INDEX");
         ng_log("Invalid types for INDEX:\n");
         ng_log("Value: ");
         dump(value, 1);

@@ -3,9 +3,9 @@ typedef struct ng_button {
   ng_game_image* img;
   ng_game_image* parent;
   ng_value_t code;
-  uint8_t is_hover;
   uint8_t is_pressed;
   uint8_t deleted;
+  int zsort;
 } ng_button;
 
 static ng_point_t img_pos(ng_game_image* img) {

@@ -135,7 +135,7 @@ static int32_t cmdImageColor(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdImageSort(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
   if(img) {
-    uint32_t sort = ng_int(vm_get(thread, 1));
+    int sort = ng_int(vm_get(thread, 1));
     img->sort = sort;
   }
   return 0;
@@ -150,8 +150,8 @@ static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
   button->id = id;
   button->img = img;
   button->code = code;
-  button->is_hover = 0;
   button->parent = parent;
+  button->zsort = img ? img->sort : 0;
   // img->parent = parent;
   scene_add_button(button);
   vm_push(thread, ng_pointer(button));
@@ -191,7 +191,7 @@ static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image1 = ng_ptr(vm_get(thread, 0));
   ng_game_image* game_image2 = ng_ptr(vm_get(thread, 1));
   NG_ASSERT(game_image1);
-  NG_ASSERT(game_image2);
+  // NG_ASSERT(game_image2);
   printf("Setting %p.parent = %p\n", game_image2, game_image1);
   if(game_image2) {
     game_image2->parent = game_image1;

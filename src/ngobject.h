@@ -168,7 +168,7 @@ typedef struct ng_game_image {
   };
 
   color_t color;
-  uint32_t sort;
+  int sort;
   ng_point_t pos;
   ng_point_t origin;
   ng_game_image* parent;
@@ -560,6 +560,14 @@ int ng_equals(ng_value_t a, ng_value_t b) {
       }
     } else if(a.type == NGInteger && b.type == NGString) {
       if((b.value.string->size == 1) && (ng_int(a) == b.value.string->data[0])) {
+        return 1;
+      }
+    } else if(a.type == NGInteger && b.type == NGFloat) {
+      if((float)ng_int(a) == ng_flt(b)) {
+        return 1;
+      }
+    } else if(a.type == NGFloat && b.type == NGInteger) {
+      if(ng_flt(a) == (float)ng_int(b)) {
         return 1;
       }
     }

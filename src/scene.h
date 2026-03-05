@@ -158,3 +158,18 @@ static void scene_set_actor(entity_t* e) {
     scene_state.actor = e;
     vm_run_with_args2("_selectedActorChanged", state_vm.vm->root_table, e ? e->table : ng_null(), 0);
 }
+
+ng_button* scene_find_button_at(ng_point_t pos) {
+    int zsort = INT_MIN;
+    ng_button* hover_button = 0;
+    for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
+        ng_button* btn = scene_state.buttons.data[i];
+        if(btn->deleted) continue;
+        uint8_t is_hover = is_in_button(btn, pos);
+        if(is_hover && btn->zsort >= zsort) {
+            hover_button = btn;
+            zsort = btn->zsort;
+        }
+    }
+    return hover_button;
+}
