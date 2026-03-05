@@ -18,4 +18,7 @@ static struct {
     entity_t* hover_entity;
     ng_button* hover_button;
     ng_game_image* hover_image;
+    struct {
+        ng_value_t data;
+    } default_prefs;
 } state = {0};

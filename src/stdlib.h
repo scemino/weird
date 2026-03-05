@@ -196,19 +196,32 @@ static int32_t cmdGetUserPref(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t str = ng_str(vm_get(thread, 0));
   // ng_log("getuserpref(%.*s) -> ", (int)str.size, str.data);
   if(num_params == 2) {
-    ng_value_t v = vm_get(thread, 1);
-    // dump(v, 0);
-    // ng_log("\n");
-    vm_push(thread, v);
+    ng_value_t default_value = vm_get(thread, 1);
+    ng_value_t* v = ng_dict_get_ref(ng_dict(state.default_prefs.data), to_cstr(str));
+    if(v) {
+      vm_push(thread, *v);
+    } else {
+      vm_push(thread, default_value);
+    }
   } else {
-    // ng_log("null\n");
-    vm_push_null(thread);
+    ng_value_t* v = ng_dict_get_ref(ng_dict(state.default_prefs.data), to_cstr(str));
+    if(v) {
+      vm_push(thread, *v);
+    } else {
+      vm_push_null(thread);
+    }
   }
   return 1;
 }
 
 static int32_t cmdSetUserPref(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdSetUserPref
+  if(num_params == 2) {
+    ng_string_t str = ng_str(vm_get(thread, 0));
+    ng_value_t value = vm_get(thread, 1);
+    ng_dict_set(thread->vm->arena, ng_dict(state.default_prefs.data), to_cstr(str), value);
+  } else {
+    NG_ASSERT(0 && "Expected key and value in setuserpref");
+  }
   return 0;
 }
 

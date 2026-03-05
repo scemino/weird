@@ -99,4 +99,5 @@
 #include "soundlib.h"
 #include "imagelib.h"
 #include "vmlib.h"
+#include "rwdict.h"
 #include "debug.h"

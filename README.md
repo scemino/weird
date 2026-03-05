@@ -189,8 +189,8 @@ Stdlib:
 ~~* [ ] microtime~~
 * [x] systemtime
 * [ ] hasuserpref
-* [ ] setuserpref
-* [ ] getuserpref
+* [x] setuserpref
+* [x] getuserpref
 * [ ] setprivatepref
 * [ ] getprivatepref
 * [ ] addprivatepref

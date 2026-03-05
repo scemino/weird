@@ -34,6 +34,8 @@ static void app_init(void) {
 
     dink_func_t *boot_root = dink_get_func(dink, "Boot.dinky", "$root$", 0);
     dink_vm_t *vm = vm_init(arena, dink);
+
+    state.default_prefs.data = rwd_read_from_file(arena, NG_STRING("Prefs.json"));
     load_translations(arena);
 
     stdlib_init();
@@ -366,6 +368,10 @@ static void app_frame(void) {
     vm_run_threads(frame_time_s);
 }
 
+static void app_cleanup(void) {
+    rwd_write_to_file(state.arena, NG_STRING("Prefs.json"), state.default_prefs.data);
+}
+
 int main(int argc, char **argv) {
   if (argc == 2) {
     state.pack_path = argv[1];
@@ -375,6 +381,7 @@ int main(int argc, char **argv) {
     desc.init_cb = app_init;
     desc.frame_cb = app_frame;
     desc.event_cb = app_event;
+    desc.cleanup_cb = app_cleanup;
     _sapp_macos_run(&desc);
     return 0;
   }
