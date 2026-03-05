@@ -477,9 +477,9 @@ void call_func(dink_thread_t *thread, ng_value_t table, dink_func_closure_t *ori
       if(closure->func->param_defaults.data[i] == 0xFFFFFFFF) {
         v = ng_null();
       } else {
-        v = ng_integer(closure->func->param_defaults.data[i]);
+        v = closure->func->consts.data[closure->func->param_defaults.data[i]];
       }
-      closure->locals.data[num_params + num_default_params - i] = v;
+      closure->locals.data[num_params + i + 1] = v;
     }
   }
   uint32_t count = thread->stack.count;
@@ -1143,6 +1143,8 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       // ng_log("[\"%s\"] = ", key);
       // dump(value, 1);
       // ng_log("\n");
+
+      // TODO: 
       // ng_value_t table = (inst & 0xff800000) ? thread->vm->root_table : root_table1;
       ng_value_t table = thread->vm->root_table;
       vm_set(arena, table, key, value);
@@ -1202,7 +1204,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
     }
     case OP_SET_LOCAL: {
       thread->closure->locals.data[NG_PARAM2(inst)] = thread->closure->func->consts.data[NG_PARAM3(inst)];
-      ng_log("Setting local: %d = ", NG_PARAM2(inst));
+      // ng_log("Setting local: %d = ", NG_PARAM2(inst));
       dump(thread->closure->locals.data[NG_PARAM2(inst)], 1);
       ng_log("\n");
       break;
