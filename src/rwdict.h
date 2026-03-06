@@ -29,7 +29,7 @@ typedef struct rwd_token_t {
     uint32_t len;
 } rwd_token_t;
 
-rwd_token_t rwd_read_token(dict_reader_t* reader) {
+static rwd_token_t rwd_read_token(dict_reader_t* reader) {
     if(reader->pos>=reader->data.size) {
         return (rwd_token_t){ .type = RWD_TOKEN_EOF, .start = reader->pos, .len = 0 };
     }
@@ -100,7 +100,7 @@ rwd_token_t rwd_read_token(dict_reader_t* reader) {
     }
 }
 
-ng_value_t rwd_read_value(arena_t* arena, dict_reader_t* reader) {
+static ng_value_t rwd_read_value(arena_t* arena, dict_reader_t* reader) {
     rwd_token_t token = rwd_read_token(reader);
     switch(token.type) {
         case RWD_TOKEN_SPACE:
@@ -174,7 +174,7 @@ ng_value_t rwd_read_value(arena_t* arena, dict_reader_t* reader) {
     return ng_null();
 }
 
-ng_value_t rwd_read_from_data(arena_t* arena, ng_pack_data data) {
+static ng_value_t rwd_read_from_data(arena_t* arena, ng_pack_data data) {
     dict_reader_t reader = { .data = data, .pos = 0 };
     ng_value_t dict = ng_dictionary(arena);
     rwd_token_t token;
@@ -195,7 +195,7 @@ ng_value_t rwd_read_from_data(arena_t* arena, ng_pack_data data) {
     return dict;
 }
 
-ng_value_t rwd_read_from_file(arena_t* arena, ng_string_t filename) {
+static ng_value_t rwd_read_from_file(arena_t* arena, ng_string_t filename) {
     FILE* f = fopen(to_cstr(filename), "rt");
     ng_pack_data data = {0};
     if(f) {
@@ -265,11 +265,16 @@ static void rwd_write_value(dict_writer_t* writer, ng_value_t value) {
     }
 }
 
-void rwd_write_to_file(arena_t* arena, ng_string_t filename, ng_value_t value) {
+static void rwd_write_to_file(arena_t* arena, ng_string_t filename, ng_value_t value) {
     FILE* f = fopen(to_cstr(filename), "wt");
     if(f) {
         dict_writer_t writer = { .arena = arena, .dict = value, .level = 0, .file = f };
         rwd_write_value(&writer, value);
         fclose(f);
     }
+}
+
+static void rwd_sync_prefs(void) {
+    rwd_write_to_file(state.arena, NG_STRING("Prefs.json"), state.default_prefs.data);
+    rwd_write_to_file(state.arena, NG_STRING("Save.dat"), state.private_prefs.data);
 }

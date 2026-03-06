@@ -21,4 +21,7 @@ static struct {
     struct {
         ng_value_t data;
     } default_prefs;
+    struct {
+        ng_value_t data;
+    } private_prefs;
 } state = {0};

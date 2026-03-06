@@ -188,13 +188,13 @@ Stdlib:
 * [x] frametime
 ~~* [ ] microtime~~
 * [x] systemtime
-* [ ] hasuserpref
+* [x] hasuserpref
 * [x] setuserpref
 * [x] getuserpref
-* [ ] setprivatepref
-* [ ] getprivatepref
-* [ ] addprivatepref
-* [ ] syncprefs
+* [x] setprivatepref
+* [x] getprivatepref
+~~* [ ] addprivatepref~~
+* [x] syncprefs
 ~~* [ ] assetexists~~
 * [x] loadtsv
 ~~* [ ] loadtsvtable~~
@@ -506,3 +506,73 @@ SoundLib:
 * [ ] isSoundPlaying
 * [ ] flushSounds
 * [ ] flushLoadingSounds
+
+## callbacks
+
+~~_receiveKeyPress~~
+* [ ] _receiveKeyDown
+* [ ] _receiveKeyUp
+~~_receiveScancodePress~~
+* [ ] _receiveRefreshPrefs
+* [x] _receiveEnterRoom
+* [x] _receiveExitRoom
+* [x] _receiveEnterActor
+* [x] _receiveExitActor
+* [x] _receiveEnterObject
+* [x] _receiveExitObject
+* [x] _receiveClickedDownAt
+* [x] _hoverObject
+* [x] _receiveClickedUpAt
+* [ ] _receiveClickedUpOffButton
+* [ ] _receiveClickedBlocked
+* [ ] _receiveClickedDragAt
+* [ ] _receiveTouchCanceled
+* [ ] _receiveMouseMoved
+* [ ] _receiveCameraMoved
+* [ ] _startSayline
+* [ ] _doneSayline
+* [ ] _receiveActorWalkTo
+* [ ] _receiveActorWalkToAbort
+* [ ] _receivePauseAllSounds
+* [ ] _receiveActorArrived
+* [ ] _sayingLine
+* [x] _selectedActorChanged
+* [ ] _triggerCallback
+* [ ] _receiveStartYack
+* [ ] _receiveEndYack
+* [ ] _receiveBeginYackChoices
+* [ ] _receiveAddYackChoice
+* [ ] _receiveShowYackChoices
+* [ ] _receiveEndYackChoices
+* [ ] _receiveYackSayLine
+* [ ] _receiveYackChoice
+* [x] receiveStateChange
+* [x] _startCutscene
+* [x] _endCutscene
+* [x] _overrideCutscene
+* [ ] _triggerEvent
+* [ ] _receivePauseGame
+* [ ] _receiveCanPauseGame
+* [x] _receiveGameFocus
+~~_receiveIsOnStartScreen~~
+* [ ] _quitGame
+* [ ] _receiveMouseWheel
+* [ ] _receiveAnimatonViewer
+* [ ] receivePreSaveGame
+* [ ] receivePreLoadGame
+* [ ] receivePostLoadGame
+* [ ] _receivePreSaveGame
+* [ ] _receivePreLoadGame
+* [ ] _receivePostLoadGame
+* [ ] _receiveLoadCheck
+* [ ] _receiveSaveCheck
+* [ ] _receiveLoadUI
+* [ ] _receiveSaveUI
+* [ ] _receiveSaveUI2
+* [ ] _receiveStartedAnimation
+* [ ] _receiveControllerPos
+* [ ] receiveAppLayoutDidChange
+* [ ] _receiveChangeLanguage
+* [ ] receiveCreatedSpine
+* [ ] _receiveSwipe
+* [ ] _receiveDebugSetting

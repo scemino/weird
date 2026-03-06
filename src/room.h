@@ -544,6 +544,7 @@ void ng_room_exit(arena_t *arena, ng_room* room) {
   // - exit room
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* e = room->layer_entities.data[i];
+    if (e->type == ENTITY_TYPE_ACTOR) continue;
     dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveExitObject");
     thread->state = RUNNING;
     func->pc = 0;
@@ -561,6 +562,20 @@ void ng_room_exit(arena_t *arena, ng_room* room) {
   // - detach from layer
   // - stop walking
   // - exit room
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    entity_t* e = room->layer_entities.data[i];
+    if (e->type != ENTITY_TYPE_ACTOR) continue;
+    dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveExitActor");
+    thread->state = RUNNING;
+    func->pc = 0;
+    func->table = room->table;
+    func->locals.data[1] = e->table;
+    vm_run_function(arena, thread, func);
+
+    if(e->temporary) {
+      e->deleted = 1;
+    }
+  }
 
   // call receiveExitRoom(2)
   func =_vm_find_table_func(thread, "_receiveExitRoom");

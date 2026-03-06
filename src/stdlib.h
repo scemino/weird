@@ -1,3 +1,5 @@
+static void rwd_sync_prefs(void);
+
 static int32_t cmdIsString(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t p = vm_get(thread, 0);
   vm_push(thread, ng_integer((p.type == NGString)?1:0));
@@ -192,7 +194,6 @@ static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGetUserPref(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdGetUserPref
   ng_string_t str = ng_str(vm_get(thread, 0));
   // ng_log("getuserpref(%.*s) -> ", (int)str.size, str.data);
   if(num_params == 2) {
@@ -226,8 +227,13 @@ static int32_t cmdSetUserPref(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdHasUserPref(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdHasUserPref
-  vm_push_null(thread);
+  if(num_params == 1) {
+    ng_string_t str = ng_str(vm_get(thread, 0));
+    ng_value_t* v = ng_dict_get_ref(ng_dict(state.default_prefs.data), to_cstr(str));
+    vm_push(thread, ng_integer(v ? 1 : 0));
+  } else {
+    NG_ASSERT(0 && "Expected key in hasuserpref");
+  }
   return 1;
 }
 
@@ -320,15 +326,24 @@ static int32_t cmdAsString(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGetPrivatePref(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdGetPrivatePref
-  ng_string_t s = ng_str(vm_get(thread, 0));
-  // printf("getPrivatePref: %.*s\n", (int)s.size, s.data);
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  // ng_log("getprivatepref(%.*s) -> ", (int)str.size, str.data);
   if(num_params == 2) {
     ng_value_t default_value = vm_get(thread, 1);
-    vm_push(thread, default_value);
-    return 1;
+    ng_value_t* v = ng_dict_get_ref(ng_dict(state.private_prefs.data), to_cstr(str));
+    if(v) {
+      vm_push(thread, *v);
+    } else {
+      vm_push(thread, default_value);
+    }
+  } else {
+    ng_value_t* v = ng_dict_get_ref(ng_dict(state.private_prefs.data), to_cstr(str));
+    if(v) {
+      vm_push(thread, *v);
+    } else {
+      vm_push_null(thread);
+    }
   }
-  vm_push_null(thread);
   return 1;
 }
 
@@ -722,7 +737,13 @@ static int32_t cmdDistance(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdSetprivatepref(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdSetprivatepref
+  if(num_params == 2) {
+    ng_string_t str = ng_str(vm_get(thread, 0));
+    ng_value_t value = vm_get(thread, 1);
+    ng_dict_set(thread->vm->arena, ng_dict(state.private_prefs.data), to_cstr(str), value);
+  } else {
+    NG_ASSERT(0 && "Expected key and value in setprivatepref");
+  }
   return 0;
 }
 
@@ -807,7 +828,7 @@ static int32_t cmdStrLast(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdSyncPrefs(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdSyncPrefs
+  rwd_sync_prefs();
   return 0;
 }
 

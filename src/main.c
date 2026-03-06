@@ -36,6 +36,7 @@ static void app_init(void) {
     dink_vm_t *vm = vm_init(arena, dink);
 
     state.default_prefs.data = rwd_read_from_file(arena, NG_STRING("Prefs.json"));
+    state.private_prefs.data = rwd_read_from_file(arena, NG_STRING("Save.dat"));
     load_translations(arena);
 
     stdlib_init();
@@ -369,7 +370,7 @@ static void app_frame(void) {
 }
 
 static void app_cleanup(void) {
-    rwd_write_to_file(state.arena, NG_STRING("Prefs.json"), state.default_prefs.data);
+    rwd_sync_prefs();
 }
 
 int main(int argc, char **argv) {

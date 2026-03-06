@@ -7,3 +7,6 @@ obj/
 weird.xcodeproj/
 weird.log
 weird
+Prefs.json
+Save.dat
+imgui.ini
