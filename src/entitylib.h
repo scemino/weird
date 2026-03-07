@@ -74,10 +74,10 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
     if(num_params == 3) {
       int flags = ng_int(vm_get(thread, 2));
       if(_test_flags(flags, 0xb)) {
-        e->touchable = 1;
+        e->untouchable = 0;
       }
       if(_test_flags(flags, 0xc)) {
-        e->touchable = 0;
+        e->untouchable = 1;
       }
       if(_test_flags(flags, 0x9)) {
         e->hidden = 1;
@@ -94,11 +94,11 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdObjectTouchable(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    vm_push(thread, ng_integer(e->touchable));
+    vm_push(thread, ng_integer(!e->untouchable));
     return 1;
   } else if(num_params == 2) {
     if(e) {
-      e->touchable = ng_int(vm_get(thread, 1));
+      e->untouchable = !ng_int(vm_get(thread, 1));
     }
   } else {
     NG_ASSERT(0 && "Invalid number parameters");

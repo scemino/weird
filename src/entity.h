@@ -36,7 +36,7 @@ typedef struct entity_t {
     ng_point_t offset;
     uint8_t use_walkbox_set;
     uint8_t hidden;
-    uint8_t touchable;
+    uint8_t untouchable;
     uint8_t temporary; // 1: temporary object (deleted when exit room)
     uint8_t deleted;
     int zsort;

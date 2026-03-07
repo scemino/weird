@@ -356,6 +356,7 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
     ng_value_t obj_table = ng_dict_get(ng_dict(room->table), to_cstr(key));
     if(obj_table.type == NGNull) {
       obj_table = ng_dictionary(arena);
+      ng_dict_set(arena, ng_dict(room->table), to_cstr(key), obj_table);
     }
     entity_t *obj = ntt_new_from_table(key, obj_table, room->sheet);
     obj->j_dict = j_entt;

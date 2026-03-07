@@ -207,9 +207,9 @@ static int32_t cmdImageAlpha(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image1 = to_image(vm_get(thread, 0));
   ng_game_image* game_image2 = to_image(vm_get(thread, 1));
-  NG_ASSERT(game_image1);
+  // NG_ASSERT(game_image1);
   // NG_ASSERT(game_image2);
-  printf("Setting %p.parent = %p\n", game_image2, game_image1);
+  // printf("Setting %p.parent = %p\n", game_image2, game_image1);
   if(game_image2) {
     game_image2->parent = game_image1;
   }
