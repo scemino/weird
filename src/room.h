@@ -240,18 +240,16 @@ ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
       spritesheet->view = entry->value;
     }
 
-    for (uint8_t i = 0; i < spritesheet->images.count; i++) {
-        if (!spritesheet->images.data[i].name.size)
-          break;
-        if (ng_str_eq(spritesheet->images.data[i].name, name)) {
-          ng_spritesheet_image* img = &spritesheet->images.data[i];
-          ng_image* image = ARENA_ALLOC(arena, ng_image);
-          image->ss_img = img;
-          image->view = spritesheet->view;
-          return image;
-        }
+    for (uint16_t i = 0; i < spritesheet->images.count; i++) {
+      if (ng_str_eq(spritesheet->images.data[i].name, name)) {
+        ng_spritesheet_image* img = &spritesheet->images.data[i];
+        ng_image* image = ARENA_ALLOC(arena, ng_image);
+        image->ss_img = img;
+        image->view = spritesheet->view;
+        return image;
       }
     }
+  }
   return 0;
 }
 
@@ -332,6 +330,16 @@ static int _sort_objects(const void* a, const void* b) {
   return (e2->e->layer - e1->e->layer);
 }
 
+static ng_point_t ng_use_pos(entity_t* e) {
+  if(e->type != ENTITY_TYPE_ACTOR) {
+    float x = e->pos.x + e->use_pos.x + e->offset.x;
+    float y = e->pos.y + e->use_pos.y + e->offset.y;
+    return (ng_point_t){x, y};
+  }
+  NG_ASSERT(0 && "use_pos not supported for type ENTITY_TYPE_ACTOR");
+  return (ng_point_t){0, 0};
+}
+
 void ng_room_create_objects(arena_t *arena, ng_room *room) {
   ng_dictionary_t* j_room_obj = ng_dict(room->j_room);
   if(!j_room_obj)
@@ -354,7 +362,6 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
     ng_dict_set(state_vm.vm->arena, ng_dict(obj_table), "_id", ng_integer(obj->id));
 
     ntt_set_room(obj, room);
-    // ng_dict_set(arena, ng_dict(room->table), to_cstr(key), obj_table);
     ng_dict_set(arena, ng_dict(obj_table), "_key", ng_string(arena, key.data, key.size));
 
     obj->zsort = ng_dict_int(ng_dict(j_entt), "zsort");
@@ -367,6 +374,8 @@ void ng_room_create_objects(arena_t *arena, ng_room *room) {
       obj->type = ENTITY_TYPE_PROP;
     } else if(ng_int(ng_dict_get(j_object, "spot"))) {
       obj->type = ENTITY_TYPE_SPOT;
+      ng_point_t use_pos = ng_use_pos(obj);
+      ng_dict_set(arena, ng_dict(obj_table), "point", ng_point(use_pos.x, use_pos.y));
     } else if(ng_int(ng_dict_get(j_object, "trigger"))) {
       obj->type = ENTITY_TYPE_TRIGGER;
     } else if(ng_int(ng_dict_get(j_object, "emitter"))) {

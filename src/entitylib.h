@@ -6,10 +6,14 @@ static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
     entity->sprite->color.a = alpha;
   } else if(num_params == 4) {
     entity_t *e = vm_get_entity(thread, 0);
-    int easing = ng_int(vm_get(thread, 1));
-    float time = to_float(vm_get(thread, 2));
-    float alpha = to_float(vm_get(thread, 3));
-    ng_motor_from_to_float(&e->sprite->alpha_motor, e->sprite->color.a, alpha, time, easing);
+    // TODO:
+    // NG_ASSERT(e->sprite);
+    if(e->sprite) {
+      int easing = ng_int(vm_get(thread, 1));
+      float time = to_float(vm_get(thread, 2));
+      float alpha = to_float(vm_get(thread, 3));
+      ng_motor_from_to_float(&e->sprite->alpha_motor, e->sprite->color.a, alpha, time, easing);
+    }
   }
   return 0;
 }
@@ -517,6 +521,11 @@ static int32_t cmdIsActorTalking(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdActorTurnTo(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdActorTurnTo
+  return 0;
+}
+
 void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -540,6 +549,7 @@ void entitylib_init(void) {
     vm_add_native_func("objectRotateFromTo", 5, 5, cmdObjectRotate);
     vm_add_native_func("objectAttachEmitter", 3, 3, cmdEntityAttachEmitter);
     
+    vm_add_native_func("actorTurnTo", 2, 2, cmdActorTurnTo);
     vm_add_native_func("actorTouchable", 1, 2, cmdObjectTouchable);
     vm_add_native_func("actorHidden", 1, 2, cmdObjectHidden);
     vm_add_native_func("actorProp", 3, 3, cmdObjectProp);

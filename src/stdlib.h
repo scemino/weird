@@ -1,4 +1,5 @@
 static void rwd_sync_prefs(void);
+static ng_value_t _default_func = {0};
 
 static int32_t cmdIsString(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t p = vm_get(thread, 0);
@@ -180,6 +181,43 @@ static int32_t cmdArrayPrepend(dink_thread_t *thread, uint32_t num_params) {
   ng_array_t *arr = ng_arr(vm_get(thread, 0));
   ng_value_t v = vm_get(thread, 1);
   ng_arr_prepend(thread->vm->arena, arr, v);
+  return 0;
+}
+
+static int ng_arr_sort_func(void* v1, void* v2) {
+  ng_value_t* a = (ng_value_t*)v1;
+  ng_value_t* b = (ng_value_t*)v2;
+  return ng_compare(*a, *b);
+}
+
+static int ng_arr_sort_func_ex(void* v1, void* v2) {
+  ng_value_t* a = (ng_value_t*)v1;
+  ng_value_t* b = (ng_value_t*)v2;
+  dink_thread_t* t = vm_new_thread();
+  dink_func_closure_t* func = ng_func(_default_func);
+  func->locals.data[0] = state_vm.vm->root_table;
+  func->locals.data[1] = *a;
+  vm_run_function(state_vm.vm->arena, t, func);
+  ng_value_t a_field = t->stack.data[t->stack.count - 1];
+  func->locals.data[0] = state_vm.vm->root_table;
+  func->locals.data[1] = *b;
+  t->state = RUNNING;
+  vm_run_function(state_vm.vm->arena, t, func);
+  ng_value_t b_field = t->stack.data[t->stack.count - 1];
+
+  return ng_compare(a_field, b_field);
+}
+
+static int32_t cmdArraySort(dink_thread_t *thread, uint32_t num_params) {
+  if(num_params==1) {
+    ng_array_t *arr = ng_arr(vm_get(thread, 0));
+    qsort(arr->data, arr->size, sizeof(ng_value_t), ng_arr_sort_func);
+  } else {
+    ng_array_t *arr = ng_arr(vm_get(thread, 0));
+    ng_value_t func = vm_get(thread, 1);
+    _default_func = func;
+    qsort(arr->data, arr->size, sizeof(ng_value_t), ng_arr_sort_func_ex);
+  }
   return 0;
 }
 
@@ -827,6 +865,14 @@ static int32_t cmdStrLast(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdStrFill(dink_thread_t *thread, uint32_t num_params) {
+  int fill_char = ng_int(vm_get(thread, 0));
+  int size = ng_int(vm_get(thread, 1));
+  ng_string_t s = str_fill(thread->vm->arena, fill_char, size);
+  vm_push(thread, ng_string(thread->vm->arena, s.data, s.size));
+  return 1;
+}
+
 static int32_t cmdSyncPrefs(dink_thread_t *thread, uint32_t num_params) {
   rwd_sync_prefs();
   return 0;
@@ -856,6 +902,8 @@ void stdlib_init(void) {
     vm_add_native_func("arrayfindremove", 2, 2, cmdArrayFindRemove);
     vm_add_native_func("arrayfind", 2, 2, cmdArrayFind);
     vm_add_native_func("arrayprepend", 2, 2, cmdArrayPrepend);
+    vm_add_native_func("arraysort", 1, 2, cmdArraySort);
+
     vm_add_native_func("getuserpref", 1, 2, cmdGetUserPref);
     vm_add_native_func("setuserpref", 2, 2, cmdSetUserPref);
     vm_add_native_func("hasuserpref", 1, 1, cmdHasUserPref);
@@ -893,5 +941,6 @@ void stdlib_init(void) {
     vm_add_native_func("strreplace", 3, 3, cmdStrReplace);
     vm_add_native_func("strtrim", 3, 3, cmdStrtrim);
     vm_add_native_func("strlast", 1, 1, cmdStrLast);
+    vm_add_native_func("strfill", 2, 2, cmdStrFill);
     vm_add_native_func("syncprefs", 0, 0, cmdSyncPrefs);
 }

@@ -188,3 +188,19 @@ static ng_string_t str_trim(ng_string_t s, ng_string_t left, ng_string_t right) 
   }
   return (ng_string_t){s.data + start, end - start};
 }
+
+static ng_string_t str_fill(arena_t* arena, int fill_char, uint32_t size) {
+  uint8_t* data = ARENA_ALLOC_ARRAY(arena, uint8_t, size);
+  for (uint32_t i = 0; i < size; i++) {
+    data[i] = fill_char;
+  }
+  return (ng_string_t){data, size};
+}
+
+static ng_string_t str_append(arena_t* arena, ng_string_t s1, ng_string_t s2) {
+  uint32_t new_size = s1.size + s2.size;
+  uint8_t* data = ARENA_ALLOC_ARRAY(arena, uint8_t, new_size);
+  memcpy(data, s1.data, s1.size);
+  memcpy(data + s1.size, s2.data, s2.size);
+  return (ng_string_t){data, new_size};
+}

@@ -67,8 +67,25 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     scene_add(game_image);
     vm_push(thread, ng_pointer(game_image));
     return 1;
+   } else if(num_params == 3) {
+    ng_string_t sheet = ng_str(vm_get(thread, 0));
+    ng_array_t* names = ng_arr(vm_get(thread, 1));
+    ng_point_t pos = ng_pt(vm_get(thread, 2));
+    // TODO: use all the frames available
+    ng_image *img = room_get_image(thread->vm->arena, sheet, ng_str(ng_arr_v(names, 0)));
+    NG_ASSERT(img);
+    ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
+    game_image->type = IMG_IMAGE;
+    game_image->image.image = img;
+    game_image->flip = FLIP_Y;
+    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, -img->ss_img->spriteSourceSize.size.y * 0.5f};
+    game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
+    game_image->pos = pos;
+    scene_add(game_image);
+    vm_push(thread, ng_pointer(game_image));
+    return 1;
    } else {
-    NG_ASSERT(0 && "Invalid number of parameters for CreateImage");
+     NG_ASSERT(0 && "Invalid number of parameters for CreateImage");
    }
 
   return 1;
@@ -91,7 +108,7 @@ static int32_t cmdCreateLineImage(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static ng_game_image* to_image(ng_value_t value) {
-  if(value.type == NGInteger && ng_int(value) == -1) {
+  if(value.type == NGInteger && (ng_int(value) == -1 || ng_int(value) == 0)) {
     return 0;
   }
   return ng_ptr(value);
@@ -188,8 +205,8 @@ static int32_t cmdImageAlpha(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
-  ng_game_image* game_image1 = ng_ptr(vm_get(thread, 0));
-  ng_game_image* game_image2 = ng_ptr(vm_get(thread, 1));
+  ng_game_image* game_image1 = to_image(vm_get(thread, 0));
+  ng_game_image* game_image2 = to_image(vm_get(thread, 1));
   NG_ASSERT(game_image1);
   // NG_ASSERT(game_image2);
   printf("Setting %p.parent = %p\n", game_image2, game_image1);
@@ -200,7 +217,7 @@ static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
-  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  ng_game_image* game_image = to_image(vm_get(thread, 0));
   int easing = ng_int(vm_get(thread, 1));
   float time = to_float(vm_get(thread, 2));
   float from = to_float(vm_get(thread, 3));
@@ -210,7 +227,7 @@ static int32_t cmdImageAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageScale(dink_thread_t *thread, uint32_t num_params) {
-  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  ng_game_image* game_image = to_image(vm_get(thread, 0));
   if(num_params == 2) {
     ng_point_t scale = vm_get_point(thread, 1);
     game_image->scale = scale;
@@ -229,7 +246,7 @@ static int32_t cmdImageRotate(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageHide(dink_thread_t *thread, uint32_t num_params) {
-  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  ng_game_image* game_image = to_image(vm_get(thread, 0));
   int hide = to_int(vm_get(thread, 1));
   int frozen = num_params == 3 ? to_int(vm_get(thread, 2)) : 0;
   if(game_image) {
@@ -240,7 +257,7 @@ static int32_t cmdImageHide(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImagePushPopFrozen(dink_thread_t *thread, uint32_t num_params) {
-  scene_img_push_pop_frozen(ng_int(vm_get(thread, 0)));
+  scene_img_push_pop_frozen(to_int(vm_get(thread, 0)));
   return 0;
 }
 
@@ -253,8 +270,10 @@ static int32_t cmdImageSize(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
-  ng_point_t p1 = ng_pt(vm_get(thread, 0));
-  ng_point_t p2 = ng_pt(vm_get(thread, 1));
+  ng_value_t v1 = vm_get(thread, 0);
+  ng_value_t v2 = vm_get(thread, 1);
+  ng_point_t p1 = v1.type == NGPoint ? ng_pt(v1) : (ng_point_t){to_float(v1), to_float(v1)};
+  ng_point_t p2 = v2.type == NGPoint ? ng_pt(v2) : (ng_point_t){to_float(v2), to_float(v2)};
   color_t color = to_color_v(vm_get(thread, 2));
   uint32_t radius = ng_int(vm_get(thread, 3));
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
@@ -273,11 +292,11 @@ static int32_t cmdImageWiggle(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
-  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
-  int type = ng_int(vm_get(thread, 1));
+  ng_game_image* game_image = to_image(vm_get(thread, 0));
+  int type = to_int(vm_get(thread, 1));
   float time = to_float(vm_get(thread, 2));
-  ng_point_t from = ng_pt(vm_get(thread, 3));
-  ng_point_t to = ng_pt(vm_get(thread, 4));
+  ng_point_t from = vm_get_point(thread, 3);
+  ng_point_t to = vm_get_point(thread, 4);
   ng_motor_from_to_point(&game_image->pos_motor, from, to, time, type);
   return 0;
 }
@@ -293,7 +312,7 @@ static int32_t cmdImageOffsetNoise(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageTouchable(dink_thread_t *thread, uint32_t num_params) {
-  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  ng_game_image* game_image = to_image(vm_get(thread, 0));
   int touchable = to_int(vm_get(thread, 1));
   if(game_image) {
     game_image->untouchable = !touchable;
@@ -307,9 +326,14 @@ static int32_t cmdButtonAdjust(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageReplaceText(dink_thread_t *thread, uint32_t num_params) {
-  ng_game_image* game_image = ng_ptr(vm_get(thread, 0));
+  ng_game_image* game_image = to_image(vm_get(thread, 0));
   ng_string_t text = ng_str(vm_get(thread, 1));
   game_image->text.text = text;
+  return 0;
+}
+
+static int32_t cmdImageName(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdImageName
   return 0;
 }
 
@@ -340,4 +364,5 @@ void imagelib_init(void) {
     vm_add_native_func("imageTouchable", 2, 2, cmdImageTouchable);
     vm_add_native_func("buttonAdjust", 2, 3, cmdButtonAdjust);
     vm_add_native_func("imageReplaceText", 2, 2, cmdImageReplaceText);
+    vm_add_native_func("imageName", 2, 2, cmdImageName);
 }

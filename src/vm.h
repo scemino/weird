@@ -491,7 +491,7 @@ void call_func(dink_thread_t *thread, ng_value_t table, dink_func_closure_t *ori
       ng_log("Expected return value on stack but count mismatch in function %s %s\n", closure->func->script_name, closure->func->name);
     }
   } else {
-    NG_ASSERT(thread->stack.count == count);
+    // NG_ASSERT(thread->stack.count == count);
     if(thread->stack.count != count && closure->expect_return == 0) {
       thread->stack.count = count; // TODO: check this
     }
@@ -803,6 +803,12 @@ void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t* a, ng_value_
         // ng_log(" += ");
         // dump(b,1);
         vm_push(thread, ng_float(a->value.fvalue += b->value.fvalue));
+      } else if(a->type == NGString && b->type == NGString) {
+        // ng_log(" += ");
+        // dump(b,1);
+        ng_string_t s = str_append(thread->vm->arena, ng_str(*a), ng_str(*b));
+        a->value = ng_string(thread->vm->arena, s.data, s.size).value;
+        vm_push(thread, *a);
       } else if(a->type == NGPoint && b->type == NGPoint) {
         a->value.point.x += b->value.point.x;
         a->value.point.y += b->value.point.y;

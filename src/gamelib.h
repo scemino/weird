@@ -286,6 +286,11 @@ static int32_t cmdQuickMessage(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdIsKeyDown(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdIsKeyDown
+  return 0;
+}
+
 void gamelib_init(void) {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
@@ -312,4 +317,5 @@ void gamelib_init(void) {
     vm_add_native_func("cutscene", 1, 2, cmdCutscene);
     vm_add_native_func("isSavegame", 1, 1, cmdIsSavegame);
     vm_add_native_func("quickMessage", 1, 2, cmdQuickMessage);
+    vm_add_native_func("iskeydown", 1, 1, cmdIsKeyDown);
 }

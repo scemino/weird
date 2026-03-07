@@ -1,5 +1,5 @@
 #define MAX_SPRITESHEETS        (120)
-#define MAX_SPRITESHEET_IMAGES  (254)
+#define MAX_SPRITESHEET_IMAGES  (512)
 
 static uint8_t ng_str_eq(ng_string_t a, ng_string_t b) {
   if(a.size != b.size) return 0;
@@ -15,7 +15,7 @@ typedef struct ng_spritesheet_image {
 
 typedef struct ng_spritesheet_images {
     ng_spritesheet_image data[MAX_SPRITESHEET_IMAGES];
-    uint8_t count;
+    uint16_t count;
 } ng_spritesheet_images;
 
 typedef struct ng_spritesheet {
@@ -71,7 +71,7 @@ ng_spritesheet * ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
 }
 
 ng_spritesheet_image *ng_ss_get(ng_spritesheet* spritesheet, ng_string_t name) {
-  for (size_t i = 0; i < spritesheet->images.count; i++) {
+  for (uint16_t i = 0; i < spritesheet->images.count; i++) {
     if(ng_str_eq(spritesheet->images.data[i].name, name)) return &spritesheet->images.data[i];
   }
   return 0;

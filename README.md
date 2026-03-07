@@ -153,7 +153,7 @@ Stdlib:
 * [x] strtime
 * [x] strstartswith
 * [x] strendswith
-* [ ] strfill
+* [x] strfill
 * [x] strtrim
 * [x] arrayappend
 * [x] arrayprepend
@@ -173,7 +173,7 @@ Stdlib:
 * [ ] arrayfilter
 ~~* [ ] arrayapply~~
 * [x] arraycount
-* [ ] arraysort
+* [x] arraysort
 * [ ] arrayrsort
 * [x] is_table
 * [x] is_array
