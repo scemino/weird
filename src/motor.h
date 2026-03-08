@@ -79,7 +79,8 @@ static float fullSine(float t) {
 }
 
 static float bounceOut(float t) {
-  return t < 1.f / 2.75f ? 7.5625f * t * t : t < 2.f / 2.75f ? 7.5625f * (t -= 1.5f / 2.75f) * t + 0.75f : t < 2.5f / 2.75f ? 7.5625f * (t -= 2.25f / 2.75f) * t + 0.9375f : 7.5625f * (t -= 2.625f / 2.75f) * t + 0.984375f;
+  // TODO: fix this later
+  return t; //t < 1.f / 2.75f ? 7.5625f * t * t : t < 2.f / 2.75f ? 7.5625f * (t -= 1.5f / 2.75f) * t + 0.75f : t < 2.5f / 2.75f ? 7.5625f * (t -= 2.25f / 2.75f) * t + 0.9375f : 7.5625f * (t -= 2.625f / 2.75f) * t + 0.984375f;
 }
 
 static float bounce(float t) {

@@ -122,7 +122,7 @@ entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uin
     NG_ASSERT(entities.actor_id.next_id < entities.actor_id.end);
     entity->id = entities.actor_id.next_id;
     uint8_t* buf = ARENA_ALLOC_ARRAY(arena, uint8_t, 64);
-    sprintf((char*)buf, "text-%u", entity->id);
+    snprintf((char*)buf, 64, "text-%u", entity->id);
     entity->key = NG_STRING((char*)buf);
     ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
     game_image->type = IMG_TEXT;
@@ -234,14 +234,6 @@ static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity)
     } else {
         printf("anim not found in spine\n");
     }
-}
-
-ng_point_t ng_parse_fvec(ng_string_t str) {
-  if (!str.size)
-    return (ng_point_t){0, 0};
-  float x, y;
-  sscanf(str.data, "(%f,%f)", &x, &y);
-  return (ng_point_t){x, y};
 }
 
 void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {

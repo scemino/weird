@@ -1,22 +1,26 @@
+static ng_game_image* to_image(ng_value_t value) {
+  if(value.type == NGInteger && (ng_int(value) == -1 || ng_int(value) == 0)) {
+    return 0;
+  }
+  return ng_ptr(value);
+}
+
 static int32_t cmdDeleteImage(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t value = vm_get(thread, 0);
-  if(to_int(value) !=0 ) {
-    NG_ASSERT(value.type == NGNatPtr);
-    scene_delete_image(ng_ptr(value));
+  ng_game_image* img = to_image(vm_get(thread, 0));
+  if(img) {
+    scene_delete_image(img);
   }
   vm_push(thread, ng_integer(0));
   return 1;
 }
 
 static int32_t cmdIsImageValid(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t value = vm_get(thread, 0);
-  if(value.type == NGInteger) {
-    if(ng_int(value) == 0) {
-      vm_push_null(thread);
-      return 1;
-    }
+  ng_game_image* img = to_image(vm_get(thread, 0));
+  if(!img) {
+    vm_push_null(thread);
+    return 1;
   }
-  vm_push(thread, ng_integer(scene_is_image_valid(ng_ptr(value))));
+  vm_push(thread, ng_integer(scene_is_image_valid(img)));
   return 1;
 }
 
@@ -105,13 +109,6 @@ static int32_t cmdCreateLineImage(dink_thread_t *thread, uint32_t num_params) {
   scene_add(game_image);
   vm_push(thread, ng_pointer(game_image));
   return 1;
-}
-
-static ng_game_image* to_image(ng_value_t value) {
-  if(value.type == NGInteger && (ng_int(value) == -1 || ng_int(value) == 0)) {
-    return 0;
-  }
-  return ng_ptr(value);
 }
 
 static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {

@@ -61,9 +61,9 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdGameProp
   ng_string_t key = ng_str(vm_get(thread, 0));
-  ng_value_t v2 = num_params>=2 ? vm_get(thread, 1) : ng_null();
+  ng_value_t v2 = num_params >= 2 ? vm_get(thread, 1) : ng_null();
   ng_value_t v3 = num_params == 3 ? vm_get(thread, 2) : ng_null();
-  ng_log("gameprop(%.*s, %u, %u)\n", (int)key.size, key.data, v2.type, v3.type);
+  printf("gameprop(%.*s, %u, %u)\n", (int)key.size, key.data, v2.type, v3.type);
   if(ng_str_eq(key, NG_STRING("sayline_mode"))) {
     vm_push(thread, ng_integer(2));
     return 1;  

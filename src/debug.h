@@ -382,7 +382,7 @@ static void _dbg_var_value(ng_value_t value) {
     for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
       ng_value_t val = ng_arr_v(arr, i);
       if(val.type == NGDictionary || val.type == NGArray) {
-        igPushIDPtr(val.type == NGDictionary ? ng_dict(val) : ng_arr(val));
+        igPushIDPtr(val.type == NGDictionary ? (void*)ng_dict(val) : (void*)ng_arr(val));
         if(igTreeNode(val.type == NGDictionary ? "{}" : "[]")) {
           _dbg_var_value(val);
           igTreePop();

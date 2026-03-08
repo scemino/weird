@@ -67,7 +67,7 @@ static ng_point_t _ng_parse_vec(ng_string_t str) {
   if (!str.size)
     return (ng_point_t){0, 0};
   int x, y;
-  sscanf(str.data, "(%d,%d)", &x, &y);
+  sscanf(to_cstr(str), "(%d,%d)", &x, &y);
   return (ng_point_t){x, y};
 }
 
@@ -75,7 +75,7 @@ static ng_rect _ng_parse_rect(ng_string_t str) {
   if (!str.size)
     return (ng_rect){0, 0, 0, 0};
   int x, y, w, h;
-  sscanf(str.data, "((%d,%d),(%d,%d))", &x, &y, &w, &h);
+  sscanf(to_cstr(str), "((%d,%d),(%d,%d))", &x, &y, &w, &h);
   return (ng_rect){.pos = {x, y}, .size = {w, h}};
 }
 
@@ -159,17 +159,10 @@ void ng_load_ktx(arena_t* arena, const char *entry, sg_view view) {
   ng_load_ktx_data(data, entry, view);
 }
 
-static ng_point_t _ng_read_point(ng_value_t json) {
-  float x, y;
-  ng_string_t value = ng_str(json);
-  sscanf(value.data, "(%f,%f)", &x, &y);
-  return (ng_point_t){x, y};
-}
-
 static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
   ng_value_t j_parallax = ng_dict_get(j_layer, "parallax");
   if (j_parallax.type == NGString) {
-    return _ng_read_point(j_parallax);
+    return str_parse_point(ng_str(j_parallax));
   }
 
   float value = j_parallax.type == NGFloat ? ng_flt(j_parallax) : (float)ng_int(j_parallax);
@@ -279,13 +272,13 @@ void ng_room_create_images(arena_t *arena, ng_room *room) {
     int zsort = ng_dict_int(ng_dict(j_layer), "zsort");
     ng_value_t j_offset = ng_dict_get(ng_dict(j_layer), "offset");
     if(j_offset.type != NGNull) {
-      room->layer_offset[zsort+5] = _ng_read_point(j_offset);
+      room->layer_offset[zsort+5] = str_parse_point(ng_str(j_offset));
     }
     room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), "hidden");
     ng_value_t j_parallax = ng_dict_get(ng_dict(j_layer), "parallax");
     if(j_parallax.type != NGNull) {
       if(j_parallax.type == NGPoint) {
-        room->layer_parallax[zsort+5] = _ng_read_point(j_parallax);
+        room->layer_parallax[zsort+5] = str_parse_point(ng_str(j_parallax));
       } else if(j_parallax.type == NGFloat) {
         room->layer_parallax[zsort+5] = (ng_point_t){ng_flt(j_parallax), ng_flt(j_parallax)};
       }
@@ -400,7 +393,7 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
     return room;
 
   char name[64];
-  sprintf(name, "%.*s.wimpy", (int)room_name.size, room_name.data);
+  snprintf(name, sizeof(name), "%.*s.wimpy", (int)room_name.size, room_name.data);
 
   ng_value_t j_room = ng_packs_read_dict(name);
   if(j_room.type == NGNull) {

@@ -83,56 +83,39 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
-  ng_string_t s = ng_str(vm_get(thread, 0));
-  int key = 0;
-  if(strstr("control+", s.data)) {
-     key |= 0x20000;
-  }
-  if(strstr("shift+", s.data)) {
-     key |=  0x10000;
-  }
-  if(strstr("option+", s.data)) {
-     key |= 0x40000;
-  }
-  if(strstr("alt+", s.data)) {
-     key |= 0x40000;
-  }
-  if(strstr("command+", s.data)) {
-     key |= 0x40000;
-  }
-  if(strstr("esc", s.data)) {
-     key |= 0x1b;
-  }
-  if(strstr("period", s.data)) {
-     key |= 0x2e;
-  }
-  if(strstr("comma", s.data)) {
-     key |= 0x2c;
-  }
-  if(strstr("tab", s.data)) {
-     key |= 0x09;
-  }
-  if(strstr("space", s.data)) {
-     key |= 0x20;
-  }
-  if(strstr("return", s.data)) {
-     key |= 0x0a;
-  }
-  if(strstr("backtick", s.data)) {
-     key |= 0x60;
-  }
-  if(strstr("mouseleft", s.data)) {
-     key |= 0x400d;
-  }
-  if(strstr("mousemiddle", s.data)) {
-     key |= 0x400e;
-  }
-  if(strstr("mouseright", s.data)) {
-     key |= 0x400f;
-  }
-  ng_log("stringToKey(%.*s) = %d\n", (int)s.size, s.data, key);
-  vm_push(thread, ng_integer(key));
-  return 1;
+   static struct {
+      const char* str;
+      int key;
+   } _str_to_key[] = {
+      {"control+", 0x20000},
+      {"shift+", 0x10000},
+      {"option+", 0x40000},
+      {"alt+", 0x40000},
+      {"command+", 0x40000},
+      {"esc", 0x1b},
+      {"period", 0x2e},
+      {"comma", 0x2c},
+      {"tab", 0x09},
+      {"space", 0x20},
+      {"return", 0x0a},
+      {"backtick", 0x60},
+      {"mouseleft", 0x400d},
+      {"mousemiddle", 0x400e},
+      {"mouseright", 0x400f}
+   };
+
+   ng_string_t s = ng_str(vm_get(thread, 0));
+   int key = 0;
+
+   for (size_t i = 0; i < ARRAY_SIZE(_str_to_key); i++) {
+      if(str_contains_cstr(s, _str_to_key[i].str)) {
+         key |= _str_to_key[i].key;
+      }
+   }
+
+   ng_log("stringToKey(%.*s) = %d\n", (int)s.size, s.data, key);
+   vm_push(thread, ng_integer(key));
+   return 1;
 }
 
 static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
@@ -152,7 +135,7 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
   str_find_result_t result = str_find(dialog, ':');
   NG_ASSERT(result.found && "Invalid dialog format");
   char buf[64];
-  strncpy(buf, dialog.data, result.index);
+  strncpy(buf, (char*)dialog.data, result.index);
   buf[result.index] = '\0';
   strcat(buf, ".yack");
   ng_pack_data data = ng_packs_read_yack(buf);

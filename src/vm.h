@@ -111,7 +111,7 @@ static int to_int(ng_value_t value) {
     case NGInteger:
       return ng_int(value);
     case NGNatPtr:
-      return (int)ng_ptr(value);
+      return (int)(intptr_t)ng_ptr(value);
     default:
       NG_ASSERT(0 && "Invalid type for to_int");
       return 0;
@@ -1022,6 +1022,15 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       dink_func_closure_t* closure2 = vm_get_closure(thread, NG_PARAM2(inst));
       ng_value_t* var = &closure2->locals.data[NG_PARAM3(inst)];
       const char* name = cstr_format("upvar_ref_%u_%u", NG_PARAM2(inst), NG_PARAM3(inst));
+      ng_value_t ref_value = ng_reference(var, NG_STRING(name));
+      vm_push(thread, ref_value);
+      break;
+    }
+    case OP_PUSH_INDEXREF: {
+      ng_value_t index = _vm_pop(thread);
+      ng_value_t table = _vm_pop(thread);
+      ng_value_t* var = ng_dict_get_ref(ng_dict(table), to_cstr(ng_str(index)));
+      const char* name = cstr_format("indexref_ref_%s", to_cstr(ng_str(index)));
       ng_value_t ref_value = ng_reference(var, NG_STRING(name));
       vm_push(thread, ref_value);
       break;

@@ -1,6 +1,8 @@
 /// @file str.h
 /// @brief String parsing utilities.
 
+char* to_cstr(ng_string_t str);
+
 typedef struct str_parse_i32_result_t {
   uint8_t success;
   int32_t value;
@@ -13,6 +15,7 @@ static str_parse_i32_result_t str_parse_i32(ng_string_t s) {
   str_parse_i32_result_t result={0};
   if(s.data[pos]=='-') {
     sign = -1;
+    pos++;
   }
   while (s.data[pos] >= '0' && s.data[pos] <= '9') {
     v = v * 10 + (s.data[pos] - '0');
@@ -80,6 +83,14 @@ static str_find_result_t str_find_str(ng_string_t s, ng_string_t sub) {
     }
   }
   return result;
+}
+
+static uint8_t str_contains(ng_string_t s, ng_string_t sub) {
+  return str_find_str(s, sub).found;
+}
+
+static uint8_t str_contains_cstr(ng_string_t s, const char* cstr) {
+  return str_find_str(s, NG_STRING(cstr)).found;
 }
 
 typedef struct str_parse_f32_result_t {
@@ -203,4 +214,34 @@ static ng_string_t str_append(arena_t* arena, ng_string_t s1, ng_string_t s2) {
   memcpy(data, s1.data, s1.size);
   memcpy(data + s1.size, s2.data, s2.size);
   return (ng_string_t){data, new_size};
+}
+
+static int32_t str_hash(ng_string_t s) {
+  int32_t v = s.size;
+  int32_t r10_3 = (v | 0x100) >> 8;
+  int64_t r8_2 = (int64_t)v + 0x6c53a24a53b2cb79;
+  
+  uint32_t i = 0;
+  while (v >= r10_3)
+  {
+      ++i;
+      v -= r10_3;
+      r8_2 ^= (r8_2 << 5) + (r8_2 >> 2) + (uint64_t)(int16_t)s.data[i - 1];
+  }
+  
+  v = 1;
+  
+  if (r8_2)
+      v = (uint32_t)r8_2;
+
+  return v;
+}
+
+ng_point_t str_parse_point(ng_string_t str) {
+  if (!str.size)
+    return (ng_point_t){0, 0};
+  float x, y;
+  // TODO: remove this sscanf and parse manually to avoid the overhead of sscanf
+  sscanf(to_cstr(str), "(%f,%f)", &x, &y);
+  return (ng_point_t){x, y};
 }

@@ -285,13 +285,13 @@ static int32_t cmdStrFind(dink_thread_t *thread, uint32_t num_params) {
     ng_log("null\n");
     vm_push_null(thread);
   } else {
-    uint8_t* p = strstr(s1.data, s2.data);
-    if(!p) {
+    str_find_result_t result = str_find_str(s1, s2);
+    if(!result.found) {
       ng_log("null\n");
       vm_push_null(thread);
     } else {
-      ng_log("%ld\n", p - s1.data);
-      vm_push(thread, ng_integer(p - s1.data));
+      ng_log("%ld\n", result.index);
+      vm_push(thread, ng_integer(result.index));
     }
   }
   return 1;
@@ -347,12 +347,14 @@ static int32_t cmdAsString(dink_thread_t *thread, uint32_t num_params) {
     case NGInteger: {  
       char* tmp = cstr_format("%d", ng_int(v));
       uint8_t* data = ARENA_ALLOC_ARRAY(thread->vm->arena, uint8_t, strlen(tmp));
+      memcpy(data, tmp, strlen(tmp));
       vm_push(thread, ng_string(thread->vm->arena, data, strlen(tmp)));
       break;
     }
     case NGFloat: {
       char* tmp_f = cstr_format("%f", ng_flt(v));
       uint8_t* data_f = ARENA_ALLOC_ARRAY(thread->vm->arena, uint8_t, strlen(tmp_f));
+      memcpy(data_f, tmp_f, strlen(tmp_f));
       vm_push(thread, ng_string(thread->vm->arena, data_f, strlen(tmp_f)));
       break;
     }
@@ -411,7 +413,7 @@ static int32_t cmdRegexCapture(dink_thread_t *thread, uint32_t num_params) {
 
   ng_value_t v_array = ng_array(thread->vm->arena);
   ng_array_t* arr = ng_arr(v_array);
-  pm_match(regex, s.data, s.size, capture_groups, num_groups, 0);
+  pm_match(regex, (char*)s.data, s.size, capture_groups, num_groups, 0);
   for (int i = 1; i < num_groups; i++) {  
     ng_string_t str = (ng_string_t){s.data + capture_groups[i].start, capture_groups[i].length};
     ng_arr_append(thread->vm->arena, arr, ng_string(thread->vm->arena, str.data, str.size));
@@ -641,16 +643,16 @@ static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
         ng_value_t v = vm_get(thread, arg);
         if(v.type == NGString) {
           ng_string_t s = ng_str(v);
-          strncpy(buf+size, s.data, s.size);
+          strncpy(buf+size, (char*)s.data, s.size);
           size += s.size;
         }
       } else if(c == 'd') {
         int d = to_int(vm_get(thread, arg));
-        int n = sprintf(buf+size, "%d", d);
+        int n = snprintf(buf+size, sizeof(buf)-size, "%d", d);
         size += n;
       } else if(c == 'f') {
         float f = to_float(vm_get(thread, arg));
-        int n = sprintf(buf+size, "%f", f);
+        int n = snprintf(buf+size, sizeof(buf)-size, "%f", f);
         size += n;
       } else if(c == '%') {
         buf[size++] = '%';
@@ -664,13 +666,13 @@ static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
     }
   }
   
-  vm_push(thread, ng_string(thread->vm->arena, buf, size));
+  vm_push(thread, ng_string(thread->vm->arena, (uint8_t*)buf, size));
   return 1;
 }
 
 static int32_t cmdLoadTsv(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t filename = ng_str(vm_get(thread, 0));
-  ng_pack_data text_data = ng_packs_read(filename.data);
+  ng_pack_data text_data = ng_packs_read(to_cstr(filename));
   ng_value_t value = load_tsv(thread->vm->arena, text_data);
   vm_push(thread, value);
   return 1;
@@ -738,13 +740,13 @@ static int32_t cmdNormalize(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdLoadTsvArray(dink_thread_t *thread, uint32_t num_params) {
-  ng_pack_data text_data = ng_packs_read(ng_str(vm_get(thread, 0)).data);
+  ng_pack_data text_data = ng_packs_read(to_cstr(ng_str(vm_get(thread, 0))));
   vm_push(thread, load_tsv_array_array(thread->vm->arena, text_data));
   return 1;
 }
 
 static int32_t cmdLoadArray(dink_thread_t *thread, uint32_t num_params) {
-  ng_pack_data text_data = ng_packs_read(ng_str(vm_get(thread, 0)).data);
+  ng_pack_data text_data = ng_packs_read(to_cstr(ng_str(vm_get(thread, 0))));
   vm_push(thread, load_array(thread->vm->arena, text_data));
   return 1;
 }
@@ -873,6 +875,13 @@ static int32_t cmdStrFill(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdStrHash(dink_thread_t *thread, uint32_t num_params) {
+  ng_string_t str = ng_str(vm_get(thread, 0));
+  uint32_t hash = str_hash(str);
+  vm_push(thread, ng_integer(hash));
+  return 1;
+}
+
 static int32_t cmdSyncPrefs(dink_thread_t *thread, uint32_t num_params) {
   rwd_sync_prefs();
   return 0;
@@ -942,5 +951,6 @@ void stdlib_init(void) {
     vm_add_native_func("strtrim", 3, 3, cmdStrtrim);
     vm_add_native_func("strlast", 1, 1, cmdStrLast);
     vm_add_native_func("strfill", 2, 2, cmdStrFill);
+    vm_add_native_func("strhash", 1, 2, cmdStrHash);
     vm_add_native_func("syncprefs", 0, 0, cmdSyncPrefs);
 }
