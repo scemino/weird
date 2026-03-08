@@ -43,30 +43,30 @@ Then build executable
 
 ## Functions implementation progress
 
-CoreLib:
+### [x] CoreLib
 
 * [x] setdelegate
-~~* [ ] getdelegate~~
 * [x] roottable
-~~* [ ] suspendthread~~
 * [x] print
 * [x] sizeof
 * [x] array
 * [x] error
 * [x] dumpvar
 * [x] dumpstack
-~~* [ ] safeget~~
-~~* [ ] clone~~
 * [x] point
 * [x] pointx
 * [x] pointy
+~~* [ ] clone~~
+~~* [ ] getdelegate~~
+~~* [ ] safeget~~
+~~* [ ] suspendthread~~
 ~~* [ ] sysexit~~
 ~~* [ ] dumpupvars~~
 ~~* [ ] dumptable~~
 ~~* [ ] tracef~~
 ~~* [ ] halt~~
 
-VMlib:
+### [ ] VMlib
 
 * [ ] trace
 * [x] startthread
@@ -81,10 +81,7 @@ VMlib:
 * [x] breakhere
 * [x] breaktime
 * [x] printlog
-~~* [ ] loglevel~~
 * [ ] addconsolebutton
-~~* [ ] watchvar~~
-~~* [ ] compilestring~~
 * [x] breakwhilerunning
 * [ ] breakwhilesound
 * [x] breakwhiletalking
@@ -96,13 +93,16 @@ VMlib:
 * [x] breakwhileanimating
 * [ ] breakwhilecamera
 * [ ] breakuntilevent
-~~* [ ] triggerevent~~
-~~* [ ] getuserdata~~
 * [ ] gameprop
 * [x] quitgame
 * [ ] _restartgame
+~~* [ ] loglevel~~
+~~* [ ] watchvar~~
+~~* [ ] compilestring~~
+~~* [ ] triggerevent~~
+~~* [ ] getuserdata~~
 
-Stdlib:
+### [] Stdlib
 
 * [ ] hash
 * [x] random
@@ -112,7 +112,6 @@ Stdlib:
 * [x] distance
 * [x] normalize
 * [ ] angle
-~~* [ ] plot~~
 * [x] min
 * [x] max
 * [x] lerp
@@ -122,34 +121,21 @@ Stdlib:
 * [x] cos
 * [x] abs
 * [x] pow
-~~* [ ] ord~~
 * [ ] chr
 * [x] as_int
 * [x] as_float
 * [x] as_string
-~~* [ ] as_point~~
 * [x] regexcompile
-~~* [ ] regexmatch~~
 * [x] regexcapture
-~~* [ ] regexcaptureall~~
 * [x] strreplace
 * [x] strfind
 * [ ] strfindi
-~~* [ ] strlines~~
 * [x] strsplit
-~~* [ ] strseperate~~
-~~* [ ] strjoin~~
-~~* [ ] strfirst~~
 * [x] strlast
-~~* [ ] strcount~~
-~~* [ ] strlen~~
 * [ ] strhash
 * [x] strslice
 * [x] format
-~~* [ ] strlower~~
 * [x] strupper
-~~* [ ] strfromunicode~~
-~~* [ ] strguid~~
 * [x] strtime
 * [x] strstartswith
 * [x] strendswith
@@ -158,7 +144,6 @@ Stdlib:
 * [x] arrayappend
 * [x] arrayprepend
 * [ ] arrayadd
-~~* [ ] arrayextend~~
 * [x] arrayresize
 * [x] arrayfind
 * [x] arrayremoveindex
@@ -166,12 +151,10 @@ Stdlib:
 * [ ] arrayinsertbefore
 * [ ] arrayinsertafter
 * [x] arrayshuffle
-~~* [ ] arrayfirst~~
 * [ ] arraylast
 * [x] arrayremovefirst
 * [x] arrayremovelast
 * [ ] arrayfilter
-~~* [ ] arrayapply~~
 * [x] arraycount
 * [x] arraysort
 * [ ] arrayrsort
@@ -186,28 +169,46 @@ Stdlib:
 * [ ] appendfile
 * [x] gametime
 * [x] frametime
-~~* [ ] microtime~~
 * [x] systemtime
 * [x] hasuserpref
 * [x] setuserpref
 * [x] getuserpref
 * [x] setprivatepref
 * [x] getprivatepref
-~~* [ ] addprivatepref~~
 * [x] syncprefs
-~~* [ ] assetexists~~
 * [x] loadtsv
-~~* [ ] loadtsvtable~~
 * [x] loadtsvarray
 * [x] loadarray
+~~* [ ] ord~~
+~~* [ ] as_point~~
+~~* [ ] regexmatch~~
+~~* [ ] regexcaptureall~~
+~~* [ ] strlines~~
+~~* [ ] strseperate~~
+~~* [ ] strjoin~~
+~~* [ ] strfirst~~
+~~* [ ] strcount~~
+~~* [ ] strlen~~
+~~* [ ] strlower~~
+~~* [ ] strfromunicode~~
+~~* [ ] strguid~~
+~~* [ ] arrayfirst~~
+~~* [ ] microtime~~
+~~* [ ] addprivatepref~~
+~~* [ ] plot~~
+~~* [ ] assetexists~~
+~~* [ ] loadtsvtable~~
+~~* [ ] arrayapply~~
+~~* [ ] arrayextend~~
 
-GameLib:
+
+### [ ] GameLib
 
 * [x] translate
-* [ ] setLanguage
-* [ ] setLanguageVO
-* [ ] getLanguage
-* [ ] getLanguageVO
+* [x] setLanguage
+* [x] setLanguageVO
+* [x] getLanguage
+* [x] getLanguageVO
 * [ ] reloadLanguage
 * [ ] iskeydown
 * [ ] joystickPosition
@@ -220,20 +221,15 @@ GameLib:
 * [ ] roomFadeout
 * [ ] screenFadeout
 * [ ] roomFadein
-~~* [ ] screenFadein~~
 * [x] createFont
 * [ ] fontAddImage
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
 * [ ] roomForID
-~~* [ ] objectForID~~
-~~* [ ] actorForID~~
-~~* [ ] flipDir~~
 * [ ] refreshUI
-* [ ] inputState
+* [x] inputState
 * [ ] startYack
 * [ ] endYack
-~~* [ ] endCutScene~~
 * [ ] pauseYack
 * [ ] yackChoice
 * [x] cutscene
@@ -252,10 +248,6 @@ GameLib:
 * [ ] loadGame
 * [ ] copyGame
 * [ ] isSavegame
-~~* [ ] interp~~
-~~* [ ] fastClear~~
-~~* [ ] emulateScreen~~
-~~* [ ] shaderProps~~
 * [ ] emitterProp
 * [ ] lightingFilter
 * [ ] distortionFilter
@@ -266,13 +258,22 @@ GameLib:
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+~~* [ ] screenFadein~~
+~~* [ ] objectForID~~
+~~* [ ] actorForID~~
+~~* [ ] flipDir~~
+~~* [ ] endCutScene~~
+~~* [ ] interp~~
+~~* [ ] fastClear~~
+~~* [ ] emulateScreen~~
+~~* [ ] shaderProps~~
 ~~* [ ] analyticsEvent~~
 ~~* [ ] adhocEvent~~
 ~~* [ ] debugError~~
 ~~* [ ] debugFatal~~
 ~~* [ ] debugCrash~~
 
-RoomLib:
+### [ ] RoomLib
 
 * [x] defineRoom
 * [x] enterRoom
@@ -294,8 +295,6 @@ RoomLib:
 * [ ] addTrigger
 * [ ] removeTrigger
 * [ ] enableTrigger
-~~* [ ] findObjectAt~~
-~~* [ ] findActorAt~~
 * [ ] findObjectsAround
 * [ ] findActorObjectAt
 * [x] findAllObjects
@@ -314,8 +313,10 @@ RoomLib:
 * [ ] preloadSheet
 * [ ] roomWindAngle
 * [ ] roomWindSpeed
+~~* [ ] findObjectAt~~
+~~* [ ] findActorAt~~
 
-ImageLib:
+### [ ] ImageLib
 
 * [x] createImage
 * [x] createTextImage
@@ -324,40 +325,40 @@ ImageLib:
 * [ ] imageName
 * [x] imageReplaceText
 * [x] deleteImage
-~~* [ ] detachImage~~
-~~* [ ] deleteImagesChildren~~
 * [x] imageScale
 * [x] imageScaleFromTo
-~~* [ ] imageQuickPop~~
-~~* [ ] imageTextDropShadow~~
 * [ ] imageTextOutline
-~~* [ ] imageTextStrikethrough~~
 * [ ] imageRotate
 * [x] imageSize
 * [x] imageAt
 * [x] imageMoveFromTo
 * [ ] imageAlign
-~~* [ ] imageFilter~~
 * [x] imageAlpha
 * [x] imageAlphaFromTo
 * [x] imageColor
 * [ ] imageWiggle
 * [ ] imageOffsetNoise
-~~* [ ] imageScissor~~
 * [x] imageSort
 * [x] imageHide
 * [x] imageTouchable
 * [ ] imageClampToScreen
 * [x] imageParentChild
 * [x] imagePushPopFrozen
-~~* [ ] imagePushPopHidden~~
 * [x] isImageValid
-~~* [ ] isImageHidden~~
 * [ ] findButtonAt
 * [x] createButton
 * [ ] buttonAdjust
+~~* [ ] detachImage~~
+~~* [ ] deleteImagesChildren~~
+~~* [ ] imageQuickPop~~
+~~* [ ] imageTextDropShadow~~
+~~* [ ] imageTextStrikethrough~~
+~~* [ ] imageFilter~~
+~~* [ ] imageScissor~~
+~~* [ ] imagePushPopHidden~~
+~~* [ ] isImageHidden~~
 
-EntityLib:
+### [ ] EntityLib
 
 * [ ] objectState
 * [ ] playAnimation
@@ -485,7 +486,7 @@ EntityLib:
 * [ ] objectAnimationInterlaced
 * [ ] objectWindFactor
 
-SoundLib:
+### [ ] SoundLib
 
 * [ ] defineSound
 * [ ] validateSound
@@ -507,12 +508,10 @@ SoundLib:
 * [ ] flushSounds
 * [ ] flushLoadingSounds
 
-## callbacks
+### Callbacks
 
-~~_receiveKeyPress~~
 * [ ] _receiveKeyDown
 * [ ] _receiveKeyUp
-~~_receiveScancodePress~~
 * [ ] _receiveRefreshPrefs
 * [x] _receiveEnterRoom
 * [x] _receiveExitRoom
@@ -554,7 +553,6 @@ SoundLib:
 * [ ] _receivePauseGame
 * [ ] _receiveCanPauseGame
 * [x] _receiveGameFocus
-~~_receiveIsOnStartScreen~~
 * [ ] _quitGame
 * [ ] _receiveMouseWheel
 * [ ] _receiveAnimatonViewer
@@ -576,3 +574,6 @@ SoundLib:
 * [ ] receiveCreatedSpine
 * [ ] _receiveSwipe
 * [ ] _receiveDebugSetting
+~~_receiveKeyPress~~
+~~_receiveScancodePress~~
+~~_receiveIsOnStartScreen~~
