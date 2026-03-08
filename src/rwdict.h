@@ -7,6 +7,7 @@ typedef struct dict_writer_t {
     arena_t* arena;
     ng_value_t dict;
     uint32_t level;
+    uint8_t new_line;
     FILE* file;
 } dict_writer_t;
 
@@ -29,7 +30,7 @@ typedef struct rwd_token_t {
     uint32_t len;
 } rwd_token_t;
 
-static rwd_token_t rwd_read_token(dict_reader_t* reader) {
+static rwd_token_t rwd_read_tk(dict_reader_t* reader) {
     if(reader->pos>=reader->data.size) {
         return (rwd_token_t){ .type = RWD_TOKEN_EOF, .start = reader->pos, .len = 0 };
     }
@@ -94,17 +95,23 @@ static rwd_token_t rwd_read_token(dict_reader_t* reader) {
             } else {
                 NG_ASSERT(0 && "Unexpected character in dict reader");
                 reader->pos++;
-                return rwd_read_token(reader);
+                return rwd_read_tk(reader);
             }
         }
     }
 }
 
+static rwd_token_t rwd_read_token(dict_reader_t* reader) {
+    rwd_token_t token = rwd_read_tk(reader);
+    while(token.type == RWD_TOKEN_SPACE) {
+        token = rwd_read_tk(reader);
+    }
+    return token;
+}
+
 static ng_value_t rwd_read_value(arena_t* arena, dict_reader_t* reader) {
     rwd_token_t token = rwd_read_token(reader);
     switch(token.type) {
-        case RWD_TOKEN_SPACE:
-            return rwd_read_value(arena, reader);
         case RWD_TOKEN_STRING: {
             ng_string_t s =  (ng_string_t){ .data = reader->data.data + token.start, .size = token.len };
             if(str_equals(s, NG_STRING("null"))) {
@@ -129,22 +136,16 @@ static ng_value_t rwd_read_value(arena_t* arena, dict_reader_t* reader) {
             ng_value_t dict = ng_dictionary(arena);
             rwd_token_t next_token;
             while((next_token = rwd_read_token(reader)).type != RWD_TOKEN_RBRACE) {
+                if(next_token.type == RWD_TOKEN_COMMA)
+                    continue;
                 NG_ASSERT(next_token.type == RWD_TOKEN_STRING && "Expected string key in dict");
-                uint8_t* key = reader->data.data + next_token.start;
+                uint8_t* key_dat = reader->data.data + next_token.start;
                 uint32_t key_len = next_token.len;
+                ng_string_t key = { .data = key_dat, .size = key_len };
                 next_token = rwd_read_token(reader);
                 NG_ASSERT(next_token.type == RWD_TOKEN_COLON && "Expected colon after key in dict");
                 ng_value_t value = rwd_read_value(arena, reader);
-                ng_dict_set(arena, ng_dict(dict), (char*)key, value);
-                next_token = rwd_read_token(reader);
-                if(next_token.type == RWD_TOKEN_COMMA) {
-                    continue;
-                } else if(next_token.type == RWD_TOKEN_RBRACE) {
-                    break;
-                } else {
-                    NG_ASSERT(0 && "Expected comma or closing brace in dict");
-                    break;
-                }
+                ng_dict_set(arena, ng_dict(dict), to_cstr(key), value);
             }
             return dict;
         }
@@ -179,7 +180,7 @@ static ng_value_t rwd_read_from_data(arena_t* arena, ng_pack_data data) {
     ng_value_t dict = ng_dictionary(arena);
     rwd_token_t token;
     while((token = rwd_read_token(&reader)).type != RWD_TOKEN_EOF) {
-        if(token.type == RWD_TOKEN_COMMA || token.type == RWD_TOKEN_SPACE) {
+        if(token.type == RWD_TOKEN_COMMA) {
             continue;
         } else if(token.type == RWD_TOKEN_STRING) {
             ng_string_t key =  { .data = reader.data.data + token.start, .size = token.len };
@@ -210,53 +211,78 @@ static ng_value_t rwd_read_from_file(arena_t* arena, ng_string_t filename) {
     return ng_dictionary(arena);
 }
 
+static void rwd_print_newline(dict_writer_t* writer) {
+    fputc('\n', writer->file);
+    writer->new_line = 1;
+}
+
+static void rwd_print_indent(dict_writer_t* writer) {
+    if(!writer->new_line) return;
+    for(int i=0; i<writer->level*2; i++) {
+        fputc(' ', writer->file);
+    }
+    writer->new_line = 0;
+}
+
 static void rwd_write_value(dict_writer_t* writer, ng_value_t value) {
     int indent = writer->level*2;
     switch(value.type) {
         case NGNull:
-            fprintf(writer->file, "%.*snull", indent, " ");
+            rwd_print_indent(writer);
+            fprintf(writer->file, "null");
             break;
         case NGString:
-            fprintf(writer->file, "%.*s\"%.*s\"", indent, " ", (int)value.value.string->size, value.value.string->data);
+            rwd_print_indent(writer);
+            fprintf(writer->file, "\"%.*s\"", (int)value.value.string->size, value.value.string->data);
             break;
         case NGInteger:
-            fprintf(writer->file, "%.*s%d", indent, " ", value.value.integer);
+            rwd_print_indent(writer);
+            fprintf(writer->file, "%d", value.value.integer);
             break;
         case NGFloat:
-            fprintf(writer->file, "%.*s%g", indent, " ", value.value.fvalue);
+            rwd_print_indent(writer);
+            fprintf(writer->file, "%g", value.value.fvalue);
             break;
         case NGArray: {
-            fprintf(writer->file, "%.*s[\n", indent, " ");
-            writer->level++;
+            rwd_print_indent(writer);
+            fputc('[', writer->file);
+            rwd_print_newline(writer);
             ng_array_t* arr = ng_arr(value);
             for(uint32_t i=0; i<arr->size; i++) {
                 rwd_write_value(writer, arr->data[i]);
                 if(i<arr->size-1) {
-                    fprintf(writer->file, ",\n");
+                    fputc(',', writer->file);
+                    rwd_print_newline(writer);
                 }
             }
-            fprintf(writer->file, "%.*s]\n", indent, " ");
-            writer->level--;
+            rwd_print_newline(writer);
+            rwd_print_indent(writer);
+            fputc(']', writer->file);
             break;
         }
         case NGDictionary: {
-            if(writer->level != 0) {
-                fprintf(writer->file, "%.*s{\n", indent, " ");
+            if(writer->level > 0) {
+                rwd_print_indent(writer);
+                fputc('{', writer->file);
+                rwd_print_newline(writer);
             }
-            writer->level++;
             ng_dictionary_t* dict = ng_dict(value);
             ng_dict_iter_t iter = ng_dict_iter(dict);
             char* key;
             while((key = ng_dict_next(&iter))) {
                 ng_value_t v = ng_dict_get(dict, key);
-                fprintf(writer->file, "%.*s%s: ", writer->level*2, " ", key);
+                rwd_print_indent(writer);
+                fprintf(writer->file, "%s: ", key);
+                writer->level++;
                 rwd_write_value(writer, v);
-                fprintf(writer->file, "\n");
+                rwd_print_newline(writer);
+                writer->level--;
             }
-            if(writer->level != 1) {
-                fprintf(writer->file, "%.*s}\n", indent, " ");
+            if(writer->level > 0) {
+                rwd_print_indent(writer);
+                fputc('}', writer->file);
+                rwd_print_newline(writer);
             }
-            writer->level--;
             break;
         }
         default:

@@ -85,23 +85,78 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
    static struct {
       const char* str;
+      int method; // 0=start, 1=end
       int key;
    } _str_to_key[] = {
-      {"control+", 0x20000},
-      {"shift+", 0x10000},
-      {"option+", 0x40000},
-      {"alt+", 0x40000},
-      {"command+", 0x40000},
-      {"esc", 0x1b},
-      {"period", 0x2e},
-      {"comma", 0x2c},
-      {"tab", 0x09},
-      {"space", 0x20},
-      {"return", 0x0a},
-      {"backtick", 0x60},
-      {"mouseleft", 0x400d},
-      {"mousemiddle", 0x400e},
-      {"mouseright", 0x400f}
+      {"control+", 0, 0x20000},
+      {"shift+", 0, 0x10000},
+      {"option+", 0, 0x40000},
+      {"alt+", 0, 0x40000},
+      {"command+", 0, 0x40000},
+      {"esc", 1, 0x1b},
+      {"period", 1, 0x2e},
+      {"comma", 1, 0x2c},
+      {"tab", 1, 0x09},
+      {"space", 1, 0x20},
+      {"return", 1, 0x0a},
+      {"backtick", 1, 0x60},
+      {"backslash", 1, 0x5c},
+      {"num0", 1, 0x30},
+      {"num1", 1, 0x31},
+      {"num2", 1, 0x32},
+      {"num3", 1, 0x33},
+      {"num4", 1, 0x34},
+      {"num5", 1, 0x35},
+      {"num6", 1, 0x36},
+      {"num7", 1, 0x37},
+      {"num8", 1, 0x38},
+      {"num9", 1, 0x39},
+      {"keypad1", 1, 0x82},
+      {"keypad2", 1, 0x83},
+      {"keypad3", 1, 0x84},
+      {"keypad4", 1, 0x85},
+      {"keypad5", 1, 0x86},
+      {"keypad6", 1, 0x87},
+      {"keypad7", 1, 0x88},
+      {"keypad8", 1, 0x89},
+      {"keypad9", 1, 0x8a},
+      {"home", 1, 0x8b},
+      {"pageup", 1, 0x8c},
+      {"pagedown", 1, 0x8f},
+      {"delete", 1, 0x8d},
+      {"backspace", 1, 8},
+      {"end", 1, 0x8e},
+      {"minus", 1, 0x2d},
+      {"plus", 1, 0xa6},
+      {"equals", 1, 0x3d},
+      {"equal", 1, 0x3d},
+      {"mouseleft", 1, 0x400d},
+      {"mousemiddle", 1, 0x400e},
+      {"mouseright", 1, 0x400f},
+      {"buttona", 1, 0x4002},
+      {"buttonb", 1, 0x4003},
+      {"buttonx", 1, 0x4001},
+      {"buttony", 1, 0x4004},
+      {"buttonup", 1, 0x4010},
+      {"buttondown", 1, 0x4012},
+      {"buttonleft", 1, 0x4013},
+      {"buttonright", 1, 0x4011},
+      {"bumperleft", 1, 0x4005},
+      {"bumperright", 1, 0x4006},
+      {"buttonstart", 1, 0x4009},
+      {"buttonback", 1, 0x400a},
+      {"stickleft", 1, 0x400b},
+      {"stickright", 1, 0x400c},
+      {"triggerright", 1, 0x4007},
+      {"triggerleft", 1, 0x4008},
+      {"dpadup", 1, 0x4010},
+      {"dpaddown", 1, 0x4012},
+      {"dpadleft", 1, 0x4013},
+      {"dpadright", 1, 0x4011},
+      {"right", 1, 0x90},
+      {"left", 1, 0x91},
+      {"down", 1, 0x92},
+      {"up", 1, 0x93},
    };
 
    ng_string_t s = ng_str(vm_get(thread, 0));
@@ -110,10 +165,17 @@ static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
    for (size_t i = 0; i < ARRAY_SIZE(_str_to_key); i++) {
       if(str_contains_cstr(s, _str_to_key[i].str)) {
          key |= _str_to_key[i].key;
+         if(_str_to_key[i].method == 1) {
+            // printf("stringToKey(%.*s) = %d\n", (int)s.size, s.data, key);
+            vm_push(thread, ng_integer(key));
+            return 1;
+         }
       }
    }
 
-   ng_log("stringToKey(%.*s) = %d\n", (int)s.size, s.data, key);
+   key |= (int)tolower(s.data[s.size - 1]);
+
+   // printf("stringToKey(%.*s) = %d\n", (int)s.size, s.data, key);
    vm_push(thread, ng_integer(key));
    return 1;
 }

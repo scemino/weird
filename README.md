@@ -244,7 +244,7 @@ GameLib:
 * [ ] freezeGame
 * [ ] pauseGame
 * [ ] gameFullscreen
-* [ ] stringToKey
+* [x] stringToKey
 * [ ] keyToString
 * [ ] quickMessage
 * [ ] cameraShake
