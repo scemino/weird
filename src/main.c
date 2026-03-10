@@ -165,8 +165,8 @@ static void app_event(const sapp_event* event) {
                                                 gfx_state.camera_pos.y - delta.y};
                 state.pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
-            state.cursor.pos.x = event->mouse_x * SCREEN_WIDTH / event->window_width;
-            state.cursor.pos.y = event->mouse_y * SCREEN_HEIGHT / event->window_height;
+            state.cursor.pos.x = event->mouse_x * (scene_state.screen_width  - 2 * scene_state.screen_left) / event->window_width + scene_state.screen_left;
+            state.cursor.pos.y = event->mouse_y * (scene_state.screen_height - 2 * scene_state.screen_top) / event->window_height + scene_state.screen_top;
 
             if(game_state.input_state & INPUT_BUTTONS) {
                 ng_button* hover_button = scene_find_button_at(state.cursor.pos);
@@ -309,43 +309,45 @@ static void app_event(const sapp_event* event) {
             default:
                 break;
         }
+        case SAPP_EVENTTYPE_RESIZED: {
+            ng_room* room = scene_get_room();
+            vm_run_with_args2("receiveAppLayoutDidChange", room ? room->table : state.thread->vm->root_table, 0);
+        }
+            break;
         default:
             break;
     }
 }
 
 static void app_frame(void) {
-
-    simgui_new_frame(&(simgui_frame_desc_t){ sapp_width(), sapp_height(), sapp_frame_duration(), sapp_dpi_scale() });
-
-    double frame_time_s = stm_sec(stm_laptime(&state.last_time));
     float dw = sapp_widthf();
     float dh = sapp_heightf();
 
+    simgui_new_frame(&(simgui_frame_desc_t){ dw, dh, sapp_frame_duration(), sapp_dpi_scale() });
+
+    double frame_time_s = stm_sec(stm_laptime(&state.last_time));
+
     dbg_draw();
-    
-    sgl_viewportf(0, 0, dw, dh, false);
+
+    // render room
+    sgl_viewportf(0, 0, dw, dh, true);
     sgl_defaults();
     sgl_load_pipeline(state.pip);
     sgl_enable_texture();
-
     font_clear_state();
-    
     ng_room *room = scene_get_room();
     ng_room_render(room, gfx_state.camera_pos);
-    scene_render();
-    sgl_enable_texture();
 
-    sgl_viewportf(0, 0, dw, dh, false);
-    sgl_matrix_mode_projection();
-    sgl_load_identity();
-    sgl_ortho(0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 0.0f, -1.0f, +1.0f);
-    sgl_matrix_mode_modelview();
-    ng_point_t cursor_pos = { 
-        .x = state.cursor.pos.x - state.cursor.image->ss_img->frame.size.x * 0.5f,
-        .y = state.cursor.pos.y - state.cursor.image->ss_img->frame.size.y * 0.5f };
+    // render scene
+    scene_render();
+    
     if(game_state.input_state & INPUT_CURSOR) {
-        gfx_draw_sprite(state.cursor.image, cursor_pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+        // render cursor
+        sgl_matrix_mode_modelview();
+        sgl_load_identity();
+        sgl_translate(state.cursor.pos.x, state.cursor.pos.y, 0);
+        sgl_translate(- state.cursor.image->ss_img->frame.size.x * 0.5f, - state.cursor.image->ss_img->frame.size.y * 0.5f, 0);
+        gfx_draw_sprite(state.cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
     }
     font_flush();
 
@@ -361,6 +363,7 @@ static void app_frame(void) {
     sg_end_pass();
     sg_commit();
 
+    // update
     frame_time_s *= game_state.game_speed;
     game_state.game_time += frame_time_s;
     ng_motor_update(&gfx_state.zoom_motor, frame_time_s);
@@ -379,10 +382,12 @@ int main(int argc, char **argv) {
     sapp_desc desc = sokol_main(argc, argv);
     // TODO: desc.high_dpi = true;
     desc.window_title = "Weird";
+    desc.sample_count = 4;
     desc.init_cb = app_init;
     desc.frame_cb = app_frame;
     desc.event_cb = app_event;
     desc.cleanup_cb = app_cleanup;
+    desc.enable_clipboard = true;
     _sapp_macos_run(&desc);
     return 0;
   }

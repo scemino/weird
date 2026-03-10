@@ -269,7 +269,9 @@ void ng_room_create_images(arena_t *arena, ng_room *room) {
   for (uint32_t i = 0; i < ng_arr_count(j_layers); i++) {
     ng_value_t j_layer = ng_arr_v(j_layers, i);
     ng_string_t layer_name = ng_dict_str(ng_dict(j_layer), "name");
+    ng_string_t layer_fit = ng_dict_str(ng_dict(j_layer), "fit");
     int zsort = ng_dict_int(ng_dict(j_layer), "zsort");
+    room->layer_fit[zsort+5] = str_cequals(layer_fit, "x") ? FIT_X : FIT_NONE;
     ng_value_t j_offset = ng_dict_get(ng_dict(j_layer), "offset");
     if(j_offset.type != NGNull) {
       room->layer_offset[zsort+5] = str_parse_point(ng_str(j_offset));
@@ -641,14 +643,27 @@ void ng_room_update(ng_room* room, float elapsed_s) {
 void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   if(!room)
     return;
+  
+  float w = room->room_size.x;
+  float h = room->room_size.y;
+  float aspect_ratio = w / h;
+  float screen_width = sapp_widthf();
+  float screen_height = sapp_heightf();
+  float screen_aspect_ratio = screen_width / screen_height;
+  float dw = w * (screen_aspect_ratio / aspect_ratio);
+  float margin_x = (w - dw) * 0.5f;
+  float dh = h;
+  
   sgl_matrix_mode_projection();
   sgl_load_identity();
-  
-  const float aspect_ratio = 4.f / 3.f;
-  float w = room->room_source_size.y * aspect_ratio;
-  sgl_ortho(0.0f, w, room->room_source_size.y, 0.0f, -1.0f, +1.0f);
-  gfx_state.width = w;
-  gfx_state.height = room->room_source_size.y;
+  sgl_ortho(margin_x, w - margin_x, dh, 0.0f, -1.0f, +1.0f);
+ 
+  sgl_matrix_mode_modelview();
+  sgl_load_identity();
+  sgl_translate(dw*0.5f, dh*0.5f, 0.0f);
+  float zoom = gfx_state.zoom_motor.float_value <= 0 ? 1.0f : gfx_state.zoom_motor.float_value;
+  sgl_scale(zoom, zoom, 1.0f);
+  sgl_translate(-dw*0.5f, -dh*0.5f, 0.0f);
 
   // sort objects
   sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities.count);
@@ -662,6 +677,7 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
 
   for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
     if(!room->layer_hidden[layer]) {
+      fit_type_t layer_fit = room->layer_fit[layer];
       ng_point_t offset = room->layer_offset[layer];
       ng_point_t parallax_pos = (ng_point_t){camera_pos.x * room->layer_parallax[layer].x, camera_pos.y * room->layer_parallax[layer].y};
       ng_point_t layer_pos = (ng_point_t){offset.x - parallax_pos.x, offset.y - parallax_pos.y};
@@ -669,12 +685,15 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
       // draw layer
       ng_image* layer_image = room->layer_images[layer];
       if(layer_image) {
-        // TODO: create white color
+        sgl_push_matrix();
+        sgl_translate(layer_pos.x, layer_pos.y, 0);
         do {
-          gfx_draw_sprite(layer_image, layer_pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-          layer_pos.x += layer_image->ss_img->frame.size.x;
+        // TODO: create white color
+          gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+          sgl_translate(layer_image->ss_img->frame.size.x, 0, 0);
           layer_image = layer_image->next;
         } while(layer_image);
+        sgl_pop_matrix();
       }
 
       // draw objects
@@ -684,10 +703,17 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
         ng_game_image* image = entity->sprite;
         if(image) {
           ng_point_t pos =  (ng_point_t){
-            entity->pos.x - entity->origin.x + entity->offset.x - parallax_pos.x ,
-            entity->pos.y - entity->origin.y + entity->offset.y - parallax_pos.y ,
+            entity->pos.x + entity->offset.x - parallax_pos.x ,
+            entity->pos.y + entity->offset.y - parallax_pos.y ,
           };
-          gfx_draw_image(image, pos, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+          sgl_push_matrix();
+          sgl_translate(pos.x, pos.y, 0);
+          sgl_translate(-entity->origin.x, -entity->origin.y, 0);
+          float sx = entity->scale.x ? entity->scale.x : 1.0f;
+          float sy = entity->scale.y ? entity->scale.y : 1.0f;
+          sgl_scale(sx, sy, 1.0f);
+          gfx_draw_image(image);
+          sgl_pop_matrix();
         }
       }
     }

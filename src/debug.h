@@ -347,6 +347,7 @@ static void dbg_objects(void) {
           igText("Type: %s", _dbg_get_entity_type_str(ent->type));
           igDragFloat2("Room position", &ent->pos.x);
           igDragFloat2("Origin", &ent->origin.x);
+          igDragFloat2Ex("Scale", &ent->scale.x, 0.1f, 0.01f, 10.f, "%.2f", ImGuiSliderFlags_None);
           igDragInt("Zsort", &ent->zsort);
           igText("Layer %u", ent->layer);
           igCheckbox("hidden", &ent->hidden);
@@ -498,7 +499,8 @@ static void _dbg_img_node(ng_game_image* image) {
       igText("Type: %s", _dbg_img_name(image->type));
       igDragFloat2("Position", &image->pos.x);
       igDragFloat2("Origin", &image->origin.x);
-      igDragFloat2("Scale", &image->scale.x);
+      igDragFloat2Ex("Scale", &image->scale.x, 0.1f, 0.01f, 10.f, "%.2f", ImGuiSliderFlags_None);
+      igDragFloat("Rotation", &image->rotation);
       if(image->type == IMG_TEXT) {
         igText("Font name: %s", image->text.font->name);
         igText("Font size: %.1f", image->text.font->size);
@@ -600,6 +602,7 @@ static void dbg_room(void) {
           igCheckbox("Hide", &scene_state.room->layer_hidden[layer]);
           igDragFloat2("Parallax", &scene_state.room->layer_parallax[layer].x);
           igDragFloat2("Offset", &scene_state.room->layer_offset[layer].x);
+          igText("Fit: %s", scene_state.room->layer_fit[layer] == FIT_X ? "X" : "None");
           igTreePop();
         }
       }

@@ -101,7 +101,7 @@ void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* boun
     fonsPopState(fs);
 }
 
-void font_render(ng_font* font, float x, float y, float scalex, ng_string_t text, color_t color, uint32_t flags) {
+void font_render(ng_font* font, ng_string_t text, color_t color, uint32_t flags) {
     int max_width = flags & 0xFFFFFF;
     // TODO: use max_width
     
@@ -112,9 +112,9 @@ void font_render(ng_font* font, float x, float y, float scalex, ng_string_t text
         FONScontext* fs = font_state.fons;
         fonsSetAlign(fs, align);
         fonsSetFont(fs, font->font);
-        fonsSetSize(fs, font->size*dpis*scalex);
+        fonsSetSize(fs, font->size*dpis);
         fonsVertMetrics(fs, 0, 0, &lh);
         fonsSetColor(fs, sfons_rgba(color.r*255, color.g*255, color.b*255, color.a*255));
-        fonsDrawText(fs, x*dpis, y*dpis, (char*)text.data, (char*)text.data + text.size);
+        fonsDrawText(fs, 0, 0, (char*)text.data, (char*)text.data + text.size);
     }
 }

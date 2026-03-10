@@ -22,7 +22,7 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
   }
   vm_run_function(thread->vm->arena, new_thread, func);
   ng_log("%*sT#%uBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->id, thread->closure->func->script_name, thread->closure->func->name, thread->closure->pc);
-  vm_push(thread, ng_integer(new_thread->id));
+  vm_push(thread, ng_integer(new_thread->state == DEAD ? 0 : new_thread->id));
   return 1;
 }
 

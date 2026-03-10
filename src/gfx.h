@@ -16,8 +16,6 @@ static struct {
   sg_sampler smp;
   ng_game_images images;
   ng_point_t camera_pos;
-  float width;
-  float height;
   ng_motor zoom_motor;
 } gfx_state;
 
@@ -84,7 +82,7 @@ void gfx_init(void) {
     });
 }
 
-void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, color_t color) {
+void gfx_draw_sprite(ng_image* sprite, color_t color) {
   sgl_enable_texture();
   sgl_texture(sprite->view, gfx_state.smp);
 
@@ -96,8 +94,8 @@ void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, color_t color) {
   float tx1 = (float)(ss_img->frame.pos.x + ss_img->frame.size.x) / desc.width;
   float ty1 = (float)(ss_img->frame.pos.y + ss_img->frame.size.y) / desc.height;
 
-  float px0 = pos.x + ss_img->spriteSourceSize.pos.x;
-  float py0 = pos.y + ss_img->spriteSourceSize.pos.y;
+  float px0 = ss_img->spriteSourceSize.pos.x;
+  float py0 = ss_img->spriteSourceSize.pos.y;
   float px1 = px0 + ss_img->spriteSourceSize.size.x;
   float py1 = py0 + ss_img->spriteSourceSize.size.y;
   
@@ -109,67 +107,48 @@ void gfx_draw_sprite(ng_image* sprite, ng_point_t pos, color_t color) {
   sgl_end();
 }
 
-void color_mix(color_t* out, color_t a, color_t b, float t) {
-    out->r = a.r + (b.r - a.r) * t;
-    out->g = a.g + (b.g - a.g) * t;
-    out->b = a.b + (b.b - a.b) * t;
-    out->a = a.a + (b.a - a.a) * t;
-}
-
-color_t color_blend(color_t a, color_t b) {
-    // color_t out;
-    // out.r = (a.r * b.r);
-    // out.g = (a.g * b.g);
-    // out.b = (a.b * b.b);
-    // out.a = (a.a * b.a);
-    return a;
-}
-
-void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos, color_t color) {
+void gfx_draw_image(ng_game_image* img) {
     if(img->deleted || img->hidden)
         return;
 
-    float x = parent_pos.x + img->pos.x;
-    float y = parent_pos.y + img->pos.y;
-    color = color_blend(img->color, color);
+    // float y = (img->flip == FLIP_Y) ? gfx_state.height - img->pos.y : img->pos.y;
+    float x = img->pos.x;
+    float y = img->pos.y;
+    sgl_translate(img->origin.x, img->origin.y, 0);
+    sgl_rotate(sgl_rad(img->rotation), 0, 0, 1);
+    sgl_translate(-img->origin.x, -img->origin.y, 0);
+    sgl_translate(x-img->origin.x, y-img->origin.y, 0);
+    float sx = img->scale.x ? img->scale.x : 1.f;
+    float sy = img->scale.y ? img->scale.y : 1.f;
+    sgl_scale(sx, sy, 1.f);
+    color_t color = img->color;
 
     if(img->type == IMG_TEXT) {
-        float scalex = img->scale.x;
-        if(img->scale.x == 0) scalex = 1.0f;
-        font_render(img->text.font, x, gfx_state.height - y, scalex, img->text.text, color, img->text.flags);
+        font_render(img->text.font, img->text.text, color, img->text.flags);
     } else if(img->type == IMG_SHAPE) {
-        float local_x = x - img->origin.x;
-        float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
         sgl_c4f(color.r, color.g, color.b, color.a);
         sgl_disable_texture();
         sgl_begin_triangle_strip();
-        _draw_rect_radius(local_x + img->shape.rect.pos.x, local_y + img->shape.rect.pos.y, img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
+        _draw_rect_radius(img->shape.rect.pos.x, img->shape.rect.pos.y, img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
         sgl_end();
         sgl_enable_texture();
     } else if(img->type == IMG_LINE) {
         // TODO:
-        float local_x = x - img->origin.x;
-        float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
         sgl_c4f(color.r, color.g, color.b, color.a);
         sgl_point_size(img->line.width);
         sgl_disable_texture();
         sgl_begin_lines();
-        sgl_v2f(local_x + img->line.p1.x, local_y + img->line.p1.y);
-        sgl_v2f(local_x + img->line.p2.x, local_y + img->line.p2.y);
+        sgl_v2f(img->line.p1.x, img->line.p1.y);
+        sgl_v2f(img->line.p2.x, img->line.p2.y);
         sgl_end();
         sgl_enable_texture();
     } else if(img->type == IMG_IMAGE) {
         if(img->image.image && img->image.image->ss_img) {
-            float local_x = x - img->origin.x;
-            float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
-            gfx_draw_sprite(img->image.image, (ng_point_t){local_x, local_y}, color);
+            gfx_draw_sprite(img->image.image, color);
         }
     } else if(img->type == IMG_SPINE) {
         if(sspine_instance_valid(img->spine.instance)) {
           sspine_set_color(img->spine.instance, (sg_color){color.r, color.g, color.b, color.a});
-          float local_x = x - img->origin.x;
-          float local_y = (img->flip == FLIP_Y) ? gfx_state.height - y + img->origin.y : y - img->origin.y;
-          sspine_set_position(img->spine.instance, (sspine_vec2){ .x = local_x, .y = local_y });
           sspine_draw_instance_in_layer(img->spine.instance, 0);
         }
     } else {
@@ -178,30 +157,19 @@ void gfx_draw_image(ng_game_image* img, ng_point_t parent_pos, color_t color) {
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
         ng_game_image* child = gfx_state.images.data[i];
         if(child->parent == img && !child->deleted) {
-            gfx_draw_image(child, (ng_point_t){ .x = x, .y = y }, color);
+            sgl_push_matrix();
+            gfx_draw_image(child);
+            sgl_pop_matrix();
         }
     }
-}
-
-void gfx_screensize(float width, float height) {
-    gfx_state.width = width;
-    gfx_state.height = height;
-    float zoom = gfx_state.zoom_motor.float_value <= 0 ? 1.0f : gfx_state.zoom_motor.float_value;
-    sgl_ortho(0.0f, width, height, 0.0f, -1.0f, +1.0f);
-    sgl_matrix_mode_modelview();
-    sgl_load_identity();
-    sgl_translate(width*0.5f, height*0.5f, 0.0f);
-    sgl_scale(zoom, zoom, 1.0f);
-    sgl_translate(-width*0.5f, -height*0.5f, 0.0f);
 }
 
 void ntt_create_images(arena_t* arena, entity_t* entity) {
     // type: 3: prop, 4: spot, trigger: 5, emitter: 7
     int is_prop = ng_dict_int(ng_dict(entity->j_dict), "prop");
     ng_point_t pos = str_parse_point(ng_dict_str(ng_dict(entity->j_dict), "pos"));
-    entity->pos = pos;
-    if(is_prop) {
-        entity->origin = pos;
+    if(!is_prop) {
+        entity->pos = pos;
     }
     int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");
     int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
@@ -224,10 +192,6 @@ void ntt_create_images(arena_t* arena, entity_t* entity) {
             ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
             game_image->type = IMG_IMAGE;
             game_image->image.image = room_get_image(arena, entity->sheet, j_frame);
-            if(!is_prop) {
-                game_image->flip = FLIP_Y;
-            }
-            // game_image->origin = (ng_point_t){game_image->image.image->ss_img->spriteSourceSize.size.x*0.5f, game_image->image.image->ss_img->spriteSourceSize.size.y*0.5f};
             game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
             entity->sprite = game_image;
         }

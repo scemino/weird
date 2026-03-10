@@ -15,6 +15,12 @@ static struct {
     ng_game_buttons buttons;
     ng_pos_stack pos_stack;
     entity_t* actor;
+    float screen_left;
+    float screen_right;
+    float screen_top;
+    float screen_bottom;
+    float screen_width;
+    float screen_height;
 } scene_state = {0};
 
 void scene_set_room(ng_room* room) {
@@ -25,9 +31,21 @@ ng_room* scene_get_room(void) {
     return scene_state.room;
 }
 
+uint32_t _scene_find_empty_img_slot() {
+    if(gfx_state.images.count < 1024)
+        return gfx_state.images.count++;
+    for(uint32_t i = 0; i < gfx_state.images.count; i++) {
+        if(gfx_state.images.data[i]->deleted) {
+            return i;
+        }
+    }
+    return gfx_state.images.count;
+}
+
 void scene_add(ng_game_image* image) {
-    NG_ASSERT(gfx_state.images.count < 1024);
-    gfx_state.images.data[gfx_state.images.count++] = image;
+    uint32_t i = _scene_find_empty_img_slot();
+    NG_ASSERT(i < 1024);
+    gfx_state.images.data[i] = image;
 }
 
 uint8_t scene_is_image_valid(ng_game_image* image) {
@@ -62,23 +80,70 @@ void scene_delete_image(ng_game_image* image) {
     }
 }
 
+uint32_t _scene_find_empty_btn_slot() {
+    if(scene_state.buttons.count < 1024)
+        return scene_state.buttons.count++;
+    for(uint32_t i = 0; i < scene_state.buttons.count; i++) {
+        if(scene_state.buttons.data[i]->deleted) {
+            return i;
+        }
+    }
+    return scene_state.buttons.count;
+}
+
 void scene_add_button(ng_button* button) {
-    NG_ASSERT(scene_state.buttons.count < 1024);
-    scene_state.buttons.data[scene_state.buttons.count++] = button;
+    uint32_t i = _scene_find_empty_btn_slot();
+    NG_ASSERT(i < 1024);
+    scene_state.buttons.data[i] = button;
+}
+
+void scene_update_screen(void) {
+    float w = SCREEN_WIDTH;
+    float h = SCREEN_HEIGHT;
+    float aspect_ratio = w / h;
+    float screen_width = sapp_widthf();
+    float screen_height = sapp_heightf();
+    float screen_aspect_ratio = screen_width / screen_height;
+    float dw = w * (screen_aspect_ratio / aspect_ratio);
+    float margin_x = (w - dw) * 0.5f;
+    float dh = h;
+
+    sgl_matrix_mode_projection();
+    sgl_load_identity();
+    sgl_ortho(margin_x, w - margin_x, dh, 0.0f, -1.0f, +1.0f);
+
+    scene_state.screen_left = margin_x;
+    scene_state.screen_right = screen_width - margin_x;
+    scene_state.screen_top = 0.f;
+    scene_state.screen_bottom = screen_height; 
+    scene_state.screen_width = w;
+    scene_state.screen_height = dh;
+
+    ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_LEFT", ng_integer(scene_state.screen_left));
+    ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_TOP", ng_integer(scene_state.screen_top));
+    ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_BOTTOM", ng_integer(scene_state.screen_bottom));
+    ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_RIGHT", ng_integer(scene_state.screen_right));
+    ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_WIDTH", ng_integer(scene_state.screen_width));
+    ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_HEIGHT", ng_integer(scene_state.screen_height));
+    
+    ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_CENTER_X", ng_integer(scene_state.screen_width * 0.5f));
+    ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_CENTER_Y", ng_integer(scene_state.screen_height * 0.5f));
+    ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_CENTER", ng_point(scene_state.screen_width * 0.5f, scene_state.screen_height * 0.5f));
 }
 
 void scene_render(void) {
-    sgl_matrix_mode_projection();
+    scene_update_screen();
+
+    sgl_matrix_mode_modelview();
     sgl_load_identity();
-    gfx_screensize(SCREEN_WIDTH, SCREEN_HEIGHT);
-    gfx_state.width = SCREEN_WIDTH;
-    gfx_state.height = SCREEN_HEIGHT;
 
     // render images
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
         ng_game_image* img = gfx_state.images.data[i];
         if(!img->parent && !img->deleted && !img->hidden) {
-            gfx_draw_image(img, (ng_point_t){0, 0}, (color_t){1.f, 1.f, 1.f, 1.f});
+            sgl_push_matrix();
+            gfx_draw_image(img);
+            sgl_pop_matrix();
         }
     }
 }
@@ -100,11 +165,7 @@ void scene_update(float elapsed_s) {
 }
 
 static ng_point_t scene_screen_size() {
-    ng_room* room = scene_get_room();
-    if(!room) return (ng_point_t){SCREEN_WIDTH, SCREEN_HEIGHT};
-    const float aspect_ratio = 4.f / 3.f;
-    float w = room->room_source_size.y * aspect_ratio;
-    return (ng_point_t){w, room->room_source_size.y};
+    return (ng_point_t){scene_state.screen_width, scene_state.screen_height};
 }
 
 static ng_point_t screen_to_room(ng_point_t pos) {
@@ -112,8 +173,8 @@ static ng_point_t screen_to_room(ng_point_t pos) {
     if(!room) return (ng_point_t){0, 0};
 
     ng_point_t screen_size = scene_screen_size();
-	float x = pos.x * screen_size.x / SCREEN_WIDTH + gfx_state.camera_pos.x;
-	float y = (SCREEN_HEIGHT - pos.y) * screen_size.y / SCREEN_HEIGHT + gfx_state.camera_pos.y;
+	float x = (pos.x - scene_state.screen_left) * room->room_source_size.x / screen_size.x + gfx_state.camera_pos.x;
+	float y = (SCREEN_HEIGHT - (pos.y - scene_state.screen_top)) * room->room_source_size.y / screen_size.y + gfx_state.camera_pos.y;
     return (ng_point_t){x, y};
 }
 
@@ -122,8 +183,8 @@ static ng_point_t room_to_screen(ng_point_t pos) {
     if(!room) return (ng_point_t){0, 0};
 
     ng_point_t screen_size = scene_screen_size();
-	float x = (pos.x - gfx_state.camera_pos.x) * SCREEN_WIDTH / screen_size.x;
-	float y = SCREEN_HEIGHT - ((pos.y - gfx_state.camera_pos.y) * SCREEN_HEIGHT / screen_size.y);
+	float x = ((pos.x - gfx_state.camera_pos.x) * screen_size.x / room->room_source_size.x) + scene_state.screen_left;
+	float y = SCREEN_HEIGHT - ((pos.y - gfx_state.camera_pos.y) * screen_size.y / room->room_source_size.y) + scene_state.screen_top;
     return (ng_point_t){x, y};
 }
 

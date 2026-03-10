@@ -51,7 +51,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     game_image->type = IMG_IMAGE;
     game_image->image.image = img;
     game_image->flip = FLIP_Y;
-    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, -img->ss_img->spriteSourceSize.size.y * 0.5f};
+    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, img->ss_img->spriteSourceSize.size.y * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
     vm_push(thread, ng_pointer(game_image));
@@ -66,7 +66,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     game_image->type = IMG_IMAGE;
     game_image->image.image = img;
     game_image->flip = FLIP_Y;
-    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, -img->ss_img->spriteSourceSize.size.y * 0.5f};
+    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, img->ss_img->spriteSourceSize.size.y * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
     vm_push(thread, ng_pointer(game_image));
@@ -82,7 +82,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     game_image->type = IMG_IMAGE;
     game_image->image.image = img;
     game_image->flip = FLIP_Y;
-    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, -img->ss_img->spriteSourceSize.size.y * 0.5f};
+    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, img->ss_img->spriteSourceSize.size.y * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     game_image->pos = pos;
     scene_add(game_image);
@@ -238,7 +238,13 @@ static int32_t cmdImageScale(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageRotate(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageRotate
+  if(num_params == 2) {
+    ng_game_image* game_image = to_image(vm_get(thread, 0));
+    float rotation = to_float(vm_get(thread, 1));
+    game_image->rotation = rotation;
+  } else {
+    NG_ASSERT(0 && "Unsupported number of parameters for imageRotate");
+  }
   return 0;
 }
 

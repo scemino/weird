@@ -18,6 +18,11 @@ typedef enum entity_type_t {
     ENTITY_TYPE_EMITTER = 7,
 } entity_type_t;
 
+typedef enum fit_type_t {
+    FIT_NONE = 0,
+    FIT_X = 1,
+} fit_type_t;
+
 typedef struct entity_t {
     ng_value_t table;
     entity_type_t type;
@@ -71,6 +76,7 @@ typedef struct ng_room {
     ng_point_t layer_parallax[MAX_LAYERS];
     ng_point_t layer_offset[MAX_LAYERS];
     ng_image* layer_images[MAX_LAYERS];
+    fit_type_t layer_fit[MAX_LAYERS];
     ng_entities_t layer_entities;
     ng_value_t table;
     ng_value_t j_room;

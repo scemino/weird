@@ -958,9 +958,6 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       ng_value_t var_name = thread->closure->func->consts.data[NG_PARAM3(inst)];
       ng_string_t slot_str_key = ng_str(var_name);
       char* slot_key = to_cstr(slot_str_key);
-      if(!strcmp(slot_key, "FONT_TUTORIAL")) {
-        int tmp = 42;
-      }
       ng_value_t* var_value = find_value(root_table1, slot_key);
       if(var_value) {
         vm_push(thread, *var_value);
@@ -1640,9 +1637,9 @@ void vm_run_with_args2(const char* name, ...) {
   ng_value_t* v = &v_closure;
   dink_func_closure_t* closure;
   if(v->type != NGNull) {
-    closure = _vm_find_table_func(t, name);
-  } else {
     closure = ng_func(*v);
+  } else {
+    closure = _vm_find_table_func(t, name);
   }
   va_end(args);
   if(!closure) {

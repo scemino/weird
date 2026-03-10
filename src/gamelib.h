@@ -243,6 +243,12 @@ static int32_t cmdFontProps(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdFontAddImage(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdFontAddImage
+  ng_font* font = ng_ptr(vm_get(thread, 0));
+  ng_value_t code = vm_get(thread, 1);
+  ng_string_t img = ng_str(vm_get(thread, 2));
+  ng_point_t offset = ng_pt(vm_get(thread, 3));
+  int advance = to_int(vm_get(thread, 4));
+  
   return 0;
 }
 

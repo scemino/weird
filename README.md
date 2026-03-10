@@ -132,7 +132,7 @@ Then build executable
 * [ ] strfindi
 * [x] strsplit
 * [x] strlast
-* [ ] strhash
+* [x] strhash
 * [x] strslice
 * [x] format
 * [x] strupper
@@ -328,7 +328,7 @@ Then build executable
 * [x] imageScale
 * [x] imageScaleFromTo
 * [ ] imageTextOutline
-* [ ] imageRotate
+* [x] imageRotate
 * [x] imageSize
 * [x] imageAt
 * [x] imageMoveFromTo
