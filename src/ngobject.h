@@ -13,6 +13,7 @@ typedef struct ng_dict_iter_t ng_dict_iter_t;
 #define LESS_SPACING    0x00200000
 
 ng_value_t* ng_dict_get_ref(ng_dictionary_t *dict, char *key);
+static float to_float(ng_value_t value);
 
 static ng_point_t ng_sub(ng_point_t a, ng_point_t b) {
   return (ng_point_t){a.x - b.x, a.y - b.y};
@@ -112,9 +113,6 @@ ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, char *key);
 ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict);
 char *ng_dict_next(ng_dict_iter_t *iter);
 
-int ng_equals(ng_value_t a, ng_value_t b);
-int ng_compare(ng_value_t a, ng_value_t b);
-
 #define NG_STRING(str) (ng_string_t){(uint8_t *)str, strlen(str)}
 #define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
 typedef struct ng_string_t {
@@ -123,16 +121,6 @@ typedef struct ng_string_t {
 } ng_string_t;
 
 typedef struct ng_font ng_font;
-
-typedef struct ng_ivec2 {
-    int x;
-    int y;
-} ng_ivec2;
-
-typedef struct ng_rect {
-    struct ng_ivec2 pos;
-    struct ng_ivec2 size;
-} ng_rect;
 
 typedef enum ng_game_flip_type {
   FLIP_NONE,
@@ -607,26 +595,46 @@ int ng_equals(ng_value_t a, ng_value_t b) {
   }
 }
 
-int ng_compare(ng_value_t a, ng_value_t b) {
+static int ng_compare(ng_value_t a, ng_value_t b) {
   int result = b.type - a.type;
   if (result != 0) {
-    return result;
+    if(a.type == NGInteger && b.type == NGFloat) {
+      if(to_float(a) == ng_flt(b) ) { return 0; }
+      else if( to_float(a) < ng_flt(b) ) { return -1; }
+      else { return 1; }
+    } else if(a.type == NGFloat && b.type == NGInteger) {
+      if( ng_flt(a) == to_float(b) ) { return 0; }
+      else if( ng_flt(a) < to_float(b) ) { return -1; }
+      else { return 1; }
+    } else if(a.type == NGNull) { 
+      return -1; 
+    } else if(b.type == NGNull) { 
+      return 1; 
+    } else { 
+      NG_ASSERT(0 && "Invalid types for comparison"); 
+      return false; 
+    }
   }
   switch (a.type) {
     case NGNull:
       return 0;
     case NGInteger:
-      return b.value.integer - a.value.integer;
+      if(a.value.integer == b.value.integer) return 0;
+      return a.value.integer < b.value.integer ? -1 : 1;
     case NGFloat:
-      return (int)(b.value.fvalue - a.value.fvalue);
+    if(a.value.fvalue == b.value.fvalue) return 0;
+      return b.value.fvalue < a.value.fvalue ? -1 : 1;
     case NGString:
-      result = b.value.string->size - a.value.string->size;
-      if (result != 0) {
-        return result;
+      if (b.value.string->size == a.value.string->size) {
+        return memcmp(a.value.string->data, b.value.string->data, a.value.string->size);
       }
-      return memcmp(b.value.string->data, a.value.string->data, a.value.string->size);
+      return a.value.string->size < b.value.string->size ? -1 : 1;
     case NGDictionary:
-      return a.value.dictionary == b.value.dictionary ? 0 : 1;
+      if (a.value.dictionary == b.value.dictionary) return 0;
+      return a.value.dictionary < b.value.dictionary ? -1 : 1;
+    case NGArray:
+      if (a.value.array == b.value.array) return 0;
+      return a.value.array < b.value.array ? -1 : 1;
     default:
       NG_ASSERT(0 && "Compare not implemented for this type");
       return 0;
@@ -656,7 +664,6 @@ ng_value_t ng_pointer(void *ptr) {
   new_value.value.nat_ptr = ptr;
   return new_value; 
 }
-
 
 ng_value_t ng_reference(ng_value_t* value, ng_string_t name) {
   ng_value_t new_value;

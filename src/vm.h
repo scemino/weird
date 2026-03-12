@@ -678,51 +678,19 @@ void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_value_t b) 
     break;
   }
   case 0x41: { // < 
-    if(a.type == NGFloat || b.type == NGFloat) {
-      float af = to_float(a);
-      float bf = to_float(b);
-      vm_push(thread, ng_integer(af < bf ? 1 : 0));
-    } else if(a.type == NGInteger || b.type == NGInteger) {
-      vm_push(thread, ng_integer(ng_int(a) < ng_int(b) ? 1 : 0));
-    } else {
-      NG_ASSERT(0 && "Invalid types for <");
-    }
+    vm_push(thread, ng_integer(ng_compare(a, b) < 0 ? 1 : 0));
     break;
   }
   case 0x42: { // >
-    if(a.type == NGFloat || b.type == NGFloat) {
-      float af = to_float(a);
-      float bf = to_float(b);
-      vm_push(thread, ng_integer(af > bf ? 1 : 0));
-    } else if(a.type == NGInteger || b.type == NGInteger) {
-      vm_push(thread, ng_integer(ng_int(a) > ng_int(b) ? 1 : 0));
-    } else {
-      NG_ASSERT(0 && "Invalid types for >");
-    }
+    vm_push(thread, ng_integer(ng_compare(a, b) > 0 ? 1 : 0));
     break;
   }
   case 0x43: { // <=
-    if(a.type == NGFloat || b.type == NGFloat) {
-      float af = to_float(a);
-      float bf = to_float(b);
-      vm_push(thread, ng_integer(af <= bf ? 1 : 0));
-    } else if(a.type == NGInteger || b.type == NGInteger) {
-      vm_push(thread, ng_integer(ng_int(a) <= ng_int(b) ? 1 : 0));
-    } else {
-      NG_ASSERT(0 && "Invalid types for <=");
-    }
+    vm_push(thread, ng_integer(ng_compare(a, b) <= 0 ? 1 : 0));
     break;
   }
   case 0x44: { // >=
-    if(a.type == NGFloat || b.type == NGFloat) {
-      float af = to_float(a);
-      float bf = to_float(b);
-      vm_push(thread, ng_integer(af >= bf ? 1 : 0));
-    } else if(a.type == NGInteger || b.type == NGInteger) {
-      vm_push(thread, ng_integer(ng_int(a) >= ng_int(b) ? 1 : 0));
-    } else {
-      NG_ASSERT(0 && "Invalid types for >=");
-    }
+    vm_push(thread, ng_integer(ng_compare(a, b) >= 0 ? 1 : 0));
     break;
   }
   case 0x45: { // & ?
