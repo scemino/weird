@@ -546,6 +546,10 @@ static void dbg_room(void) {
   if(igBegin("Room info", &room_open, 0)) {
     if(scene_state.room) {
       igText("Room: %.*s(%u)", (int)scene_state.room->name.size, scene_state.room->name.data, scene_state.room->id);
+      igSameLine();
+      if(igSmallButton("Table...")) {
+        _dbg_add_var(scene_state.room->name,  scene_state.room->table);
+      }
     }
     if(!state.hover_entity) {
       igText("Entity hover: (none)");  
@@ -592,7 +596,7 @@ static void dbg_room(void) {
     ng_point_t room_pos = screen_to_room(state.cursor.pos);
     igText("Room pos: %.1f, %.1f", room_pos.x, room_pos.y);
     if(scene_state.room) {
-      igText("Room bounds: %d,%d x %d,%d", scene_state.room->room_bounds.pos.x, scene_state.room->room_bounds.pos.y, scene_state.room->room_bounds.size.x, scene_state.room->room_bounds.size.y);
+      igText("Room bounds: %d,%d x %d,%d", (int)scene_state.room->room_bounds.pos.x, (int)scene_state.room->room_bounds.pos.y, (int)scene_state.room->room_bounds.size.x, (int)scene_state.room->room_bounds.size.y);
       igText("Room size: %d,%d", (int)scene_state.room->room_size.x, (int)scene_state.room->room_size.y);
       igText("Room layers:");
       for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
