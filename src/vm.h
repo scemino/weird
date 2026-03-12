@@ -1489,13 +1489,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       ng_value_t a = _vm_pop(thread);
       // ng_log(" !");
       // dump(a,1);
-      if(a.type == NGClosure) {
-        vm_push(thread, ng_integer(ng_func(a) ? 0 : 1));
-      } else if(a.type == NGNull) {
-        vm_push(thread, ng_integer(1));
-      } else {
-        vm_push(thread, ng_integer(0));
-      }
+      vm_push(thread, ng_integer(is_true(a) ? 0 : 1));
       break;
     }
     case OP_UMINUS: {
@@ -1573,7 +1567,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
     }
     case OP_TERNARY: {
       ng_value_t cond = _vm_pop(thread);
-      vm_push(thread, ng_equals(cond, ng_integer(1)) ? ng_integer(NG_PARAM3(inst)) : ng_integer(NG_PARAM2(inst)));
+      vm_push(thread, is_true(cond) ? ng_integer(NG_PARAM3(inst)) : ng_integer(NG_PARAM2(inst)));
       break;
     }
     default: {
