@@ -302,6 +302,16 @@ void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t value) {
   arr->size++;
 }
 
+void ng_arr_insert(arena_t *arena, ng_array_t *arr, uint32_t index, ng_value_t value) {
+  NG_ASSERT(index <= arr->size && "Array index out of bounds");
+  ng_value_t *data = ARENA_ALLOC_ARRAY(arena, ng_value_t, arr->size + 1);
+  memmove(data, arr->data, sizeof(ng_value_t) * index);
+  data[index] = value;
+  memmove(data + index + 1, arr->data + index, sizeof(ng_value_t) * (arr->size - index));
+  arr->data = data;
+  arr->size++;
+}
+
 uint32_t ng_arr_count(ng_array_t *arr) { return arr == 0 ? 0 : arr->size; }
 
 ng_value_t ng_arr_v(ng_array_t *arr, uint32_t index) {

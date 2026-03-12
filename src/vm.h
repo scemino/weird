@@ -137,16 +137,20 @@ static ng_point_t to_point(ng_value_t value) {
 void dbg_add_logv(const char *fmt, va_list args);
 
 static void ng_log(const char *format, ...) {
-  va_list args;
-  va_start(args, format);
-  dbg_add_logv(format, args);
-  va_end(args);
+  // va_list args;
+  // va_start(args, format);
+  // vfprintf(stdout, format, args);
+  // va_end(args);
 }
 
 static void ng_logf(FILE* f, const char *format, ...) {
   va_list args;
   va_start(args, format);
-  dbg_add_logv(format, args);
+  if(f) {
+    vfprintf(f, format, args);
+  } else {
+    dbg_add_logv(format, args);
+  }
   va_end(args);
 }
 
@@ -220,7 +224,7 @@ void dumpf(FILE* f, ng_value_t value, int type) {
 }
 
 void dump(ng_value_t value, int type) {
-  // dumpf(state_vm.log_file, value, type);
+  // dumpf(stdout, value, type);
 }
 
 static ng_value_type _vm_get_type(dink_thread_t *thread, int32_t idx) {
@@ -1005,7 +1009,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       NG_ASSERT(global_name_const.type == NGString && "Invalid type for global name");
       ng_string_t global_name = ng_str(global_name_const);
       char* slot_key = to_cstr(global_name);
-      ng_value_t* global_value = ng_dict_get_ref(ng_dict(thread->vm->root_table), slot_key);
+      ng_value_t* global_value = find_value(thread->vm->root_table, slot_key);
       if(global_value == 0) {
         ng_log("Global not found: %s\n", slot_key);
         dump(thread->vm->root_table, 0);
@@ -1026,7 +1030,9 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
     case OP_PUSH_INDEXREF: {
       ng_value_t index = _vm_pop(thread);
       ng_value_t table = _vm_pop(thread);
-      ng_value_t* var = ng_dict_get_ref(ng_dict(table), to_cstr(ng_str(index)));
+      NG_ASSERT(table.type == NGDictionary);
+      ng_value_t* var = find_value(table, to_cstr(ng_str(index)));
+      NG_ASSERT(var != 0 && "Variable not found");
       const char* name = cstr_format("indexref_ref_%s", to_cstr(ng_str(index)));
       ng_value_t ref_value = ng_reference(var, NG_STRING(name));
       vm_push(thread, ref_value);
@@ -1106,7 +1112,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       // ng_log("new array[");
       for (uint32_t i = 0; i < ng_int(v); i++) {
         ng_value_t item = _vm_pop(thread);
-        ng_arr_append(arena, arr, item);
+        ng_arr_insert(arena, arr, 0, item);
         // dump(item, 1);
         // if (i < ng_int(v) - 1) {
         //   ng_log(", ");
@@ -1205,10 +1211,8 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
       break;
     }
     case OP_STORE_LOCAL: {
-      ng_value_t* ref_v = &thread->closure->locals.data[NG_PARAM3(inst)];
       ng_value_t value = _vm_pop(thread);
-      ref_v->type = value.type;
-      ref_v->value = value.value;
+      thread->closure->locals.data[NG_PARAM3(inst)] = value;
       // ng_log("Storing local: %d = ", NG_PARAM3(inst));
       // dump(thread->func->locals.data[NG_PARAM3(inst)], 1);
       // ng_log("\n");
@@ -1418,7 +1422,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
         ng_array_t *arr = ng_arr(v_arr);
         uint32_t count = ng_arr_count(arr);
         NG_ASSERT(arr && "Invalid type for array in ITERATE");
-        thread->closure->locals.data[NG_PARAM3(inst)] = ng_integer(n+1);
+        thread->closure->locals.data[NG_PARAM3(inst)].value.integer += 1;
         if(n < count) {
           vm_push(thread, ng_arr_v(arr, n));
         } else {
@@ -1429,7 +1433,7 @@ void vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t 
         ng_dictionary_t *dict = ng_dict(v_arr);
         NG_ASSERT(dict && "Invalid type for dictionary in ITERATE");
         char *key = ng_dict_get_key(dict, n);
-        thread->closure->locals.data[NG_PARAM3(inst)] = ng_integer(n+1);
+        thread->closure->locals.data[NG_PARAM3(inst)].value.integer += 1;
         if(key) {
           ng_value_t val = NG_STR(arena, key);
           vm_push(thread, val);
