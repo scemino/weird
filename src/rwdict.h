@@ -162,8 +162,7 @@ static ng_value_t rwd_read_value(arena_t* arena, dict_reader_t* reader) {
                 } else if(next_token.type == RWD_TOKEN_RBRACKET) {
                     break;
                 } else {
-                    NG_ASSERT(0 && "Expected comma or closing bracket in array");
-                    break;
+                    reader->pos -= next_token.len; // put back the token for the value reader
                 }
             }
             return arr;

@@ -69,9 +69,9 @@ static int32_t cmdPointy(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
   for (uint32_t i = 0; i < num_params; i++) {
-    dump(vm_get(thread, i), 0);
+    dumpf(stdout, vm_get(thread, i), 0);
   }
-  ng_log("\n");
+  printf("\n");
   return 0;
 }
 

@@ -63,13 +63,13 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
     if(state.type == NGInteger || state.type == NGFloat) {
       int state_i = to_int(state);
       set_anim_index(thread->vm->arena, e, state_i);
-      // printf("%s:%d Set anim %d for entity %.*s\n", thread->func->func->name, thread->func->pc, state_i, (int)e->key.size, e->key.data);
+      printf("%s:%d Set anim %d for entity %.*s\n", thread->closure->func->name, thread->closure->pc, state_i, (int)e->key.size, e->key.data);
       // TODO:
     } else if(state.type == NGString) {
       // TODO:
       vm_set(thread->vm->arena, e->table, "state", state);
       set_anim(thread->vm->arena, e, ng_str(state));
-      // printf("%s:%d Set anim %.*s for entity %.*s\n", thread->func->func->name, thread->func->pc, (int)ng_str(state).size, ng_str(state).data, (int)e->key.size, e->key.data);
+      printf("%s:%d Set anim %.*s for entity %.*s\n", thread->closure->func->name, thread->closure->pc, (int)ng_str(state).size, ng_str(state).data, (int)e->key.size, e->key.data);
     }
     if(num_params == 3) {
       int flags = ng_int(vm_get(thread, 2));
@@ -114,7 +114,7 @@ static int32_t cmdObjectHidden(dink_thread_t *thread, uint32_t num_params) {
   } else if(num_params == 2) {
     if(e) {
       int hidden = ng_int(vm_get(thread, 1));
-      // printf("%s:%d %s entity %.*s\n", thread->func->func->name, thread->func->pc, hidden ? "Hide" : "Show", (int)e->key.size, e->key.data);
+      printf("%s:%d %s entity %.*s\n", thread->closure->func->name, thread->closure->pc, hidden ? "Hide" : "Show", (int)e->key.size, e->key.data);
       e->hidden = hidden;
     }
   } else {
@@ -210,6 +210,8 @@ static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
     ng_point_t from = ng_pt(vm_get(thread, 3));
     ng_point_t to = ng_pt(vm_get(thread, 4));
     ng_motor_from_to_point(&e->offset_motor, from, to, time, method);
+  } else {
+    NG_ASSERT(0 && "Invalid number of parameters");
   }
   // TODO: cmdObjectOffset
   return 0;
@@ -497,12 +499,25 @@ static int32_t cmdActorWalkTo(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdObjectTargetPos(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdObjectTargetPos
-  vm_push(thread, ng_point(0, 0));
-  return 1;
+  if(num_params == 1) {
+    entity_t* e = vm_get_entity(thread, 0);
+    ng_point_t pos = obj_target_pos(e);
+    vm_push(thread, ng_point(pos.x, pos.y));
+    return 1;
+  } else {
+    NG_ASSERT(0 && "Invalid number of parameters");
+  }
+  return 0;
 }
 
 static int32_t cmdObjectRotate(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdObjectRotate
+  if(num_params == 1) {
+    entity_t* e = vm_get_entity(thread, 0);
+    vm_push(thread, ng_float(e->rotation));
+    return 1;
+  } else {
+    // TODO:
+  }
   return 0;
 }
 
@@ -547,8 +562,13 @@ void entitylib_init(void) {
     vm_add_native_func("objectTargetPos", 1, 1, cmdObjectTargetPos);
     vm_add_native_func("deleteObject", 1, 1, cmdDeleteObject);
     vm_add_native_func("objectRotateFromTo", 5, 5, cmdObjectRotate);
+    vm_add_native_func("objectRotate", 1, 2, cmdObjectRotate);
+    vm_add_native_func("objectRotateTo", 4, 4, cmdObjectRotate);
     vm_add_native_func("objectAttachEmitter", 3, 3, cmdEntityAttachEmitter);
     
+    vm_add_native_func("actorRotate", 2, 2, cmdObjectRotate);
+    vm_add_native_func("actorRotateTo", 4, 4, cmdObjectRotate);
+    vm_add_native_func("actorRotateFromTo", 5, 5, cmdObjectRotate);
     vm_add_native_func("actorTurnTo", 2, 2, cmdActorTurnTo);
     vm_add_native_func("actorTouchable", 1, 2, cmdObjectTouchable);
     vm_add_native_func("actorHidden", 1, 2, cmdObjectHidden);

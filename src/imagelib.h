@@ -281,7 +281,7 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
   uint32_t radius = ng_int(vm_get(thread, 3));
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
   game_image->type = IMG_SHAPE;
-  game_image->shape.rect = (ng_rect){(ng_ivec2){(int)p1.x, (int)p1.y}, (ng_ivec2){(int)(p2.x-p1.x), (int)(p2.y-p1.y)}};
+  game_image->shape.rect = (ng_rect){p1, (ng_point_t){p2.x-p1.x, p2.y-p1.y}};
   game_image->color = color_a(color, 1.f);
   game_image->shape.radius = radius;
   scene_add(game_image);

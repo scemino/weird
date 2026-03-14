@@ -58,6 +58,11 @@ typedef struct ng_point_t {
   float y;
 } ng_point_t;
 
+typedef struct ng_rect {
+    ng_point_t pos;
+    ng_point_t size;
+} ng_rect;
+
 static ng_point_t lerp_point(ng_point_t a, ng_point_t b, float s) {
   ng_point_t result;
   result.x = lerp_float(a.x, b.x, s);

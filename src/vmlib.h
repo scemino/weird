@@ -63,7 +63,7 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t key = ng_str(vm_get(thread, 0));
   ng_value_t v2 = num_params >= 2 ? vm_get(thread, 1) : ng_null();
   ng_value_t v3 = num_params == 3 ? vm_get(thread, 2) : ng_null();
-  printf("gameprop(%.*s, %u, %u)\n", (int)key.size, key.data, v2.type, v3.type);
+  // printf("gameprop(%.*s, %u, %u)\n", (int)key.size, key.data, v2.type, v3.type);
   if(ng_str_eq(key, NG_STRING("sayline_mode"))) {
     vm_push(thread, ng_integer(2));
     return 1;  
@@ -111,6 +111,7 @@ static int32_t cmdBreakHere(dink_thread_t *thread, uint32_t num_params) {
     thread->state = PAUSED;
     thread->break_kind = BK_FRAMES;
     thread->break_frames = frames;
+    return -1;
   }
   return 0;
 }
@@ -121,6 +122,7 @@ static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) 
     thread->state = PAUSED;
     thread->break_id = id;
     thread->break_kind = BK_RUNNING;
+    return -1;
   }
   return 0;
 }
@@ -129,6 +131,7 @@ static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_ANIMATING;
+    return -1;
   }
   return 0;
 }
@@ -137,6 +140,7 @@ static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) 
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_YACKING;
+    return -1;
   }
   return 0;
 }
@@ -145,6 +149,7 @@ static int32_t cmdBreakWhileTalking(dink_thread_t *thread, uint32_t num_params) 
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_TALKING;
+    return -1;
   }
   return 0;
 }

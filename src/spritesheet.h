@@ -10,7 +10,7 @@ typedef struct ng_spritesheet_image {
     ng_string_t name;
     struct ng_rect frame;
     struct ng_rect spriteSourceSize;
-    struct ng_ivec2 sourceSize;
+    struct ng_point_t sourceSize;
 } ng_spritesheet_image;
 
 typedef struct ng_spritesheet_images {
@@ -29,7 +29,7 @@ static struct ng_spritesheets {
     uint8_t count;
 } ng_spritesheets;
 
-static void _ng_read_spritesheet_size(ng_dictionary_t *j_frame, ng_ivec2 *vec) {
+static void _ng_read_spritesheet_size(ng_dictionary_t *j_frame, ng_point_t *vec) {
   vec->x = ng_dict_int(j_frame, "w");
   vec->y = ng_dict_int(j_frame, "h");
 }

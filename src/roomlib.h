@@ -74,9 +74,11 @@ static int32_t cmdFindRoom(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
   ng_room *room = vm_get_room(thread, 0);
+  if(!room) {
+    room = scene_get_room();
+  }
   ng_value_t v_arr = ng_array(thread->vm->arena);
   if(room) {
-    // TODO get current room
     ng_log("Finding all objects in room: %s\n", to_cstr(room->key));
     ng_array_t *arr = ng_arr(v_arr);
     for (uint32_t i = 0; i < room->layer_entities.count; i++) {

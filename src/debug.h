@@ -423,7 +423,7 @@ static void _dbg_var_value(ng_value_t value) {
     break;
   }
   case NGNatFunction: 
-    igText("(native function: %.*s)", (int)value.value.nat_function->name.size, value.value.nat_function->name.data);
+    igText("(native function: %.*s)", state_vm.vm->nat_funcs.data[value.value.integer].name.size, state_vm.vm->nat_funcs.data[value.value.integer].name.data);
     break;
   case NGNatPtr: 
     igText("(native pointer: 0x%p)", value.value.nat_ptr);

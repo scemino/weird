@@ -74,7 +74,7 @@ ng_value_t ng_array_with_size(arena_t *arena, uint32_t size, ng_value_t v);
 ng_value_t ng_dictionary(arena_t *arena);
 ng_value_t ng_point(int x, int y);
 ng_value_t ng_function(dink_func_closure_t* func);
-ng_value_t ng_nat_function(dink_nat_func_t* nat_func);
+ng_value_t ng_nat_function(int nat_func);
 ng_value_t ng_pointer(void *ptr);
 ng_value_t ng_reference(ng_value_t* value, ng_string_t name);
 
@@ -83,7 +83,7 @@ int ng_int(ng_value_t value);
 float ng_flt(ng_value_t value);
 ng_point_t ng_pt(ng_value_t value);
 dink_func_closure_t* ng_func(ng_value_t value);
-dink_nat_func_t* ng_nat_func(ng_value_t value);
+int ng_nat_func(ng_value_t value);
 void *ng_ptr(ng_value_t value);
 ng_value_t* ng_ref(ng_value_t value);
 
@@ -188,7 +188,6 @@ typedef union ng_value_value {
   ng_dictionary_t* dictionary;
   ng_point_t point;
   dink_func_closure_t* function;
-  dink_nat_func_t* nat_function;
   ng_game_image* image;
   void* nat_ptr;
   struct {
@@ -397,9 +396,9 @@ dink_func_closure_t* ng_func(ng_value_t value) {
   return value.value.function;
 }
 
-dink_nat_func_t* ng_nat_func(ng_value_t value) {
-  if(value.type != NGNatFunction) return 0;
-  return value.value.nat_function;
+int ng_nat_func(ng_value_t value) {
+  if(value.type != NGNatFunction) return -1;
+  return value.value.integer;
 }
 
 void *ng_ptr(ng_value_t value) {
@@ -649,11 +648,11 @@ ng_value_t ng_function(dink_func_closure_t* func) {
   return new_value; 
 }
 
-ng_value_t ng_nat_function(dink_nat_func_t* nat_func) {
-  NG_ASSERT(nat_func && "Native function must not be NULL");
+ng_value_t ng_nat_function(int nat_func) {
+  NG_ASSERT(nat_func >= 0 && "Native function must not be NULL");
   ng_value_t new_value;
   new_value.type = NGNatFunction;
-  new_value.value.nat_function = nat_func;
+  new_value.value.integer = nat_func;
   return new_value; 
 }
 

@@ -51,10 +51,12 @@ typedef struct entity_t {
     ng_motor scale_motor;
     float controller_dist;
     float turn_time;
+    float rotation;
     ng_point_t talk_dist;
     ng_point_t give_dist;
     ng_point_t walk_speed;
     ng_point_t master_scale;
+    ng_rect hotspot;
 } entity_t;
 
 typedef struct ng_entities_t {
@@ -245,6 +247,9 @@ static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity)
 void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
     if(!entity->sprite)
         return;
+    if(anim.size == 0) {
+        anim = NG_STRING("default");
+    }
     ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
     if(!ng_arr_count(j_animations)) {
         entity->sprite = 0;
@@ -275,6 +280,12 @@ void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
     }
     ng_dictionary_t *j_animation = ng_arr_dict(j_animations, anim);
     ng_string_t name = ng_dict_str(j_animation, "name");
+
+    if(name.size == 0) {
+        name = NG_STRING("default");
+    }
+
+    ng_dict_set(arena, ng_dict(entity->table), "state", ng_string(arena, name.data, name.size));
     
     ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
     if(ng_arr_count(j_frames)) {
@@ -283,4 +294,19 @@ void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
         return;
     }    
     entity->sprite->image.image = 0;
+}
+
+ng_rect obj_hotspot(entity_t* entity) {
+    // TODO: apply transformation: pos, scale, offset
+    return entity->hotspot;
+}
+
+ng_point_t obj_target_pos(entity_t* entity) {
+    if(entity->type == ENTITY_TYPE_ACTOR) {
+        ng_rect rect = obj_hotspot(entity);
+        return (ng_point_t){(rect.pos.x + rect.pos.x + rect.size.x) * 0.5f, (rect.pos.y + rect.pos.y + rect.size.y) * 0.5f};
+    } else {
+        // TODO:
+        return (ng_point_t){entity->pos.x + entity->offset.x, entity->pos.y + entity->offset.y};
+    }
 }
