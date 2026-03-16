@@ -588,6 +588,10 @@ int ng_equals(ng_value_t a, ng_value_t b) {
       return (int)a.value.point.x == (int)b.value.point.x && (int)a.value.point.y == (int)b.value.point.y;
     case NGClosure:
       return a.value.function == b.value.function;
+    case NGNatFunction:
+      return a.value.integer == b.value.integer;
+    case NGNatPtr:
+      return a.value.nat_ptr == b.value.nat_ptr;
     default:
       NG_ASSERT(0 && "Equality not implemented for this type");
       return 0;
