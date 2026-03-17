@@ -399,7 +399,6 @@ ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
 
   ng_value_t j_room = ng_packs_read_dict(name);
   if(j_room.type == NGNull) {
-    int tmp=42;
     j_room = ng_packs_read_dict(name);
   }
   room->j_room = j_room;

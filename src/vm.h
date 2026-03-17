@@ -486,10 +486,6 @@ int32_t call_func(dink_thread_t *thread, ng_value_t table, dink_func_closure_t *
     }
   }
   uint32_t count = thread->stack.count;
-  if(strcmp(closure->func->uid, "CKATFIHZDUXFDBFU") == 0) {
-    int tmp=42;
-  }
-  
   int32_t result = vm_run_function(state_vm.vm->arena, thread, closure);
   if(result < 0) {
     return result;
@@ -935,8 +931,8 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
       break;
     }
     case OP_PUSH_VAR: {
-      dink_func_closure_t * table_func = 0;
-      int nat_func = -1;
+      dink_func_closure_t * table_func;
+      int nat_func;
       ng_value_t var_name = thread->closure->func->consts.data[NG_PARAM3(inst)];
       ng_string_t slot_str_key = ng_str(var_name);
       char* slot_key = to_cstr(slot_str_key);
@@ -1022,20 +1018,20 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
     case OP_CALL: {
       ng_value_t v_func = _vm_pop(thread);
       if(v_func.type == NGNatFunction) {
-        closure->pc--; // move back pc to point to the call instruction for better error reporting in native functions
+        closure->pc--;
         uint32_t params_pushed = NG_PARAM3(inst);
+        // Patch the bytecode to OP_CALL_NATIVE or OP_FCALL_NATIVE with the native function index and params count encoded in the opcode, 
+        // so that next time this call is executed it will directly call the native function without needing to go through this resolution process again.
         thread->closure->func->insts.data[thread->closure->pc-1] = OP_NOP;
-        thread->closure->func->insts.data[thread->closure->pc] = (NG_OP(inst) == OP_FCALL) ? OP_FCALL_NATIVE : OP_CALL_NATIVE;
-        thread->closure->func->insts.data[thread->closure->pc] |= (params_pushed << 0x17);
-        thread->closure->func->insts.data[thread->closure->pc] |= (v_func.value.integer << 7);
+        uint32_t new_opcode = (NG_OP(inst) == OP_FCALL) ? OP_FCALL_NATIVE : OP_CALL_NATIVE;
+        new_opcode |= (params_pushed << 0x17);
+        new_opcode |= (v_func.value.integer << 7);
+        thread->closure->func->insts.data[thread->closure->pc] = new_opcode;
         continue;        
       } else if(v_func.type == NGClosure) {
         dink_func_closure_t * table_func = ng_func(v_func);
-        ng_value_t this_table2 = this_table;
         table_func->enclosing_table = root_table1;
-        if(this_table2.type == NGNull) {
-          this_table2 = table_func->table;
-        }
+        ng_value_t this_table2 = this_table2.type == NGNull ? table_func->table : this_table;
         int32_t result = call_func(thread, this_table2, table_func, NG_PARAM3(inst), (NG_OP(inst) == OP_FCALL) ? 1 : 0);
         if(result < 0) return result;
       } else {
@@ -1045,9 +1041,6 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
     }
     case OP_CALL_NATIVE:
     case OP_FCALL_NATIVE: {
-      if( thread->stack.data[0].type == NGString && str_cequals( ng_str(thread->stack.data[0]), "hoverColor")) {
-        int tmp=42;
-      }
       int nat_func_index = NG_PARAM1(inst) & 0x1ff;
       dink_nat_func_t* nat_func = &state_vm.vm->nat_funcs.data[nat_func_index];
       int num_params = NG_PARAM3(inst);
