@@ -577,3 +577,13 @@ Then build executable
 ~~_receiveKeyPress~~
 ~~_receiveScancodePress~~
 ~~_receiveIsOnStartScreen~~
+
+## Misc
+
+* opcode FCALL/CALL with a native function is patched to OP_CALL_NATIVE or OP_FCALL_NATIVE with the native function index and params count encoded in the opcode, so that next time this call is executed it will directly call the native function without needing to go through this resolution process again
+* thread states:
+  - 0xca: suspended
+  - 0xcb: running
+  - 0xcc: return has been hit
+  - 0xcd: call in progress
+  - 0xce: hit breakpoint

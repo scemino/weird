@@ -142,7 +142,7 @@ void scene_render(void) {
         ng_game_image* img = gfx_state.images.data[i];
         if(!img->parent && !img->deleted && !img->hidden) {
             sgl_push_matrix();
-            gfx_draw_image(img);
+            gfx_draw_image(img, -1);
             sgl_pop_matrix();
         }
     }

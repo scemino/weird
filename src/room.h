@@ -491,14 +491,14 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   vm_run_with_args2("_receiveEnterRoom", state_vm.vm->root_table, room->table, ng_integer(2), 0);
 
   // TODO: create images for all actors
-  // for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
-  //   for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
-  //     ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities[layer].data[i]->key.size, room->layer_entities[layer].data[i]->key.data, room->layer_entities[layer].data[i]->id);
-  //     // dump(room->layer_entities[layer].data[i]->table);
-  //     // ng_log("\n");
-  //     ntt_create_images(arena, room->layer_entities[layer].data[i]);
-  //   }
-  // }
+  for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
+    for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+      ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities.data[i]->key.size, room->layer_entities.data[i]->key.data, room->layer_entities.data[i]->id);
+      // dump(room->layer_entities.data[i]->table);
+      // ng_log("\n");
+      ntt_create_sprite(room->layer_entities.data[i]);
+    }
+  }
 
   // for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
   //   for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
@@ -620,6 +620,12 @@ void img_update(ng_game_image* img, float elapsed_s) {
     }
 }
 
+void ng_entity_update(entity_t* entity, float elapsed_s) {
+  if(entity->sprite && entity->sprite->type == IMG_SPINE && sspine_instance_valid(entity->sprite->spine.instance)) {
+    sspine_update_instance(entity->sprite->spine.instance, elapsed_s);
+  }
+}
+
 void ng_room_update(ng_room* room, float elapsed_s) {
   if(!room)
     return;
@@ -632,10 +638,7 @@ void ng_room_update(ng_room* room, float elapsed_s) {
       ng_motor_update(&entity->offset_motor, elapsed_s);
       entity->offset = entity->offset_motor.point_value;
     }
-    // TODO: update entity
-    // if(entity->sprite->type == IMG_SPINE && sspine_instance_valid(entity->sprite->spine.instance)) {
-    //   sspine_update_instance(entity->sprite->spine.instance, elapsed_s/10.f);
-    // }
+    ng_entity_update(entity, elapsed_s);
   }
 }
 
@@ -675,6 +678,7 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   qsort(nodes, room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
 
   for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
+    sgl_layer(layer);
     if(!room->layer_hidden[layer]) {
       fit_type_t layer_fit = room->layer_fit[layer];
       ng_point_t offset = room->layer_offset[layer];
@@ -701,17 +705,29 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
         if(entity->layer != layer || entity->hidden || entity->deleted) continue;
         ng_game_image* image = entity->sprite;
         if(image) {
+          // ng_point_t pos =  (ng_point_t){
+          //   entity->pos.x + entity->offset.x,
+          //   entity->pos.y + entity->offset.y,
+          // };
           ng_point_t pos =  (ng_point_t){
             entity->pos.x + entity->offset.x - parallax_pos.x ,
             entity->pos.y + entity->offset.y - parallax_pos.y ,
           };
           sgl_push_matrix();
-          sgl_translate(pos.x, pos.y, 0);
-          sgl_translate(-entity->origin.x, -entity->origin.y, 0);
+          sgl_translate(pos.x - entity->origin.x, pos.y - entity->origin.y, 0);
           float sx = entity->scale.x ? entity->scale.x : 1.0f;
           float sy = entity->scale.y ? entity->scale.y : 1.0f;
           sgl_scale(sx, sy, 1.0f);
-          gfx_draw_image(image);
+          gfx_draw_image(image, layer);
+          if(image->type == IMG_SPINE) {
+            if(sspine_instance_valid(image->spine.instance)) {
+              color_t color = image->color;
+              sspine_set_color(image->spine.instance, (sg_color){color.r, color.g, color.b, color.a});
+              sspine_set_scale(image->spine.instance, (sspine_vec2){sx, sy});
+              sspine_set_position(image->spine.instance, (sspine_vec2){pos.x - parallax_pos.x, pos.y - parallax_pos.y});
+              sspine_draw_instance_in_layer(image->spine.instance, layer);
+            }
+          }
           sgl_pop_matrix();
         }
       }

@@ -358,7 +358,11 @@ static void app_frame(void) {
     // render
     sg_begin_pass(&(sg_pass){ .action = state.pass_action, .swapchain = sglue_swapchain() });
     sgl_draw();
-    sspine_draw_layer(0, &tform);
+    for (int32_t layer = MAX_LAYERS-1; layer >= -1; layer--) {
+        sgl_draw_layer(layer);
+        sspine_draw_layer(layer, &tform);
+    }
+    
     simgui_render();
     sg_end_pass();
     sg_commit();

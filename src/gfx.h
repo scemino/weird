@@ -107,7 +107,7 @@ void gfx_draw_sprite(ng_image* sprite, color_t color) {
   sgl_end();
 }
 
-void gfx_draw_image(ng_game_image* img) {
+void gfx_draw_image(ng_game_image* img, int layer) {
     if(img->deleted || img->hidden)
         return;
 
@@ -146,19 +146,21 @@ void gfx_draw_image(ng_game_image* img) {
         if(img->image.image && img->image.image->ss_img) {
             gfx_draw_sprite(img->image.image, color);
         }
-    } else if(img->type == IMG_SPINE) {
-        if(sspine_instance_valid(img->spine.instance)) {
-          sspine_set_color(img->spine.instance, (sg_color){color.r, color.g, color.b, color.a});
-          sspine_draw_instance_in_layer(img->spine.instance, 0);
-        }
+    } else  if(img->type == IMG_SPINE) {
+        // if(sspine_instance_valid(img->spine.instance)) {
+        //   sspine_set_color(img->spine.instance, (sg_color){color.r, color.g, color.b, color.a});
+        //   sspine_set_position(img->spine.instance, (sspine_vec2){x, y});
+        //   sspine_draw_instance_in_layer(img->spine.instance, layer);
+        // }
     } else {
         NG_ASSERT(0 && "Invalid image type");
     }
+
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
         ng_game_image* child = gfx_state.images.data[i];
         if(child->parent == img && !child->deleted) {
             sgl_push_matrix();
-            gfx_draw_image(child);
+            gfx_draw_image(child, layer);
             sgl_pop_matrix();
         }
     }
@@ -168,9 +170,7 @@ void ntt_create_images(arena_t* arena, entity_t* entity) {
     // type: 3: prop, 4: spot, trigger: 5, emitter: 7
     int is_prop = ng_dict_int(ng_dict(entity->j_dict), "prop");
     ng_point_t pos = str_parse_point(ng_dict_str(ng_dict(entity->j_dict), "pos"));
-    if(!is_prop) {
-        entity->pos = pos;
-    }
+    entity->pos = pos;
     int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");
     int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
     if (is_spine) {

@@ -286,11 +286,13 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t key = ng_str(vm_get(thread, 0));
   ng_value_t table = vm_get(thread, 1);
   ng_string_t anim = {0, 0};
-  if(num_params==3) {
+  if(num_params == 3) {
     anim = ng_str(vm_get(thread, 2));
+  } else {
+    NG_ASSERT(num_params == 2 && "Invalid number of parameters");
   }
   ng_log("Creating actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
-  entity_t *e = ntt_new_with_anim(key, anim);
+  entity_t *e = ntt_new_with_anim(key, anim, 0);
   e->table = table;
   e->type = ENTITY_TYPE_ACTOR;
   ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(e->id));
@@ -321,11 +323,13 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t key = ng_str(vm_get(thread, 0));
   ng_value_t table = vm_get(thread, 1);
   ng_string_t anim = {0, 0};
-  if(num_params==3) {
+  if(num_params == 3) {
     anim = ng_str(vm_get(thread, 2));
+  } else {
+    NG_ASSERT(num_params == 2 && "Invalid number of parameters");
   }
-  ng_log("Creating spine actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
-  entity_t *e = ntt_new_with_anim(key, anim);
+  printf("Creating spine actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
+  entity_t *e = ntt_new_with_anim(key, anim, 1);
   e->table = table;
   e->type = ENTITY_TYPE_ACTOR;
   ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(e->id));
