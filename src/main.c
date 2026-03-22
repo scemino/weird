@@ -1,4 +1,6 @@
 #include "nglib.h"
+#include "lexer.h"
+#include "parser.h"
 
 #define MAC         1
 #define WIN         2
@@ -24,9 +26,30 @@
 #define HOVER_LOITER        3
 #define BUTTON_MOUSE_LEFT   1
 
+ng_pack_data io_read_from_file(arena_t* arena, const char* path) {
+    FILE* file = fopen(path, "r");
+    if (!file) {
+        ng_log("Failed to open file: %s\n", path);
+        return (ng_pack_data){0};
+    }
+    fseek(file, 0, SEEK_END);
+    long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    uint8_t* data = ARENA_ALLOC_ARRAY(arena, uint8_t, size);
+    fread(data, 1, size, file);
+    fclose(file);
+    return (ng_pack_data){.data = data, .size = size};
+}
+
 static void app_init(void) {
     arena_t *arena = arena_init(MB(6));
     state.arena = arena;
+
+    ng_pack_data boot_data = io_read_from_file(arena, "Boot.dinky");
+    dk_parser parser = parser_create(arena, boot_data);
+    dk_statements* statements = parser_parse(&parser);
+    printf("Parsed %u statements from Boot.dinky\n", statements->count);
+    exit(0); // TODO: remove this
 
     ng_packs_init(arena, state.pack_path);
     ng_pack_data data = ng_packs_read("Weird.dink");
