@@ -1,6 +1,20 @@
 #define MAX_TABLE_VALUES 64
 #define MAX_STATEMENTS 2048
 
+typedef struct dk_func_t dk_func_t;
+typedef struct dk_local_variable dk_local_variable;
+
+typedef struct dk_compiler {
+    arena_t* arena;
+    dk_func_t* current_func;
+    uint32_t label_index;
+} dk_compiler;
+
+static dk_compiler* cmp_current_compiler();
+static dk_func_t* cmp_current_func();
+static dk_local_variable* cmp_func_add_local(dk_func_t* func, ng_string_t var_name);
+
+/// @brief Parser for the scripting language. Converts a stream of tokens into an AST.
 typedef enum dk_expr_type {
     DK_EXPR_CONST,
     DK_EXPR_FUNC_CALL,
@@ -13,13 +27,14 @@ typedef enum dk_expr_type {
 
 typedef struct dk_expr dk_expr;
 
+/// @brief Represents a constant expression, which can be a string, integer, hex integer, or null.
 typedef enum dk_const_type {
     DK_CONST_STRING,
     DK_CONST_INT,
-    DK_CONST_HEX_INT,
-    DK_CONST_HEX_NULL,
+    DK_CONST_NULL,
 } dk_const_type;
 
+/// @brief Represents a constant expression, which can be a string, integer, hex integer, or null.
 typedef struct dk_const_expr {
     dk_const_type type;
     ng_string_t string;
@@ -28,35 +43,41 @@ typedef struct dk_const_expr {
     int32_t user_data;
 } dk_const_expr;
 
+/// @brief Represents a function call expression, which consists of a target (function name) and a list of arguments.
 typedef struct dk_func_call_expr {
-    ng_string_t target;
+    dk_expr* target;
     dk_expr* args[10];
     uint32_t arg_count;
 } dk_func_call_expr;
 
+/// @brief Represents a mathematical expression, which consists of an operator and two operands (left and right).
 typedef struct dk_math_expr {
     char op;
     dk_expr* left;
     dk_expr* right;
 } dk_math_expr;
 
+/// @brief Represents a ternary expression, which consists of a condition, a then branch, and an else branch.
 typedef struct dk_ternary_expr {
     dk_expr* condition;
     dk_expr* then_branch;
     dk_expr* else_branch;
 } dk_ternary_expr;
 
+/// @brief Represents an array expression, which consists of a list of elements.
 typedef struct dk_array_expr {
     dk_expr* elements[10];
     uint32_t element_count;
 } dk_array_expr;
 
+/// @brief Represents a table expression, which consists of a list of key-value pairs.
 typedef struct dk_table_expr {
     ng_string_t keys[MAX_TABLE_VALUES];
     dk_expr* values[MAX_TABLE_VALUES];
     uint32_t element_count;
 } dk_table_expr;
 
+/// @brief Represents an expression, which can be a constant, function call, mathematical expression, ternary expression, symbol, array, or table.
 typedef struct dk_expr {
     dk_expr_type type;
     union {
@@ -72,25 +93,39 @@ typedef struct dk_expr {
 
 typedef struct dk_statements dk_statements;
 
+/// @brief Represents a function definition, which consists of a name, arguments, and a body.
+
 typedef struct dk_func_def {
     ng_string_t name;
+    ng_string_t guid;
     ng_string_t args[10];
     uint8_t arg_count;
     ng_string_t script_name;
     dk_statements* body;
 } dk_func_def;
 
+/// @brief Represents an if statement, which consists of a condition, a then branch, and an optional else branch.
 typedef struct dk_if {
     dk_expr* condition;
     dk_statements* then_branch;
     dk_statements* else_branch;
+    ng_string_t else_label;
+    ng_string_t end_label;
 } dk_if;
 
+/// @brief Represents a local variable declaration, which consists of a name and an optional value.
 typedef struct dk_local {
     ng_string_t name;
-    dk_expr* value;
+    dk_expr* expr;
+    dk_local_variable* local;
 } dk_local;
 
+/// @brief Represents a return statement, which consists of an optional expression.
+typedef struct dk_return_statement {
+    dk_expr* expr;
+} dk_return_statement;
+
+/// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, or if statement.
 typedef enum dk_statement_type {
     DK_STATEMENT_EXPR,
     DK_STATEMENT_FUNC_DEF,
@@ -99,21 +134,25 @@ typedef enum dk_statement_type {
     DK_STATEMENT_IF,
 } dk_statement_type;
 
+/// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, or if statement.
 typedef struct dk_statement {
     dk_statement_type type;
     union {
         dk_expr* expr;
         dk_func_def* func;
         dk_if* if_statement;
-        dk_local* local;
+        dk_local* local_statement;
+        dk_return_statement* return_statement;
     };
 } dk_statement;
 
+/// @brief Represents a list of statements, which can be used as the body of a function or an if statement.
 typedef struct dk_statements {
     dk_statement* statements[MAX_STATEMENTS];
     uint32_t count;
 } dk_statements;
 
+/// @brief Represents the parser, which holds the lexer and the arena for memory allocation.
 typedef struct dk_parser {
     arena_t* arena;
     dk_lexer lexer;
@@ -124,11 +163,19 @@ dk_expr* parser_parse_expression(dk_parser* parser);
 dk_statement* parser_parse_statement(dk_parser* parser);
 dk_statements* parser_parse_statements(dk_parser* parser);
 
+/// @brief Creates a new parser instance.
+/// @param arena The memory arena to use for allocations.
+/// @param data The input data to parse.
+/// @return A new parser instance.
 dk_parser parser_create(arena_t* arena, ng_pack_data data) {
     dk_lexer lex = lex_create_lexer(data);
     return (dk_parser){ .lexer = lex, .arena = arena };
 }
 
+/// @brief Reads the next token from the lexer, skipping comments, whitespace, and newlines.
+/// @param lex The lexer to read from.
+/// @param token The token to populate with the read data.
+/// @return True if a token was successfully read, false otherwise.
 bool parser_read_token(dk_lexer* lex, dk_token* token) {
     bool res = lex_read_token(lex, token);
     while(res && (token->id == DK_TOKEN_COMMENT || token->id == DK_TOKEN_WHITESPACE || token->id == DK_TOKEN_NEWLINE)) {
@@ -137,6 +184,9 @@ bool parser_read_token(dk_lexer* lex, dk_token* token) {
     return res;
 }
 
+/// @brief Expects the next token from the lexer to match the given token ID.
+/// @param lex The lexer to read from.
+/// @param token_id The expected token ID.
 void parser_expect_token(dk_lexer* lex, dk_token_id token_id) {
     dk_token token;
     bool res = lex_read_token(lex, &token);
@@ -146,12 +196,19 @@ void parser_expect_token(dk_lexer* lex, dk_token_id token_id) {
     NG_ASSERT(res && token.id == token_id);
 }
 
+/// @brief Reads the next token ID from the lexer, skipping comments, whitespace, and newlines.
+/// @param lex The lexer to read from.
+/// @return The ID of the next token.
 dk_token_id parser_read_token_id(dk_lexer* lex) {
     dk_token tmp = {0};
     parser_read_token(lex, &tmp);
     return tmp.id;
 }
 
+/// @brief Matches the next token(s) from the lexer against the given token IDs.
+/// @param parser The parser to read from.
+/// @param ... A list of expected token IDs, terminated by -1.
+/// @return True if the next token(s) match the expected IDs, false otherwise.
 bool parser_match(dk_parser* parser, ...) {
     va_list args;
     va_start(args, parser);
@@ -171,6 +228,9 @@ bool parser_match(dk_parser* parser, ...) {
     return false;
 }
 
+/// @brief Parses an identifier from the input.
+/// @param parser The parser to read from.
+/// @return The parsed identifier as a string.
 ng_string_t parser_identifier(dk_parser* parser) {
     dk_token tmp;
     parser_read_token(&parser->lexer, &tmp);
@@ -178,9 +238,15 @@ ng_string_t parser_identifier(dk_parser* parser) {
     return (ng_string_t){ .data = parser->lexer._data.data + tmp.start, .size = tmp.end - tmp.start };
 }
 
+/// @brief Parses a function call expression from the input.
+/// @param parser The parser to read from.
+/// @return The parsed function call expression.
 dk_func_call_expr* parser_parse_func_call(dk_parser* parser) {
     dk_func_call_expr* func_call = ARENA_ALLOC(parser->arena, dk_func_call_expr);
-    func_call->target = parser_identifier(parser); // function name
+    dk_expr* target_expr = ARENA_ALLOC(parser->arena, dk_expr);
+    target_expr->type = DK_EXPR_SYMBOL;
+    target_expr->symbol = parser_identifier(parser);
+    func_call->target = target_expr; // function name
     func_call->arg_count = 0;
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
@@ -199,6 +265,9 @@ dk_func_call_expr* parser_parse_func_call(dk_parser* parser) {
     return func_call;
 }
 
+/// @brief Parses an array expression from the input.
+/// @param parser The parser to read from.
+/// @return The parsed array expression.
 dk_array_expr* parser_array(dk_parser* parser) {
     dk_array_expr* array = ARENA_ALLOC(parser->arena, dk_array_expr);
     array->element_count = 0;
@@ -221,6 +290,9 @@ dk_array_expr* parser_array(dk_parser* parser) {
     return array;
 }
 
+/// @brief Parses a string literal from the input.
+/// @param parser The parser to read from.
+/// @return The parsed string literal.
 ng_string_t parser_string(dk_parser* parser) {
     dk_token tmp;
     parser_read_token(&parser->lexer, &tmp);
@@ -228,6 +300,9 @@ ng_string_t parser_string(dk_parser* parser) {
     return (ng_string_t){ .data = parser->lexer._data.data + tmp.start, .size = tmp.end - tmp.start };
 }
 
+/// @brief Parses a table expression from the input.
+/// @param parser The parser to read from.
+/// @return The parsed table expression.
 dk_table_expr* parser_table(dk_parser* parser) {
     dk_table_expr* table = ARENA_ALLOC(parser->arena, dk_table_expr);
     table->element_count = 0;
@@ -256,6 +331,9 @@ dk_table_expr* parser_table(dk_parser* parser) {
     return table;
 }
 
+/// @brief Parses a factor expression from the input. A factor can be a constant, a function call, a symbol, an array, a table, or a parenthesized expression.
+/// @param parser The parser to read from.
+/// @return The parsed factor expression.
 dk_expr* parser_parse_factor(dk_parser* parser) {
     dk_expr* expr = ARENA_ALLOC(parser->arena, dk_expr);
     if(parser_match(parser, DK_TOKEN_STRING, -1)) {
@@ -271,18 +349,18 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->const_expr->type = DK_CONST_INT;
         dk_token tmp;
         parser_read_token(&parser->lexer, &tmp); // consume number token
-        // expr->const_expr->int_value = lex_parse_number(&parser->lexer); // TODO
+        expr->const_expr->int_value = atoi((char*)parser->lexer._data.data + tmp.start);
     } else if(parser_match(parser, DK_TOKEN_HEX_NUMBER, -1)) {
         expr->type = DK_EXPR_CONST;
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
-        expr->const_expr->type = DK_CONST_HEX_INT;
+        expr->const_expr->type = DK_CONST_INT;
         dk_token tmp;
         parser_read_token(&parser->lexer, &tmp); // consume hex number token
-        // expr->const_expr->int_value = lex_parse_hex_number(&parser->lexer); // TODO
+        expr->const_expr->int_value = strtol((char*)parser->lexer._data.data + tmp.start, 0, 16);
     } else if(parser_match(parser, DK_TOKEN_NULL, -1)) {
         expr->type = DK_EXPR_CONST;
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
-        expr->const_expr->type = DK_CONST_HEX_NULL;
+        expr->const_expr->type = DK_CONST_NULL;
         dk_token tmp;
         parser_read_token(&parser->lexer, &tmp); // consume null token
     } else if(parser_match(parser, DK_TOKEN_IDENTIFIER, DK_TOKEN_LEFTPAREN, -1)) {
@@ -313,6 +391,9 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
     return expr;
 }
 
+/// @brief Parses a postfix/prefixed expression chain.
+/// @param parser The parser to read from.
+/// @return The parsed expression, including field access and index access.
 dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
     dk_expr* exp = parser_parse_factor(parser);
     dk_token tmp;
@@ -347,6 +428,9 @@ dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
     }
 }
 
+/// @brief Parses multiplicative expressions.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree for '*' and '/' operators.
 dk_expr* parser_parse_mult_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_prefixed_expr(parser);
     dk_token tmp;
@@ -372,6 +456,9 @@ dk_expr* parser_parse_mult_expression(dk_parser* parser) {
     return expr;
 }
 
+/// @brief Parses additive expressions.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree for '+' and '-' operators.
 dk_expr* parser_parse_plus_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_mult_expression(parser);
     dk_token tmp;
@@ -396,6 +483,9 @@ dk_expr* parser_parse_plus_expression(dk_parser* parser) {
     }
 }
 
+/// @brief Parses shift expressions.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree for shift operators.
 dk_expr* parser_parse_shift_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_plus_expression(parser);
     dk_token tmp;
@@ -420,6 +510,9 @@ dk_expr* parser_parse_shift_expression(dk_parser* parser) {
     }
 }
 
+/// @brief Parses comparison expressions.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree for relational operators.
 dk_expr* parser_parse_comp_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_shift_expression(parser);
     dk_token tmp;
@@ -446,6 +539,9 @@ dk_expr* parser_parse_comp_expression(dk_parser* parser) {
     }
 }
 
+/// @brief Parses equality expressions.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree for '==' and '!=' operators.
 dk_expr* parser_parse_eq_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_comp_expression(parser);
     dk_token tmp;
@@ -470,6 +566,9 @@ dk_expr* parser_parse_eq_expression(dk_parser* parser) {
     }
 }
 
+/// @brief Parses bitwise AND expressions.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree for '&' operators.
 dk_expr* parser_parse_bitwise_and_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_eq_expression(parser);
     dk_token tmp;
@@ -493,6 +592,9 @@ dk_expr* parser_parse_bitwise_and_expression(dk_parser* parser) {
     }
 }
 
+/// @brief Parses bitwise XOR expressions.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree for '^' operators.
 dk_expr* parser_parse_bitwise_xor_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_bitwise_and_expression(parser);
     dk_token tmp;
@@ -516,6 +618,9 @@ dk_expr* parser_parse_bitwise_xor_expression(dk_parser* parser) {
     }
 }
 
+/// @brief Parses bitwise OR expressions.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree for bitwise OR operators.
 dk_expr* parser_parse_bitwise_or_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_bitwise_xor_expression(parser);
     dk_token tmp;
@@ -539,6 +644,9 @@ dk_expr* parser_parse_bitwise_or_expression(dk_parser* parser) {
     }
 }
 
+/// @brief Parses logical AND expressions.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree for logical AND operators.
 dk_expr* parser_parse_bitwise_logical_and_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_bitwise_xor_expression(parser);
     dk_token tmp;
@@ -562,6 +670,9 @@ dk_expr* parser_parse_bitwise_logical_and_expression(dk_parser* parser) {
     }
 }
 
+/// @brief Parses logical OR expressions.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree for logical OR operators.
 dk_expr* parser_parse_bitwise_logical_or_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_bitwise_logical_and_expression(parser);
     dk_token tmp;
@@ -585,6 +696,9 @@ dk_expr* parser_parse_bitwise_logical_or_expression(dk_parser* parser) {
     }
 }
 
+/// @brief Parses a full expression, including assignment and ternary operators.
+/// @param parser The parser to read from.
+/// @return The parsed expression tree.
 dk_expr* parser_parse_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_bitwise_logical_or_expression(parser);
     dk_token tmp;
@@ -629,6 +743,9 @@ dk_expr* parser_parse_expression(dk_parser* parser) {
     return expr;
 }
 
+/// @brief Parses a sequence of statements until the end of the block or input.
+/// @param parser The parser to read from.
+/// @return The parsed statement list.
 dk_statements* parser_parse_statements(dk_parser* parser) {
     dk_statements* statements = ARENA_ALLOC(parser->arena, dk_statements);
     while(1) {
@@ -647,6 +764,9 @@ dk_statements* parser_parse_statements(dk_parser* parser) {
     return statements;
 }
 
+/// @brief Parses an if statement, including optional else branches.
+/// @param parser The parser to read from.
+/// @return The parsed if statement node.
 dk_if* parser_parse_if(dk_parser* parser) {
     dk_if* if_stmt = ARENA_ALLOC(parser->arena, dk_if);
     dk_token tmp;
@@ -680,9 +800,17 @@ dk_if* parser_parse_if(dk_parser* parser) {
             parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
         }
     }
+    dk_compiler* compiler = cmp_current_compiler();
+    compiler->label_index++;
+    if_stmt->else_label = str_format(compiler->arena, "$else%06d:", compiler->label_index);
+    compiler->label_index++;
+    if_stmt->end_label = str_format(compiler->arena, "$end%06d:", compiler->label_index);
     return if_stmt;
 }
 
+/// @brief Parses a function definition.
+/// @param parser The parser to read from.
+/// @return The parsed function definition node.
 dk_func_def* parser_parse_function(dk_parser* parser) {
     dk_func_def* func = ARENA_ALLOC(parser->arena, dk_func_def);
     dk_token tmp;
@@ -708,16 +836,23 @@ dk_func_def* parser_parse_function(dk_parser* parser) {
     return func;
 }
 
+/// @brief Parses a local variable declaration.
+/// @param parser The parser to read from.
+/// @return The parsed local declaration node.
 dk_local* parser_parse_local(dk_parser* parser) {
     dk_local* local = ARENA_ALLOC(parser->arena, dk_local);
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_LOCAL); // consume 'local' keyword
     local->name = parser_identifier(parser); // variable name
     parser_expect_token(&parser->lexer, DK_TOKEN_ASSIGN); // consume '='
-    local->value = parser_parse_expression(parser);
+    local->expr = parser_parse_expression(parser);
+    local->local = cmp_func_add_local(cmp_current_func(), local->name);
     return local;
 }
 
+/// @brief Parses a single statement.
+/// @param parser The parser to read from.
+/// @return The parsed statement, or null when the end of a block is reached.
 dk_statement* parser_parse_statement(dk_parser* parser) {
     if(parser_match(parser, DK_TOKEN_IF, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
@@ -734,12 +869,14 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
     if(parser_match(parser, DK_TOKEN_LOCAL, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_LOCAL;
-        statement->local = parser_parse_local(parser);
+        statement->local_statement = parser_parse_local(parser);
         return statement;
     }
     if(parser_match(parser, DK_TOKEN_RETURN, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_RETURN;
+        // TODO:
+        //statement->expr = parser_parse_expression(parser);
         dk_token token;
         lex_read_token(&parser->lexer, &token);
         return statement;
@@ -754,6 +891,9 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
     return statement;
 }
 
+/// @brief Parses the full input into a statement list.
+/// @param parser The parser to read from.
+/// @return The root statement list for the parsed input.
 dk_statements* parser_parse(dk_parser* parser) {
     return parser_parse_statements(parser);
 }

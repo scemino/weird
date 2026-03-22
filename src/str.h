@@ -245,3 +245,15 @@ ng_point_t str_parse_point(ng_string_t str) {
   sscanf(to_cstr(str), "(%f,%f)", &x, &y);
   return (ng_point_t){x, y};
 }
+
+static ng_string_t str_format(arena_t* arena, const char* format, ...) {
+    va_list args;
+    va_start(args, format);
+    char buffer[1024];
+    int len = vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    NG_ASSERT(len >= 0 && "String formatting error");
+    char* str_data = ARENA_ALLOC_ARRAY(arena, char, len);
+    memcpy(str_data, buffer, len);
+    return (ng_string_t){ .data = (uint8_t*)str_data, .size = (uint32_t)len };
+}

@@ -1,6 +1,7 @@
 #include "nglib.h"
 #include "lexer.h"
 #include "parser.h"
+#include "compiler.h"
 
 #define MAC         1
 #define WIN         2
@@ -46,9 +47,17 @@ static void app_init(void) {
     state.arena = arena;
 
     ng_pack_data boot_data = io_read_from_file(arena, "Boot.dinky");
-    dk_parser parser = parser_create(arena, boot_data);
-    dk_statements* statements = parser_parse(&parser);
-    printf("Parsed %u statements from Boot.dinky\n", statements->count);
+    // dk_parser parser = parser_create(arena, boot_data);
+    // dk_statements* statements = parser_parse(&parser);
+    // printf("Parsed %u statements from Boot.dinky\n", statements->count);
+
+    // dk_opcodes opcodes = {0};
+    // cmp_statements_emit(statements, &opcodes);
+    // for (size_t i = 0; i < opcodes.count; i++) {
+    //     printf("%04zu: %08x %08x %08x\n", i, opcodes.opcodes[i].op, opcodes.opcodes[i].operand1, opcodes.opcodes[i].operand2);
+    // }
+    cmp_compile(arena, NG_STRING("Boot.dinky"), boot_data);
+    
     exit(0); // TODO: remove this
 
     ng_packs_init(arena, state.pack_path);
