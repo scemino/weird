@@ -172,6 +172,8 @@ static void cmp_exp_emit(dk_expr* expr, dk_opcodes* opcodes) {
 static void cmp_func_def_emit(dk_func_def* func_def, dk_opcodes* opcodes) {
     uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), func_def->guid);
     cmp_add_opcode3(opcodes, OP_PUSH_FUNCTION, operand1, 0, func_def->guid);
+    operand1 = cmp_func_add_const_string(cmp_current_func(), func_def->name);
+    cmp_add_opcode3(opcodes, OP_STORE_ROOT, operand1, 0, func_def->name);
 }
 
 static void cmp_if_statement_emit(dk_if* if_stmt, dk_opcodes* opcodes) {
@@ -290,6 +292,12 @@ static void cmp_compile(arena_t* arena, ng_string_t filename, ng_pack_data data)
     cmp_state.compiler.arena = arena;
     cmp_state.compiler.current_func = func;
     dk_statements* statements = parser_parse_statements(&parser);
+    dk_return_statement* return_stmt = ARENA_ALLOC(arena, dk_return_statement);
+    return_stmt->expr = 0;
+    dk_statement* return_statement = ARENA_ALLOC(arena, dk_statement);
+    return_statement->type = DK_STATEMENT_RETURN;
+    return_statement->return_statement = return_stmt;
+    statements->statements[statements->count++] = return_statement;
     cmp_statements_emit(statements, &func->opcodes);
     printf("Compiled function '%.*s' with %d opcodes and %d constants:\n", func->name.size, func->name.data, func->opcodes.count, func->const_count);
     printf("Constants:\n");

@@ -125,13 +125,20 @@ typedef struct dk_return_statement {
     dk_expr* expr;
 } dk_return_statement;
 
-/// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, or if statement.
+/// @brief  Represents an assignment statement, which consists of a variable (which can be a symbol or a table access) and an expression to assign to it.
+typedef struct dk_assignment {
+    dk_expr* var;
+    dk_expr* expr;
+} dk_assignment;
+
+/// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, if statement, or assignment statement.
 typedef enum dk_statement_type {
     DK_STATEMENT_EXPR,
     DK_STATEMENT_FUNC_DEF,
     DK_STATEMENT_LOCAL,
     DK_STATEMENT_RETURN,
     DK_STATEMENT_IF,
+    DK_STATEMENT_ASSIGNMENT,
 } dk_statement_type;
 
 /// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, or if statement.
@@ -143,6 +150,7 @@ typedef struct dk_statement {
         dk_if* if_statement;
         dk_local* local_statement;
         dk_return_statement* return_statement;
+        dk_assignment* assignment;
     };
 } dk_statement;
 
