@@ -172,6 +172,7 @@ static void cmp_exp_emit(dk_expr* expr, dk_opcodes* opcodes) {
 static void cmp_func_def_emit(dk_func_def* func_def, dk_opcodes* opcodes) {
     uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), func_def->guid);
     cmp_add_opcode3(opcodes, OP_PUSH_FUNCTION, operand1, 0, func_def->guid);
+    // TODO: OP_STORE_LOCAL
     operand1 = cmp_func_add_const_string(cmp_current_func(), func_def->name);
     cmp_add_opcode3(opcodes, OP_STORE_ROOT, operand1, 0, func_def->name);
 }
@@ -203,6 +204,16 @@ static void cmp_return_statement_emit(dk_return_statement* return_stmt, dk_opcod
     cmp_add_opcode1(opcodes, OP_RETURN, operand1);
 }
 
+static void cmp_newslot_statement_emit(dk_newslot_statement* newslot_stmt, dk_opcodes* opcodes) {
+    NG_ASSERT(newslot_stmt->var->type == DK_EXPR_SYMBOL && "New slot target must be a symbol");
+    if(newslot_stmt->expr) {
+        cmp_exp_emit(newslot_stmt->expr, opcodes);
+    }
+    uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), newslot_stmt->var->symbol);
+    cmp_add_opcode1(opcodes, OP_PUSH_CONST, operand1);
+    cmp_add_opcode1(opcodes, OP_NEW_THIS_SLOT, 0);
+}
+
 static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) {
     for(uint32_t i = 0; i < statements->count; i++) {
         dk_statement* stmt = statements->statements[i];
@@ -211,7 +222,7 @@ static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) 
                 cmp_exp_emit(stmt->expr, opcodes);
                 break;
             case DK_STATEMENT_FUNC_DEF:
-                cmp_func_def_emit(stmt->func, opcodes);
+                cmp_func_def_emit(stmt->def_func_statement, opcodes);
                 break;
             case DK_STATEMENT_IF:
                 cmp_if_statement_emit(stmt->if_statement, opcodes);
@@ -221,6 +232,9 @@ static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) 
                 break;
             case DK_STATEMENT_RETURN:
                 cmp_return_statement_emit(stmt->return_statement, opcodes);
+                break;
+            case DK_STATEMENT_NEWSLOT:
+                cmp_newslot_statement_emit(stmt->newslot_statement, opcodes);
                 break;
             default:
                 printf("Statement type not implemented: %x\n", stmt->type);

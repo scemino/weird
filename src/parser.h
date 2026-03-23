@@ -125,6 +125,11 @@ typedef struct dk_return_statement {
     dk_expr* expr;
 } dk_return_statement;
 
+typedef struct dk_newslot_statement {
+    dk_expr* var;
+    dk_expr* expr;
+} dk_newslot_statement;
+
 /// @brief  Represents an assignment statement, which consists of a variable (which can be a symbol or a table access) and an expression to assign to it.
 typedef struct dk_assignment {
     dk_expr* var;
@@ -139,18 +144,20 @@ typedef enum dk_statement_type {
     DK_STATEMENT_RETURN,
     DK_STATEMENT_IF,
     DK_STATEMENT_ASSIGNMENT,
+    DK_STATEMENT_NEWSLOT,
 } dk_statement_type;
 
-/// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, or if statement.
+/// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, if statement, or assignment statement.
 typedef struct dk_statement {
     dk_statement_type type;
     union {
         dk_expr* expr;
-        dk_func_def* func;
+        dk_func_def* def_func_statement;
         dk_if* if_statement;
         dk_local* local_statement;
         dk_return_statement* return_statement;
         dk_assignment* assignment;
+        dk_newslot_statement* newslot_statement;
     };
 } dk_statement;
 
@@ -350,7 +357,7 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->type = DK_EXPR_CONST;
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
         expr->const_expr->type = DK_CONST_STRING;
-        expr->const_expr->string = (ng_string_t){ .data = parser->lexer._data.data + tmp.start, .size = tmp.end - tmp.start };
+        expr->const_expr->string = (ng_string_t){ .data = parser->lexer._data.data + tmp.start + 1, .size = tmp.end - tmp.start - 2 };
     } else if(parser_match(parser, DK_TOKEN_NUMBER, -1)) {
         expr->type = DK_EXPR_CONST;
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
@@ -722,16 +729,6 @@ dk_expr* parser_parse_expression(dk_parser* parser) {
             expr->math_expr = math_expr;
             break;
         }
-        case DK_TOKEN_SLOTASSIGN: {
-            dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
-            math_expr->op = '=';
-            math_expr->left = expr;
-            math_expr->right = parser_parse_expression(parser);
-            expr = ARENA_ALLOC(parser->arena, dk_expr);
-            expr->type = DK_EXPR_MATH;
-            expr->math_expr = math_expr;
-            break;
-        }
         case DK_TOKEN_QUESTION: {
             dk_ternary_expr* ternary_expr = ARENA_ALLOC(parser->arena, dk_ternary_expr);
             ternary_expr->condition = expr;
@@ -816,11 +813,21 @@ dk_if* parser_parse_if(dk_parser* parser) {
     return if_stmt;
 }
 
+static ng_string_t randomidentifier() {
+    static const char* alphaCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    char* buffer= ARENA_ALLOC_ARRAY(cmp_current_compiler()->arena, char, 16);
+    for(int i = 0; i < 16; i++) {
+        buffer[i] = alphaCharacters[rand() % 26];
+    }
+    return NG_STRING(buffer);
+}
+
 /// @brief Parses a function definition.
 /// @param parser The parser to read from.
 /// @return The parsed function definition node.
 dk_func_def* parser_parse_function(dk_parser* parser) {
     dk_func_def* func = ARENA_ALLOC(parser->arena, dk_func_def);
+    func->guid = randomidentifier();
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_FUNCTION); // consume 'function' keyword
     func->name = parser_identifier(parser); // function name
@@ -858,6 +865,18 @@ dk_local* parser_parse_local(dk_parser* parser) {
     return local;
 }
 
+/// @brief Parses a new slot declaration, which assigns a value to a slot on an object.
+/// @param parser The parser to read from.
+/// @return The parsed new slot statement node.
+dk_newslot_statement* parser_parse_newslot(dk_parser* parser) {
+    dk_newslot_statement* newslot = ARENA_ALLOC(parser->arena, dk_newslot_statement);
+    dk_token tmp;
+    newslot->var = parser_parse_expression(parser); // slot name
+    parser_expect_token(&parser->lexer, DK_TOKEN_SLOTASSIGN); // consume '<-' operator
+    newslot->expr = parser_parse_expression(parser);
+    return newslot;
+}
+
 /// @brief Parses a single statement.
 /// @param parser The parser to read from.
 /// @return The parsed statement, or null when the end of a block is reached.
@@ -871,13 +890,19 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
     if(parser_match(parser, DK_TOKEN_FUNCTION, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_FUNC_DEF;
-        statement->func = parser_parse_function(parser);
+        statement->def_func_statement = parser_parse_function(parser);
         return statement;
     }
     if(parser_match(parser, DK_TOKEN_LOCAL, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_LOCAL;
         statement->local_statement = parser_parse_local(parser);
+        return statement;
+    }
+    if(parser_match(parser, DK_TOKEN_IDENTIFIER, DK_TOKEN_SLOTASSIGN, -1)) {
+        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+        statement->type = DK_STATEMENT_NEWSLOT;
+        statement->newslot_statement = parser_parse_newslot(parser);
         return statement;
     }
     if(parser_match(parser, DK_TOKEN_RETURN, -1)) {
