@@ -1,12 +1,63 @@
 #define MAX_TABLE_VALUES 64
 #define MAX_STATEMENTS 2048
+#define MAX_FUNCTIONS 256
+#define MAX_OPCODES 1024
+#define MAX_LOCAL_VARIABLES 256
+
+typedef struct dk_opcode {
+    uint32_t op;
+    uint32_t operand1;
+    uint32_t operand2;
+    ng_string_t comment;
+} dk_opcode;
+
+typedef struct dk_opcodes {
+    dk_opcode opcodes[MAX_OPCODES];
+    uint32_t count;
+} dk_opcodes;
+
+typedef struct dk_local_variable {
+    ng_string_t name;
+    uint32_t depth;
+    uint32_t slot;
+} dk_local_variable;
+
+/// @brief Represents a constant expression, which can be a string, integer, hex integer, or null.
+typedef enum dk_const_type {
+    DK_CONST_STRING,
+    DK_CONST_INT,
+    DK_CONST_NULL,
+} dk_const_type;
+
+/// @brief Represents a constant expression, which can be a string, integer, hex integer, or null.
+typedef struct dk_const_expr {
+    dk_const_type type;
+    ng_string_t string;
+    int32_t int_value;
+    float float_value;
+    int32_t user_data;
+} dk_const_expr;
 
 typedef struct dk_func_t dk_func_t;
-typedef struct dk_local_variable dk_local_variable;
+
+typedef struct dk_func_t {
+    ng_string_t filename;
+    ng_string_t name;
+    ng_string_t guid;
+    dk_local_variable locals[MAX_LOCAL_VARIABLES];
+    uint32_t local_count;
+    dk_const_expr consts[MAX_LOCAL_VARIABLES];
+    uint32_t const_count;
+    uint32_t arg_count;
+    dk_opcodes opcodes;
+    dk_func_t* parent_func;
+} dk_func_t;
 
 typedef struct dk_compiler {
     arena_t* arena;
     dk_func_t* current_func;
+    dk_func_t* functions[MAX_FUNCTIONS];
+    uint32_t function_count;
     uint32_t label_index;
 } dk_compiler;
 
@@ -26,22 +77,6 @@ typedef enum dk_expr_type {
 } dk_expr_type;
 
 typedef struct dk_expr dk_expr;
-
-/// @brief Represents a constant expression, which can be a string, integer, hex integer, or null.
-typedef enum dk_const_type {
-    DK_CONST_STRING,
-    DK_CONST_INT,
-    DK_CONST_NULL,
-} dk_const_type;
-
-/// @brief Represents a constant expression, which can be a string, integer, hex integer, or null.
-typedef struct dk_const_expr {
-    dk_const_type type;
-    ng_string_t string;
-    int32_t int_value;
-    float float_value;
-    int32_t user_data;
-} dk_const_expr;
 
 /// @brief Represents a function call expression, which consists of a target (function name) and a list of arguments.
 typedef struct dk_func_call_expr {
@@ -95,46 +130,93 @@ typedef struct dk_statements dk_statements;
 
 /// @brief Represents a function definition, which consists of a name, arguments, and a body.
 
-typedef struct dk_func_def {
+typedef struct dk_func_def_statement {
     ng_string_t name;
     ng_string_t guid;
     ng_string_t args[10];
     uint8_t arg_count;
     ng_string_t script_name;
     dk_statements* body;
-} dk_func_def;
+    dk_func_t* func;
+} dk_func_def_statement;
 
 /// @brief Represents an if statement, which consists of a condition, a then branch, and an optional else branch.
-typedef struct dk_if {
+typedef struct dk_if_statement {
     dk_expr* condition;
     dk_statements* then_branch;
     dk_statements* else_branch;
     ng_string_t else_label;
     ng_string_t end_label;
-} dk_if;
+} dk_if_statement;
 
 /// @brief Represents a local variable declaration, which consists of a name and an optional value.
-typedef struct dk_local {
+typedef struct dk_local_statement {
     ng_string_t name;
     dk_expr* expr;
     dk_local_variable* local;
-} dk_local;
+} dk_local_statement;
 
 /// @brief Represents a return statement, which consists of an optional expression.
 typedef struct dk_return_statement {
     dk_expr* expr;
 } dk_return_statement;
 
+/// @brief Represents a new slot statement, which consists of a variable (which can be a symbol or a table access) and an expression to assign to it.
 typedef struct dk_newslot_statement {
     dk_expr* var;
     dk_expr* expr;
 } dk_newslot_statement;
 
+/// @brief Represents a for statement, which consists of a loop variable, a from expression, a to expression, a step expression, and a body.
+typedef struct dk_for_statement {
+    dk_expr* var;
+    dk_expr* from;
+    dk_expr* to;
+    dk_expr* step;
+    dk_statements* body;
+    ng_string_t label_top;
+    ng_string_t label_exit;
+    ng_string_t label_next;
+} dk_for_statement;
+
+/// @brief Represents a while statement, which consists of a condition and a body.
+typedef struct dk_while_statement {
+    dk_expr* condition;
+    dk_statements* body;
+    ng_string_t label_top;
+    ng_string_t label_exit;
+    ng_string_t label_next;
+} dk_while_statement;
+
+/// @brief Represents a do-while statement, which consists of a condition and a body.
+typedef struct dk_do_statement {
+    dk_expr* condition;
+    dk_statements* body;
+    ng_string_t label_top;
+    ng_string_t label_exit;
+    ng_string_t label_next;
+} dk_do_statement;
+
+/// @brief Represents a case statement, which consists of a case expression and a body.
+typedef struct dk_switch_case {
+    dk_expr* case_expr[10];
+    uint32_t case_count;
+    dk_statements* body;
+    ng_string_t label_case;
+} dk_switch_case;
+
+/// @brief Represents a switch statement, which consists of an expression to switch on and a list of cases (each with a case expression and a body).
+typedef struct dk_switch_statement {
+    dk_expr* expr;
+    dk_switch_case* cases[10];
+    uint32_t case_count;
+} dk_switch_statement;
+
 /// @brief  Represents an assignment statement, which consists of a variable (which can be a symbol or a table access) and an expression to assign to it.
-typedef struct dk_assignment {
+typedef struct dk_assign_statement {
     dk_expr* var;
     dk_expr* expr;
-} dk_assignment;
+} dk_assign_statement;
 
 /// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, if statement, or assignment statement.
 typedef enum dk_statement_type {
@@ -145,18 +227,30 @@ typedef enum dk_statement_type {
     DK_STATEMENT_IF,
     DK_STATEMENT_ASSIGNMENT,
     DK_STATEMENT_NEWSLOT,
+    DK_STATEMENT_FOR,
+    DK_STATEMENT_WHILE,
+    DK_STATEMENT_DO,
+    DK_STATEMENT_SWITCH,
+    DK_STATEMENT_BREAK,
+    DK_STATEMENT_CONTINUE,
 } dk_statement_type;
+
+// TODO: break, continue, dowhile, for, foreach, global, simple for, switch, while,
 
 /// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, if statement, or assignment statement.
 typedef struct dk_statement {
     dk_statement_type type;
     union {
         dk_expr* expr;
-        dk_func_def* def_func_statement;
-        dk_if* if_statement;
-        dk_local* local_statement;
+        dk_func_def_statement* def_func_statement;
+        dk_if_statement* if_statement;
+        dk_for_statement* for_statement;
+        dk_while_statement* while_statement;
+        dk_do_statement* do_statement;
+        dk_switch_statement* switch_statement;
+        dk_local_statement* local_statement;
         dk_return_statement* return_statement;
-        dk_assignment* assignment;
+        dk_assign_statement* assignment;
         dk_newslot_statement* newslot_statement;
     };
 } dk_statement;
@@ -772,8 +866,8 @@ dk_statements* parser_parse_statements(dk_parser* parser) {
 /// @brief Parses an if statement, including optional else branches.
 /// @param parser The parser to read from.
 /// @return The parsed if statement node.
-dk_if* parser_parse_if(dk_parser* parser) {
-    dk_if* if_stmt = ARENA_ALLOC(parser->arena, dk_if);
+dk_if_statement* parser_parse_if(dk_parser* parser) {
+    dk_if_statement* if_stmt = ARENA_ALLOC(parser->arena, dk_if_statement);
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_IF); // consume 'if' keyword
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
@@ -813,6 +907,116 @@ dk_if* parser_parse_if(dk_parser* parser) {
     return if_stmt;
 }
 
+dk_for_statement* parser_parse_for(dk_parser* parser) {
+    dk_for_statement* for_stmt = ARENA_ALLOC(parser->arena, dk_for_statement);
+    dk_token tmp;
+    parser_expect_token(&parser->lexer, DK_TOKEN_FOR); // consume 'for' keyword
+    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+    for_stmt->var = parser_parse_expression(parser);
+    parser_expect_token(&parser->lexer, DK_TOKEN_ASSIGN); // consume '='
+    for_stmt->from = parser_parse_expression(parser);
+    parser_expect_token(&parser->lexer, DK_TOKEN_SEMICOLON); // consume ';'
+    for_stmt->to = parser_parse_expression(parser);
+    if(parser_match(parser, DK_TOKEN_SEMICOLON, -1)) {
+        parser_expect_token(&parser->lexer, DK_TOKEN_SEMICOLON); // consume ';'
+        for_stmt->step = parser_parse_expression(parser); // step expression
+    } else {
+        for_stmt->step = ARENA_ALLOC(parser->arena, dk_expr);
+        for_stmt->step->type = DK_EXPR_CONST;
+        for_stmt->step->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+        for_stmt->step->const_expr->type = DK_CONST_INT;
+        for_stmt->step->const_expr->int_value = 1; // default step is 1
+    }
+    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+    parser_read_token(&parser->lexer, &tmp); // consume '{'
+    if(tmp.id != DK_TOKEN_LEFTCURLY) {
+        parser->lexer._pos = tmp.start; // unconsume token
+        dk_statements* body = ARENA_ALLOC(parser->arena, dk_statements);
+        body->count = 1;
+        body->statements[0] = parser_parse_statement(parser);
+        for_stmt->body = body;
+    } else {
+        for_stmt->body = parser_parse_statements(parser);
+        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+    }
+    dk_compiler* compiler = cmp_current_compiler();
+    compiler->label_index++;
+    for_stmt->label_top = str_format(compiler->arena, "$for_top%06d:", compiler->label_index);
+    compiler->label_index++;
+    for_stmt->label_exit = str_format(compiler->arena, "$for_exit%06d:", compiler->label_index);
+    compiler->label_index++;
+    for_stmt->label_next = str_format(compiler->arena, "$for_next%06d:", compiler->label_index);
+    return for_stmt;
+}
+
+dk_while_statement* parser_parse_while(dk_parser* parser) {
+    dk_while_statement* while_stmt = ARENA_ALLOC(parser->arena, dk_while_statement);
+    dk_token tmp;
+    parser_expect_token(&parser->lexer, DK_TOKEN_WHILE); // consume 'while' keyword
+    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+    while_stmt->condition = parser_parse_expression(parser);
+    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+    parser_read_token(&parser->lexer, &tmp); // consume '{'
+    if(tmp.id != DK_TOKEN_LEFTCURLY) {
+        parser->lexer._pos = tmp.start; // unconsume token
+        dk_statements* body = ARENA_ALLOC(parser->arena, dk_statements);
+        body->count = 1;
+        body->statements[0] = parser_parse_statement(parser);
+        while_stmt->body = body;
+    } else {
+        while_stmt->body = parser_parse_statements(parser);
+        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+    }
+    dk_compiler* compiler = cmp_current_compiler();
+    compiler->label_index++;
+    while_stmt->label_top = str_format(compiler->arena, "$while_top%06d:", compiler->label_index);
+    compiler->label_index++;
+    while_stmt->label_exit = str_format(compiler->arena, "$while_exit%06d:", compiler->label_index);
+    return while_stmt;
+}
+
+dk_do_statement* parser_parse_do(dk_parser* parser) {
+    dk_do_statement* do_stmt = ARENA_ALLOC(parser->arena, dk_do_statement);
+    dk_token tmp;
+    parser_expect_token(&parser->lexer, DK_TOKEN_DO); // consume 'do' keyword
+    parser_read_token(&parser->lexer, &tmp); // consume '{'
+    if(tmp.id != DK_TOKEN_LEFTCURLY) {
+        parser->lexer._pos = tmp.start; // unconsume token
+        dk_statements* body = ARENA_ALLOC(parser->arena, dk_statements);
+        body->count = 1;
+        body->statements[0] = parser_parse_statement(parser);
+        do_stmt->body = body;
+    } else {
+        do_stmt->body = parser_parse_statements(parser);
+        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+    }
+    dk_compiler* compiler = cmp_current_compiler();
+    compiler->label_index++;
+    do_stmt->label_top = str_format(compiler->arena, "$dowhile_top%06d:", compiler->label_index);
+    compiler->label_index++;
+    do_stmt->label_exit = str_format(compiler->arena, "$dowhile_exit%06d:", compiler->label_index);
+    compiler->label_index++;
+    do_stmt->label_next = str_format(compiler->arena, "$dowhile_next%06d:", compiler->label_index);
+    return do_stmt;
+}
+
+dk_switch_statement* parser_parse_switch(dk_parser* parser) {
+    dk_switch_statement* switch_stmt = ARENA_ALLOC(parser->arena, dk_switch_statement);
+    dk_token tmp;
+    parser_expect_token(&parser->lexer, DK_TOKEN_SWITCH); // consume 'switch' keyword
+    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+    switch_stmt->expr = parser_parse_expression(parser);
+    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTCURLY); // consume '{'
+    while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1)) {
+        dk_token case_token;
+        parser_read_token(&parser->lexer, &case_token);
+        NG_ASSERT(0 && "not implemented");
+    }
+    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+    return switch_stmt;
+}
+
 static ng_string_t randomidentifier() {
     static const char* alphaCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     char* buffer= ARENA_ALLOC_ARRAY(cmp_current_compiler()->arena, char, 16);
@@ -825,16 +1029,16 @@ static ng_string_t randomidentifier() {
 /// @brief Parses a function definition.
 /// @param parser The parser to read from.
 /// @return The parsed function definition node.
-dk_func_def* parser_parse_function(dk_parser* parser) {
-    dk_func_def* func = ARENA_ALLOC(parser->arena, dk_func_def);
-    func->guid = randomidentifier();
+dk_func_def_statement* parser_parse_function(dk_parser* parser) {
+    dk_func_def_statement* def_func = ARENA_ALLOC(parser->arena, dk_func_def_statement);
+    def_func->guid = randomidentifier();
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_FUNCTION); // consume 'function' keyword
-    func->name = parser_identifier(parser); // function name
+    def_func->name = parser_identifier(parser); // function name
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
     while(parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
         ng_string_t arg = parser_identifier(parser); // parameter name
-        func->args[func->arg_count++] = arg;
+        def_func->args[def_func->arg_count++] = arg;
         parser_read_token(&parser->lexer, &tmp); // consume ',' or ')'
         NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
         if(tmp.id == DK_TOKEN_RIGHTPAREN) {
@@ -845,17 +1049,25 @@ dk_func_def* parser_parse_function(dk_parser* parser) {
     parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTCURLY); // consume '{'
     while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1)) {
-        func->body = parser_parse_statements(parser);
+        def_func->body = parser_parse_statements(parser);
     }
     parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
-    return func;
+
+    dk_func_t* func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
+    func->name = def_func->name;
+    func->guid = def_func->guid;
+    func->arg_count = def_func->arg_count;
+    func->parent_func = cmp_current_func();
+
+    def_func->func = func;
+    return def_func;
 }
 
 /// @brief Parses a local variable declaration.
 /// @param parser The parser to read from.
 /// @return The parsed local declaration node.
-dk_local* parser_parse_local(dk_parser* parser) {
-    dk_local* local = ARENA_ALLOC(parser->arena, dk_local);
+dk_local_statement* parser_parse_local(dk_parser* parser) {
+    dk_local_statement* local = ARENA_ALLOC(parser->arena, dk_local_statement);
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_LOCAL); // consume 'local' keyword
     local->name = parser_identifier(parser); // variable name
@@ -887,6 +1099,40 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
         statement->if_statement = parser_parse_if(parser);
         return statement;
     }
+    if(parser_match(parser, DK_TOKEN_FOR, -1)) {
+        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+        statement->type = DK_STATEMENT_FOR;
+        statement->for_statement = parser_parse_for(parser);
+        return statement;
+    }
+    if(parser_match(parser, DK_TOKEN_WHILE, -1)) {
+        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+        statement->type = DK_STATEMENT_WHILE;
+        statement->while_statement = parser_parse_while(parser);
+        return statement;
+    }
+    if(parser_match(parser, DK_TOKEN_DO, -1)) {
+        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+        statement->type = DK_STATEMENT_DO;
+        statement->do_statement = parser_parse_do(parser);
+        return statement;
+    }
+    if(parser_match(parser, DK_TOKEN_SWITCH, -1)) {
+        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+        statement->type = DK_STATEMENT_SWITCH;
+        statement->switch_statement = parser_parse_switch(parser);
+        return statement;
+    }
+    if(parser_match(parser, DK_TOKEN_BREAK, -1)) {
+        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+        statement->type = DK_STATEMENT_BREAK;
+        return statement;
+    }
+    if(parser_match(parser, DK_TOKEN_CONTINUE, -1)) {
+        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+        statement->type = DK_STATEMENT_CONTINUE;
+        return statement;
+    }
     if(parser_match(parser, DK_TOKEN_FUNCTION, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_FUNC_DEF;
@@ -907,6 +1153,7 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
     }
     if(parser_match(parser, DK_TOKEN_RETURN, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+        statement->return_statement = ARENA_ALLOC(parser->arena, dk_return_statement);
         statement->type = DK_STATEMENT_RETURN;
         // TODO:
         //statement->expr = parser_parse_expression(parser);

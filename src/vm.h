@@ -1209,7 +1209,7 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
       break;
     }
     case OP_NULL_LOCAL: {
-      thread->closure->locals.data[NG_PARAM3(inst)] = ng_null();
+      thread->closure->locals.data[NG_PARAM3(inst)].type = NGNull;
       ng_log("Nulling local: %d = ", NG_PARAM3(inst));
       dump(thread->closure->locals.data[NG_PARAM3(inst)], 1);
       ng_log("\n");
