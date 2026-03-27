@@ -3,3 +3,9 @@ const char *get_filename_ext(const char *filename) {
     if(!dot || dot == filename) return "";
     return dot;
 }
+
+const char *get_filename(const char *filename) {
+    const char *slash = strrchr(filename, '/');
+    if(!slash) return filename;
+    return slash + 1;
+}

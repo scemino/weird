@@ -1,5 +1,5 @@
-#define NG_MAX_STRINGS      1200
-#define NG_MAX_STATEMENTS   2048
+#define NG_YACK_MAX_STRINGS      8192
+#define NG_YACK_MAX_STATEMENTS   2048
 
 enum yack_opcode_t
 {
@@ -42,10 +42,10 @@ typedef struct yack_statement_t {
 
 typedef struct yack_t {
     stream_t stream;
-    const char* strings[NG_MAX_STRINGS];
+    const char* strings[NG_YACK_MAX_STRINGS];
     size_t num_strings;
-    yack_statement_t statements[NG_MAX_STATEMENTS];
-    size_t num_staments;
+    yack_statement_t statements[NG_YACK_MAX_STATEMENTS];
+    size_t num_statements;
 } yack_t;
 
 typedef struct yack_label_t {
@@ -395,7 +395,7 @@ void yack_parse(ng_pack_data data, yack_t *yack) {
   uint32_t offset = read_uint32(&s) + 4;
   stream_seek(&s, offset);
   uint32_t count = read_uint32(&s);
-  assert(count < NG_MAX_STRINGS);
+  assert(count < NG_YACK_MAX_STRINGS);
   for (uint32_t i = 0; i < count; i++) {
     yack->strings[yack->num_strings] = read_string(&s);
     yack->num_strings++;
@@ -409,22 +409,22 @@ void yack_parse(ng_pack_data data, yack_t *yack) {
     uint32_t unk = read_uint32(&s);
     uint8_t cond_flag = read_uint8(&s);
     int num_parameters = 2 + cond_flag;
-    assert(yack->num_staments < NG_MAX_STATEMENTS);
-    yack->statements[yack->num_staments] =
+    assert(yack->num_statements < NG_YACK_MAX_STATEMENTS);
+    yack->statements[yack->num_statements] =
         (yack_statement_t){.opcode = opcode,
                            .line = line,
                            .unk = unk,
                            .cond_flag = cond_flag,
                            .num_parameters = num_parameters};
     for (int i = 0; i < num_parameters; i++) {
-      yack->statements[yack->num_staments].params[i] = read_int32(&s);
+      yack->statements[yack->num_statements].params[i] = read_int32(&s);
     }
-    yack->num_staments++;
+    yack->num_statements++;
   }
 }
 
 void yack_visit(yack_t *yack, yack_visitor_t *visitor, void *data) {
-  for (size_t i = 0; i < yack->num_staments; i++) {
+  for (size_t i = 0; i < yack->num_statements; i++) {
     yack_statement_t *s = &yack->statements[i];
     switch (s->opcode) {
     case LABEL: {

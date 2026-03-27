@@ -112,6 +112,7 @@ ng_array_t *ng_dict_arr(ng_dictionary_t *dict, char *key);
 ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, char *key);
 ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict);
 char *ng_dict_next(ng_dict_iter_t *iter);
+uint32_t ng_dict_count(ng_dictionary_t *dict);
 
 #define NG_STRING(str) (ng_string_t){(uint8_t *)str, strlen(str)}
 #define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
@@ -548,6 +549,11 @@ char *ng_dict_next(ng_dict_iter_t* iter) {
     char* key = iter->dictionary->map[iter->index].key;
     iter->index++;
     return key;
+}
+
+uint32_t ng_dict_count(ng_dictionary_t *dict) {
+  if(!dict) return 0;
+  return stbds_shlenu(dict->map);
 }
 
 int ng_equals(ng_value_t a, ng_value_t b) {
