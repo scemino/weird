@@ -208,6 +208,7 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_t* dink) {
 				func->unknown.unk1 = read_uint32(&s);
 				func->unknown.unk2 = read_uint32(&s);
 				func->unknown.unk3 = read_uint16(&s);
+				printf("Unknown section: %u %u %u\n", func->unknown.unk1, func->unknown.unk2, func->unknown.unk3);
 				break;
 			}
 			case 0x16F94B62: { // functions

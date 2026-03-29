@@ -26,6 +26,7 @@ typedef struct dk_local_variable {
 typedef enum dk_const_type {
     DK_CONST_STRING,
     DK_CONST_INT,
+    DK_CONST_FLOAT,
     DK_CONST_NULL,
 } dk_const_type;
 
@@ -51,10 +52,16 @@ typedef struct dk_func_t {
     uint32_t arg_count;
     dk_opcodes opcodes;
     dk_func_t* parent_func;
+    uint8_t uses_upvars;
+    struct {
+        uint32_t data[MAX_PARAM_DEFAULTS];
+        uint32_t count;
+    } param_defaults;
 } dk_func_t;
 
 typedef struct dk_compiler {
     arena_t* arena;
+    ng_string_t filename;
     dk_func_t* current_func;
     dk_func_t* functions[MAX_FUNCTIONS];
     uint32_t function_count;
@@ -1019,11 +1026,11 @@ dk_switch_statement* parser_parse_switch(dk_parser* parser) {
 
 static ng_string_t randomidentifier() {
     static const char* alphaCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    char* buffer= ARENA_ALLOC_ARRAY(cmp_current_compiler()->arena, char, 16);
+    uint8_t* buffer= ARENA_ALLOC_ARRAY(cmp_current_compiler()->arena, uint8_t, 16);
     for(int i = 0; i < 16; i++) {
-        buffer[i] = alphaCharacters[rand() % 26];
+        buffer[i] = (uint8_t)alphaCharacters[rand() % 26];
     }
-    return NG_STRING(buffer);
+    return (ng_string_t){.data = buffer, .size = 16};
 }
 
 /// @brief Parses a function definition.
@@ -1032,6 +1039,7 @@ static ng_string_t randomidentifier() {
 dk_func_def_statement* parser_parse_function(dk_parser* parser) {
     dk_func_def_statement* def_func = ARENA_ALLOC(parser->arena, dk_func_def_statement);
     def_func->guid = randomidentifier();
+    def_func->script_name = cmp_current_compiler()->filename;
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_FUNCTION); // consume 'function' keyword
     def_func->name = parser_identifier(parser); // function name
@@ -1054,6 +1062,7 @@ dk_func_def_statement* parser_parse_function(dk_parser* parser) {
     parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
 
     dk_func_t* func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
+    func->filename = def_func->script_name;
     func->name = def_func->name;
     func->guid = def_func->guid;
     func->arg_count = def_func->arg_count;

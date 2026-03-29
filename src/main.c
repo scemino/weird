@@ -46,20 +46,6 @@ static void app_init(void) {
     arena_t *arena = arena_init(MB(6));
     state.arena = arena;
 
-    ng_pack_data boot_data = io_read_from_file(arena, "Boot.dinky");
-    // dk_parser parser = parser_create(arena, boot_data);
-    // dk_statements* statements = parser_parse(&parser);
-    // printf("Parsed %u statements from Boot.dinky\n", statements->count);
-
-    // dk_opcodes opcodes = {0};
-    // cmp_statements_emit(statements, &opcodes);
-    // for (size_t i = 0; i < opcodes.count; i++) {
-    //     printf("%04zu: %08x %08x %08x\n", i, opcodes.opcodes[i].op, opcodes.opcodes[i].operand1, opcodes.opcodes[i].operand2);
-    // }
-    cmp_compile(arena, NG_STRING("Boot.dinky"), boot_data);
-    
-    exit(0); // TODO: remove this
-
     ng_packs_init(arena, state.pack_path);
     ng_pack_data data = ng_packs_read("Weird.dink");
     dink_t *dink = dink_parse(arena, data);

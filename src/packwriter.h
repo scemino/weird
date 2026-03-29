@@ -1,7 +1,5 @@
-#include "nglib.h"
-#include "stream.h"
-
 #define NG_MAXFILES 2048
+
 typedef struct ng_pack_writer {
     arena_t* arena;
     FILE* file;
@@ -41,6 +39,20 @@ void ng_pack_write_file(ng_pack_writer* writer, const char* path) {
     ng_pack_data buf_data = (ng_pack_data){.data = buffer, .size = file_size};
     ng_pack_write(writer, filename, buf_data);
     free(buffer);
+}
+
+void ng_pack_write_files_in_dir(ng_pack_writer* writer, const char* path) {
+    dir_t *dir = dir_open(path);
+    dir_entry_t *entry;
+    char full_path[1024];
+    while ((entry = dir_read(dir))) {
+        if (dir_is_file(entry)) {
+            const char *dir_n = dir_name(entry);
+            snprintf(full_path, 1024, "%s/%s", path, dir_n);
+            ng_pack_write_file(writer, full_path);
+        }
+    }
+    dir_close(dir);
 }
 
 void ng_pack_write_value(ng_pack_writer* writer, ng_stream_writer* stream, ng_value_t value) {
@@ -191,53 +203,4 @@ void ng_pack_writer_finalize(ng_pack_writer* writer) {
     fseek(writer->file, 0, SEEK_SET);
     fwrite(header, sizeof(uint32_t), 2, writer->file);
     fclose(writer->file);
-}
-
-int main(int argc, char **argv) {
-    // if (argc == 2) {
-    //     state.pack_path = argv[1];
-    // } else {
-    //     printf("Usage: unpack <pack_path>\n");
-    //     return 1;
-    // }
-
-    arena_t *arena = arena_init(MB(6));
-    state.arena = arena;
-
-    // ng_packs_init(arena, state.pack_path);
-    // ng_pack_data d =  ng_packs_read("BOYBRUSH_30002_de.lip");
-    // ng_pack_iter iter = ng_packs_iter();
-    // char* entry;
-    // while((entry = ng_packs_next(&iter))) {
-    //     printf("Found entry: %s\n", entry);
-    //     ng_pack_data data = ng_packs_read(entry);
-    //     FILE* file = fopen(entry, "wb");
-    //     fwrite(data.data, 1, data.size, file);
-    //     fclose(file);
-    // }
-
-    // ng_pack_writer writer = ng_pack_writer_init(arena, "../Weird.ggpack1a");
-    // dir_t *dir = dir_open(".");
-    // dir_entry_t *entry;
-    // while ((entry = dir_read(dir))) {
-    //     if (dir_is_file(entry)) {
-    //         const char *dir_n = dir_name(entry);
-    //         ng_pack_write_file(&writer, dir_n);
-    //     }
-    // }
-    // dir_close(dir);
-    // ng_pack_writer_finalize(&writer);
-
-    ng_packs_init(arena, "..");
-    ng_pack_iter iter = ng_packs_iter();
-    char* entry;
-    while((entry = ng_packs_next(&iter))) {
-        printf("Found entry: %s\n", entry);
-        ng_pack_data data = ng_packs_read(entry);
-        FILE* file = fopen(entry, "wb");
-        fwrite(data.data, 1, data.size, file);
-        fclose(file);
-    }
-
-    return 0;
 }

@@ -10,3 +10,9 @@ weird
 Prefs.json
 Save.dat
 imgui.ini
+dinky
+Weird.ggpack*
+*.dSYM/
+packs/
+testdata/
+unpacked/
