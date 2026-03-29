@@ -340,6 +340,7 @@ static void cmp_compile(arena_t* arena, ng_string_t filename, ng_pack_data data)
     dk_statements* statements = parser_parse_statements(&parser);
     dk_return_statement* return_stmt = ARENA_ALLOC(arena, dk_return_statement);
     return_stmt->expr = 0;
+
     dk_statement* return_statement = ARENA_ALLOC(arena, dk_statement);
     return_statement->type = DK_STATEMENT_RETURN;
     return_statement->return_statement = return_stmt;
@@ -353,6 +354,10 @@ static void cmp_compile(arena_t* arena, ng_string_t filename, ng_pack_data data)
             if(statement->def_func_statement->body) {
                 cmp_state.compiler.current_func = statement->def_func_statement->func;
                 cmp_state.compiler.functions[cmp_state.compiler.function_count++] = statement->def_func_statement->func;
+                dk_statement* return_statement = ARENA_ALLOC(arena, dk_statement);
+                return_statement->type = DK_STATEMENT_RETURN;
+                return_statement->return_statement = return_stmt;
+                statement->def_func_statement->body->statements[statement->def_func_statement->body->count++] = return_statement;
                 cmp_statements_emit(statement->def_func_statement->body, &statement->def_func_statement->func->opcodes);
                 dump_func(statement->def_func_statement->func);
             }

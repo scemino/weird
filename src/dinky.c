@@ -73,6 +73,7 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     for (uint32_t i = 0; i < func->param_defaults.count; i++) {
         writer->write(writer, (uint8_t*)&func->param_defaults.data[i], sizeof(uint32_t));
     }
+    writer->write(writer, (uint8_t*)"\xFF", sizeof(uint8_t)); // marker for end of function header
     uint64_t end_pos = writer->get_pos(writer);
     writer->set_pos(writer, pos);
     func_size = (uint32_t)(end_pos - pos - 4);
@@ -104,18 +105,6 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     writer->write(writer, (uint8_t*)&str_data_size, sizeof(str_data_size));
     writer->write(writer, buf, str_data_size);  
 
-    // TODO: line infos section
-    uint32_t line_info_marker = 0x62D34042;
-    writer->write(writer, (uint8_t*)&line_info_marker, sizeof(line_info_marker));
-    uint32_t line_info_data_size = 12; // no line infos for now
-    writer->write(writer, (uint8_t*)&line_info_data_size, sizeof(line_info_data_size));
-    uint32_t line = 1;
-    uint32_t from = 0; //
-    uint32_t to = func->opcodes.count - 1;
-    writer->write(writer, (uint8_t*)&line, sizeof(line));
-    writer->write(writer, (uint8_t*)&from, sizeof(from));
-    writer->write(writer, (uint8_t*)&to, sizeof(to));
-
     // consts section
     uint32_t const_marker = 0xfd4bc33a;
     writer->write(writer, (uint8_t*)&const_marker, sizeof(const_marker));
@@ -142,7 +131,6 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     }
     arena_restore(compiler->arena, pos);
 
-
     // instructions section
     uint32_t instr_marker =  0x55ed4d1d;
     uint32_t instr_data_size = func->opcodes.count * sizeof(uint32_t);
@@ -152,6 +140,25 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
         uint32_t opcode_data = func->opcodes.opcodes[i].op | (func->opcodes.opcodes[i].operand1 << 0x17) | (func->opcodes.opcodes[i].operand2 << 0x0F);
         writer->write(writer, (uint8_t*)&opcode_data, sizeof(opcode_data));
     }
+
+    // line infos section
+    uint32_t line_info_marker = 0x62D34042;
+    writer->write(writer, (uint8_t*)&line_info_marker, sizeof(line_info_marker));
+    uint32_t line_info_data_size = 12; // no line infos for now
+    writer->write(writer, (uint8_t*)&line_info_data_size, sizeof(line_info_data_size));
+    uint32_t line = 1;
+    uint32_t from = 0; //
+    uint32_t to = func->opcodes.count - 1;
+    writer->write(writer, (uint8_t*)&line, sizeof(line));
+    writer->write(writer, (uint8_t*)&from, sizeof(from));
+    writer->write(writer, (uint8_t*)&to, sizeof(to));
+    
+    // end marker
+    uint32_t end_marker = 0x470DA31C;
+    uint32_t end_size = 0;
+    writer->write(writer, (uint8_t*)&end_marker, sizeof(end_marker));
+    writer->write(writer, (uint8_t*)&end_size, sizeof(end_size));
+
 }
 
 /// @brief Write the bytecode of a compiler to a file

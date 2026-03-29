@@ -1056,9 +1056,9 @@ dk_func_def_statement* parser_parse_function(dk_parser* parser) {
     }
     parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTCURLY); // consume '{'
-    while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1)) {
+    do {
         def_func->body = parser_parse_statements(parser);
-    }
+    } while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1));
     parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
 
     dk_func_t* func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
