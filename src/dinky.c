@@ -137,7 +137,8 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     writer->write(writer, (uint8_t*)&instr_marker, sizeof(instr_marker));
     writer->write(writer, (uint8_t*)&instr_data_size, sizeof(instr_data_size));
     for (uint32_t i = 0; i < func->opcodes.count; i++) {
-        uint32_t opcode_data = func->opcodes.opcodes[i].op | (func->opcodes.opcodes[i].operand1 << 0x17) | (func->opcodes.opcodes[i].operand2 << 0x0F);
+        dink_opcode_t* opcode = &func->opcodes.opcodes[i];
+        uint32_t opcode_data = cmp_opcode_data(opcode);
         writer->write(writer, (uint8_t*)&opcode_data, sizeof(opcode_data));
     }
 

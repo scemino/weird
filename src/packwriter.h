@@ -48,6 +48,7 @@ void ng_pack_write_files_in_dir(ng_pack_writer* writer, const char* path) {
     while ((entry = dir_read(dir))) {
         if (dir_is_file(entry)) {
             const char *dir_n = dir_name(entry);
+            if(dir_n[0] == '.') continue; // skip hidden files
             snprintf(full_path, 1024, "%s/%s", path, dir_n);
             ng_pack_write_file(writer, full_path);
         }

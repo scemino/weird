@@ -51,6 +51,7 @@ typedef enum dk_token_id {
     DK_TOKEN_SHIFT_RIGHT,
     DK_TOKEN_SLOTASSIGN,
     DK_TOKEN_NUMBER,
+    DK_TOKEN_FLOAT,
     DK_TOKEN_HEX_NUMBER,
     DK_TOKEN_NULL,
     DK_TOKEN_DIVEQUALS,
@@ -147,11 +148,20 @@ bool isDigit(int c) {
 
 dk_token_id lex_read_number(dk_lexer* lex) {
     int c;
+    uint8_t is_float = 0;
     do {
         c = lex_read_char(lex);
-    } while((isDigit(c)) && c != -1);
+        if(c == '.') {
+            is_float = 1;
+        } else if(c == 'e' || c == 'E') {
+             is_float = 1;
+             if(lex_peek_char(lex) == '+' || lex_peek_char(lex) == '-') {
+                lex_read_char(lex);
+             }
+        }
+    } while((isDigit(c) || c == '.') && c != -1);
     lex->_pos--;
-    return DK_TOKEN_NUMBER;
+    return is_float ? DK_TOKEN_FLOAT : DK_TOKEN_NUMBER;
 }
 
 dk_token_id lex_read_hex_number(dk_lexer* lex) {
@@ -240,7 +250,6 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
             lex_read_char(lex);
             return DK_TOKEN_SHIFT_LEFT;
         }
-        lex->_pos--;
         return DK_TOKEN_LESS;
     case '-':
         if(isDigit(lex_peek_char(lex))) {
