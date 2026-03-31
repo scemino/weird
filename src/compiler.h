@@ -80,7 +80,83 @@ static void cmp_func_call_exp_emit(dk_func_call_expr* func_call_expr, dk_opcodes
     cmp_add_opcode1(opcodes, OP_CALL, func_call_expr->arg_count);
 }
 
+static dk_local_variable* cmp_get_local_var(dk_func_t* func, ng_string_t name) {
+    for(uint32_t i = 0; i < func->local_count; i++) {
+        if(func->locals[i].name.size == name.size && memcmp(func->locals[i].name.data, name.data, name.size) == 0) {
+            return &func->locals[i];
+        }
+    }
+    return 0;
+}
+
+static void cmp_emit_push_var_ref(dk_expr* expr, dk_opcodes* opcodes) {
+    if(expr->type != DK_EXPR_SYMBOL) {
+        cmp_exp_emit(expr, opcodes); // push variable value
+        if(opcodes->opcodes[opcodes->count - 1].op == OP_INDEX) {
+            opcodes->opcodes[opcodes->count - 1].op = OP_PUSH_INDEXREF;
+        }
+        return;
+    } 
+
+    if(expr->symbol->global) {
+        cmp_add_opcode1(opcodes, OP_PUSH_GLOBALREF, cmp_func_add_const_string(cmp_current_func(), expr->symbol->name));
+        return;
+    }
+
+     if(expr->symbol->local) {
+        if(!expr->symbol->upvar_depth) {
+            cmp_add_opcode3(opcodes, OP_PUSH_LOCALREF, expr->symbol->local, 0, expr->symbol->name);
+            return;
+        }
+        cmp_add_opcode3(opcodes, OP_PUSH_UPVARREF, expr->symbol->local, expr->symbol->upvar_depth, expr->symbol->name);
+        return;
+     }
+
+    dk_local_variable* local_var = cmp_get_local_var(cmp_current_func(), expr->symbol->name);
+    if(!local_var) {
+        cmp_add_opcode3(opcodes, OP_PUSH_VARREF, cmp_func_add_const_string(cmp_current_func(), expr->symbol->name), 0, expr->symbol->name);
+        return;
+    }
+
+    if(!expr->symbol->upvar_depth) {
+        cmp_add_opcode3(opcodes, OP_PUSH_LOCALREF, local_var->slot, 0, local_var->name);
+        return;
+    }
+
+    cmp_add_opcode3(opcodes, OP_PUSH_UPVARREF, expr->symbol->local, expr->symbol->upvar_depth, local_var->name);
+}
+
 static void cmp_math_exp_emit(dk_math_expr* math_expr, dk_opcodes* opcodes) {
+    if(math_expr->op == DK_MATH_PLUSPLUS || math_expr->op == DK_MATH_MINUSMINUS) {
+        cmp_exp_emit(math_expr->left, opcodes);
+        cmp_emit_push_var_ref(math_expr->left, opcodes);
+        uint32_t operand1 = cmp_func_add_const_int(cmp_current_func(), 1);
+        uint32_t op = math_expr->op == DK_MATH_PLUSPLUS ? OP_INC_REF : OP_DEC_REF;
+        cmp_add_opcode1(opcodes, op, operand1);
+        return;
+    }
+
+    if(math_expr->op == DK_MATH_PLUSEQ|| math_expr->op == DK_MATH_MINUSEQ ||
+       math_expr->op == DK_MATH_MULEQUALS || math_expr->op == DK_MATH_DIVEQUALS) {
+        uint32_t operand1 = 0x1ff;
+        if(math_expr->right->type != DK_EXPR_CONST) {
+            cmp_exp_emit(math_expr->right, opcodes);
+        } else {
+            operand1 = cmp_func_add_const(cmp_current_func(), math_expr->right->const_expr);
+        }
+        cmp_emit_push_var_ref(math_expr->left, opcodes);
+        uint32_t op = 0;
+        switch(math_expr->op) {
+            case DK_MATH_PLUSEQ: op = 0x1580a4; break;
+            case DK_MATH_MINUSEQ: op = 0x1680a4; break;
+            case DK_MATH_MULEQUALS: op = 0x1500a4; break;
+            case DK_MATH_DIVEQUALS: op = 0x1780a4; break;
+            default: NG_ASSERT(0 && "Invalid compound assignment operator");
+        }
+        cmp_add_opcode1(opcodes, op, operand1);
+        return;
+    }
+    
     cmp_exp_emit(math_expr->left, opcodes);
     if(math_expr->right) {
         cmp_exp_emit(math_expr->right, opcodes);
@@ -184,27 +260,17 @@ static void cmp_table_emit(dk_table_expr* table_expr, dk_opcodes* opcodes) {
     cmp_add_opcode1(opcodes, OP_NEW_TABLE, 1);
 }
 
-static dk_local_variable* cmp_get_local_var(ng_string_t name) {
-    dk_func_t* func = cmp_current_func();
-    for(uint32_t i = 0; i < func->local_count; i++) {
-        if(func->locals[i].name.size == name.size && memcmp(func->locals[i].name.data, name.data, name.size) == 0) {
-            return &func->locals[i];
-        }
-    }
-    return 0;
-}
-
 static void cmp_exp_emit(dk_expr* expr, dk_opcodes* opcodes) {
     switch(expr->type) {
         case DK_EXPR_CONST:
             cmp_const_exp_emit(expr->const_expr, opcodes);
             break;
         case DK_EXPR_SYMBOL: {
-            dk_local_variable* local_var = cmp_get_local_var(expr->symbol);
+            dk_local_variable* local_var = cmp_get_local_var(cmp_current_func(), expr->symbol->name);
             if(local_var) {
                 cmp_add_opcode3(opcodes, OP_PUSH_LOCAL, local_var->slot, 0, local_var->name);
             } else {
-                cmp_symbol_exp_emit(expr->symbol, opcodes);
+                cmp_symbol_exp_emit(expr->symbol->name, opcodes);
             }
             break;
         }
@@ -264,7 +330,7 @@ static void cmp_foreach_statement_emit(dk_foreach_statement* foreach_stmt, dk_op
     compiler->label_index++;
     // dk_local_variable* index_var = cmp_func_add_local(func, str_format(compiler->arena, "@index_var%d@", compiler->label_index));
     // foreach_stmt->index_var = index_var;
-    dk_local_variable* index_var = cmp_func_add_local(func, foreach_stmt->value_var->symbol);
+    dk_local_variable* index_var = cmp_func_add_local(func, foreach_stmt->value_var->symbol->name);
     uint32_t operand1 = cmp_func_add_const_int(func, 0);
     cmp_add_opcode2(opcodes, OP_SET_LOCAL, operand1, index_var->slot);
     compiler->label_index++;
@@ -305,7 +371,7 @@ static void cmp_newslot_statement_emit(dk_newslot_statement* newslot_stmt, dk_op
     if(newslot_stmt->expr) {
         cmp_exp_emit(newslot_stmt->expr, opcodes);
     }
-    uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), newslot_stmt->var->symbol);
+    uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), newslot_stmt->var->symbol->name);
     cmp_add_opcode1(opcodes, OP_PUSH_CONST, operand1);
     cmp_add_opcode1(opcodes, OP_NEW_THIS_SLOT, 0);
 }
@@ -441,6 +507,9 @@ static void dump_func(dk_func_t * func) {
             break;
         case DK_CONST_INT:
             printf("%04u: INT %d\n", i, const_expr->int_value);
+            break;
+        case DK_CONST_FLOAT:
+            printf("%04u: FLOAT %f\n", i, const_expr->float_value);
             break;
         case DK_CONST_NULL:
             printf("%04u: NULL\n", i);

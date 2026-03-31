@@ -40,8 +40,10 @@ typedef enum dk_token_id {
     DK_TOKEN_STRING,
     DK_TOKEN_WHITESPACE,
     DK_TOKEN_MINUS,
+    DK_TOKEN_MINUSMINUS,
     DK_TOKEN_MINUSEQUALS,
     DK_TOKEN_PLUS,
+    DK_TOKEN_PLUSPLUS,
     DK_TOKEN_PLUSEQUALS,
     DK_TOKEN_LESS,
     DK_TOKEN_LESSEQUALS,
@@ -259,11 +261,19 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
             lex_read_char(lex);
             return DK_TOKEN_MINUSEQUALS;
         }
+        if(lex_peek_char(lex) == '-') {
+            lex_read_char(lex);
+            return DK_TOKEN_MINUSMINUS;
+        }
         return DK_TOKEN_MINUS;
     case '+':
         if(lex_peek_char(lex) == '=') {
             lex_read_char(lex);
             return DK_TOKEN_PLUSEQUALS;
+        }
+        if(lex_peek_char(lex) == '+') {
+            lex_read_char(lex);
+            return DK_TOKEN_PLUSPLUS;
         }
         return DK_TOKEN_PLUS;
     case '>':

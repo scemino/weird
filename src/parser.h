@@ -99,7 +99,9 @@ typedef enum dk_math_op {
     DK_MATH_SUB,
     DK_MATH_UONECOMP,
     DK_MATH_MUL,
+    DK_MATH_MULEQUALS,
     DK_MATH_DIV,
+    DK_MATH_DIVEQUALS,
     DK_MATH_MOD,
     DK_MATH_NOT,
     DK_MATH_LAND,
@@ -118,6 +120,8 @@ typedef enum dk_math_op {
     DK_MATH_GREATEREQUALS,
     DK_MATH_XOR,
     DK_MATH_IN,
+    DK_MATH_PLUSPLUS,
+    DK_MATH_MINUSMINUS,
     DK_MATH_PLUSEQ,
     DK_MATH_MINUSEQ,
 } dk_math_op;
@@ -149,6 +153,13 @@ typedef struct dk_table_expr {
     uint32_t element_count;
 } dk_table_expr;
 
+typedef struct dk_symbol_expr {
+    ng_string_t name;
+    uint8_t global;
+    uint8_t local;
+    uint32_t upvar_depth;
+} dk_symbol_expr;
+
 /// @brief Represents an expression, which can be a constant, function call, mathematical expression, ternary expression, symbol, array, or table.
 typedef struct dk_expr {
     dk_expr_type type;
@@ -157,7 +168,7 @@ typedef struct dk_expr {
         dk_func_call_expr* func_call;
         dk_math_expr* math_expr;
         dk_ternary_expr* ternary_expr;
-        ng_string_t symbol;
+        dk_symbol_expr* symbol;
         dk_array_expr* array;
         dk_table_expr* table;
     };
@@ -405,7 +416,8 @@ dk_func_call_expr* parser_parse_func_call(dk_parser* parser) {
     dk_func_call_expr* func_call = ARENA_ALLOC(parser->arena, dk_func_call_expr);
     dk_expr* target_expr = ARENA_ALLOC(parser->arena, dk_expr);
     target_expr->type = DK_EXPR_SYMBOL;
-    target_expr->symbol = parser_identifier(parser);
+    target_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+    target_expr->symbol->name = parser_identifier(parser);
     func_call->target = target_expr; // function name
     func_call->arg_count = 0;
     dk_token tmp;
@@ -535,7 +547,8 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->func_call = parser_parse_func_call(parser);
     } else if(parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
         expr->type = DK_EXPR_SYMBOL;
-        expr->symbol = parser_identifier(parser);
+        expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+        expr->symbol->name = parser_identifier(parser);
     } else if(parser_match(parser, DK_TOKEN_LEFTBRACKET, -1)) {
         expr->type = DK_EXPR_ARRAY;
         expr->array = parser_array(parser);
@@ -556,6 +569,36 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         NG_ASSERT(0 && "unexpected token");
     }
     return expr;
+}
+
+static dk_math_op parser_token_to_math_op(dk_token_id token_id) {
+    switch(token_id) {
+        case DK_TOKEN_ASSIGN: return DK_MATH_ASSIGN;
+        case DK_TOKEN_PLUS: return DK_MATH_ADD;
+        case DK_TOKEN_PLUSPLUS: return DK_MATH_PLUSPLUS;
+        case DK_TOKEN_PLUSEQUALS: return DK_MATH_PLUSEQ;
+        case DK_TOKEN_MINUS: return DK_MATH_SUB;
+        case DK_TOKEN_MINUSMINUS: return DK_MATH_MINUSMINUS;
+        case DK_TOKEN_MINUSEQUALS: return DK_MATH_MINUSEQ;
+        case DK_TOKEN_MULTIPLY: return DK_MATH_MUL;
+        case DK_TOKEN_MULEQUALS: return DK_MATH_MULEQUALS;
+        case DK_TOKEN_DIVIDE: return DK_MATH_DIV;
+        case DK_TOKEN_DIVEQUALS: return DK_MATH_DIVEQUALS;
+        case DK_TOKEN_SHIFT_LEFT: return DK_MATH_LSHIFT;
+        case DK_TOKEN_SHIFT_RIGHT: return DK_MATH_RSHIFT;
+        case DK_TOKEN_LESS: return DK_MATH_LESS;
+        case DK_TOKEN_LESSEQUALS: return DK_MATH_LESSEQUALS;
+        case DK_TOKEN_GREATER: return DK_MATH_GREATER;
+        case DK_TOKEN_GREATEREQUALS: return DK_MATH_GREATEREQUALS;
+        case DK_TOKEN_EQUALS: return DK_MATH_EQUALS;
+        case DK_TOKEN_NOT_EQUALS: return DK_MATH_NOT_EQUALS;
+        case DK_TOKEN_AMPERSAND: return DK_MATH_AND;
+        case DK_TOKEN_CARET: return DK_MATH_XOR;
+        case DK_TOKEN_OR: return DK_MATH_OR;
+        default:
+            NG_ASSERT(0 && "Unsupported operator");
+            return 0; // to silence compiler warning
+    }
 }
 
 /// @brief Parses a postfix/prefixed expression chain.
@@ -586,6 +629,17 @@ dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
                 exp->type = DK_EXPR_MATH;
                 exp->math_expr = math_expr;
                 parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTBRACKET); // consume ']'
+                break;
+            }
+            case DK_TOKEN_PLUSPLUS: 
+            case DK_TOKEN_MINUSMINUS: {
+                dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->op = parser_token_to_math_op(tmp.id);
+                math_expr->left = exp;
+                math_expr->right = 0;
+                exp = ARENA_ALLOC(parser->arena, dk_expr);
+                exp->type = DK_EXPR_MATH;
+                exp->math_expr = math_expr;
                 break;
             }
             default:
@@ -879,9 +933,13 @@ dk_expr* parser_parse_expression(dk_parser* parser) {
     dk_token tmp;
     parser_read_token(&parser->lexer, &tmp);
     switch(tmp.id) {
+        case DK_TOKEN_PLUSEQUALS: 
+        case DK_TOKEN_MINUSEQUALS:
+        case DK_TOKEN_MULEQUALS:
+        case DK_TOKEN_DIVEQUALS:
         case DK_TOKEN_ASSIGN: {
             dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
-            math_expr->op = DK_MATH_ASSIGN;
+            math_expr->op = parser_token_to_math_op(tmp.id);
             math_expr->left = expr;
             math_expr->right = parser_parse_expression(parser);
             expr = ARENA_ALLOC(parser->arena, dk_expr);
@@ -972,6 +1030,46 @@ dk_if_statement* parser_parse_if(dk_parser* parser) {
     if_stmt->end_label = str_format(compiler->arena, "$end%06d:", compiler->label_index);
     return if_stmt;
 }
+
+// dk_for_statement* parser_parse_for_range(dk_parser* parser) {
+//     // parse for(local i in 0..10) { ... }
+//     dk_for_statement* for_stmt = ARENA_ALLOC(parser->arena, dk_for_statement);
+//     dk_token tmp;
+//     parser_expect_token(&parser->lexer, DK_TOKEN_FOR); // consume 'for' keyword
+//     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+//     parser_expect_token(&parser->lexer, DK_TOKEN_LOCAL); // consume 'local' keyword
+//     dk_expr* exp = parser_parse_expression(parser);
+//     NG_ASSERT(exp->type == DK_EXPR_MATH && exp->math_expr->op == DK_MATH_IN);
+//     for_stmt->var = exp->math_expr->left;
+//     dk_expr* range_expr = exp->math_expr->right;
+//     for_stmt->from = range_expr->math_expr->left;
+//     for_stmt->to = range_expr->math_expr->right;
+//     for_stmt->step = ARENA_ALLOC(parser->arena, dk_expr);
+//     for_stmt->step->type = DK_EXPR_CONST;
+//     for_stmt->step->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+//     for_stmt->step->const_expr->type = DK_CONST_INT;
+//     for_stmt->step->const_expr->int_value = 1; // default step is 1
+//     parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+//     parser_read_token(&parser->lexer, &tmp); // consume '{'
+//     if(tmp.id != DK_TOKEN_LEFTCURLY) {
+//         parser->lexer._pos = tmp.start; // unconsume token
+//         dk_statements* body = ARENA_ALLOC(parser->arena, dk_statements);
+//         body->count = 1;
+//         body->statements[0] = parser_parse_statement(parser);
+//         for_stmt->body = body;
+//     } else {
+//         for_stmt->body = parser_parse_statements(parser);
+//         parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+//     }
+//     dk_compiler* compiler = cmp_current_compiler();
+//     compiler->label_index++;
+//     for_stmt->label_top = str_format(compiler->arena, "$for_top%06d:", compiler->label_index);
+//     compiler->label_index++;
+//     for_stmt->label_exit = str_format(compiler->arena, "$for_exit%06d:", compiler->label_index);
+//     compiler->label_index++;
+//     for_stmt->label_next = str_format(compiler->arena, "$for_next%06d:", compiler->label_index);
+//     return for_stmt;
+// }
 
 dk_for_statement* parser_parse_for(dk_parser* parser) {
     dk_for_statement* for_stmt = ARENA_ALLOC(parser->arena, dk_for_statement);
