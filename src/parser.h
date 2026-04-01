@@ -100,6 +100,10 @@ typedef enum dk_math_op {
     DK_MATH_UONECOMP,
     DK_MATH_MUL,
     DK_MATH_MULEQUALS,
+    DK_MATH_MODEQUALS,
+    DK_MATH_ANDEQUALS,
+    DK_MATH_OREQUALS,
+    DK_MATH_XOREQUALS,
     DK_MATH_DIV,
     DK_MATH_DIVEQUALS,
     DK_MATH_MOD,
@@ -593,8 +597,14 @@ static dk_math_op parser_token_to_math_op(dk_token_id token_id) {
         case DK_TOKEN_EQUALS: return DK_MATH_EQUALS;
         case DK_TOKEN_NOT_EQUALS: return DK_MATH_NOT_EQUALS;
         case DK_TOKEN_AMPERSAND: return DK_MATH_AND;
+        case DK_TOKEN_AND: return DK_MATH_LAND;
+        case DK_TOKEN_PIPE: return DK_MATH_LOR;
         case DK_TOKEN_CARET: return DK_MATH_XOR;
+        case DK_TOKEN_XOREQUALS: return DK_MATH_XOREQUALS;
         case DK_TOKEN_OR: return DK_MATH_OR;
+        case DK_TOKEN_OREQUALS: return DK_MATH_OREQUALS;
+        case DK_TOKEN_ANDEQUALS: return DK_MATH_ANDEQUALS;
+        case DK_TOKEN_MODEQUALS: return DK_MATH_MODEQUALS;
         default:
             NG_ASSERT(0 && "Unsupported operator");
             return 0; // to silence compiler warning
@@ -631,7 +641,7 @@ dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
                 parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTBRACKET); // consume ']'
                 break;
             }
-            case DK_TOKEN_PLUSPLUS: 
+            case DK_TOKEN_PLUSPLUS:
             case DK_TOKEN_MINUSMINUS: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
                 math_expr->op = parser_token_to_math_op(tmp.id);
@@ -856,7 +866,7 @@ dk_expr* parser_parse_bitwise_or_expression(dk_parser* parser) {
     while(1) {
         parser_read_token(&parser->lexer, &tmp);
         switch(tmp.id) {
-            case DK_TOKEN_OR: {
+            case DK_TOKEN_PIPE: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
                 math_expr->op = DK_MATH_OR;
                 math_expr->left = expr;
@@ -877,7 +887,7 @@ dk_expr* parser_parse_bitwise_or_expression(dk_parser* parser) {
 /// @param parser The parser to read from.
 /// @return The parsed expression tree for logical AND operators.
 dk_expr* parser_parse_bitwise_logical_and_expression(dk_parser* parser) {
-    dk_expr* expr = parser_parse_bitwise_xor_expression(parser);
+    dk_expr* expr = parser_parse_bitwise_or_expression(parser);
     dk_token tmp;
     while(1) {
         parser_read_token(&parser->lexer, &tmp);
@@ -886,7 +896,7 @@ dk_expr* parser_parse_bitwise_logical_and_expression(dk_parser* parser) {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
                 math_expr->op = DK_MATH_LAND;
                 math_expr->left = expr;
-                math_expr->right = parser_parse_bitwise_xor_expression(parser);
+                math_expr->right = parser_parse_bitwise_logical_and_expression(parser);
                 expr = ARENA_ALLOC(parser->arena, dk_expr);
                 expr->type = DK_EXPR_MATH;
                 expr->math_expr = math_expr;
@@ -937,6 +947,10 @@ dk_expr* parser_parse_expression(dk_parser* parser) {
         case DK_TOKEN_MINUSEQUALS:
         case DK_TOKEN_MULEQUALS:
         case DK_TOKEN_DIVEQUALS:
+        case DK_TOKEN_MODEQUALS:
+        case DK_TOKEN_XOREQUALS:
+        case DK_TOKEN_ANDEQUALS:
+        case DK_TOKEN_OREQUALS:
         case DK_TOKEN_ASSIGN: {
             dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
             math_expr->op = parser_token_to_math_op(tmp.id);

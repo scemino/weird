@@ -137,7 +137,9 @@ static void cmp_math_exp_emit(dk_math_expr* math_expr, dk_opcodes* opcodes) {
     }
 
     if(math_expr->op == DK_MATH_PLUSEQ|| math_expr->op == DK_MATH_MINUSEQ ||
-       math_expr->op == DK_MATH_MULEQUALS || math_expr->op == DK_MATH_DIVEQUALS) {
+       math_expr->op == DK_MATH_MULEQUALS || math_expr->op == DK_MATH_DIVEQUALS || 
+       math_expr->op == DK_MATH_MODEQUALS || math_expr->op == DK_MATH_XOREQUALS || 
+       math_expr->op == DK_MATH_ANDEQUALS || math_expr->op == DK_MATH_OREQUALS) {
         uint32_t operand1 = 0x1ff;
         if(math_expr->right->type != DK_EXPR_CONST) {
             cmp_exp_emit(math_expr->right, opcodes);
@@ -151,6 +153,10 @@ static void cmp_math_exp_emit(dk_math_expr* math_expr, dk_opcodes* opcodes) {
             case DK_MATH_MINUSEQ: op = 0x1680a4; break;
             case DK_MATH_MULEQUALS: op = 0x1500a4; break;
             case DK_MATH_DIVEQUALS: op = 0x1780a4; break;
+            case DK_MATH_MODEQUALS: op = 0x1280a4; break;
+            case DK_MATH_XOREQUALS: op = 0x3e00a4; break;
+            case DK_MATH_ANDEQUALS: op = 0x1300a4; break;
+            case DK_MATH_OREQUALS: op = 0x1300a4; break;
             default: NG_ASSERT(0 && "Invalid compound assignment operator");
         }
         cmp_add_opcode1(opcodes, op, operand1);
@@ -211,19 +217,15 @@ static void cmp_math_exp_emit(dk_math_expr* math_expr, dk_opcodes* opcodes) {
             cmp_add_opcode1(opcodes, OP_MATH, 0x44);
             break;
         case DK_MATH_AND:
+        case DK_MATH_LAND:
             cmp_add_opcode1(opcodes, OP_MATH, 0x45);
             break;
         case DK_MATH_OR:
+        case DK_MATH_LOR:
             cmp_add_opcode1(opcodes, OP_MATH, 0x46);
             break;
         case DK_MATH_IN:
             cmp_add_opcode1(opcodes, OP_MATH, 0x47);
-            break;
-        case DK_MATH_PLUSEQ:
-            cmp_add_opcode1(opcodes, OP_MATH, 0x2b);
-            break;
-        case DK_MATH_MINUSEQ:
-            cmp_add_opcode1(opcodes, OP_MATH, 0x2d);
             break;
         default:
             //cmp_add_opcode1(opcodes, OP_MATH, math_expr->op); // TODO: math op
@@ -380,14 +382,14 @@ static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) 
     for(uint32_t i = 0; i < statements->count; i++) {
         dk_statement* stmt = statements->statements[i];
         switch(stmt->type) {
+            case DK_STATEMENT_IF:
+                cmp_if_statement_emit(stmt->if_statement, opcodes);
+                break;
             case DK_STATEMENT_EXPR:
                 cmp_exp_emit(stmt->expr, opcodes);
                 break;
             case DK_STATEMENT_FUNC_DEF:
                 cmp_func_def_emit(stmt->def_func_statement, opcodes);
-                break;
-            case DK_STATEMENT_IF:
-                cmp_if_statement_emit(stmt->if_statement, opcodes);
                 break;
             case DK_STATEMENT_FOR:
                 cmp_for_statement_emit(stmt->for_statement, opcodes);

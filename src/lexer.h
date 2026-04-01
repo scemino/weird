@@ -25,7 +25,6 @@ typedef enum dk_token_id {
     DK_TOKEN_DEFAULT,
     DK_TOKEN_RETURN,
     DK_TOKEN_AMPERSAND,
-    DK_TOKEN_CARET,
     DK_TOKEN_PIPE,
     DK_TOKEN_OR,
     DK_TOKEN_AND,
@@ -59,10 +58,16 @@ typedef enum dk_token_id {
     DK_TOKEN_DIVEQUALS,
     DK_TOKEN_COMMENT,
     DK_TOKEN_DIVIDE,
+    DK_TOKEN_MODULO,
     DK_TOKEN_MULTIPLY,
     DK_TOKEN_MULEQUALS,
+    DK_TOKEN_MODEQUALS,
     DK_TOKEN_NOT,
     DK_TOKEN_NOT_EQUALS,
+    DK_TOKEN_XOREQUALS,
+    DK_TOKEN_OREQUALS,
+    DK_TOKEN_ANDEQUALS,
+    DK_TOKEN_CARET,
 } dk_token_id;
 
 typedef struct dk_token {
@@ -210,11 +215,19 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
             lex_read_char(lex);
             return DK_TOKEN_OR;
         }
+        if(lex_peek_char(lex) == '=') {
+             lex_read_char(lex);
+             return DK_TOKEN_OREQUALS;
+        }
         return DK_TOKEN_PIPE;
     case '&':
         if(lex_peek_char(lex) == '&') {
             lex_read_char(lex);
             return DK_TOKEN_AND;
+        }
+        if(lex_peek_char(lex) == '=') {
+             lex_read_char(lex);
+             return DK_TOKEN_ANDEQUALS;
         }
         return DK_TOKEN_AMPERSAND;
     case '(':
@@ -307,6 +320,18 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
             return DK_TOKEN_MULEQUALS;
         }
         return DK_TOKEN_MULTIPLY;
+    case '%':
+        if(lex_peek_char(lex) == '=') {
+            lex_read_char(lex);
+            return DK_TOKEN_MODEQUALS;
+        }
+        return DK_TOKEN_MODULO;
+    case '^':
+        if(lex_peek_char(lex) == '=') {
+            lex_read_char(lex);
+            return DK_TOKEN_XOREQUALS;
+        }
+        return DK_TOKEN_CARET;
     case '!':
         if(lex_peek_char(lex) == '=') {
             lex_read_char(lex);
