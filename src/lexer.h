@@ -5,6 +5,7 @@ typedef enum dk_token_id {
     DK_TOKEN_COLON,
     DK_TOKEN_SEMICOLON,
     DK_TOKEN_DOT,
+    DK_TOKEN_DOTDOT,
     DK_TOKEN_QUESTION,
 	DK_TOKEN_IDENTIFIER,
 	DK_TOKEN_FUNCTION,
@@ -161,20 +162,25 @@ bool isDigit(int c) {
 
 dk_token_id lex_read_number(dk_lexer* lex) {
     int c;
-    uint8_t is_float = 0;
+    uint8_t num_dots = 0;
     do {
         c = lex_read_char(lex);
         if(c == '.') {
-            is_float = 1;
+            if(lex->_data.data[lex->_pos-2]=='.') {
+                num_dots = 0;
+                lex->_pos -= 1;
+                break;
+            }
+            num_dots++;
         } else if(c == 'e' || c == 'E') {
-             is_float = 1;
+             num_dots++;
              if(lex_peek_char(lex) == '+' || lex_peek_char(lex) == '-') {
                 lex_read_char(lex);
              }
         }
     } while((isDigit(c) || c == '.') && c != -1);
     lex->_pos--;
-    return is_float ? DK_TOKEN_FLOAT : DK_TOKEN_NUMBER;
+    return num_dots == 1 ? DK_TOKEN_FLOAT : DK_TOKEN_NUMBER;
 }
 
 dk_token_id lex_read_hex_number(dk_lexer* lex) {
@@ -215,6 +221,10 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
     case ':':
         return DK_TOKEN_COLON;
     case '.':
+        if(lex_peek_char(lex) == '.') {
+            lex_read_char(lex);
+            return DK_TOKEN_DOTDOT;
+        }
         return DK_TOKEN_DOT;
     case '?':
         return DK_TOKEN_QUESTION;

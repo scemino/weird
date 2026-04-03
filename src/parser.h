@@ -1129,17 +1129,15 @@ dk_for_statement* parser_parse_for(dk_parser* parser) {
     }
     parser_expect_token(&parser->lexer, DK_TOKEN_ASSIGN); // consume '='
     for_stmt->from = parser_parse_expression(parser);
-    parser_expect_token(&parser->lexer, DK_TOKEN_SEMICOLON); // consume ';'
-    for_stmt->to = parser_parse_expression(parser);
+    parser_read_token(&parser->lexer, &tmp);
+    if(tmp.id == DK_TOKEN_DOTDOT) {
+        for_stmt->to = parser_parse_expression(parser);    
+    } else if(tmp.id == DK_TOKEN_SEMICOLON) {
+        for_stmt->to = parser_parse_expression(parser);
+    }
     if(parser_match(parser, DK_TOKEN_SEMICOLON, -1)) {
         parser_expect_token(&parser->lexer, DK_TOKEN_SEMICOLON); // consume ';'
         for_stmt->step = parser_parse_expression(parser); // step expression
-    } else {
-        for_stmt->step = ARENA_ALLOC(parser->arena, dk_expr);
-        for_stmt->step->type = DK_EXPR_CONST;
-        for_stmt->step->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
-        for_stmt->step->const_expr->type = DK_CONST_INT;
-        for_stmt->step->const_expr->int_value = 1; // default step is 1
     }
     parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
     parser_read_token(&parser->lexer, &tmp); // consume '{'
