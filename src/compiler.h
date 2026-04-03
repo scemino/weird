@@ -425,6 +425,34 @@ static void cmp_foreach_statement_emit(dk_foreach_statement* foreach_stmt, dk_op
     cmp_add_opcode1(opcodes, OP_NULL_LOCAL, foreach_stmt->container_var->slot);
 }
 
+static void cmp_while_statement_emit(dk_while_statement* while_stmt, dk_opcodes* opcodes) {
+    cmp_add_opcode3(opcodes, _OP_COMMENT_, 0, 0, while_stmt->label_top);
+    cmp_exp_emit(while_stmt->condition, opcodes);
+    cmp_add_opcode3(opcodes, OP_JUMP_FALSE, 0, 0, while_stmt->label_exit);
+    // TODO: cmp_add_break_continue_labels(while_stmt->label_exit, while_stmt->label_top);
+    cmp_statements_emit(while_stmt->body, opcodes);
+    // TODO: cmp_pop_break_continue_labels();
+    cmp_add_opcode3(opcodes, OP_JUMP, 0, 0, while_stmt->label_top);
+    cmp_add_opcode3(opcodes, _OP_COMMENT_, 0, 0, while_stmt->label_exit);
+}
+
+static void cmp_do_while_statement_emit(dk_do_statement* do_stmt, dk_opcodes* opcodes) {
+    cmp_add_opcode3(opcodes, _OP_COMMENT_, 0, 0, do_stmt->label_top);
+    // TODO: cmp_add_break_continue_labels(do_stmt->label_exit, do_stmt->label_next);
+    cmp_statements_emit(do_stmt->body, opcodes);
+    // TODO: cmp_pop_break_continue_labels();
+    cmp_add_opcode3(opcodes, _OP_COMMENT_, 0, 0, do_stmt->label_next);
+    uint32_t op;
+    if(do_stmt->condition) {
+        cmp_exp_emit(do_stmt->condition, opcodes);
+        op = OP_JUMP_TRUE;
+    } else {
+        op = OP_JUMP;
+    }
+    cmp_add_opcode3(opcodes, op, 0xffffffff, 0, do_stmt->label_top);
+    cmp_add_opcode3(opcodes, _OP_COMMENT_, 0, 0, do_stmt->label_exit);
+}
+
 static void cmp_local_statement_emit(dk_local_statement* local, dk_opcodes* opcodes) {
     cmp_exp_emit(local->expr, opcodes);
     cmp_add_opcode3(opcodes, OP_STORE_LOCAL, local->local->slot, 0, str_format(cmp_state.compiler.arena, "Store local variable %.*s", (int)local->name.size, local->name.data));
@@ -509,6 +537,12 @@ static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) 
                 break;
             case DK_STATEMENT_FOREACH:
                 cmp_foreach_statement_emit(stmt->foreach_statement, opcodes);
+                break;
+            case DK_STATEMENT_DO:
+                cmp_do_while_statement_emit(stmt->do_statement, opcodes);
+                break;
+            case DK_STATEMENT_WHILE:
+                cmp_while_statement_emit(stmt->while_statement, opcodes);
                 break;
             case DK_STATEMENT_LOCAL:
                 cmp_local_statement_emit(stmt->local_statement, opcodes);

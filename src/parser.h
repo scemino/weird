@@ -1244,6 +1244,15 @@ dk_do_statement* parser_parse_do(dk_parser* parser) {
         do_stmt->body = parser_parse_statements(parser);
         parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
     }
+    parser_read_token(&parser->lexer, &tmp); // consume 'while' keyword
+    if(tmp.id == DK_TOKEN_WHILE) {
+        parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+        do_stmt->condition = parser_parse_expression(parser);
+        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+    } else {
+        parser->lexer._pos = tmp.start; // unconsume token
+        do_stmt->condition = 0; // no condition means it will be treated as 'do { ... } while (true);'
+    }
     dk_compiler* compiler = cmp_current_compiler();
     compiler->label_index++;
     do_stmt->label_top = str_format(compiler->arena, "$dowhile_top%06d:", compiler->label_index);
