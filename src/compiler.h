@@ -338,12 +338,13 @@ static void cmp_for_statement_emit(dk_for_statement* for_stmt, dk_opcodes* opcod
 static void cmp_foreach_statement_emit(dk_foreach_statement* foreach_stmt, dk_opcodes* opcodes) {
     dk_compiler* compiler = cmp_current_compiler();
     dk_func_t* func = cmp_current_func();
+    
     compiler->label_index++;
-    // dk_local_variable* index_var = cmp_func_add_local(func, str_format(compiler->arena, "@index_var%d@", compiler->label_index));
-    // foreach_stmt->index_var = index_var;
-    dk_local_variable* index_var = cmp_func_add_local(func, foreach_stmt->value_var->symbol->name);
+    dk_local_variable* index_var = cmp_func_add_local(func, str_format(compiler->arena, "@index_var%d@", compiler->label_index));
+    foreach_stmt->index_var = index_var;
     uint32_t operand1 = cmp_func_add_const_int(func, 0);
     cmp_add_opcode2(opcodes, OP_SET_LOCAL, operand1, index_var->slot);
+
     compiler->label_index++;
     dk_local_variable* container_var = cmp_func_add_local(func, str_format(compiler->arena, "@container_var%d@", compiler->label_index));
     foreach_stmt->container_var = container_var;
@@ -351,10 +352,72 @@ static void cmp_foreach_statement_emit(dk_foreach_statement* foreach_stmt, dk_op
     cmp_add_opcode3(opcodes, OP_STORE_LOCAL, container_var->slot, 0, container_var->name);
     cmp_add_opcode3(opcodes, _OP_COMMENT_, 0, 0, foreach_stmt->label_top);
     cmp_add_opcode3(opcodes, OP_PUSH_LOCAL, container_var->slot, 0, foreach_stmt->label_top);
-    cmp_add_opcode3(opcodes, OP_ITERATE, index_var->slot, 0, foreach_stmt->label_exit); // TODO: OP_ITERATEKV for key-value iteration
 
-    cmp_add_opcode1(opcodes, OP_STORE_LOCAL, index_var->slot);
-    
+    uint32_t index_op = foreach_stmt->key_var ? OP_ITERATEKV : OP_ITERATE;
+    cmp_add_opcode3(opcodes, index_op, index_var->slot, 0, foreach_stmt->label_exit);
+
+    // emit key
+    if(foreach_stmt->key_var) {
+        if(foreach_stmt->key_var->type != DK_EXPR_SYMBOL) {
+            cmp_exp_emit(foreach_stmt->key_var, opcodes);
+            if(opcodes->opcodes[opcodes->count - 1].op == OP_INDEX) {
+                opcodes->opcodes[opcodes->count - 1].op = OP_STORE_INDEXED;
+            }
+        } else if(!foreach_stmt->key_var->symbol->global) {
+            uint32_t operand1_2 = foreach_stmt->key_var->symbol->local;
+            // TODO: check this
+            if(!operand1_2) {
+                dk_local_variable* local_var = cmp_get_local_var(func, foreach_stmt->key_var->symbol->name);
+                if(!local_var) {
+                    uint32_t operand1_2 = cmp_func_add_const_string(func, foreach_stmt->key_var->symbol->name);
+                    cmp_add_opcode3(opcodes, OP_STORE_VAR, operand1_2, 0, foreach_stmt->key_var->symbol->name);
+                } else {
+                    cmp_add_opcode3(opcodes, OP_STORE_LOCAL, local_var->slot, 0, local_var->name);
+                }
+            } else {
+                uint32_t operand2 = foreach_stmt->key_var->symbol->upvar_depth;
+                if(!operand2) {
+                    cmp_add_opcode3(opcodes, OP_STORE_LOCAL, operand1_2, 0, foreach_stmt->key_var->symbol->name);   
+                } else {
+                    cmp_add_opcode3(opcodes, OP_STORE_UPVAR, operand1_2, operand2, foreach_stmt->key_var->symbol->name);
+                }
+            }
+        } else {
+            uint32_t operand1_2 = cmp_func_add_const_string(func, foreach_stmt->key_var->symbol->name);
+            cmp_add_opcode1(opcodes, OP_STORE_ROOT, operand1_2);
+        }
+    }
+
+    // emit value
+    if(foreach_stmt->value_var->type != DK_EXPR_SYMBOL) {
+        cmp_exp_emit(foreach_stmt->value_var, opcodes);
+        if(opcodes->opcodes[opcodes->count - 1].op == OP_INDEX) {
+            opcodes->opcodes[opcodes->count - 1].op = OP_STORE_INDEXED;
+        }
+    } else if(!foreach_stmt->value_var->symbol->global) {
+        uint32_t operand1_2 = foreach_stmt->value_var->symbol->local;
+        // TODO: check this
+        if(!operand1_2) {
+            dk_local_variable* local_var = cmp_get_local_var(func, foreach_stmt->value_var->symbol->name);
+            if(!local_var) {
+                uint32_t operand1_2 = cmp_func_add_const_string(func, foreach_stmt->value_var->symbol->name);
+                cmp_add_opcode3(opcodes, OP_STORE_VAR, operand1_2, 0, foreach_stmt->value_var->symbol->name);
+            } else {
+                cmp_add_opcode3(opcodes, OP_STORE_LOCAL, local_var->slot, 0, local_var->name);
+            }
+        } else {
+            uint32_t operand2 = foreach_stmt->value_var->symbol->upvar_depth;
+            if(!operand2) {
+                cmp_add_opcode3(opcodes, OP_STORE_LOCAL, operand1_2, 0, foreach_stmt->value_var->symbol->name);   
+            } else {
+                cmp_add_opcode3(opcodes, OP_STORE_UPVAR, operand1_2, operand2, foreach_stmt->value_var->symbol->name);
+            }
+        }
+    } else {
+        uint32_t operand1_2 = cmp_func_add_const_string(func, foreach_stmt->value_var->symbol->name);
+        cmp_add_opcode1(opcodes, OP_STORE_ROOT, operand1_2);
+    }
+
     // TODO: cmp_add_break_continue_labels(foreach_stmt->label_exit, foreach_stmt->label_top);
     cmp_statements_emit(foreach_stmt->body, opcodes);
     // TODO: cmp_pop_break_continue_labels();
@@ -423,8 +486,10 @@ static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) 
 }
 
 static dk_local_variable* cmp_func_add_local(dk_func_t* func, ng_string_t var_name) {
-    func->locals[func->local_count++] = (dk_local_variable){ .name = var_name, .depth = 0, .slot = func->local_count - 1 };
-    return &func->locals[func->local_count - 1];
+    uint32_t slot_index = func->local_count;
+    func->locals[slot_index] = (dk_local_variable){ .name = var_name, .depth = 0, .slot = slot_index };
+    func->local_count++;
+    return &func->locals[slot_index];
 }
 
 static uint32_t cmp_func_add_const(dk_func_t* func, dk_const_expr* const_expr) {
@@ -561,7 +626,8 @@ static void cmp_fixup(dk_opcodes* opcodes) {
     // Fix up jump offsets
     for (uint32_t i = 0; i < opcodes->count; i++) {
         dk_opcode* opcode = &opcodes->opcodes[i];
-        switch (opcode->op) {
+        uint32_t op = opcode->op;
+        switch (op) {
         case OP_ITERATE: case OP_ITERATEKV:
         case OP_JUMP: case OP_JUMP_TRUE:
         case OP_JUMP_FALSE: case OP_JUMP_TOPTRUE: case OP_JUMP_TOPFALSE: {
@@ -569,7 +635,9 @@ static void cmp_fixup(dk_opcodes* opcodes) {
             NG_ASSERT(target_opcode && "Failed to find target opcode for jump");
             // Encode relative offset into the upper bits of _op:
             opcode->op |= ((((int32_t)(target_opcode->pc - opcode->pc) + 0x7fff) << 7) & 0x7fff80);
-            opcode->operand1 = 0; // clear operand1, since we encoded the offset into _op
+            if(op != OP_ITERATE && op != OP_ITERATEKV) {
+                opcode->operand1 = 0; // clear operand1, since we encoded the offset into _op
+            }
             opcode->operand2 = 0; // clear operand2, since we encoded the offset into _op
         }
         break;

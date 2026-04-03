@@ -254,7 +254,7 @@ typedef struct dk_for_statement {
 } dk_for_statement;
 
 typedef struct dk_foreach_statement {
-    // ng_string_t var_name;
+    dk_expr* key_var;
     dk_expr* value_var;
     dk_expr* container_expr;
     dk_statements* body;
@@ -1188,11 +1188,40 @@ dk_for_statement* parser_parse_for(dk_parser* parser) {
 }
 
 dk_foreach_statement* parser_parse_foreach(dk_parser* parser) {
+    // parse: foreach (local key in t) { ... }
+    // or: foreach (local key,value in t) { ... }
     dk_foreach_statement* foreach_stmt = ARENA_ALLOC(parser->arena, dk_foreach_statement);
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_FOREACH); // consume 'foreach' keyword
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
-    parser_expect_token(&parser->lexer, DK_TOKEN_LOCAL); // consume 'local' keyword
+    parser_read_token(&parser->lexer, &tmp); // consume 'local' keyword
+    if(tmp.id == DK_TOKEN_LOCAL) {
+        uint32_t start = parser->lexer._pos;
+        ng_string_t local_name = parser_identifier(parser); // variable name
+        dk_local_variable* local_var = cmp_func_add_local(cmp_current_func(), local_name);
+        dk_expr* local_var_expr = ARENA_ALLOC(parser->arena, dk_expr);
+        local_var_expr->type = DK_EXPR_SYMBOL;
+        local_var_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+        local_var_expr->symbol->name = local_name;
+        foreach_stmt->value_var = local_var_expr;
+        parser_read_token(&parser->lexer, &tmp); // consume ',' keyword
+        if(tmp.id != DK_TOKEN_COMMA) {
+            parser->lexer._pos = start; // unconsume tokens
+        } else {
+            foreach_stmt->key_var = foreach_stmt->value_var;
+            start = parser->lexer._pos;
+            local_name = parser_identifier(parser); // variable name
+            local_var = cmp_func_add_local(cmp_current_func(), local_name);
+            local_var_expr = ARENA_ALLOC(parser->arena, dk_expr);
+            local_var_expr->type = DK_EXPR_SYMBOL;
+            local_var_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+            local_var_expr->symbol->name = local_name;
+            foreach_stmt->value_var = local_var_expr;
+            parser->lexer._pos = start; // unconsume tokens
+        }
+    } else {
+        parser->lexer._pos = tmp.start; // unconsume token
+    }
     dk_expr* exp = parser_parse_expression(parser);
     NG_ASSERT(exp->type == DK_EXPR_MATH && exp->math_expr->op == DK_MATH_IN);
     foreach_stmt->value_var = exp->math_expr->left;
@@ -1395,8 +1424,17 @@ dk_local_statement* parser_parse_local(dk_parser* parser) {
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_LOCAL); // consume 'local' keyword
     local->name = parser_identifier(parser); // variable name
-    parser_expect_token(&parser->lexer, DK_TOKEN_ASSIGN); // consume '='
-    local->expr = parser_parse_expression(parser);
+    parser_read_token(&parser->lexer, &tmp); // consume '='
+    if(tmp.id != DK_TOKEN_ASSIGN) {
+        parser->lexer._pos = tmp.start; // unconsume token
+        dk_expr* const_expr = ARENA_ALLOC(parser->arena, dk_expr);
+        const_expr->type = DK_EXPR_CONST;
+        const_expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+        const_expr->const_expr->type = DK_CONST_NULL;
+        local->expr = const_expr;
+    } else {
+        local->expr = parser_parse_expression(parser);
+    }
     local->local = cmp_func_add_local(cmp_current_func(), local->name);
     return local;
 }
