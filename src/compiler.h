@@ -234,7 +234,6 @@ static void cmp_math_exp_emit(dk_math_expr* math_expr, dk_opcodes* opcodes) {
             cmp_add_opcode1(opcodes, OP_MATH, 0x47);
             break;
         default:
-            //cmp_add_opcode1(opcodes, OP_MATH, math_expr->op); // TODO: math op
             NG_ASSERT(0 && "Unsupported math operator");
             break;
     }
@@ -450,6 +449,48 @@ static void cmp_newslot_statement_emit(dk_newslot_statement* newslot_stmt, dk_op
     cmp_add_opcode1(opcodes, OP_NEW_THIS_SLOT, 0);
 }
 
+static void cmp_assignment_statement_emit(dk_assign_statement* assignment_stmt, dk_opcodes* opcodes) {
+    if(assignment_stmt->var->type != DK_EXPR_SYMBOL) {
+        cmp_exp_emit(assignment_stmt->expr, opcodes);
+        cmp_exp_emit(assignment_stmt->var, opcodes);
+        if(opcodes->opcodes[opcodes->count - 1].op == OP_INDEX) {
+            opcodes->opcodes[opcodes->count - 1].op = OP_STORE_INDEXED;
+            return;
+        }
+        return;
+    }
+    cmp_exp_emit(assignment_stmt->expr, opcodes);
+
+    uint32_t op;
+    uint32_t slot;
+    ng_string_t comment = {0};
+    if(!assignment_stmt->var->symbol->global) {
+        slot = assignment_stmt->var->symbol->local;
+        comment = assignment_stmt->var->symbol->name;
+        if (!((slot + 1) & 0xfffffeff)) {
+            dk_local_variable* local = cmp_get_local_var(cmp_current_func(), assignment_stmt->var->symbol->name);
+            if(!local) {
+                slot = cmp_func_add_const_string(cmp_current_func(), assignment_stmt->var->symbol->name);
+                op = OP_STORE_VAR;
+            } else {
+                slot = local->slot;
+                op = OP_STORE_LOCAL;
+            }
+        } else {
+            uint32_t upvar_depth = assignment_stmt->var->symbol->upvar_depth;
+            if(upvar_depth) {
+                cmp_add_opcode3(opcodes, OP_STORE_UPVAR, slot, upvar_depth, assignment_stmt->var->symbol->name);
+                return;
+            }
+            op = OP_STORE_LOCAL;
+        }
+    } else {
+        slot = cmp_func_add_const_string(cmp_current_func(), assignment_stmt->var->symbol->name);
+        op = OP_STORE_ROOT;
+    }
+    cmp_add_opcode3(opcodes, op, slot, 0, comment);
+}
+
 static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) {
     for(uint32_t i = 0; i < statements->count; i++) {
         dk_statement* stmt = statements->statements[i];
@@ -477,6 +518,9 @@ static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) 
                 break;
             case DK_STATEMENT_NEWSLOT:
                 cmp_newslot_statement_emit(stmt->newslot_statement, opcodes);
+                break;
+            case DK_STATEMENT_ASSIGNMENT:
+                cmp_assignment_statement_emit(stmt->assignment, opcodes);
                 break;
             default:
                 printf("Statement type not implemented: %x\n", stmt->type);
