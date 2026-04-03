@@ -262,6 +262,12 @@ static void cmp_table_emit(dk_table_expr* table_expr, dk_opcodes* opcodes) {
     cmp_add_opcode1(opcodes, OP_NEW_TABLE, 1);
 }
 
+static void cmp_func_def_func_exp_emit(dk_def_func_expr* func_def_expr, dk_opcodes* opcodes) {
+    uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), func_def_expr->guid);
+    cmp_add_opcode3(opcodes, OP_PUSH_FUNCTION, operand1, 0, func_def_expr->guid);
+    operand1 = cmp_func_add_const_string(cmp_current_func(), func_def_expr->func->name);
+}
+
 static void cmp_exp_emit(dk_expr* expr, dk_opcodes* opcodes) {
     switch(expr->type) {
         case DK_EXPR_CONST:
@@ -276,6 +282,9 @@ static void cmp_exp_emit(dk_expr* expr, dk_opcodes* opcodes) {
             }
             break;
         }
+        case DK_EXPR_FUNC_DEF:
+            cmp_func_def_func_exp_emit(expr->func_def_expr, opcodes);
+            break;
         case DK_EXPR_FUNC_CALL:
             cmp_func_call_exp_emit(expr->func_call, opcodes);
             break;

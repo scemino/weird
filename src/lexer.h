@@ -36,6 +36,7 @@ typedef enum dk_token_id {
     DK_TOKEN_RIGHTCURLY,
     DK_TOKEN_EQUALS,
     DK_TOKEN_ASSIGN,
+    DK_TOKEN_CHAR,
     DK_TOKEN_STRING,
     DK_TOKEN_WHITESPACE,
     DK_TOKEN_MINUS,
@@ -116,8 +117,13 @@ bool lex_read_token(dk_lexer* lex, dk_token* token) {
 
 dk_token_id lex_read_string(dk_lexer* lex, char quote) {
     int c;
+    uint8_t escape;
     do {
         c = lex_read_char(lex);
+        if(c == '\\' && !escape) {
+            escape = 1;
+            continue;
+        }
     } while(c != quote && c != -1);
     return DK_TOKEN_STRING;
 }
@@ -251,7 +257,11 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
     case '\"':
         return lex_read_string(lex, '\"');
     case '\'':
-        return lex_read_string(lex, '\'');
+        lex_read_char(lex);
+        if(lex_peek_char(lex) == '\'') {
+            lex_read_char(lex);
+        }
+        return DK_TOKEN_CHAR;
     case '<':
         if(lex_peek_char(lex) == '=') {
             lex_read_char(lex);
