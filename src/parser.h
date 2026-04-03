@@ -1114,7 +1114,19 @@ dk_for_statement* parser_parse_for(dk_parser* parser) {
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_FOR); // consume 'for' keyword
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
-    for_stmt->var = parser_parse_expression(parser);
+    parser_read_token(&parser->lexer, &tmp); // consume 'local' keyword
+    if(tmp.id == DK_TOKEN_LOCAL) {
+        ng_string_t local_name = parser_identifier(parser); // variable name
+        dk_local_variable* local_var = cmp_func_add_local(cmp_current_func(), local_name);
+        dk_expr* local_var_expr = ARENA_ALLOC(parser->arena, dk_expr);
+        local_var_expr->type = DK_EXPR_SYMBOL;
+        local_var_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+        local_var_expr->symbol->name = local_name;
+        for_stmt->var = local_var_expr;
+    } else {
+        parser->lexer._pos = tmp.start; // unconsume token
+        for_stmt->var = parser_parse_expression(parser);
+    }
     parser_expect_token(&parser->lexer, DK_TOKEN_ASSIGN); // consume '='
     for_stmt->from = parser_parse_expression(parser);
     parser_expect_token(&parser->lexer, DK_TOKEN_SEMICOLON); // consume ';'

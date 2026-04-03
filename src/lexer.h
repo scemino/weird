@@ -210,6 +210,8 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
         return DK_TOKEN_NEWLINE;
     case ',':
         return DK_TOKEN_COMMA;
+    case ';':
+        return DK_TOKEN_SEMICOLON;
     case ':':
         return DK_TOKEN_COLON;
     case '.':
