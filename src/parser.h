@@ -511,7 +511,7 @@ dk_table_expr* parser_table(dk_parser* parser) {
             break;
         }
         parser->lexer._pos = tmp.start; // unconsume token
-        ng_string_t key = parser_string(parser);
+        ng_string_t key = parser_identifier(parser);
         parser_expect_token(&parser->lexer, DK_TOKEN_COLON); // consume ':'
         dk_expr* value = parser_parse_expression(parser);
         parser_read_token(&parser->lexer, &tmp); // consume ',' or '}'
@@ -678,7 +678,13 @@ dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
                 math_expr->op = DK_MATH_DOT;
                 math_expr->left = exp;
-                math_expr->right = parser_parse_expression(parser);
+                dk_expr* right_expr = ARENA_ALLOC(parser->arena, dk_expr);
+                right_expr->type = DK_EXPR_CONST;
+                right_expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+                right_expr->const_expr->type = DK_CONST_STRING;
+                right_expr->const_expr->string = parser_identifier(parser);
+                math_expr->right = right_expr;
+
                 exp = ARENA_ALLOC(parser->arena, dk_expr);
                 exp->type = DK_EXPR_MATH;
                 exp->math_expr = math_expr;

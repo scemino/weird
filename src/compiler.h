@@ -13,10 +13,11 @@ static uint32_t cmp_func_add_const_int(dk_func_t* func, int32_t value);
 static uint32_t cmp_func_add_const_string(dk_func_t* func, ng_string_t value);
 static uint32_t cmp_func_add_const_float(dk_func_t* func, float value);
 static dk_local_variable* cmp_func_add_local(dk_func_t* func, ng_string_t var_name);
+static dk_local_variable* cmp_get_local_var(dk_func_t* func, ng_string_t name);
 uint32_t cmp_opcode_data(dk_opcode* opcode);
 
 static void cmp_const_exp_emit(dk_const_expr* const_expr, dk_opcodes* opcodes);
-static void cmp_symbol_exp_emit(ng_string_t symbol, dk_opcodes* opcodes);
+static void cmp_symbol_exp_emit(dk_symbol_expr* symbol_expr, dk_opcodes* opcodes);
 static void cmp_func_call_exp_emit(dk_func_call_expr* func_call_expr, dk_opcodes* opcodes);
 static void cmp_math_exp_emit(dk_math_expr* math_expr, dk_opcodes* opcodes);
 static void cmp_ternary_emit(dk_ternary_expr* ternary_expr, dk_opcodes* opcodes);
@@ -67,9 +68,14 @@ static void cmp_const_exp_emit(dk_const_expr* const_expr, dk_opcodes* opcodes) {
     cmp_add_opcode1(opcodes, OP_PUSH_CONST, const_index);
 }
 
-static void cmp_symbol_exp_emit(ng_string_t symbol, dk_opcodes* opcodes) {
-    uint32_t const_index = cmp_func_add_const_string(cmp_state.compiler.current_func, symbol);
-    cmp_add_opcode1(opcodes, OP_PUSH_VAR, const_index);
+static void cmp_symbol_exp_emit(dk_symbol_expr* symbol_expr, dk_opcodes* opcodes) {
+    dk_local_variable* local_var = cmp_get_local_var(cmp_current_func(), symbol_expr->name);
+    if(local_var) {
+        cmp_add_opcode3(opcodes, OP_PUSH_LOCAL, local_var->slot, 0, local_var->name);
+    } else {
+        uint32_t operand1 = cmp_func_add_const_string(cmp_state.compiler.current_func, symbol_expr->name);
+        cmp_add_opcode1(opcodes, OP_PUSH_VAR, operand1);
+    }
 }
 
 static void cmp_func_call_exp_emit(dk_func_call_expr* func_call_expr, dk_opcodes* opcodes) {
@@ -273,15 +279,9 @@ static void cmp_exp_emit(dk_expr* expr, dk_opcodes* opcodes) {
         case DK_EXPR_CONST:
             cmp_const_exp_emit(expr->const_expr, opcodes);
             break;
-        case DK_EXPR_SYMBOL: {
-            dk_local_variable* local_var = cmp_get_local_var(cmp_current_func(), expr->symbol->name);
-            if(local_var) {
-                cmp_add_opcode3(opcodes, OP_PUSH_LOCAL, local_var->slot, 0, local_var->name);
-            } else {
-                cmp_symbol_exp_emit(expr->symbol->name, opcodes);
-            }
+        case DK_EXPR_SYMBOL:
+            cmp_symbol_exp_emit(expr->symbol, opcodes);
             break;
-        }
         case DK_EXPR_FUNC_DEF:
             cmp_func_def_func_exp_emit(expr->func_def_expr, opcodes);
             break;
@@ -471,8 +471,7 @@ static uint32_t cmp_func_add_const_float(dk_func_t* func, float value) {
 }
 
 static uint32_t cmp_func_add_const_string(dk_func_t* func, ng_string_t value) {
-    for (uint32_t i = 0; i < func->const_count; i++)
-    {
+    for (uint32_t i = 0; i < func->const_count; i++) {
         dk_const_expr* const_expr = &func->consts[i];
         if(const_expr->type == DK_CONST_STRING && str_equals(const_expr->string, value)) {
             return i;
