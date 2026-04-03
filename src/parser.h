@@ -3,6 +3,8 @@
 #define MAX_FUNCTIONS 256
 #define MAX_OPCODES 1024
 #define MAX_LOCAL_VARIABLES 256
+#define MAX_BREAKS 64
+#define MAX_CONTINUES 64
 
 /// @brief Represents a single opcode in the compiled bytecode, which consists of an operation code (op) and up to two operands (operand1 and operand2). The pc field is used for jump instructions to indicate the target instruction index, and the comment field can hold a string for debugging purposes.
 typedef struct dk_opcode {
@@ -83,6 +85,10 @@ typedef struct dk_compiler {
     dk_func_t* functions[MAX_FUNCTIONS];
     uint32_t function_count;
     uint32_t label_index;
+    ng_string_t break_labels[MAX_BREAKS];
+    uint32_t break_label_count;
+    ng_string_t continue_labels[MAX_CONTINUES];
+    uint32_t continue_label_count;
 } dk_compiler;
 
 typedef struct dk_parser dk_parser;
@@ -1047,6 +1053,7 @@ dk_statements* parser_parse_statements(dk_parser* parser) {
         if(!statement) {
             break;
         }
+        NG_ASSERT(statements->count < MAX_STATEMENTS && "Too many statements in block");
         statements->statements[statements->count++] = statement;
         dk_token tmp;
         parser_read_token(&parser->lexer, &tmp);
@@ -1458,11 +1465,13 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
         return statement;
     }
     if(parser_match(parser, DK_TOKEN_BREAK, -1)) {
+        parser_expect_token(&parser->lexer, DK_TOKEN_BREAK); // consume 'break' keyword
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_BREAK;
         return statement;
     }
     if(parser_match(parser, DK_TOKEN_CONTINUE, -1)) {
+        parser_expect_token(&parser->lexer, DK_TOKEN_CONTINUE); // consume 'continue' keyword
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_CONTINUE;
         return statement;
