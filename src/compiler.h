@@ -29,6 +29,7 @@ static void cmp_if_statement_emit(dk_if_statement* if_stmt, dk_opcodes* opcodes)
 static void cmp_local_statement_emit(dk_local_statement* local, dk_opcodes* opcodes);
 static void cmp_return_statement_emit(dk_return_statement* return_statement, dk_opcodes* opcodes);
 static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes);
+static void cmp_add_return(dk_statements* statements);
 
 static dk_func_t* cmp_current_func() {
     NG_ASSERT(cmp_state.compiler.current_func && "No current function in compiler state");
@@ -292,7 +293,14 @@ static void cmp_table_emit(dk_table_expr* table_expr, dk_opcodes* opcodes) {
 static void cmp_func_def_func_exp_emit(dk_def_func_expr* func_def_expr, dk_opcodes* opcodes) {
     uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), func_def_expr->guid);
     cmp_add_opcode3(opcodes, OP_PUSH_FUNCTION, operand1, 0, func_def_expr->guid);
-    operand1 = cmp_func_add_const_string(cmp_current_func(), func_def_expr->func->name);
+    operand1 = cmp_func_add_const_string(cmp_current_func(), func_def_expr->guid);
+
+    dk_func_t* current_func = cmp_current_func();
+    cmp_set_current_func(func_def_expr->func);
+    cmp_state.compiler.functions[cmp_state.compiler.function_count++] = func_def_expr->func;
+    cmp_add_return(func_def_expr->body);
+    cmp_statements_emit(func_def_expr->body, &func_def_expr->func->opcodes);
+    cmp_set_current_func(current_func);
 }
 
 static void cmp_exp_emit(dk_expr* expr, dk_opcodes* opcodes) {
@@ -332,6 +340,13 @@ static void cmp_func_def_emit(dk_func_def_statement* func_def, dk_opcodes* opcod
     // TODO: OP_STORE_LOCAL
     operand1 = cmp_func_add_const_string(cmp_current_func(), func_def->name);
     cmp_add_opcode3(opcodes, OP_STORE_ROOT, operand1, 0, func_def->name);
+
+    dk_func_t* current_func = cmp_current_func();
+    cmp_set_current_func(func_def->func);
+    cmp_state.compiler.functions[cmp_state.compiler.function_count++] = func_def->func;
+    cmp_add_return(func_def->body);
+    cmp_statements_emit(func_def->body, &func_def->func->opcodes);
+    cmp_set_current_func(current_func);
 }
 
 static void cmp_if_statement_emit(dk_if_statement* if_stmt, dk_opcodes* opcodes) {
@@ -793,7 +808,7 @@ static void cmp_dump_opcodes(dk_opcodes* opcodes) {
 }
 
 static void dump_func(dk_func_t * func) {
-    printf("Compiled function '%.*s' with %u opcodes, %u constants and %u locals:\n", func->name.size, func->name.data, func->opcodes.count, func->const_count, func->local_count);
+    printf("Compiled function '%.*s' (%.*s) with %u opcodes, %u constants and %u locals:\n", func->name.size, func->name.data, func->guid.size, func->guid.data, func->opcodes.count, func->const_count, func->local_count);
     printf("Constants:\n");
     for (uint32_t i = 0; i < func->const_count; i++) {
         dk_const_expr* const_expr = &func->consts[i];
@@ -932,6 +947,29 @@ static void cmp_optimize(dk_opcodes* opcodes) {
     }
 }
 
+static void cmp_optimize_all(void) {
+    dk_compiler* compiler = cmp_current_compiler();
+    for (uint32_t i = 0; i < compiler->function_count; i++) {
+        dk_func_t* func = compiler->functions[i];
+        cmp_set_current_func(func);
+        printf("Before optimization:\n");
+        dump_func(func);
+        cmp_optimize(&func->opcodes);
+        cmp_fixup(&func->opcodes);
+        printf("After optimization:\n");
+        dump_func(func);
+    }
+}
+
+static void cmp_add_return(dk_statements* statements) {
+    dk_return_statement* return_stmt = ARENA_ALLOC(cmp_state.compiler.arena, dk_return_statement);
+    return_stmt->expr = 0;
+    dk_statement* return_statement = ARENA_ALLOC(cmp_state.compiler.arena, dk_statement);
+    return_statement->type = DK_STATEMENT_RETURN;
+    return_statement->return_statement = return_stmt;
+    statements->statements[statements->count++] = return_statement;
+}
+
 static void cmp_compile(arena_t* arena, ng_string_t filename, ng_pack_data data) {
     dk_parser parser = parser_create(arena, data);
     cmp_state.compiler.arena = arena;
@@ -943,42 +981,10 @@ static void cmp_compile(arena_t* arena, ng_string_t filename, ng_pack_data data)
     cmp_state.compiler.current_func = func;
     cmp_state.compiler.functions[cmp_state.compiler.function_count++] = func;
     dk_statements* statements = parser_parse_statements(&parser);
-    dk_return_statement* return_stmt = ARENA_ALLOC(arena, dk_return_statement);
-    return_stmt->expr = 0;
-
-    dk_statement* return_statement = ARENA_ALLOC(arena, dk_statement);
-    return_statement->type = DK_STATEMENT_RETURN;
-    return_statement->return_statement = return_stmt;
-    statements->statements[statements->count++] = return_statement;
+    cmp_add_return(statements);
     cmp_statements_emit(statements, &func->opcodes);
-    printf("Before optimization:\n");
-    dump_func(func);
-    cmp_optimize(&func->opcodes);
-    cmp_fixup(&func->opcodes);
-    printf("After optimization:\n");
-    dump_func(func);
 
-    for (uint32_t i = 0; i < statements->count; i++) {
-        dk_statement* statement = statements->statements[i];
-        if(statement->type == DK_STATEMENT_FUNC_DEF) {
-            if(statement->def_func_statement->body) {
-                cmp_set_current_func(statement->def_func_statement->func);
-                cmp_state.compiler.functions[cmp_state.compiler.function_count++] = statement->def_func_statement->func;
-                // add return statement
-                dk_statement* return_statement = ARENA_ALLOC(arena, dk_statement);
-                return_statement->type = DK_STATEMENT_RETURN;
-                return_statement->return_statement = return_stmt;
-                statement->def_func_statement->body->statements[statement->def_func_statement->body->count++] = return_statement;
-                cmp_statements_emit(statement->def_func_statement->body, &statement->def_func_statement->func->opcodes);
-                printf("Before optimization:\n");
-                dump_func(statement->def_func_statement->func);
-                cmp_optimize(&statement->def_func_statement->func->opcodes);
-                cmp_fixup(&statement->def_func_statement->func->opcodes);
-                printf("After optimization:\n");
-                dump_func(statement->def_func_statement->func);
-            }
-        }
-    }
+    cmp_optimize_all();
 }
 
 uint32_t cmp_opcode_data(dk_opcode* opcode) {

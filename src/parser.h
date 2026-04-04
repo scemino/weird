@@ -1388,7 +1388,6 @@ dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTCURLY); // consume '{'
     dk_func_t* parent_func = cmp_current_func();
     dk_func_t* func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
-    cmp_current_compiler()->functions[cmp_current_compiler()->function_count++] = func;
     func->filename = def_func->script_name;
     func->name = NG_STRING("lambda");
     func->guid = def_func->guid;
