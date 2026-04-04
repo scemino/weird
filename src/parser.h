@@ -98,6 +98,7 @@ static dk_func_t* cmp_current_func();
 static void cmp_set_current_func(dk_func_t* func);
 static dk_local_variable* cmp_func_add_local(dk_func_t* func, ng_string_t var_name);
 dk_def_func_expr* parser_parse_function_expr(dk_parser* parser);
+static uint32_t cmp_func_add_const(dk_func_t* func, dk_const_expr* const_expr);
 
 /// @brief Parser for the scripting language. Converts a stream of tokens into an AST.
 typedef enum dk_expr_type {
@@ -208,12 +209,17 @@ typedef struct dk_expr {
 
 typedef struct dk_statements dk_statements;
 
-/// @brief Represents a function definition, which consists of a name, arguments, and a body.
+typedef struct dk_param_def {
+    ng_string_t name;
+    uint32_t const_index;
+    dk_expr* default_value;
+} dk_param_def;
 
+/// @brief Represents a function definition, which consists of a name, arguments, and a body.
 typedef struct dk_func_def_statement {
     ng_string_t name;
     ng_string_t guid;
-    ng_string_t args[10];
+    dk_param_def* args[10];
     uint8_t arg_count;
     ng_string_t script_name;
     dk_statements* body;
@@ -1387,14 +1393,31 @@ dk_func_def_statement* parser_parse_function(dk_parser* parser) {
     dk_func_def_statement* def_func = ARENA_ALLOC(parser->arena, dk_func_def_statement);
     def_func->guid = randomidentifier();
     def_func->script_name = cmp_current_compiler()->filename;
+
+    dk_func_t* parent_func = cmp_current_func();
+    dk_func_t* func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
+    func->filename = def_func->script_name;
+    func->name = def_func->name;
+    func->guid = def_func->guid;
+    func->parent_func = parent_func;
+    def_func->func = func;
+
     dk_token tmp;
     parser_expect_token(&parser->lexer, DK_TOKEN_FUNCTION); // consume 'function' keyword
     def_func->name = parser_identifier(parser); // function name
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
     while(parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
-        ng_string_t arg = parser_identifier(parser); // parameter name
-        def_func->args[def_func->arg_count++] = arg;
-        parser_read_token(&parser->lexer, &tmp); // consume ',' or ')'
+        ng_string_t name = parser_identifier(parser); // parameter name
+        dk_param_def* param_def = ARENA_ALLOC(parser->arena, dk_param_def);
+        param_def->name = name;
+        def_func->args[def_func->arg_count++] = param_def;
+        parser_read_token(&parser->lexer, &tmp);
+        if(tmp.id == DK_TOKEN_ASSIGN) {
+            param_def->default_value = parser_parse_expression(parser);
+            parser_read_token(&parser->lexer, &tmp); // consume ',' or ')'
+            param_def->const_index = cmp_func_add_const(func, param_def->default_value->const_expr);
+            func->param_defaults.data[func->param_defaults.count++] = param_def->const_index;
+        }
         NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
         if(tmp.id == DK_TOKEN_RIGHTPAREN) {
             parser->lexer._pos = tmp.start; // unconsume ')'
@@ -1403,18 +1426,11 @@ dk_func_def_statement* parser_parse_function(dk_parser* parser) {
     }
     parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTCURLY); // consume '{'
-    dk_func_t* parent_func = cmp_current_func();
-    dk_func_t* func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
-    func->filename = def_func->script_name;
-    func->name = def_func->name;
-    func->guid = def_func->guid;
     func->arg_count = def_func->arg_count;
-    func->parent_func = parent_func;
-    def_func->func = func;
 
     cmp_func_add_local(func, NG_STRING("this"));
     for (uint32_t i = 0; i < func->arg_count; i++) {
-        cmp_func_add_local(func, def_func->args[i]);
+        cmp_func_add_local(func, def_func->args[i]->name);
     }
 
     cmp_set_current_func(func);
