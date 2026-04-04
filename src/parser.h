@@ -167,6 +167,8 @@ typedef struct dk_ternary_expr {
     dk_expr* condition;
     dk_expr* then_branch;
     dk_expr* else_branch;
+    ng_string_t label_false;
+    ng_string_t label_exit;
 } dk_ternary_expr;
 
 /// @brief Represents an array expression, which consists of a list of elements.
@@ -1075,15 +1077,38 @@ dk_expr* parser_parse_expression(dk_parser* parser) {
         }
         case DK_TOKEN_QUESTION: {
             dk_ternary_expr* ternary_expr = ARENA_ALLOC(parser->arena, dk_ternary_expr);
-            ternary_expr->condition = expr;
-            ternary_expr->then_branch = parser_parse_expression(parser);
+            dk_expr* true_expr = parser_parse_expression(parser);
             parser_expect_token(&parser->lexer, DK_TOKEN_COLON);
-            ternary_expr->else_branch = parser_parse_expression(parser);
-            expr = ARENA_ALLOC(parser->arena, dk_expr);
-            expr->type = DK_EXPR_TERNARY;
-            expr->ternary_expr = ternary_expr;
+            dk_expr* false_expr = parser_parse_expression(parser);
+            if(expr->type != DK_EXPR_CONST) {
+                ternary_expr->condition = expr;
+                ternary_expr->then_branch = true_expr;
+                ternary_expr->else_branch = false_expr;
+                dk_compiler* compiler = cmp_current_compiler();
+                compiler->label_index++;
+                ternary_expr->label_false = str_format(compiler->arena, "$false%06d:", compiler->label_index);
+                compiler->label_index++;
+                ternary_expr->label_exit = str_format(compiler->arena, "$exit%06d:", compiler->label_index);
 
-            break;
+                expr = ARENA_ALLOC(parser->arena, dk_expr);
+                expr->type = DK_EXPR_TERNARY;
+                expr->ternary_expr = ternary_expr;
+                return expr;
+            }
+            if(expr->const_expr->type == DK_CONST_INT) {
+                if(expr->const_expr->int_value) {
+                    return true_expr ? true_expr : expr;
+                }
+            } else if(expr->const_expr->type == DK_CONST_FLOAT) {
+                if(expr->const_expr->float_value) {
+                    return true_expr ? true_expr : expr;
+                }
+            } else if(expr->const_expr->type == DK_CONST_STRING) {
+                if(expr->const_expr->string.size) {
+                    return true_expr ? true_expr : expr;
+                }
+            }
+            return false_expr;
         }
         default:
             parser->lexer._pos = tmp.start;

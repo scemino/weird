@@ -263,11 +263,35 @@ static void cmp_math_exp_emit(dk_math_expr* math_expr, dk_opcodes* opcodes) {
 }
 
 static void cmp_ternary_emit(dk_ternary_expr* ternary_expr, dk_opcodes* opcodes) {
+    if(!ternary_expr->then_branch) {
+        cmp_exp_emit(ternary_expr->condition, opcodes);
+        cmp_add_opcode(opcodes, OP_DUP_TOP);
+            
+        cmp_add_opcode1(opcodes, OP_POP, 1);
+        cmp_exp_emit(ternary_expr->else_branch, opcodes);
+        cmp_add_opcode3(opcodes, _OP_COMMENT_, 0, 0, ternary_expr->label_exit);
+        return;
+    }
+
+    if (ternary_expr->then_branch->type != DK_EXPR_CONST || ternary_expr->else_branch->type != DK_EXPR_CONST ||
+        ternary_expr->then_branch->const_expr->type != DK_CONST_INT || ternary_expr->else_branch->const_expr->type != DK_CONST_INT ||
+        (((int32_t)ternary_expr->then_branch->const_expr->int_value) + 0x7f > 0xfe) ||
+        (((int32_t)ternary_expr->else_branch->const_expr->int_value) + 0x7f > 0xfe)) {
+        cmp_exp_emit(ternary_expr->condition, opcodes);
+        cmp_add_opcode3(opcodes, OP_JUMP_FALSE, 0, 0, ternary_expr->label_false);
+        
+        cmp_exp_emit(ternary_expr->then_branch, opcodes);
+        cmp_add_opcode3(opcodes, OP_JUMP, 0, 0, ternary_expr->label_exit);
+        cmp_add_opcode3(opcodes, _OP_COMMENT_, 0, 0, ternary_expr->label_false);
+
+        cmp_exp_emit(ternary_expr->else_branch, opcodes);
+        cmp_add_opcode3(opcodes, _OP_COMMENT_, 0, 0, ternary_expr->label_exit);
+        return;
+    }
+
     cmp_exp_emit(ternary_expr->condition, opcodes);
-    cmp_add_opcode(opcodes, OP_JUMP_FALSE); // TODO: jump offset
-    cmp_exp_emit(ternary_expr->then_branch, opcodes);
-    cmp_add_opcode(opcodes, OP_JUMP); // TODO: jump offset
-    cmp_exp_emit(ternary_expr->else_branch, opcodes);
+    cmp_add_opcode(opcodes, OP_TERNARY);
+    cmp_add_opcode2(opcodes, OP_JUMP, ((int32_t)ternary_expr->then_branch->const_expr->int_value) + 0x80, ((int32_t)ternary_expr->else_branch->const_expr->int_value) + 0x80);
 }
 
 static void cmp_array_emit(dk_array_expr* array_expr, dk_opcodes* opcodes) {
