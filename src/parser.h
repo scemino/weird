@@ -516,8 +516,21 @@ dk_table_expr* parser_table(dk_parser* parser) {
             break;
         }
         parser->lexer._pos = tmp.start; // unconsume token
-        ng_string_t key = parser_identifier(parser);
-        parser_expect_token(&parser->lexer, DK_TOKEN_COLON); // consume ':'
+        parser_read_token(&parser->lexer, &tmp);
+        ng_string_t key;
+        if(tmp.id == DK_TOKEN_STRING) {
+            parser->lexer._pos = tmp.start; // unconsume token
+            key = parser_string(parser);
+        } else if(tmp.id == DK_TOKEN_IDENTIFIER) {
+            parser->lexer._pos = tmp.start; // unconsume token
+            key = parser_identifier(parser);
+        } else {
+            NG_ASSERT(0 && "Expected string or identifier as table key");
+        }
+        parser_read_token(&parser->lexer, &tmp);
+        if(tmp.id != DK_TOKEN_COLON && tmp.id != DK_TOKEN_ASSIGN) {
+            NG_ASSERT(0 && "Expected ':' or '=' after table key");
+        }
         dk_expr* value = parser_parse_expression(parser);
         parser_read_token(&parser->lexer, &tmp); // consume ',' or '}'
         // NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTCURLY);
