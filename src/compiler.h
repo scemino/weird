@@ -106,7 +106,7 @@ static void cmp_func_call_exp_emit(dk_func_call_expr* func_call_expr, dk_opcodes
         cmp_exp_emit(func_call_expr->args[i], opcodes);
     }
     cmp_exp_emit(func_call_expr->target, opcodes);
-    cmp_add_opcode1(opcodes, OP_CALL, func_call_expr->arg_count);
+    cmp_add_opcode1(opcodes, OP_FCALL, func_call_expr->arg_count);
 }
 
 static dk_local_variable* cmp_get_local_var(dk_func_t* func, ng_string_t name) {

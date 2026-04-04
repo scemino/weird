@@ -385,6 +385,14 @@ bool parser_read_token(dk_lexer* lex, dk_token* token) {
     return res;
 }
 
+bool parser_read_token_including_newline(dk_lexer* lex, dk_token* token) {
+    bool res = lex_read_token(lex, token);
+    while(res && (token->id == DK_TOKEN_COMMENT || token->id == DK_TOKEN_WHITESPACE)) {
+        res = lex_read_token(lex, token);
+    }
+    return res;
+}
+
 /// @brief Expects the next token from the lexer to match the given token ID.
 /// @param lex The lexer to read from.
 /// @param token_id The expected token ID.
@@ -575,6 +583,9 @@ static ng_string_t str_unescape(ng_string_t str) {
 dk_expr* parser_parse_factor(dk_parser* parser) {
     dk_expr* expr = ARENA_ALLOC(parser->arena, dk_expr);
     if(parser_match(parser, DK_TOKEN_FUNCTION, -1)) {
+        expr->type = DK_EXPR_FUNC_DEF;
+        expr->func_def_expr = parser_parse_function_expr(parser);
+    } else if(parser_match(parser, DK_TOKEN_AT, -1)) {
         expr->type = DK_EXPR_FUNC_DEF;
         expr->func_def_expr = parser_parse_function_expr(parser);
     } else if(parser_match(parser, DK_TOKEN_STRING, -1)) {
@@ -1397,7 +1408,8 @@ dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
     def_func->guid = randomidentifier();
     def_func->script_name = cmp_current_compiler()->filename;
     dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_FUNCTION); // consume 'function' keyword
+    parser_read_token(&parser->lexer, &tmp);  // consume 'function' keyword or '@' for anonymous function
+    NG_ASSERT(tmp.id == DK_TOKEN_FUNCTION || tmp.id == DK_TOKEN_AT);
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
     while(parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
         ng_string_t arg = parser_identifier(parser); // parameter name
@@ -1546,10 +1558,16 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->return_statement = ARENA_ALLOC(parser->arena, dk_return_statement);
         statement->type = DK_STATEMENT_RETURN;
-        // TODO:
-        //statement->expr = parser_parse_expression(parser);
         dk_token token;
-        lex_read_token(&parser->lexer, &token);
+        parser_expect_token(&parser->lexer, DK_TOKEN_RETURN); // consume 'return' keyword
+        uint32_t start_pos = parser->lexer._pos;
+        parser_read_token_including_newline(&parser->lexer, &token);
+        parser->lexer._pos = start_pos; // unconsume token
+        if(token.id != DK_TOKEN_NEWLINE && token.id != DK_TOKEN_END) {
+            statement->return_statement->expr = parser_parse_expression(parser);
+        } else {
+            statement->return_statement->expr = 0; // return without expression
+        }
         return statement;
     }
     

@@ -1,4 +1,5 @@
 typedef enum dk_token_id {
+	DK_TOKEN_AT,
 	DK_TOKEN_END,
 	DK_TOKEN_NEWLINE,
     DK_TOKEN_COMMA,
@@ -360,6 +361,8 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
             return DK_TOKEN_NOT_EQUALS;
         }
         return DK_TOKEN_NOT;
+    case '@':
+        return DK_TOKEN_AT;
     default:
         if (isDigit(c)) {
             if(lex_peek_char(lex) == 'x' || lex_peek_char(lex) == 'X') {
