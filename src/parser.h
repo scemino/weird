@@ -729,6 +729,31 @@ dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
                 exp->math_expr = math_expr;
                 break;
             }
+            case DK_TOKEN_LEFTPAREN: {
+                parser->lexer._pos = tmp.start; // unconsume '('
+                dk_func_call_expr* func_call = ARENA_ALLOC(parser->arena, dk_func_call_expr);
+                func_call->target = exp; // function name
+                func_call->arg_count = 0;
+                dk_token tmp;
+                parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+                do {
+                    parser_read_token(&parser->lexer, &tmp);
+                    if(tmp.id == DK_TOKEN_RIGHTPAREN) {
+                        break;
+                    }
+                    parser->lexer._pos = tmp.start; // unconsume token
+                    dk_expr* arg = parser_parse_expression(parser);
+                    parser_read_token(&parser->lexer, &tmp); // consume ',' or ')'
+                    NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
+                    func_call->args[func_call->arg_count++] = arg;
+                } while(tmp.id != DK_TOKEN_RIGHTPAREN);
+
+                exp = ARENA_ALLOC(parser->arena, dk_expr);
+                exp->type = DK_EXPR_FUNC_CALL;
+                exp->func_call = func_call;
+                return exp;
+                break;
+            }
             default:
                 parser->lexer._pos = tmp.start;
                 return exp;
