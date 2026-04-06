@@ -225,6 +225,7 @@ typedef struct dk_func_def_statement {
     dk_statements* body;
     dk_func_t* func;
     dk_local_variable* locals[MAX_LOCAL_VARIABLES];
+    dk_local_variable* local_var;
 } dk_func_def_statement;
 
 /// @brief Represents an if statement, which consists of a condition, a then branch, and an optional else branch.
@@ -316,6 +317,11 @@ typedef struct dk_assign_statement {
     dk_expr* expr;
 } dk_assign_statement;
 
+typedef struct dk_global_statement {
+    ng_string_t var;
+    dk_expr* expr;
+} dk_global_statement;
+
 /// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, if statement, or assignment statement.
 typedef enum dk_statement_type {
     DK_STATEMENT_EXPR,
@@ -332,6 +338,7 @@ typedef enum dk_statement_type {
     DK_STATEMENT_SWITCH,
     DK_STATEMENT_BREAK,
     DK_STATEMENT_CONTINUE,
+    DK_STATEMENT_GLOBAL,
 } dk_statement_type;
 
 // TODO: break, continue, dowhile, for, foreach, global, simple for, switch, while,
@@ -352,6 +359,7 @@ typedef struct dk_statement {
         dk_return_statement* return_statement;
         dk_assign_statement* assignment;
         dk_newslot_statement* newslot_statement;
+        dk_global_statement* global_statement;
     };
 } dk_statement;
 
@@ -596,6 +604,16 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
     } else if(parser_match(parser, DK_TOKEN_AT, -1)) {
         expr->type = DK_EXPR_FUNC_DEF;
         expr->func_def_expr = parser_parse_function_expr(parser);
+    } else if(parser_match(parser, DK_TOKEN_COLONCOLON, DK_TOKEN_IDENTIFIER, -1)) {
+        parser_expect_token(&parser->lexer, DK_TOKEN_COLONCOLON); // consume '::' token
+        expr->type = DK_EXPR_SYMBOL;
+        expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+        expr->symbol->name = parser_identifier(parser);
+        expr->symbol->local = 0xffffffff; // mark as global symbol
+        expr->symbol->global = 1;
+    } else if(parser_match(parser, DK_TOKEN_AT, -1)) {
+        expr->type = DK_EXPR_FUNC_DEF;
+        expr->func_def_expr = parser_parse_function_expr(parser);
     } else if(parser_match(parser, DK_TOKEN_STRING, -1)) {
         dk_token tmp;
         parser_read_token(&parser->lexer, &tmp); // consume string token
@@ -658,6 +676,8 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         math_expr->left = parser_parse_expression(parser);
         expr->type = DK_EXPR_MATH;
         expr->math_expr = math_expr;
+    } else if(parser_match(parser, DK_TOKEN_SLOTASSIGN, -1)) {
+        return exp;
     } else {
         dk_token tmp;
         parser_read_token(&parser->lexer, &tmp);
@@ -1521,6 +1541,9 @@ dk_newslot_statement* parser_parse_newslot(dk_parser* parser) {
     newslot->var = parser_parse_expression(parser); // slot name
     parser_expect_token(&parser->lexer, DK_TOKEN_SLOTASSIGN); // consume '<-' operator
     newslot->expr = parser_parse_expression(parser);
+    if(newslot->expr->type == DK_EXPR_FUNC_DEF && newslot->var->type == DK_EXPR_SYMBOL) {
+        newslot->expr->func_def_expr->func->name = newslot->var->symbol->name;
+    }
     return newslot;
 }
 
@@ -1595,6 +1618,26 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
         statement->newslot_statement = parser_parse_newslot(parser);
         return statement;
     }
+    if(parser_match(parser, DK_TOKEN_IDENTIFIER, DK_TOKEN_SLOTASSIGN, -1)) {
+        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+        statement->type = DK_STATEMENT_GLOBAL;
+        statement->global_statement = ARENA_ALLOC(parser->arena, dk_global_statement);
+        statement->global_statement->var = parser_identifier(parser); // variable name
+        parser_expect_token(&parser->lexer, DK_TOKEN_SLOTASSIGN); // consume '<-' operator
+        statement->global_statement->expr = parser_parse_expression(parser);
+        if(statement->global_statement->expr->type == DK_EXPR_FUNC_DEF) {
+            statement->global_statement->expr->func_def_expr->func->name = statement->global_statement->var;
+        }
+        return statement;
+    }
+    if(parser_match(parser, DK_TOKEN_DELETE, -1)) {
+        parser_expect_token(&parser->lexer, DK_TOKEN_DELETE); // consume 'delete' keyword
+        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+        statement->type = DK_STATEMENT_NEWSLOT;
+        statement->newslot_statement = ARENA_ALLOC(parser->arena, dk_newslot_statement);
+        statement->newslot_statement->var = parser_parse_expression(parser); // slot name
+        return statement;
+    }
     if(parser_match(parser, DK_TOKEN_RETURN, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->return_statement = ARENA_ALLOC(parser->arena, dk_return_statement);
@@ -1627,6 +1670,12 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
         statement->assignment = ARENA_ALLOC(parser->arena, dk_assign_statement);
         statement->assignment->var = var_expr;
         statement->assignment->expr = parser_parse_expression(parser);
+    } else if(token.id == DK_TOKEN_SLOTASSIGN) {
+        dk_expr* var_expr = statement->expr;
+        statement->type = DK_STATEMENT_NEWSLOT;
+        statement->newslot_statement = ARENA_ALLOC(parser->arena, dk_newslot_statement);
+        statement->newslot_statement->var = var_expr;
+        statement->newslot_statement->expr = parser_parse_expression(parser);
     } else {
         parser->lexer._pos = token.start; // unconsume token
     }

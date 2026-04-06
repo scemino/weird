@@ -358,12 +358,17 @@ static void cmp_exp_emit(dk_expr* expr, dk_opcodes* opcodes) {
     }
 }
 
+
 static void cmp_func_def_emit(dk_func_def_statement* func_def, dk_opcodes* opcodes) {
     uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), func_def->guid);
     cmp_add_opcode3(opcodes, OP_PUSH_FUNCTION, operand1, 0, func_def->guid);
-    // TODO: OP_STORE_LOCAL
-    operand1 = cmp_func_add_const_string(cmp_current_func(), func_def->name);
-    cmp_add_opcode3(opcodes, OP_STORE_ROOT, operand1, 0, func_def->name);
+
+    if(!func_def->local_var) {
+        uint32_t slot = cmp_func_add_const_string(cmp_current_func(), func_def->name);
+        cmp_add_opcode3(opcodes, OP_STORE_ROOT, slot, 0, func_def->name);
+    } else {
+        cmp_add_opcode3(opcodes, OP_STORE_LOCAL, func_def->local_var->slot, 0, func_def->name);
+    }
 
     dk_func_t* current_func = cmp_current_func();
     cmp_set_current_func(func_def->func);
@@ -644,13 +649,39 @@ static void cmp_return_statement_emit(dk_return_statement* return_stmt, dk_opcod
 }
 
 static void cmp_newslot_statement_emit(dk_newslot_statement* newslot_stmt, dk_opcodes* opcodes) {
-    NG_ASSERT(newslot_stmt->var->type == DK_EXPR_SYMBOL && "New slot target must be a symbol");
+    if(newslot_stmt->var->type != DK_EXPR_SYMBOL) {
+        if(newslot_stmt->expr) {
+            cmp_exp_emit(newslot_stmt->expr, opcodes);
+        }
+        cmp_exp_emit(newslot_stmt->var, opcodes);
+        if(opcodes->opcodes[opcodes->count - 1].op == OP_INDEX) {
+            opcodes->opcodes[opcodes->count - 1].op = OP_STORE_INDEXED;
+            opcodes->opcodes[opcodes->count - 1].operand1 = newslot_stmt->expr ? 1 : 2;
+            opcodes->opcodes[opcodes->count - 1].operand2 = 0;
+        }
+        return;
+    }
     if(newslot_stmt->expr) {
         cmp_exp_emit(newslot_stmt->expr, opcodes);
     }
+    if((newslot_stmt->var->symbol->local+1) & 0xfffffeff) {
+        NG_ASSERT(0 && "Can't use <- with local variable");
+        exit(1);
+    }
+    dk_local_variable* local_var = cmp_get_local_var(cmp_current_func(), newslot_stmt->var->symbol->name);
+    if(local_var) {
+        NG_ASSERT(0 && "Can't use <- with local variable");
+        exit(1);
+    }
+
     uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), newslot_stmt->var->symbol->name);
     cmp_add_opcode1(opcodes, OP_PUSH_CONST, operand1);
-    cmp_add_opcode1(opcodes, OP_NEW_THIS_SLOT, 0);
+
+    if(newslot_stmt->expr) {
+        cmp_add_opcode1(opcodes, OP_NEW_THIS_SLOT, newslot_stmt->var->symbol->global);
+    } else {
+        cmp_add_opcode1(opcodes, OP_DELETE_SLOT, newslot_stmt->var->symbol->global);
+    }
 }
 
 static void cmp_assignment_statement_emit(dk_assign_statement* assignment_stmt, dk_opcodes* opcodes) {
@@ -695,6 +726,18 @@ static void cmp_assignment_statement_emit(dk_assign_statement* assignment_stmt, 
     cmp_add_opcode3(opcodes, op, slot, 0, comment);
 }
 
+static void cmp_global_statement_emit(dk_global_statement* global_stmt, dk_opcodes* opcodes) {
+    cmp_exp_emit(global_stmt->expr, opcodes);
+    dk_local_variable* local_var = cmp_get_local_var(cmp_current_func(), global_stmt->var);
+    if(local_var) {
+        NG_ASSERT(0 && "Can't use global statement with local variable");
+        exit(1);
+    }
+    uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), global_stmt->var);
+    cmp_add_opcode1(opcodes, OP_PUSH_CONST, operand1);
+    cmp_add_opcode1(opcodes, OP_NEW_THIS_SLOT, 1);
+}
+
 static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) {
     for(uint32_t i = 0; i < statements->count; i++) {
         dk_statement* stmt = statements->statements[i];
@@ -737,6 +780,9 @@ static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) 
                 break;
             case DK_STATEMENT_ASSIGNMENT:
                 cmp_assignment_statement_emit(stmt->assignment, opcodes);
+                break;
+            case DK_STATEMENT_GLOBAL:
+                cmp_global_statement_emit(stmt->global_statement, opcodes);
                 break;
             default:
                 printf("Statement type not implemented: %x\n", stmt->type);
