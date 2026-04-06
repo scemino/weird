@@ -545,23 +545,31 @@ dk_table_expr* parser_table(dk_parser* parser) {
         parser->lexer._pos = tmp.start; // unconsume token
         parser_read_token(&parser->lexer, &tmp);
         ng_string_t key;
+        dk_expr* value = 0;
         if(tmp.id == DK_TOKEN_STRING) {
             parser->lexer._pos = tmp.start; // unconsume token
             key = parser_string(parser);
         } else if(tmp.id == DK_TOKEN_IDENTIFIER) {
             parser->lexer._pos = tmp.start; // unconsume token
             key = parser_identifier(parser);
+        } else if(tmp.id == DK_TOKEN_FUNCTION) {
+            key = parser_identifier(parser);
+            parser->lexer._pos = tmp.start; // unconsume tokens
+            value = parser_parse_expression(parser);
+            value->func_def_expr->func->name = key;
         } else {
             NG_ASSERT(0 && "Expected string or identifier as table key");
         }
-        parser_read_token(&parser->lexer, &tmp);
-        if(tmp.id != DK_TOKEN_COLON && tmp.id != DK_TOKEN_ASSIGN) {
-            NG_ASSERT(0 && "Expected ':' or '=' after table key");
-        }
-        dk_expr* value = parser_parse_expression(parser);
-        parser_read_token(&parser->lexer, &tmp); // consume ',' or '}'
-        // NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTCURLY);
 
+        if(!value) {
+            parser_read_token(&parser->lexer, &tmp);
+            if(tmp.id != DK_TOKEN_COLON && tmp.id != DK_TOKEN_ASSIGN) {
+                NG_ASSERT(0 && "Expected ':' or '=' after table key");
+            }
+            value = parser_parse_expression(parser);
+        }
+
+        parser_read_token(&parser->lexer, &tmp); // consume ',' or '}'
         if(tmp.id != DK_TOKEN_COMMA && tmp.id != DK_TOKEN_RIGHTCURLY) {
             parser->lexer._pos = tmp.start; // unconsume token
         }
@@ -1194,7 +1202,6 @@ dk_if_statement* parser_parse_if(dk_parser* parser) {
         parser_read_token(&parser->lexer, &tmp); // consume '{'
         if(tmp.id != DK_TOKEN_LEFTCURLY) {
             parser->lexer._pos = tmp.start; // unconsume token
-            parser_parse_statement(parser);
             dk_statements* false_branch = ARENA_ALLOC(parser->arena, dk_statements);
             false_branch->count = 1;
             false_branch->statements[0] = parser_parse_statement(parser);
@@ -1471,24 +1478,37 @@ dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
     dk_def_func_expr* def_func = ARENA_ALLOC(parser->arena, dk_def_func_expr);
     def_func->guid = randomidentifier();
     def_func->script_name = cmp_current_compiler()->filename;
+    dk_func_t* func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
     dk_token tmp;
     parser_read_token(&parser->lexer, &tmp);  // consume 'function' keyword or '@' for anonymous function
     NG_ASSERT(tmp.id == DK_TOKEN_FUNCTION || tmp.id == DK_TOKEN_AT);
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
-    while(parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
-        ng_string_t arg = parser_identifier(parser); // parameter name
-        def_func->args[def_func->arg_count++] = arg;
-        parser_read_token(&parser->lexer, &tmp); // consume ',' or ')'
-        NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
-        if(tmp.id == DK_TOKEN_RIGHTPAREN) {
-            parser->lexer._pos = tmp.start; // unconsume ')'
-            break;
-        }
+    parser_read_token(&parser->lexer, &tmp);
+    if(tmp.id == DK_TOKEN_IDENTIFIER) {
+        parser->lexer._pos = tmp.start; // unconsume token
+        parser_identifier(parser); // function name
+        parser_read_token(&parser->lexer, &tmp);
     }
-    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+    if(tmp.id == DK_TOKEN_LEFTPAREN) {  // consume '('
+        while(parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
+            ng_string_t arg = parser_identifier(parser); // parameter name
+            def_func->args[def_func->arg_count++] = arg;
+            parser_read_token(&parser->lexer, &tmp); // consume ',' or ')'
+            NG_ASSERT(tmp.id == DK_TOKEN_ASSIGN || tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
+            if(tmp.id == DK_TOKEN_RIGHTPAREN) {
+                parser->lexer._pos = tmp.start; // unconsume ')'
+                break;
+            } else if(tmp.id == DK_TOKEN_ASSIGN) {
+                dk_expr* default_value = parser_parse_expression(parser);
+                uint32_t const_index = cmp_func_add_const(func, default_value->const_expr);
+                func->param_defaults.data[func->param_defaults.count++] = const_index;
+            }
+        }
+        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+    } else {
+        parser->lexer._pos = tmp.start; // unconsume token
+    }
     parser_expect_token(&parser->lexer, DK_TOKEN_LEFTCURLY); // consume '{'
     dk_func_t* parent_func = cmp_current_func();
-    dk_func_t* func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
     func->filename = def_func->script_name;
     func->name = NG_STRING("lambda");
     func->guid = def_func->guid;
@@ -1554,7 +1574,7 @@ dk_newslot_statement* parser_parse_newslot(dk_parser* parser) {
 /// @param parser The parser to read from.
 /// @return The parsed statement, or null when the end of a block is reached.
 dk_statement* parser_parse_statement(dk_parser* parser) {
-    if(parser_match(parser, DK_TOKEN_IMPORT, -1)) {
+    while(parser_match(parser, DK_TOKEN_IMPORT, -1)) {
         parser_expect_token(&parser->lexer, DK_TOKEN_IMPORT); // consume 'import' keyword
         parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
         dk_token tmp;

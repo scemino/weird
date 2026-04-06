@@ -799,8 +799,9 @@ static dk_local_variable* cmp_func_add_local(dk_func_t* func, ng_string_t var_na
 }
 
 static uint32_t cmp_func_add_const(dk_func_t* func, dk_const_expr* const_expr) {
-    switch (const_expr->type)
-    {
+    switch (const_expr->type) {
+    case DK_CONST_NULL:
+        return 0xFFFFFFFF;
     case DK_CONST_INT:
         return cmp_func_add_const_int(func, const_expr->int_value);
     case DK_CONST_FLOAT:
