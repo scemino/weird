@@ -184,6 +184,13 @@ static void write_bytecode_to_file(dk_compiler* compiler, const char* path) {
     arena_restore(compiler->arena, pos);
 }
 
+static char* to_c_string(ng_string_t str) {
+  char* slot_key = ARENA_ALLOC_ARRAY(state.arena, char, str.size + 1);
+  memcpy(slot_key, str.data, str.size);
+  slot_key[str.size] = '\0';
+  return slot_key;
+}
+
 static void compile_script(const char* path) {
     ng_pack_data script = ng_pack_data_from_file(path);
     if (!script.size) {
@@ -192,6 +199,18 @@ static void compile_script(const char* path) {
     }
     ng_string_t filename = NG_STRING(get_filename(path));
     cmp_compile(state.arena, filename, script);
+
+    ng_string_t dir = get_dir(path);
+
+    for (uint32_t i = 0; i < cmp_state.compiler.import_count; i++) {
+        ng_string_t import_filename = cmp_state.compiler.imports[i];
+        ng_string_t import_path = str_format(state.arena, "%.*s/%.*s", (int)dir.size, dir.data, (int)import_filename.size, import_filename.data);
+        printf("Importing module: %.*s\n", import_filename.size, import_filename.data);
+        script = ng_pack_data_from_file(to_c_string(import_path));
+        cmp_compile(state.arena, import_filename, script);
+    }
+
+    cmp_optimize_all();
 }
 
 static void usage() {

@@ -5,6 +5,7 @@
 #define MAX_LOCAL_VARIABLES 256
 #define MAX_BREAKS 64
 #define MAX_CONTINUES 64
+#define MAX_IMPORTS 64
 
 /// @brief Represents a single opcode in the compiled bytecode, which consists of an operation code (op) and up to two operands (operand1 and operand2). The pc field is used for jump instructions to indicate the target instruction index, and the comment field can hold a string for debugging purposes.
 typedef struct dk_opcode {
@@ -89,6 +90,8 @@ typedef struct dk_compiler {
     uint32_t break_label_count;
     ng_string_t continue_labels[MAX_CONTINUES];
     uint32_t continue_label_count;
+    ng_string_t imports[MAX_IMPORTS];
+    uint32_t import_count;
 } dk_compiler;
 
 typedef struct dk_parser dk_parser;
@@ -1551,6 +1554,15 @@ dk_newslot_statement* parser_parse_newslot(dk_parser* parser) {
 /// @param parser The parser to read from.
 /// @return The parsed statement, or null when the end of a block is reached.
 dk_statement* parser_parse_statement(dk_parser* parser) {
+    if(parser_match(parser, DK_TOKEN_IMPORT, -1)) {
+        parser_expect_token(&parser->lexer, DK_TOKEN_IMPORT); // consume 'import' keyword
+        parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+        dk_token tmp;
+        parser_read_token(&parser->lexer, &tmp);
+        NG_ASSERT(tmp.id == DK_TOKEN_STRING);
+        cmp_current_compiler()->imports[cmp_current_compiler()->import_count++] = (ng_string_t){ .data = parser->lexer._data.data + tmp.start + 1, .size = tmp.end - tmp.start - 2 };
+        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+    }
     if(parser_match(parser, DK_TOKEN_IF, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_IF;

@@ -1053,8 +1053,6 @@ static void cmp_compile(arena_t* arena, ng_string_t filename, ng_pack_data data)
     dk_statements* statements = parser_parse_statements(&parser);
     cmp_add_return(statements);
     cmp_statements_emit(statements, &func->opcodes);
-
-    cmp_optimize_all();
 }
 
 uint32_t cmp_opcode_data(dk_opcode* opcode) {

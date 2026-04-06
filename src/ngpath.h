@@ -9,3 +9,9 @@ const char *get_filename(const char *filename) {
     if(!slash) return filename;
     return slash + 1;
 }
+
+ng_string_t get_dir(const char *filename) {
+    const char *slash = strrchr(filename, '/');
+    if(!slash) return (ng_string_t){ .data = filename, .size = strlen(filename) };
+    return (ng_string_t){ .data = filename, .size = (size_t)(slash - filename) };
+}
