@@ -777,6 +777,16 @@ void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t* a, ng_value_
         // ng_log(" += ");
         // dump(b,1);
         vm_push(thread, ng_float(a->value.fvalue += b->value.fvalue));
+      } else if(a->type == NGFloat && b->type == NGInteger) {
+        // ng_log(" += ");
+        // dump(b,1);
+        vm_push(thread, ng_float(a->value.fvalue += b->value.integer));
+      } else if(a->type == NGInteger && b->type == NGFloat) {
+        // ng_log(" += ");
+        // dump(b,1);
+        a->type = NGFloat;
+        a->value.fvalue = (float)a->value.integer + b->value.fvalue;
+        vm_push(thread, *a);
       } else if(a->type == NGString && b->type == NGString) {
         // ng_log(" += ");
         // dump(b,1);
@@ -825,7 +835,104 @@ void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t* a, ng_value_
         a->value.point.y -= b->value.point.y;
         vm_push(thread, *a);
       } else {
-        NG_ASSERT(0 && "Invalid types for ADD");
+        NG_ASSERT(0 && "Invalid types for SUBTRACT");
+      }
+    break;
+    case '*': // multiply
+      if(a->type == NGInteger && b->type == NGInteger) {
+        // ng_log(" *= ");
+        // dump(b,1);
+        vm_push(thread, ng_integer(a->value.integer *= b->value.integer));
+      } else if(a->type == NGFloat && b->type == NGFloat) {
+        // ng_log(" *= ");
+        // dump(b,1);
+        vm_push(thread, ng_float(a->value.fvalue *= b->value.fvalue));
+      } else if(a->type == NGFloat && b->type == NGInteger) {
+        // ng_log(" *= ");
+        // dump(b,1);
+        vm_push(thread, ng_float(a->value.fvalue *= b->value.integer));
+      } else if(a->type == NGInteger && b->type == NGFloat) {
+        // ng_log(" *= ");
+        // dump(b,1);
+        a->type = NGFloat;
+        a->value.fvalue = (float)a->value.integer * b->value.fvalue;
+        vm_push(thread, *a);
+      } else if(a->type == NGPoint && b->type == NGPoint) {
+        a->value.point.x *= b->value.point.x;
+        a->value.point.y *= b->value.point.y;
+        // ng_log(" *= ");
+        // dump(b,1);
+        vm_push(thread, *a);
+      // } else if(a->type == NGNull || b->type == NGNull) {
+      //   if(a->type == NGNull) {
+      //     vm_push(thread, b);
+      //   } else {
+      //     vm_push(thread, a);
+      //   }
+      } else {
+        NG_ASSERT(0 && "Invalid types for MULTIPLY");
+      }
+    break;
+    case '/': // divide
+      if(a->type == NGInteger && b->type == NGInteger) {
+        // ng_log(" /= ");
+        // dump(b,1);
+        vm_push(thread, ng_integer(a->value.integer /= b->value.integer));
+      } else if(a->type == NGFloat && b->type == NGFloat) {
+        // ng_log(" /= ");
+        // dump(b,1);
+        vm_push(thread, ng_float(a->value.fvalue /= b->value.fvalue));
+      } else if(a->type == NGFloat && b->type == NGInteger) {
+        // ng_log(" /= ");
+        // dump(b,1);
+        vm_push(thread, ng_float(a->value.fvalue /= b->value.integer));
+      } else if(a->type == NGInteger && b->type == NGFloat) {
+        // ng_log(" /= ");
+        // dump(b,1);
+        a->type = NGFloat;
+        a->value.fvalue = (float)a->value.integer / b->value.fvalue;
+        vm_push(thread, *a);
+      } else if(a->type == NGPoint && b->type == NGPoint) {
+        a->value.point.x /= b->value.point.x;
+        a->value.point.y /= b->value.point.y;
+        // ng_log(" /= ");
+        // dump(b,1);
+        vm_push(thread, *a);
+      // } else if(a->type == NGNull || b->type == NGNull) {
+      //   if(a->type == NGNull) {
+      //     vm_push(thread, b);
+      //   } else {
+      //     vm_push(thread, a);
+      //   }
+      } else {
+        NG_ASSERT(0 && "Invalid types for DIVIDE");
+      }
+    break;
+    case '%': // modulo
+      if(a->type == NGInteger && b->type == NGInteger) {
+        // ng_log(" %= ");
+        // dump(b,1);
+        vm_push(thread, ng_integer(a->value.integer %= b->value.integer));
+      } else {
+        NG_ASSERT(0 && "Invalid types for MODULO");
+      }
+    break;
+    case '|': // bitwise OR
+      if(a->type == NGInteger && b->type == NGInteger) {
+        // ng_log(" |= ");
+        // dump(b,1);
+        vm_push(thread, ng_integer(a->value.integer |= b->value.integer));
+      } else {
+        NG_ASSERT(0 && "Invalid types for BITWISE OR");
+      }
+    break;
+    case '&': // bitwise AND
+      if(a->type == NGInteger && b->type == NGInteger) {
+        // ng_log(" &= ");
+        // dump(b,1);
+        vm_push(thread, ng_integer(a->value.integer &= b->value.integer));
+      } else {
+        NG_ASSERT(0 && "Invalid types for BITWISE AND");
       }
     break;
     default:
@@ -1313,7 +1420,6 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
         ng_value_t* val = 0;
         if((NG_PARAM1(inst) & 1) == 0) {
           val = find_value(value, ckey);
-          NG_ASSERT(val && "Key not found in dictionary");
         } else {
           val = find_raw_value(value, ckey);
         }
@@ -1526,7 +1632,7 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
       NG_ASSERT(c.type == NGReference);
       ng_value_t* a = c.value.ref_value.value;
       ng_string_t name = c.value.ref_value.name;
-      ng_value_t b = ng_integer(NG_PARAM3(inst));
+      ng_value_t b = _vm_get_const(thread->closure->func, NG_PARAM3(inst));
       vm_math_ref(thread, 0x2b, a, &b); // +
       break;
     }
