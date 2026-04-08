@@ -145,14 +145,38 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     // line infos section
     uint32_t line_info_marker = 0x62D34042;
     writer->write(writer, (uint8_t*)&line_info_marker, sizeof(line_info_marker));
-    uint32_t line_info_data_size = 12; // no line infos for now
+    uint64_t line_info_pos = writer->get_pos(writer);
+    uint32_t line_info_data_size = 0;
     writer->write(writer, (uint8_t*)&line_info_data_size, sizeof(line_info_data_size));
-    uint32_t line = 1;
-    uint32_t from = 0; //
-    uint32_t to = func->opcodes.count - 1;
-    writer->write(writer, (uint8_t*)&line, sizeof(line));
-    writer->write(writer, (uint8_t*)&from, sizeof(from));
-    writer->write(writer, (uint8_t*)&to, sizeof(to));
+    if(func->opcodes.count) {
+        uint32_t line = func->opcodes.opcodes[0].line_number;
+        uint32_t from = 0;
+        uint32_t to = 0;
+        for (uint32_t i = 0; i < func->opcodes.count; i++) {
+            if(line != func->opcodes.opcodes[i].line_number) {
+                to = i - 1;
+                // write each line info
+                writer->write(writer, (uint8_t*)&line, sizeof(line));
+                writer->write(writer, (uint8_t*)&from, sizeof(from));
+                writer->write(writer, (uint8_t*)&to, sizeof(to)); 
+                line = func->opcodes.opcodes[i].line_number;
+                from = i;
+            }   
+        }
+
+        // write last line info
+        to = func->opcodes.count - 1;
+        writer->write(writer, (uint8_t*)&line, sizeof(line));
+        writer->write(writer, (uint8_t*)&from, sizeof(from));
+        writer->write(writer, (uint8_t*)&to, sizeof(to));
+
+        // update line info size
+        uint64_t end_line_info_pos = writer->get_pos(writer);
+        writer->set_pos(writer, line_info_pos);
+        line_info_data_size = (uint32_t)(end_line_info_pos - line_info_pos - 4);
+        writer->write(writer, (uint8_t*)&line_info_data_size, sizeof(line_info_data_size)); // update size
+        writer->set_pos(writer, end_line_info_pos);
+    }
     
     // end marker
     uint32_t end_marker = 0x470DA31C;

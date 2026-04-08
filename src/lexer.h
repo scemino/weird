@@ -84,7 +84,15 @@ typedef struct dk_token {
 typedef struct dk_lexer {
     ng_pack_data _data;
     uint32_t _pos;
+    uint32_t current_line;
+    uint32_t last_token_line;
 } dk_lexer;
+
+typedef struct dk_lexer_state {
+    uint32_t pos;
+    uint32_t current_line;
+    uint32_t last_token_line;
+} dk_lexer_state;
 
 int lex_read_char(dk_lexer* lex);
 dk_token_id lex_read_token_id(dk_lexer* lex);
@@ -97,10 +105,26 @@ dk_lexer lex_create_lexer(ng_pack_data data);
 dk_lexer lex_create_lexer(ng_pack_data data) {
     dk_lexer lex={0};
     lex._data = data;
+    lex.current_line = 1;
     return lex;
 }
 
+dk_lexer_state lex_save_state(dk_lexer* lex) {
+    dk_lexer_state state;
+    state.pos = lex->_pos;
+    state.current_line = lex->current_line;
+    state.last_token_line = lex->last_token_line;
+    return state;
+}
+
+void lex_restore_state(dk_lexer* lex, dk_lexer_state state) {
+    lex->_pos = state.pos;
+    lex->current_line = state.current_line;
+    lex->last_token_line = state.last_token_line;
+}
+
 bool lex_read_token(dk_lexer* lex, dk_token* token) {
+    lex->last_token_line = lex->current_line;
     token->start = lex->_pos;
     dk_token_id id = lex_read_token_id(lex);
     token->id = id;
@@ -216,6 +240,7 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
     case ' ':
         return lex_read_white_space(lex);
     case '\n':
+        lex->current_line++;
         return DK_TOKEN_NEWLINE;
     case ',':
         return DK_TOKEN_COMMA;
@@ -334,6 +359,7 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
                 lex_read_char(lex);
             }
             if(lex_peek_char(lex) == '\n') {
+                lex->current_line++;
                 lex_read_char(lex);
             }
             return DK_TOKEN_COMMENT;

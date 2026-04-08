@@ -13,6 +13,7 @@ typedef struct dk_opcode {
     uint32_t operand1;
     uint32_t operand2;
     uint32_t pc;
+    uint32_t line_number;
     ng_string_t comment;
 } dk_opcode;
 
@@ -39,6 +40,7 @@ typedef enum dk_const_type {
 
 /// @brief Represents a constant expression, which can be a string, integer, hex integer, or null.
 typedef struct dk_const_expr {
+    uint32_t line_number;
     dk_const_type type;
     ng_string_t string;
     int32_t int_value;
@@ -69,6 +71,7 @@ typedef struct dk_func_t {
 typedef struct dk_statements dk_statements;
 
 typedef struct dk_def_func_expr {
+    uint32_t line_number;
     ng_string_t guid;
     ng_string_t args[10];
     uint8_t arg_count;
@@ -119,6 +122,7 @@ typedef struct dk_expr dk_expr;
 
 /// @brief Represents a function call expression, which consists of a target (function name) and a list of arguments.
 typedef struct dk_func_call_expr {
+    uint32_t line_number;
     dk_expr* target;
     dk_expr* args[10];
     uint32_t arg_count;
@@ -161,6 +165,7 @@ typedef enum dk_math_op {
 
 /// @brief Represents a mathematical expression, which consists of an operator and two operands (left and right).
 typedef struct dk_math_expr {
+    uint32_t line_number;
     dk_math_op op;
     dk_expr* left;
     dk_expr* right;
@@ -168,6 +173,7 @@ typedef struct dk_math_expr {
 
 /// @brief Represents a ternary expression, which consists of a condition, a then branch, and an else branch.
 typedef struct dk_ternary_expr {
+    uint32_t line_number;
     dk_expr* condition;
     dk_expr* then_branch;
     dk_expr* else_branch;
@@ -177,18 +183,21 @@ typedef struct dk_ternary_expr {
 
 /// @brief Represents an array expression, which consists of a list of elements.
 typedef struct dk_array_expr {
+    uint32_t line_number;
     dk_expr* elements[10];
     uint32_t element_count;
 } dk_array_expr;
 
 /// @brief Represents a table expression, which consists of a list of key-value pairs.
 typedef struct dk_table_expr {
+    uint32_t line_number;
     ng_string_t keys[MAX_TABLE_VALUES];
     dk_expr* values[MAX_TABLE_VALUES];
     uint32_t element_count;
 } dk_table_expr;
 
 typedef struct dk_symbol_expr {
+    uint32_t line_number;
     ng_string_t name;
     uint8_t global;
     uint8_t local;
@@ -220,6 +229,7 @@ typedef struct dk_param_def {
 
 /// @brief Represents a function definition, which consists of a name, arguments, and a body.
 typedef struct dk_func_def_statement {
+    uint32_t line_number;
     ng_string_t name;
     ng_string_t guid;
     dk_param_def* args[10];
@@ -233,6 +243,7 @@ typedef struct dk_func_def_statement {
 
 /// @brief Represents an if statement, which consists of a condition, a then branch, and an optional else branch.
 typedef struct dk_if_statement {
+    uint32_t line_number;
     dk_expr* condition;
     dk_statements* then_branch;
     dk_statements* else_branch;
@@ -242,6 +253,7 @@ typedef struct dk_if_statement {
 
 /// @brief Represents a local variable declaration, which consists of a name and an optional value.
 typedef struct dk_local_statement {
+    uint32_t line_number;
     ng_string_t name;
     dk_expr* expr;
     dk_local_variable* local;
@@ -249,17 +261,20 @@ typedef struct dk_local_statement {
 
 /// @brief Represents a return statement, which consists of an optional expression.
 typedef struct dk_return_statement {
+    uint32_t line_number;
     dk_expr* expr;
 } dk_return_statement;
 
 /// @brief Represents a new slot statement, which consists of a variable (which can be a symbol or a table access) and an expression to assign to it.
 typedef struct dk_newslot_statement {
+    uint32_t line_number;
     dk_expr* var;
     dk_expr* expr;
 } dk_newslot_statement;
 
 /// @brief Represents a for statement, which consists of a loop variable, a from expression, a to expression, a step expression, and a body.
 typedef struct dk_for_statement {
+    uint32_t line_number;
     dk_expr* var;
     dk_expr* from;
     dk_expr* to;
@@ -271,6 +286,7 @@ typedef struct dk_for_statement {
 } dk_for_statement;
 
 typedef struct dk_foreach_statement {
+    uint32_t line_number;
     dk_expr* key_var;
     dk_expr* value_var;
     dk_expr* container_expr;
@@ -283,6 +299,7 @@ typedef struct dk_foreach_statement {
 
 /// @brief Represents a while statement, which consists of a condition and a body.
 typedef struct dk_while_statement {
+    uint32_t line_number;
     dk_expr* condition;
     dk_statements* body;
     ng_string_t label_top;
@@ -292,6 +309,7 @@ typedef struct dk_while_statement {
 
 /// @brief Represents a do-while statement, which consists of a condition and a body.
 typedef struct dk_do_statement {
+    uint32_t line_number;
     dk_expr* condition;
     dk_statements* body;
     ng_string_t label_top;
@@ -301,6 +319,7 @@ typedef struct dk_do_statement {
 
 /// @brief Represents a case statement, which consists of a case expression and a body.
 typedef struct dk_switch_case {
+    uint32_t line_number;
     dk_expr* case_expr[10];
     uint32_t case_count;
     dk_statements* body;
@@ -309,6 +328,7 @@ typedef struct dk_switch_case {
 
 /// @brief Represents a switch statement, which consists of an expression to switch on and a list of cases (each with a case expression and a body).
 typedef struct dk_switch_statement {
+    uint32_t line_number;
     dk_expr* expr;
     dk_switch_case* cases[10];
     uint32_t case_count;
@@ -316,11 +336,13 @@ typedef struct dk_switch_statement {
 
 /// @brief  Represents an assignment statement, which consists of a variable (which can be a symbol or a table access) and an expression to assign to it.
 typedef struct dk_assign_statement {
+    uint32_t line_number;
     dk_expr* var;
     dk_expr* expr;
 } dk_assign_statement;
 
 typedef struct dk_global_statement {
+    uint32_t line_number;
     ng_string_t var;
     dk_expr* expr;
 } dk_global_statement;
@@ -396,18 +418,18 @@ dk_parser parser_create(arena_t* arena, ng_pack_data data) {
 /// @param lex The lexer to read from.
 /// @param token The token to populate with the read data.
 /// @return True if a token was successfully read, false otherwise.
-bool parser_read_token(dk_lexer* lex, dk_token* token) {
-    bool res = lex_read_token(lex, token);
+bool parser_read_token(dk_parser* parser, dk_token* token) {
+    bool res = lex_read_token(&parser->lexer, token);
     while(res && (token->id == DK_TOKEN_COMMENT || token->id == DK_TOKEN_WHITESPACE || token->id == DK_TOKEN_NEWLINE)) {
-        res = lex_read_token(lex, token);
+        res = lex_read_token(&parser->lexer, token);
     }
     return res;
 }
 
-bool parser_read_token_including_newline(dk_lexer* lex, dk_token* token) {
-    bool res = lex_read_token(lex, token);
+bool parser_read_token_including_newline(dk_parser* parser, dk_token* token) {
+    bool res = lex_read_token(&parser->lexer, token);
     while(res && (token->id == DK_TOKEN_COMMENT || token->id == DK_TOKEN_WHITESPACE)) {
-        res = lex_read_token(lex, token);
+        res = lex_read_token(&parser->lexer, token);
     }
     return res;
 }
@@ -415,21 +437,21 @@ bool parser_read_token_including_newline(dk_lexer* lex, dk_token* token) {
 /// @brief Expects the next token from the lexer to match the given token ID.
 /// @param lex The lexer to read from.
 /// @param token_id The expected token ID.
-void parser_expect_token(dk_lexer* lex, dk_token_id token_id) {
+void parser_expect_token(dk_parser* parser, dk_token_id token_id) {
     dk_token token;
-    bool res = lex_read_token(lex, &token);
+    bool res = lex_read_token(&parser->lexer, &token);
     while(res && (token.id == DK_TOKEN_COMMENT || token.id == DK_TOKEN_WHITESPACE || token.id == DK_TOKEN_NEWLINE)) {
-        res = lex_read_token(lex, &token);
+        res = lex_read_token(&parser->lexer, &token);
     }
     NG_ASSERT(res && token.id == token_id);
 }
 
 /// @brief Reads the next token ID from the lexer, skipping comments, whitespace, and newlines.
-/// @param lex The lexer to read from.
+/// @param parser The parser to read from.
 /// @return The ID of the next token.
-dk_token_id parser_read_token_id(dk_lexer* lex) {
+dk_token_id parser_read_token_id(dk_parser* parser) {
     dk_token tmp = {0};
-    parser_read_token(lex, &tmp);
+    parser_read_token(parser, &tmp);
     return tmp.id;
 }
 
@@ -441,18 +463,19 @@ bool parser_match(dk_parser* parser, ...) {
     va_list args;
     va_start(args, parser);
     uint32_t pos = parser->lexer._pos;
-    int id = parser_read_token_id(&parser->lexer);
+    dk_lexer_state state = lex_save_state(&parser->lexer);
+    int id = parser_read_token_id(parser);
     while(1) {
         int expected = va_arg(args, int);
         if(expected == -1 || id != expected) {
-            parser->lexer._pos = pos;
+            lex_restore_state(&parser->lexer, state);
             va_end(args);
             return expected == -1;
         }
-        id = parser_read_token_id(&parser->lexer);
+        id = parser_read_token_id(parser);
     }
     va_end(args);
-    parser->lexer._pos = pos;
+    lex_restore_state(&parser->lexer, state);
     return false;
 }
 
@@ -461,32 +484,42 @@ bool parser_match(dk_parser* parser, ...) {
 /// @return The parsed identifier as a string.
 ng_string_t parser_identifier(dk_parser* parser) {
     dk_token tmp;
-    parser_read_token(&parser->lexer, &tmp);
+    parser_read_token(parser, &tmp);
     NG_ASSERT(tmp.id == DK_TOKEN_IDENTIFIER);
     return (ng_string_t){ .data = parser->lexer._data.data + tmp.start, .size = tmp.end - tmp.start };
+}
+
+uint32_t parser_line_number(dk_parser* parser) {
+    return parser->lexer.last_token_line;
 }
 
 /// @brief Parses a function call expression from the input.
 /// @param parser The parser to read from.
 /// @return The parsed function call expression.
 dk_func_call_expr* parser_parse_func_call(dk_parser* parser) {
+    ng_string_t identifier = parser_identifier(parser);
     dk_func_call_expr* func_call = ARENA_ALLOC(parser->arena, dk_func_call_expr);
+    func_call->line_number = parser_line_number(parser);
     dk_expr* target_expr = ARENA_ALLOC(parser->arena, dk_expr);
     target_expr->type = DK_EXPR_SYMBOL;
     target_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
-    target_expr->symbol->name = parser_identifier(parser);
+    target_expr->symbol->line_number = parser_line_number(parser);
+    target_expr->symbol->name = identifier;
     func_call->target = target_expr; // function name
     func_call->arg_count = 0;
     dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+    parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
+    dk_lexer_state state;
     do {
-        parser_read_token(&parser->lexer, &tmp);
+        state = lex_save_state(&parser->lexer);
+        parser_read_token(parser, &tmp);
         if(tmp.id == DK_TOKEN_RIGHTPAREN) {
             break;
         }
-        parser->lexer._pos = tmp.start; // unconsume token
+        lex_restore_state(&parser->lexer, state); // unconsume token
         dk_expr* arg = parser_parse_expression(parser);
-        parser_read_token(&parser->lexer, &tmp); // consume ',' or ')'
+        state = lex_save_state(&parser->lexer);
+        parser_read_token(parser, &tmp); // consume ',' or ')'
         NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
         func_call->args[func_call->arg_count++] = arg;
     } while(tmp.id != DK_TOKEN_RIGHTPAREN);
@@ -499,19 +532,22 @@ dk_func_call_expr* parser_parse_func_call(dk_parser* parser) {
 /// @return The parsed array expression.
 dk_array_expr* parser_array(dk_parser* parser) {
     dk_array_expr* array = ARENA_ALLOC(parser->arena, dk_array_expr);
+    parser_expect_token(parser, DK_TOKEN_LEFTBRACKET); // consume '['
+    array->line_number = parser_line_number(parser);
     array->element_count = 0;
     dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTBRACKET); // consume '['
     do {
-        parser_read_token(&parser->lexer, &tmp);
+        dk_lexer_state state = lex_save_state(&parser->lexer);
+        parser_read_token(parser, &tmp);
         if(tmp.id == DK_TOKEN_RIGHTBRACKET) {
             break;
         }
-        parser->lexer._pos = tmp.start; // unconsume token
+        lex_restore_state(&parser->lexer, state); // unconsume token
         dk_expr* element = parser_parse_expression(parser);
-        parser_read_token(&parser->lexer, &tmp); // consume ',' or ']'
+        state = lex_save_state(&parser->lexer);
+        parser_read_token(parser, &tmp); // consume ',' or ']'
         if(tmp.id != DK_TOKEN_COMMA && tmp.id != DK_TOKEN_RIGHTBRACKET) {
-            parser->lexer._pos = tmp.start; // unconsume token
+            lex_restore_state(&parser->lexer, state); // unconsume token
         }
         array->elements[array->element_count++] = element;
     } while(tmp.id != DK_TOKEN_RIGHTBRACKET);
@@ -524,7 +560,7 @@ dk_array_expr* parser_array(dk_parser* parser) {
 /// @return The parsed string literal.
 ng_string_t parser_string(dk_parser* parser) {
     dk_token tmp;
-    parser_read_token(&parser->lexer, &tmp);
+    parser_read_token(parser, &tmp);
     NG_ASSERT(tmp.id == DK_TOKEN_STRING);
     return (ng_string_t){ .data = parser->lexer._data.data + tmp.start, .size = tmp.end - tmp.start };
 }
@@ -534,27 +570,30 @@ ng_string_t parser_string(dk_parser* parser) {
 /// @return The parsed table expression.
 dk_table_expr* parser_table(dk_parser* parser) {
     dk_table_expr* table = ARENA_ALLOC(parser->arena, dk_table_expr);
+    parser_expect_token(parser, DK_TOKEN_LEFTCURLY); // consume '{'
+    table->line_number = parser_line_number(parser);
     table->element_count = 0;
     dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTCURLY); // consume '{'
     do {
-        parser_read_token(&parser->lexer, &tmp);
+        dk_lexer_state state = lex_save_state(&parser->lexer);
+        parser_read_token(parser, &tmp);
         if(tmp.id == DK_TOKEN_RIGHTCURLY) {
             break;
         }
-        parser->lexer._pos = tmp.start; // unconsume token
-        parser_read_token(&parser->lexer, &tmp);
+        lex_restore_state(&parser->lexer, state); // unconsume token
+        state = lex_save_state(&parser->lexer);
+        parser_read_token(parser, &tmp);
         ng_string_t key;
         dk_expr* value = 0;
         if(tmp.id == DK_TOKEN_STRING) {
-            parser->lexer._pos = tmp.start; // unconsume token
+            lex_restore_state(&parser->lexer, state); // unconsume token
             key = parser_string(parser);
         } else if(tmp.id == DK_TOKEN_IDENTIFIER) {
-            parser->lexer._pos = tmp.start; // unconsume token
+            lex_restore_state(&parser->lexer, state); // unconsume token
             key = parser_identifier(parser);
         } else if(tmp.id == DK_TOKEN_FUNCTION) {
             key = parser_identifier(parser);
-            parser->lexer._pos = tmp.start; // unconsume tokens
+            lex_restore_state(&parser->lexer, state); // unconsume tokens
             value = parser_parse_expression(parser);
             value->func_def_expr->func->name = key;
         } else {
@@ -562,16 +601,18 @@ dk_table_expr* parser_table(dk_parser* parser) {
         }
 
         if(!value) {
-            parser_read_token(&parser->lexer, &tmp);
+            state = lex_save_state(&parser->lexer);
+            parser_read_token(parser, &tmp);
             if(tmp.id != DK_TOKEN_COLON && tmp.id != DK_TOKEN_ASSIGN) {
                 NG_ASSERT(0 && "Expected ':' or '=' after table key");
             }
             value = parser_parse_expression(parser);
         }
 
-        parser_read_token(&parser->lexer, &tmp); // consume ',' or '}'
+        state = lex_save_state(&parser->lexer);
+        parser_read_token(parser, &tmp); // consume ',' or '}'
         if(tmp.id != DK_TOKEN_COMMA && tmp.id != DK_TOKEN_RIGHTCURLY) {
-            parser->lexer._pos = tmp.start; // unconsume token
+            lex_restore_state(&parser->lexer, state); // unconsume token
         }
         table->keys[table->element_count] = key;
         table->values[table->element_count] = value;
@@ -616,10 +657,11 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->type = DK_EXPR_FUNC_DEF;
         expr->func_def_expr = parser_parse_function_expr(parser);
     } else if(parser_match(parser, DK_TOKEN_COLONCOLON, DK_TOKEN_IDENTIFIER, -1)) {
-        parser_expect_token(&parser->lexer, DK_TOKEN_COLONCOLON); // consume '::' token
+        parser_expect_token(parser, DK_TOKEN_COLONCOLON); // consume '::' token
         expr->type = DK_EXPR_SYMBOL;
         expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
         expr->symbol->name = parser_identifier(parser);
+        expr->symbol->line_number = parser_line_number(parser);
         expr->symbol->local = 0xffffffff; // mark as global symbol
         expr->symbol->global = 1;
     } else if(parser_match(parser, DK_TOKEN_AT, -1)) {
@@ -627,45 +669,51 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->func_def_expr = parser_parse_function_expr(parser);
     } else if(parser_match(parser, DK_TOKEN_STRING, -1)) {
         dk_token tmp;
-        parser_read_token(&parser->lexer, &tmp); // consume string token
+        parser_read_token(parser, &tmp); // consume string token
         expr->type = DK_EXPR_CONST;
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+        expr->const_expr->line_number = parser_line_number(parser);
         expr->const_expr->type = DK_CONST_STRING;
         expr->const_expr->string = str_unescape((ng_string_t){ .data = parser->lexer._data.data + tmp.start + 1, .size = tmp.end - tmp.start - 2 });
     } else if(parser_match(parser, DK_TOKEN_CHAR, -1)) {
         dk_token tmp;
-        parser_read_token(&parser->lexer, &tmp); // consume char token
+        parser_read_token(parser, &tmp); // consume char token
         expr->type = DK_EXPR_CONST;
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+        expr->const_expr->line_number = parser_line_number(parser);
         expr->const_expr->type = DK_CONST_INT;
         expr->const_expr->int_value = parser->lexer._data.data[tmp.start + 1];
     } else if(parser_match(parser, DK_TOKEN_NUMBER, -1)) {
+        dk_token tmp;
+        parser_read_token(parser, &tmp); // consume number token
         expr->type = DK_EXPR_CONST;
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+        expr->const_expr->line_number = parser_line_number(parser);
         expr->const_expr->type = DK_CONST_INT;
-        dk_token tmp;
-        parser_read_token(&parser->lexer, &tmp); // consume number token
         expr->const_expr->int_value = atoi((char*)parser->lexer._data.data + tmp.start);
     } else if(parser_match(parser, DK_TOKEN_FLOAT, -1)) {
+        dk_token tmp;
+        parser_read_token(parser, &tmp); // consume number token
         expr->type = DK_EXPR_CONST;
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+        expr->const_expr->line_number = parser_line_number(parser);
         expr->const_expr->type = DK_CONST_FLOAT;
-        dk_token tmp;
-        parser_read_token(&parser->lexer, &tmp); // consume number token
         expr->const_expr->float_value = atof((char*)parser->lexer._data.data + tmp.start);
     } else if(parser_match(parser, DK_TOKEN_HEX_NUMBER, -1)) {
+        dk_token tmp;
+        parser_read_token(parser, &tmp); // consume hex number token
         expr->type = DK_EXPR_CONST;
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+        expr->const_expr->line_number = parser_line_number(parser);
         expr->const_expr->type = DK_CONST_INT;
-        dk_token tmp;
-        parser_read_token(&parser->lexer, &tmp); // consume hex number token
         expr->const_expr->int_value = strtol((char*)parser->lexer._data.data + tmp.start, 0, 16);
     } else if(parser_match(parser, DK_TOKEN_NULL, -1)) {
+        dk_token tmp;
+        parser_read_token(parser, &tmp); // consume null token
         expr->type = DK_EXPR_CONST;
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+        expr->const_expr->line_number = parser_line_number(parser);
         expr->const_expr->type = DK_CONST_NULL;
-        dk_token tmp;
-        parser_read_token(&parser->lexer, &tmp); // consume null token
     } else if(parser_match(parser, DK_TOKEN_IDENTIFIER, DK_TOKEN_LEFTPAREN, -1)) {
         expr->type = DK_EXPR_FUNC_CALL;
         expr->func_call = parser_parse_func_call(parser);
@@ -673,6 +721,7 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->type = DK_EXPR_SYMBOL;
         expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
         expr->symbol->name = parser_identifier(parser);
+        expr->symbol->line_number = parser_line_number(parser);
     } else if(parser_match(parser, DK_TOKEN_LEFTBRACKET, -1)) {
         expr->type = DK_EXPR_ARRAY;
         expr->array = parser_array(parser);
@@ -681,8 +730,9 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->table = parser_table(parser);
     } else if(parser_match(parser, DK_TOKEN_NOT, -1)) {
         dk_token tmp;
-        parser_read_token(&parser->lexer, &tmp); // consume ! token
+        parser_read_token(parser, &tmp); // consume ! token
         dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+        math_expr->line_number = parser_line_number(parser);
         math_expr->op = DK_MATH_NOT;
         math_expr->left = parser_parse_expression(parser);
         expr->type = DK_EXPR_MATH;
@@ -691,7 +741,7 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         return exp;
     } else {
         dk_token tmp;
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         NG_ASSERT(0 && "unexpected token");
     }
     return expr;
@@ -739,17 +789,20 @@ dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
     dk_expr* exp = parser_parse_factor(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        dk_lexer_state state = lex_save_state(&parser->lexer);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_DOT: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = DK_MATH_DOT;
                 math_expr->left = exp;
                 dk_expr* right_expr = ARENA_ALLOC(parser->arena, dk_expr);
                 right_expr->type = DK_EXPR_CONST;
                 right_expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
-                right_expr->const_expr->type = DK_CONST_STRING;
                 right_expr->const_expr->string = parser_identifier(parser);
+                right_expr->const_expr->line_number = parser_line_number(parser);
+                right_expr->const_expr->type = DK_CONST_STRING;
                 math_expr->right = right_expr;
 
                 exp = ARENA_ALLOC(parser->arena, dk_expr);
@@ -760,17 +813,19 @@ dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
             case DK_TOKEN_LEFTBRACKET: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
                 math_expr->op = DK_MATH_DOT;
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->left = exp;
                 math_expr->right = parser_parse_factor(parser);
                 exp = ARENA_ALLOC(parser->arena, dk_expr);
                 exp->type = DK_EXPR_MATH;
                 exp->math_expr = math_expr;
-                parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTBRACKET); // consume ']'
+                parser_expect_token(parser, DK_TOKEN_RIGHTBRACKET); // consume ']'
                 break;
             }
             case DK_TOKEN_PLUSPLUS:
             case DK_TOKEN_MINUSMINUS: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = parser_token_to_math_op(tmp.id);
                 math_expr->left = exp;
                 math_expr->right = 0;
@@ -780,20 +835,22 @@ dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
                 break;
             }
             case DK_TOKEN_LEFTPAREN: {
-                parser->lexer._pos = tmp.start; // unconsume '('
+                lex_restore_state(&parser->lexer, state); // unconsume '('
                 dk_func_call_expr* func_call = ARENA_ALLOC(parser->arena, dk_func_call_expr);
+                func_call->line_number = parser_line_number(parser);
                 func_call->target = exp; // function name
                 func_call->arg_count = 0;
                 dk_token tmp;
-                parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+                parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
                 do {
-                    parser_read_token(&parser->lexer, &tmp);
+                    dk_lexer_state left_paren_state = lex_save_state(&parser->lexer);
+                    parser_read_token(parser, &tmp);
                     if(tmp.id == DK_TOKEN_RIGHTPAREN) {
                         break;
                     }
-                    parser->lexer._pos = tmp.start; // unconsume token
+                    lex_restore_state(&parser->lexer, left_paren_state); // unconsume token
                     dk_expr* arg = parser_parse_expression(parser);
-                    parser_read_token(&parser->lexer, &tmp); // consume ',' or ')'
+                    parser_read_token(parser, &tmp); // consume ',' or ')'
                     NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
                     func_call->args[func_call->arg_count++] = arg;
                 } while(tmp.id != DK_TOKEN_RIGHTPAREN);
@@ -805,7 +862,7 @@ dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
                 break;
             }
             default:
-                parser->lexer._pos = tmp.start;
+                lex_restore_state(&parser->lexer, state);
                 return exp;
         }
     }
@@ -818,11 +875,12 @@ dk_expr* parser_parse_mult_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_prefixed_expr(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_MULTIPLY:
             case DK_TOKEN_DIVIDE: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = tmp.id == DK_TOKEN_MULTIPLY ? DK_MATH_MUL : DK_MATH_DIV;
                 math_expr->left = expr;
                 math_expr->right = parser_parse_prefixed_expr(parser);
@@ -846,11 +904,12 @@ dk_expr* parser_parse_plus_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_mult_expression(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_PLUS:
             case DK_TOKEN_MINUS: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = tmp.id == DK_TOKEN_PLUS ? DK_MATH_ADD : DK_MATH_SUB;
                 math_expr->left = expr;
                 math_expr->right = parser_parse_mult_expression(parser);
@@ -873,11 +932,12 @@ dk_expr* parser_parse_shift_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_plus_expression(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_SHIFT_LEFT:
             case DK_TOKEN_SHIFT_RIGHT: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = tmp.id == DK_TOKEN_SHIFT_LEFT ? DK_MATH_LSHIFT : DK_MATH_RSHIFT;
                 math_expr->left = expr;
                 math_expr->right = parser_parse_plus_expression(parser);
@@ -900,7 +960,7 @@ dk_expr* parser_parse_comp_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_shift_expression(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_LESS:
             case DK_TOKEN_LESSEQUALS:
@@ -908,6 +968,7 @@ dk_expr* parser_parse_comp_expression(dk_parser* parser) {
             case DK_TOKEN_IN:
             case DK_TOKEN_GREATEREQUALS: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 switch (tmp.id) {
                     case DK_TOKEN_LESS: math_expr->op = DK_MATH_LESS; break;
                     case DK_TOKEN_LESSEQUALS: math_expr->op = DK_MATH_LESSEQUALS; break;
@@ -937,11 +998,12 @@ dk_expr* parser_parse_eq_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_comp_expression(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_EQUALS:
             case DK_TOKEN_NOT_EQUALS: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = tmp.id == DK_TOKEN_EQUALS ? DK_MATH_EQUALS : DK_MATH_NOT_EQUALS;
                 math_expr->left = expr;
                 math_expr->right = parser_parse_comp_expression(parser);
@@ -964,10 +1026,11 @@ dk_expr* parser_parse_bitwise_and_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_eq_expression(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_AMPERSAND: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = DK_MATH_AND;
                 math_expr->left = expr;
                 math_expr->right = parser_parse_eq_expression(parser);
@@ -990,10 +1053,11 @@ dk_expr* parser_parse_bitwise_xor_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_bitwise_and_expression(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_CARET: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = DK_MATH_XOR;
                 math_expr->left = expr;
                 math_expr->right = parser_parse_bitwise_and_expression(parser);
@@ -1016,10 +1080,11 @@ dk_expr* parser_parse_bitwise_or_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_bitwise_xor_expression(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_PIPE: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = DK_MATH_OR;
                 math_expr->left = expr;
                 math_expr->right = parser_parse_bitwise_xor_expression(parser);
@@ -1042,10 +1107,11 @@ dk_expr* parser_parse_bitwise_logical_and_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_bitwise_or_expression(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_AND: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = DK_MATH_LAND;
                 math_expr->left = expr;
                 math_expr->right = parser_parse_bitwise_or_expression(parser);
@@ -1068,10 +1134,11 @@ dk_expr* parser_parse_bitwise_logical_or_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_bitwise_logical_and_expression(parser);
     dk_token tmp;
     while(1) {
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         switch(tmp.id) {
             case DK_TOKEN_OR: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
                 math_expr->op = DK_MATH_LOR;
                 math_expr->left = expr;
                 math_expr->right = parser_parse_bitwise_logical_and_expression(parser);
@@ -1093,7 +1160,8 @@ dk_expr* parser_parse_bitwise_logical_or_expression(dk_parser* parser) {
 dk_expr* parser_parse_expression(dk_parser* parser) {
     dk_expr* expr = parser_parse_bitwise_logical_or_expression(parser);
     dk_token tmp;
-    parser_read_token(&parser->lexer, &tmp);
+    dk_lexer_state state = lex_save_state(&parser->lexer);
+    parser_read_token(parser, &tmp);
     switch(tmp.id) {
         case DK_TOKEN_PLUSEQUALS: 
         case DK_TOKEN_MINUSEQUALS:
@@ -1104,6 +1172,7 @@ dk_expr* parser_parse_expression(dk_parser* parser) {
         case DK_TOKEN_ANDEQUALS:
         case DK_TOKEN_OREQUALS: {
             dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+            math_expr->line_number = parser_line_number(parser);
             math_expr->op = parser_token_to_math_op(tmp.id);
             math_expr->left = expr;
             math_expr->right = parser_parse_expression(parser);
@@ -1114,8 +1183,9 @@ dk_expr* parser_parse_expression(dk_parser* parser) {
         }
         case DK_TOKEN_QUESTION: {
             dk_ternary_expr* ternary_expr = ARENA_ALLOC(parser->arena, dk_ternary_expr);
+            ternary_expr->line_number = parser_line_number(parser);
             dk_expr* true_expr = parser_parse_expression(parser);
-            parser_expect_token(&parser->lexer, DK_TOKEN_COLON);
+            parser_expect_token(parser, DK_TOKEN_COLON);
             dk_expr* false_expr = parser_parse_expression(parser);
             if(expr->type != DK_EXPR_CONST) {
                 ternary_expr->condition = expr;
@@ -1148,7 +1218,7 @@ dk_expr* parser_parse_expression(dk_parser* parser) {
             return false_expr;
         }
         default:
-            parser->lexer._pos = tmp.start;
+            lex_restore_state(&parser->lexer, state);
             return expr;
     }
     return expr;
@@ -1167,7 +1237,7 @@ dk_statements* parser_parse_statements(dk_parser* parser) {
         NG_ASSERT(statements->count < MAX_STATEMENTS && "Too many statements in block");
         statements->statements[statements->count++] = statement;
         dk_token tmp;
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         if(tmp.id == DK_TOKEN_END) {
             break;
         }
@@ -1180,26 +1250,28 @@ dk_statements* parser_parse_statements(dk_parser* parser) {
 /// @param parser The parser to read from.
 /// @return The parsed if statement node.
 dk_if_statement* parser_parse_if(dk_parser* parser) {
+    dk_lexer_state state = lex_save_state(&parser->lexer);
+    parser_expect_token(parser, DK_TOKEN_IF); // consume 'if' keyword
     dk_if_statement* if_stmt = ARENA_ALLOC(parser->arena, dk_if_statement);
-    dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_IF); // consume 'if' keyword
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+    if_stmt->line_number = parser_line_number(parser);
+    parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
     if_stmt->condition = parser_parse_expression(parser);
-    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
-    parser_read_token(&parser->lexer, &tmp); // consume '{'
+    parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
+    dk_token tmp;
+    parser_read_token(parser, &tmp); // consume '{'
     if(tmp.id != DK_TOKEN_LEFTCURLY) {
-        parser->lexer._pos = tmp.start; // unconsume token
+        lex_restore_state(&parser->lexer, state); // unconsume token
         dk_statements* true_branch = ARENA_ALLOC(parser->arena, dk_statements);
         true_branch->count = 1;
         true_branch->statements[0] = parser_parse_statement(parser);
         if_stmt->then_branch = true_branch;
     } else {
         if_stmt->then_branch = parser_parse_statements(parser);
-        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+        parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
     }
     if(parser_match(parser, DK_TOKEN_ELSE, -1)) {
-        parser_expect_token(&parser->lexer, DK_TOKEN_ELSE); // consume 'else' keyword
-        parser_read_token(&parser->lexer, &tmp); // consume '{'
+        parser_expect_token(parser, DK_TOKEN_ELSE); // consume 'else' keyword
+        parser_read_token(parser, &tmp); // consume '{'
         if(tmp.id != DK_TOKEN_LEFTCURLY) {
             parser->lexer._pos = tmp.start; // unconsume token
             dk_statements* false_branch = ARENA_ALLOC(parser->arena, dk_statements);
@@ -1208,7 +1280,7 @@ dk_if_statement* parser_parse_if(dk_parser* parser) {
             if_stmt->else_branch = false_branch;
         } else {
             if_stmt->else_branch = parser_parse_statements(parser);
-            parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+            parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
         }
     }
     dk_compiler* compiler = cmp_current_compiler();
@@ -1220,37 +1292,39 @@ dk_if_statement* parser_parse_if(dk_parser* parser) {
 }
 
 dk_for_statement* parser_parse_for(dk_parser* parser) {
+    parser_expect_token(parser, DK_TOKEN_FOR); // consume 'for' keyword
     dk_for_statement* for_stmt = ARENA_ALLOC(parser->arena, dk_for_statement);
+    for_stmt->line_number = parser_line_number(parser);
     dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_FOR); // consume 'for' keyword
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
-    parser_read_token(&parser->lexer, &tmp); // consume 'local' keyword
+    parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
+    parser_read_token(parser, &tmp); // consume 'local' keyword
     if(tmp.id == DK_TOKEN_LOCAL) {
         ng_string_t local_name = parser_identifier(parser); // variable name
         dk_local_variable* local_var = cmp_func_add_local(cmp_current_func(), local_name);
         dk_expr* local_var_expr = ARENA_ALLOC(parser->arena, dk_expr);
         local_var_expr->type = DK_EXPR_SYMBOL;
         local_var_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+        local_var_expr->symbol->line_number = parser_line_number(parser);
         local_var_expr->symbol->name = local_name;
         for_stmt->var = local_var_expr;
     } else {
         parser->lexer._pos = tmp.start; // unconsume token
         for_stmt->var = parser_parse_expression(parser);
     }
-    parser_expect_token(&parser->lexer, DK_TOKEN_ASSIGN); // consume '='
+    parser_expect_token(parser, DK_TOKEN_ASSIGN); // consume '='
     for_stmt->from = parser_parse_expression(parser);
-    parser_read_token(&parser->lexer, &tmp);
+    parser_read_token(parser, &tmp);
     if(tmp.id == DK_TOKEN_DOTDOT) {
         for_stmt->to = parser_parse_expression(parser);    
     } else if(tmp.id == DK_TOKEN_SEMICOLON) {
         for_stmt->to = parser_parse_expression(parser);
     }
     if(parser_match(parser, DK_TOKEN_SEMICOLON, -1)) {
-        parser_expect_token(&parser->lexer, DK_TOKEN_SEMICOLON); // consume ';'
+        parser_expect_token(parser, DK_TOKEN_SEMICOLON); // consume ';'
         for_stmt->step = parser_parse_expression(parser); // step expression
     }
-    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
-    parser_read_token(&parser->lexer, &tmp); // consume '{'
+    parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
+    parser_read_token(parser, &tmp); // consume '{'
     if(tmp.id != DK_TOKEN_LEFTCURLY) {
         parser->lexer._pos = tmp.start; // unconsume token
         dk_statements* body = ARENA_ALLOC(parser->arena, dk_statements);
@@ -1259,7 +1333,7 @@ dk_for_statement* parser_parse_for(dk_parser* parser) {
         for_stmt->body = body;
     } else {
         for_stmt->body = parser_parse_statements(parser);
-        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+        parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
     }
     dk_compiler* compiler = cmp_current_compiler();
     compiler->label_index++;
@@ -1274,11 +1348,12 @@ dk_for_statement* parser_parse_for(dk_parser* parser) {
 dk_foreach_statement* parser_parse_foreach(dk_parser* parser) {
     // parse: foreach (local key in t) { ... }
     // or: foreach (local key,value in t) { ... }
+    parser_expect_token(parser, DK_TOKEN_FOREACH); // consume 'foreach' keyword
     dk_foreach_statement* foreach_stmt = ARENA_ALLOC(parser->arena, dk_foreach_statement);
+    foreach_stmt->line_number = parser_line_number(parser);
     dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_FOREACH); // consume 'foreach' keyword
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
-    parser_read_token(&parser->lexer, &tmp); // consume 'local' keyword
+    parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
+    parser_read_token(parser, &tmp); // consume 'local' keyword
     if(tmp.id == DK_TOKEN_LOCAL) {
         uint32_t start = parser->lexer._pos;
         ng_string_t local_name = parser_identifier(parser); // variable name
@@ -1286,9 +1361,10 @@ dk_foreach_statement* parser_parse_foreach(dk_parser* parser) {
         dk_expr* local_var_expr = ARENA_ALLOC(parser->arena, dk_expr);
         local_var_expr->type = DK_EXPR_SYMBOL;
         local_var_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+        local_var_expr->symbol->line_number = parser_line_number(parser);
         local_var_expr->symbol->name = local_name;
         foreach_stmt->value_var = local_var_expr;
-        parser_read_token(&parser->lexer, &tmp); // consume ',' keyword
+        parser_read_token(parser, &tmp); // consume ',' keyword
         if(tmp.id != DK_TOKEN_COMMA) {
             parser->lexer._pos = start; // unconsume tokens
         } else {
@@ -1299,6 +1375,7 @@ dk_foreach_statement* parser_parse_foreach(dk_parser* parser) {
             local_var_expr = ARENA_ALLOC(parser->arena, dk_expr);
             local_var_expr->type = DK_EXPR_SYMBOL;
             local_var_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+            local_var_expr->symbol->line_number = parser_line_number(parser);
             local_var_expr->symbol->name = local_name;
             foreach_stmt->value_var = local_var_expr;
             parser->lexer._pos = start; // unconsume tokens
@@ -1310,8 +1387,8 @@ dk_foreach_statement* parser_parse_foreach(dk_parser* parser) {
     NG_ASSERT(exp->type == DK_EXPR_MATH && exp->math_expr->op == DK_MATH_IN);
     foreach_stmt->value_var = exp->math_expr->left;
     foreach_stmt->container_expr = exp->math_expr->right;
-    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
-    parser_read_token(&parser->lexer, &tmp); // consume '{'
+    parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
+    parser_read_token(parser, &tmp); // consume '{'
     if(tmp.id != DK_TOKEN_LEFTCURLY) {
         parser->lexer._pos = tmp.start; // unconsume token
         dk_statements* body = ARENA_ALLOC(parser->arena, dk_statements);
@@ -1320,7 +1397,7 @@ dk_foreach_statement* parser_parse_foreach(dk_parser* parser) {
         foreach_stmt->body = body;
     } else {
         foreach_stmt->body = parser_parse_statements(parser);
-        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+        parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
     }
     dk_compiler* compiler = cmp_current_compiler();
     compiler->label_index++;
@@ -1331,13 +1408,14 @@ dk_foreach_statement* parser_parse_foreach(dk_parser* parser) {
 }
 
 dk_while_statement* parser_parse_while(dk_parser* parser) {
+    parser_expect_token(parser, DK_TOKEN_WHILE); // consume 'while' keyword
     dk_while_statement* while_stmt = ARENA_ALLOC(parser->arena, dk_while_statement);
+    while_stmt->line_number = parser_line_number(parser);
     dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_WHILE); // consume 'while' keyword
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+    parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
     while_stmt->condition = parser_parse_expression(parser);
-    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
-    parser_read_token(&parser->lexer, &tmp); // consume '{'
+    parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
+    parser_read_token(parser, &tmp); // consume '{'
     if(tmp.id != DK_TOKEN_LEFTCURLY) {
         parser->lexer._pos = tmp.start; // unconsume token
         dk_statements* body = ARENA_ALLOC(parser->arena, dk_statements);
@@ -1346,7 +1424,7 @@ dk_while_statement* parser_parse_while(dk_parser* parser) {
         while_stmt->body = body;
     } else {
         while_stmt->body = parser_parse_statements(parser);
-        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+        parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
     }
     dk_compiler* compiler = cmp_current_compiler();
     compiler->label_index++;
@@ -1357,10 +1435,11 @@ dk_while_statement* parser_parse_while(dk_parser* parser) {
 }
 
 dk_do_statement* parser_parse_do(dk_parser* parser) {
+    parser_expect_token(parser, DK_TOKEN_DO); // consume 'do' keyword
     dk_do_statement* do_stmt = ARENA_ALLOC(parser->arena, dk_do_statement);
+    do_stmt->line_number = parser_line_number(parser);
     dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_DO); // consume 'do' keyword
-    parser_read_token(&parser->lexer, &tmp); // consume '{'
+    parser_read_token(parser, &tmp); // consume '{'
     if(tmp.id != DK_TOKEN_LEFTCURLY) {
         parser->lexer._pos = tmp.start; // unconsume token
         dk_statements* body = ARENA_ALLOC(parser->arena, dk_statements);
@@ -1369,13 +1448,13 @@ dk_do_statement* parser_parse_do(dk_parser* parser) {
         do_stmt->body = body;
     } else {
         do_stmt->body = parser_parse_statements(parser);
-        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+        parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
     }
-    parser_read_token(&parser->lexer, &tmp); // consume 'while' keyword
+    parser_read_token(parser, &tmp); // consume 'while' keyword
     if(tmp.id == DK_TOKEN_WHILE) {
-        parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+        parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
         do_stmt->condition = parser_parse_expression(parser);
-        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+        parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
     } else {
         parser->lexer._pos = tmp.start; // unconsume token
         do_stmt->condition = 0; // no condition means it will be treated as 'do { ... } while (true);'
@@ -1390,22 +1469,23 @@ dk_do_statement* parser_parse_do(dk_parser* parser) {
     return do_stmt;
 }
 
-dk_switch_statement* parser_parse_switch(dk_parser* parser) {
-    dk_switch_statement* switch_stmt = ARENA_ALLOC(parser->arena, dk_switch_statement);
-    dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_SWITCH); // consume 'switch' keyword
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
-    switch_stmt->expr = parser_parse_expression(parser);
-    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTCURLY); // consume '{'
-    while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1)) {
-        dk_token case_token;
-        parser_read_token(&parser->lexer, &case_token);
-        NG_ASSERT(0 && "not implemented");
-    }
-    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
-    return switch_stmt;
-}
+// dk_switch_statement* parser_parse_switch(dk_parser* parser) {
+//     dk_switch_statement* switch_stmt = ARENA_ALLOC(parser->arena, dk_switch_statement);
+//     switch_stmt->line_number = parser_line_number(parser);
+//     dk_token tmp;
+//     parser_expect_token(parser, DK_TOKEN_SWITCH); // consume 'switch' keyword
+//     parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
+//     switch_stmt->expr = parser_parse_expression(parser);
+//     parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
+//     parser_expect_token(parser, DK_TOKEN_LEFTCURLY); // consume '{'
+//     while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1)) {
+//         dk_token case_token;
+//         parser_read_token(parser, &case_token);
+//         NG_ASSERT(0 && "not implemented");
+//     }
+//     parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
+//     return switch_stmt;
+// }
 
 static ng_string_t randomidentifier() {
     static const char* alphaCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -1420,7 +1500,9 @@ static ng_string_t randomidentifier() {
 /// @param parser The parser to read from.
 /// @return The parsed function definition node.
 dk_func_def_statement* parser_parse_function(dk_parser* parser) {
+    parser_expect_token(parser, DK_TOKEN_FUNCTION); // consume 'function' keyword
     dk_func_def_statement* def_func = ARENA_ALLOC(parser->arena, dk_func_def_statement);
+    def_func->line_number = parser_line_number(parser);
     def_func->guid = randomidentifier();
     def_func->script_name = cmp_current_compiler()->filename;
 
@@ -1433,29 +1515,30 @@ dk_func_def_statement* parser_parse_function(dk_parser* parser) {
     def_func->func = func;
 
     dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_FUNCTION); // consume 'function' keyword
     def_func->name = parser_identifier(parser); // function name
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+    parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
     while(parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
         ng_string_t name = parser_identifier(parser); // parameter name
         dk_param_def* param_def = ARENA_ALLOC(parser->arena, dk_param_def);
         param_def->name = name;
         def_func->args[def_func->arg_count++] = param_def;
-        parser_read_token(&parser->lexer, &tmp);
+        dk_lexer_state state = lex_save_state(&parser->lexer);
+        parser_read_token(parser, &tmp);
         if(tmp.id == DK_TOKEN_ASSIGN) {
             param_def->default_value = parser_parse_expression(parser);
-            parser_read_token(&parser->lexer, &tmp); // consume ',' or ')'
+            state = lex_save_state(&parser->lexer);
+            parser_read_token(parser, &tmp); // consume ',' or ')'
             param_def->const_index = cmp_func_add_const(func, param_def->default_value->const_expr);
             func->param_defaults.data[func->param_defaults.count++] = param_def->const_index;
         }
         NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
         if(tmp.id == DK_TOKEN_RIGHTPAREN) {
-            parser->lexer._pos = tmp.start; // unconsume ')'
+            lex_restore_state(&parser->lexer, state); // unconsume ')'
             break;
         }
     }
-    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTCURLY); // consume '{'
+    parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
+    parser_expect_token(parser, DK_TOKEN_LEFTCURLY); // consume '{'
     func->arg_count = def_func->arg_count;
 
     cmp_func_add_local(func, NG_STRING("this"));
@@ -1467,7 +1550,7 @@ dk_func_def_statement* parser_parse_function(dk_parser* parser) {
     do {
         def_func->body = parser_parse_statements(parser);
     } while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1));
-    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+    parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
 
     cmp_set_current_func(parent_func);
 
@@ -1475,24 +1558,25 @@ dk_func_def_statement* parser_parse_function(dk_parser* parser) {
 }
 
 dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
+    dk_token tmp;
+    parser_read_token(parser, &tmp);  // consume 'function' keyword or '@' for anonymous function
+    NG_ASSERT(tmp.id == DK_TOKEN_FUNCTION || tmp.id == DK_TOKEN_AT);
     dk_def_func_expr* def_func = ARENA_ALLOC(parser->arena, dk_def_func_expr);
+    def_func->line_number = parser_line_number(parser);
     def_func->guid = randomidentifier();
     def_func->script_name = cmp_current_compiler()->filename;
     dk_func_t* func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
-    dk_token tmp;
-    parser_read_token(&parser->lexer, &tmp);  // consume 'function' keyword or '@' for anonymous function
-    NG_ASSERT(tmp.id == DK_TOKEN_FUNCTION || tmp.id == DK_TOKEN_AT);
-    parser_read_token(&parser->lexer, &tmp);
+    parser_read_token(parser, &tmp);
     if(tmp.id == DK_TOKEN_IDENTIFIER) {
         parser->lexer._pos = tmp.start; // unconsume token
         parser_identifier(parser); // function name
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
     }
     if(tmp.id == DK_TOKEN_LEFTPAREN) {  // consume '('
         while(parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
             ng_string_t arg = parser_identifier(parser); // parameter name
             def_func->args[def_func->arg_count++] = arg;
-            parser_read_token(&parser->lexer, &tmp); // consume ',' or ')'
+            parser_read_token(parser, &tmp); // consume ',' or ')'
             NG_ASSERT(tmp.id == DK_TOKEN_ASSIGN || tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
             if(tmp.id == DK_TOKEN_RIGHTPAREN) {
                 parser->lexer._pos = tmp.start; // unconsume ')'
@@ -1503,11 +1587,11 @@ dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
                 func->param_defaults.data[func->param_defaults.count++] = const_index;
             }
         }
-        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+        parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
     } else {
         parser->lexer._pos = tmp.start; // unconsume token
     }
-    parser_expect_token(&parser->lexer, DK_TOKEN_LEFTCURLY); // consume '{'
+    parser_expect_token(parser, DK_TOKEN_LEFTCURLY); // consume '{'
     dk_func_t* parent_func = cmp_current_func();
     func->filename = def_func->script_name;
     func->name = NG_STRING("lambda");
@@ -1525,7 +1609,7 @@ dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
     do {
         def_func->body = parser_parse_statements(parser);
     } while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1));
-    parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTCURLY); // consume '}'
+    parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
 
     cmp_set_current_func(parent_func);
 
@@ -1537,15 +1621,17 @@ dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
 /// @return The parsed local declaration node.
 dk_local_statement* parser_parse_local(dk_parser* parser) {
     dk_local_statement* local = ARENA_ALLOC(parser->arena, dk_local_statement);
+    local->line_number = parser_line_number(parser);
     dk_token tmp;
-    parser_expect_token(&parser->lexer, DK_TOKEN_LOCAL); // consume 'local' keyword
+    parser_expect_token(parser, DK_TOKEN_LOCAL); // consume 'local' keyword
     local->name = parser_identifier(parser); // variable name
-    parser_read_token(&parser->lexer, &tmp); // consume '='
+    parser_read_token(parser, &tmp); // consume '='
     if(tmp.id != DK_TOKEN_ASSIGN) {
         parser->lexer._pos = tmp.start; // unconsume token
         dk_expr* const_expr = ARENA_ALLOC(parser->arena, dk_expr);
         const_expr->type = DK_EXPR_CONST;
         const_expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+        const_expr->const_expr->line_number = parser_line_number(parser);
         const_expr->const_expr->type = DK_CONST_NULL;
         local->expr = const_expr;
     } else {
@@ -1560,9 +1646,10 @@ dk_local_statement* parser_parse_local(dk_parser* parser) {
 /// @return The parsed new slot statement node.
 dk_newslot_statement* parser_parse_newslot(dk_parser* parser) {
     dk_newslot_statement* newslot = ARENA_ALLOC(parser->arena, dk_newslot_statement);
-    dk_token tmp;
     newslot->var = parser_parse_expression(parser); // slot name
-    parser_expect_token(&parser->lexer, DK_TOKEN_SLOTASSIGN); // consume '<-' operator
+    newslot->line_number = parser_line_number(parser);
+    dk_token tmp;
+    parser_expect_token(parser, DK_TOKEN_SLOTASSIGN); // consume '<-' operator
     newslot->expr = parser_parse_expression(parser);
     if(newslot->expr->type == DK_EXPR_FUNC_DEF && newslot->var->type == DK_EXPR_SYMBOL) {
         newslot->expr->func_def_expr->func->name = newslot->var->symbol->name;
@@ -1575,13 +1662,13 @@ dk_newslot_statement* parser_parse_newslot(dk_parser* parser) {
 /// @return The parsed statement, or null when the end of a block is reached.
 dk_statement* parser_parse_statement(dk_parser* parser) {
     while(parser_match(parser, DK_TOKEN_IMPORT, -1)) {
-        parser_expect_token(&parser->lexer, DK_TOKEN_IMPORT); // consume 'import' keyword
-        parser_expect_token(&parser->lexer, DK_TOKEN_LEFTPAREN); // consume '('
+        parser_expect_token(parser, DK_TOKEN_IMPORT); // consume 'import' keyword
+        parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
         dk_token tmp;
-        parser_read_token(&parser->lexer, &tmp);
+        parser_read_token(parser, &tmp);
         NG_ASSERT(tmp.id == DK_TOKEN_STRING);
         cmp_current_compiler()->imports[cmp_current_compiler()->import_count++] = (ng_string_t){ .data = parser->lexer._data.data + tmp.start + 1, .size = tmp.end - tmp.start - 2 };
-        parser_expect_token(&parser->lexer, DK_TOKEN_RIGHTPAREN); // consume ')'
+        parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
     }
     if(parser_match(parser, DK_TOKEN_IF, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
@@ -1613,20 +1700,20 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
         statement->do_statement = parser_parse_do(parser);
         return statement;
     }
-    if(parser_match(parser, DK_TOKEN_SWITCH, -1)) {
-        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
-        statement->type = DK_STATEMENT_SWITCH;
-        statement->switch_statement = parser_parse_switch(parser);
-        return statement;
-    }
+    // if(parser_match(parser, DK_TOKEN_SWITCH, -1)) {
+    //     dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+    //     statement->type = DK_STATEMENT_SWITCH;
+    //     statement->switch_statement = parser_parse_switch(parser);
+    //     return statement;
+    // }
     if(parser_match(parser, DK_TOKEN_BREAK, -1)) {
-        parser_expect_token(&parser->lexer, DK_TOKEN_BREAK); // consume 'break' keyword
+        parser_expect_token(parser, DK_TOKEN_BREAK); // consume 'break' keyword
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_BREAK;
         return statement;
     }
     if(parser_match(parser, DK_TOKEN_CONTINUE, -1)) {
-        parser_expect_token(&parser->lexer, DK_TOKEN_CONTINUE); // consume 'continue' keyword
+        parser_expect_token(parser, DK_TOKEN_CONTINUE); // consume 'continue' keyword
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_CONTINUE;
         return statement;
@@ -1655,7 +1742,8 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
         statement->type = DK_STATEMENT_GLOBAL;
         statement->global_statement = ARENA_ALLOC(parser->arena, dk_global_statement);
         statement->global_statement->var = parser_identifier(parser); // variable name
-        parser_expect_token(&parser->lexer, DK_TOKEN_SLOTASSIGN); // consume '<-' operator
+        statement->global_statement->line_number = parser_line_number(parser);
+        parser_expect_token(parser, DK_TOKEN_SLOTASSIGN); // consume '<-' operator
         statement->global_statement->expr = parser_parse_expression(parser);
         if(statement->global_statement->expr->type == DK_EXPR_FUNC_DEF) {
             statement->global_statement->expr->func_def_expr->func->name = statement->global_statement->var;
@@ -1663,21 +1751,23 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
         return statement;
     }
     if(parser_match(parser, DK_TOKEN_DELETE, -1)) {
-        parser_expect_token(&parser->lexer, DK_TOKEN_DELETE); // consume 'delete' keyword
+        parser_expect_token(parser, DK_TOKEN_DELETE); // consume 'delete' keyword
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_NEWSLOT;
         statement->newslot_statement = ARENA_ALLOC(parser->arena, dk_newslot_statement);
         statement->newslot_statement->var = parser_parse_expression(parser); // slot name
+        statement->newslot_statement->line_number = parser_line_number(parser);
         return statement;
     }
     if(parser_match(parser, DK_TOKEN_RETURN, -1)) {
+        parser_expect_token(parser, DK_TOKEN_RETURN); // consume 'return' keyword
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->return_statement = ARENA_ALLOC(parser->arena, dk_return_statement);
+        statement->return_statement->line_number = parser_line_number(parser);
         statement->type = DK_STATEMENT_RETURN;
         dk_token token;
-        parser_expect_token(&parser->lexer, DK_TOKEN_RETURN); // consume 'return' keyword
         uint32_t start_pos = parser->lexer._pos;
-        parser_read_token_including_newline(&parser->lexer, &token);
+        parser_read_token_including_newline(parser, &token);
         parser->lexer._pos = start_pos; // unconsume token
         if(token.id != DK_TOKEN_NEWLINE && token.id != DK_TOKEN_END) {
             statement->return_statement->expr = parser_parse_expression(parser);
@@ -1695,7 +1785,7 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
     statement->expr = parser_parse_expression(parser);
 
     dk_token token;
-    parser_read_token(&parser->lexer, &token);
+    parser_read_token(parser, &token);
     if(token.id == DK_TOKEN_ASSIGN) {
         dk_expr* var_expr = statement->expr;
         statement->type = DK_STATEMENT_ASSIGNMENT;
