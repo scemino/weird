@@ -725,6 +725,10 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
         expr->symbol->name = parser_identifier(parser);
         expr->symbol->line_number = parser_line_number(parser);
+    } else if(parser_match(parser, DK_TOKEN_LEFTPAREN, -1)) {
+        parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume ( token
+        expr = parser_parse_expression(parser);
+        parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ) token
     } else if(parser_match(parser, DK_TOKEN_LEFTBRACKET, -1)) {
         expr->type = DK_EXPR_ARRAY;
         expr->array = parser_array(parser);
