@@ -10,7 +10,7 @@ static void usage() {
     printf("Usage: dinky [-c|-p|-u|-d] \n");
     printf("  -c: compile .dinky script to .dink bytecode\n");
     printf("  -p: pack files in ./testdata into a .ggpack1a file\n");
-    printf("  -u: unpack .ggpack1a files in ./packs into ./unpacked\n");
+    printf("  -u: unpack *.ggpack* files in ./packs into ./unpacked\n");
     printf("  -d: decompile .dink bytecode to .dinky script\n");
 }
 

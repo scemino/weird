@@ -103,7 +103,7 @@ static dk_compiler* cmp_current_compiler();
 static dk_func_t* cmp_current_func();
 static void cmp_set_current_func(dk_func_t* func);
 static dk_local_variable* cmp_func_add_local(dk_func_t* func, ng_string_t var_name);
-dk_def_func_expr* parser_parse_function_expr(dk_parser* parser);
+dk_def_func_expr* parser_parse_function_expr(dk_parser* parser, bool lambda);
 static uint32_t cmp_func_add_const(dk_func_t* func, dk_const_expr* const_expr);
 
 /// @brief Parser for the scripting language. Converts a stream of tokens into an AST.
@@ -184,7 +184,7 @@ typedef struct dk_ternary_expr {
 /// @brief Represents an array expression, which consists of a list of elements.
 typedef struct dk_array_expr {
     uint32_t line_number;
-    dk_expr* elements[10];
+    dk_expr* elements[20];
     uint32_t element_count;
 } dk_array_expr;
 
@@ -399,6 +399,7 @@ typedef struct dk_parser {
     arena_t* arena;
     dk_lexer lexer;
     dk_statements statements;
+    dk_lexer_state last_state;
 } dk_parser;
 
 dk_expr* parser_parse_expression(dk_parser* parser);
@@ -419,11 +420,16 @@ dk_parser parser_create(arena_t* arena, ng_pack_data data) {
 /// @param token The token to populate with the read data.
 /// @return True if a token was successfully read, false otherwise.
 bool parser_read_token(dk_parser* parser, dk_token* token) {
+    parser->last_state = lex_save_state(&parser->lexer);
     bool res = lex_read_token(&parser->lexer, token);
     while(res && (token->id == DK_TOKEN_COMMENT || token->id == DK_TOKEN_WHITESPACE || token->id == DK_TOKEN_NEWLINE)) {
         res = lex_read_token(&parser->lexer, token);
     }
     return res;
+}
+
+void parser_unconsume_token(dk_parser* parser) {
+    lex_restore_state(&parser->lexer, parser->last_state);
 }
 
 bool parser_read_token_including_newline(dk_parser* parser, dk_token* token) {
@@ -652,10 +658,10 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
     dk_expr* expr = ARENA_ALLOC(parser->arena, dk_expr);
     if(parser_match(parser, DK_TOKEN_FUNCTION, -1)) {
         expr->type = DK_EXPR_FUNC_DEF;
-        expr->func_def_expr = parser_parse_function_expr(parser);
+        expr->func_def_expr = parser_parse_function_expr(parser, false);
     } else if(parser_match(parser, DK_TOKEN_AT, -1)) {
         expr->type = DK_EXPR_FUNC_DEF;
-        expr->func_def_expr = parser_parse_function_expr(parser);
+        expr->func_def_expr = parser_parse_function_expr(parser, true);
     } else if(parser_match(parser, DK_TOKEN_COLONCOLON, DK_TOKEN_IDENTIFIER, -1)) {
         parser_expect_token(parser, DK_TOKEN_COLONCOLON); // consume '::' token
         expr->type = DK_EXPR_SYMBOL;
@@ -664,9 +670,6 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->symbol->line_number = parser_line_number(parser);
         expr->symbol->local = 0xffffffff; // mark as global symbol
         expr->symbol->global = 1;
-    } else if(parser_match(parser, DK_TOKEN_AT, -1)) {
-        expr->type = DK_EXPR_FUNC_DEF;
-        expr->func_def_expr = parser_parse_function_expr(parser);
     } else if(parser_match(parser, DK_TOKEN_STRING, -1)) {
         dk_token tmp;
         parser_read_token(parser, &tmp); // consume string token
@@ -1257,6 +1260,7 @@ dk_if_statement* parser_parse_if(dk_parser* parser) {
     parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
     if_stmt->condition = parser_parse_expression(parser);
     parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
+    state = lex_save_state(&parser->lexer);
     dk_token tmp;
     parser_read_token(parser, &tmp); // consume '{'
     if(tmp.id != DK_TOKEN_LEFTCURLY) {
@@ -1557,7 +1561,7 @@ dk_func_def_statement* parser_parse_function(dk_parser* parser) {
     return def_func;
 }
 
-dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
+dk_def_func_expr* parser_parse_function_expr(dk_parser* parser, bool lambda) {
     dk_token tmp;
     parser_read_token(parser, &tmp);  // consume 'function' keyword or '@' for anonymous function
     NG_ASSERT(tmp.id == DK_TOKEN_FUNCTION || tmp.id == DK_TOKEN_AT);
@@ -1567,7 +1571,7 @@ dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
     def_func->script_name = cmp_current_compiler()->filename;
     dk_func_t* func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
     parser_read_token(parser, &tmp);
-    if(tmp.id == DK_TOKEN_IDENTIFIER) {
+    if(!lambda && tmp.id == DK_TOKEN_IDENTIFIER) {
         parser->lexer._pos = tmp.start; // unconsume token
         parser_identifier(parser); // function name
         parser_read_token(parser, &tmp);
@@ -1589,9 +1593,9 @@ dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
         }
         parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
     } else {
-        parser->lexer._pos = tmp.start; // unconsume token
+        parser_unconsume_token(parser);
     }
-    parser_expect_token(parser, DK_TOKEN_LEFTCURLY); // consume '{'
+
     dk_func_t* parent_func = cmp_current_func();
     func->filename = def_func->script_name;
     func->name = NG_STRING("lambda");
@@ -1606,11 +1610,23 @@ dk_def_func_expr* parser_parse_function_expr(dk_parser* parser) {
     }
 
     cmp_set_current_func(func);
-    do {
-        def_func->body = parser_parse_statements(parser);
-    } while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1));
-    parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
 
+    parser_read_token(parser, &tmp);
+    if(tmp.id == DK_TOKEN_LEFTCURLY) {
+        do {
+            def_func->body = parser_parse_statements(parser);
+        } while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1));
+        parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
+    } else {
+        parser_unconsume_token(parser);
+        def_func->body = ARENA_ALLOC(parser->arena, dk_statements);
+        def_func->body->count = 1;
+        def_func->body->statements[0] = ARENA_ALLOC(parser->arena, dk_statement);
+        def_func->body->statements[0]->type = DK_STATEMENT_RETURN;
+        def_func->body->statements[0]->return_statement = ARENA_ALLOC(parser->arena, dk_return_statement);
+        def_func->body->statements[0]->return_statement->line_number = parser_line_number(parser);
+        def_func->body->statements[0]->return_statement->expr = parser_parse_expression(parser);
+    }
     cmp_set_current_func(parent_func);
 
     return def_func;
@@ -1731,12 +1747,12 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
         cmp_current_func()->locals[cmp_current_func()->local_count++].name = statement->local_statement->name;
         return statement;
     }
-    if(parser_match(parser, DK_TOKEN_IDENTIFIER, DK_TOKEN_SLOTASSIGN, -1)) {
-        dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
-        statement->type = DK_STATEMENT_NEWSLOT;
-        statement->newslot_statement = parser_parse_newslot(parser);
-        return statement;
-    }
+    // if(parser_match(parser, DK_TOKEN_IDENTIFIER, DK_TOKEN_SLOTASSIGN, -1)) {
+    //     dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+    //     statement->type = DK_STATEMENT_NEWSLOT;
+    //     statement->newslot_statement = parser_parse_newslot(parser);
+    //     return statement;
+    // }
     if(parser_match(parser, DK_TOKEN_IDENTIFIER, DK_TOKEN_SLOTASSIGN, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_GLOBAL;
