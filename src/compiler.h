@@ -748,6 +748,9 @@ static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) 
                 break;
             case DK_STATEMENT_EXPR:
                 cmp_exp_emit(stmt->expr, opcodes);
+                if(stmt->expr->type == DK_EXPR_FUNC_CALL) {
+                    opcodes->opcodes[opcodes->count - 1].op = OP_CALL;
+                }
                 break;
             case DK_STATEMENT_FUNC_DEF:
                 cmp_func_def_emit(stmt->def_func_statement, opcodes);
