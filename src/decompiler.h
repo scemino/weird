@@ -143,6 +143,7 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode);
 static void cfg_compute_ipostdom(dcmp_decompiler *decompiler, int* po_counter);
 dk_expr* dcmp_stack_pop(dcmp_stack *s);
 static void dcmp_print_expr(const dk_expr* expr);
+static dk_expr *dcmp_simplify_condition(dcmp_decompiler* decompiler, dk_expr *exp);
 
 /// @brief Initialize a decompiler instance
 /// @param arena Memory arena to use for allocations
@@ -635,6 +636,17 @@ static dcmp_basic_block* find_incr_block(dcmp_decompiler* decompiler, const dcmp
     return 0;
 }
 
+static const char* loop_kind_str(dcmp_loop_kind kind) {
+    switch (kind) {
+        case LOOP_WHILE: return "while";
+        case LOOP_DO_WHILE: return "do-while";
+        case LOOP_FOR: return "for";
+        case LOOP_INFINITE: return "infinite";
+        case LOOP_FOREACH: return "foreach";
+        default: return "unknown";
+    }
+}
+
 /// @brief Classify the type of a loop based on its structure
 /// @param decompiler The decompiler instance
 /// @param loop The loop to classify
@@ -642,25 +654,60 @@ static void dcmp_classify_loop(dcmp_decompiler* decompiler, dcmp_loop *l) {
     l->exit = find_exit_block(l);
     l->body = find_body_block(l);
 
-    if (!header_has_exit_condition(l)) {
-        if (latch_has_exit_condition(l)) {
-            /* Condition en fin de corps → do-while */
-            l->kind = LOOP_DO_WHILE;
-        } else {
-            /* Aucune condition → boucle infinie */
-            l->kind = LOOP_INFINITE;
+    /* ── Cas spécial : latch == header (boucle d'un seul bloc) ── */
+    if (l->latch == l->header) {
+        /*
+         * Le seul bloc contient à la fois le corps et la condition.
+         * Si la première instruction est un JCMP → while
+         * Si la dernière instruction est un JCMP → do-while
+         *
+         * En pratique dans Squirrel/Dinky : le JCMP est toujours
+         * la dernière instruction → do-while.
+         *
+         * On vérifie quand même en cherchant si des instructions
+         * de corps (CALL, STORE...) précèdent le JCMP.
+         */
+        bool has_body_before_jcmp = false;
+        for (int i = l->header->start; i < l->header->end - 1; i++) {
+            uint32_t op = decompiler->func->insts.data[i] & 0x3f;
+            if (op == OP_CALL || op == OP_FCALL
+                    || op == OP_STORE_VAR || op == OP_STORE_LOCAL || op == OP_STORE_ROOT || op == OP_STORE_UPVAR) {
+                has_body_before_jcmp = true;
+                break;
+            }
         }
+
+        l->kind = has_body_before_jcmp ? LOOP_DO_WHILE : LOOP_WHILE;
+
+        fprintf(stderr, "classify B%d: single-block loop → %s\n",
+                l->header->start, loop_kind_str(l->kind));
         return;
     }
 
-    /* Condition en tête → while ou for */
-    dcmp_basic_block *incr = find_incr_block(decompiler, l);
-    if (incr) {
-        l->kind       = LOOP_FOR;
-        l->incr_block = incr;
-    } else {
-        l->kind = LOOP_WHILE;
+    /* ── Cas général : latch != header ── */
+    bool header_exits = false;
+    for (size_t i = 0; i < stbds_arrlenu(l->header->successors); i++) {
+        dcmp_basic_block *s = &l->header->successors[i];
+        if (!loop_has_block(l, s)) { header_exits = true; break; }
     }
+
+    bool latch_exits = false;
+    for (size_t i = 0; i < stbds_arrlenu(l->latch->successors); i++) {
+        dcmp_basic_block *s = &l->latch->successors[i];
+        if (!loop_has_block(l, s)) { latch_exits = true; break; }
+    }
+
+    if (!header_exits && !latch_exits) {
+        l->kind = LOOP_INFINITE;
+        return;
+    }
+    if (latch_exits && !header_exits) {
+        l->kind = LOOP_DO_WHILE;
+        return;
+    }
+    dcmp_basic_block *incr = find_incr_block(decompiler, l);
+    if (incr) { l->kind = LOOP_FOR; l->incr_block = incr; }
+    else        l->kind = LOOP_WHILE;
 }
 
 /// @brief Find loops in a function's control flow graph by identifying back edges and constructing natural loops from them
@@ -739,18 +786,42 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
             printf("}\n");
             break;
 
-        case LOOP_DO_WHILE:
+        case LOOP_DO_WHILE: {
             dcmp_emit_indent(decompiler);
             printf("do {\n");
+            emitted[l->header->start] = true;
             decompiler->indent++;
-            dcmp_emit_block(decompiler, l->body, l->latch, emitted);
-            decompiler->indent--;
-            dcmp_emit_indent(decompiler);
-            printf("} while (");
-            dcmp_emit_condition(decompiler, l->latch);
-            printf(");\n");
-            break;
 
+            if (l->latch == l->header) {
+                for (uint32_t i = l->header->start; i < l->header->end - 1; i++) {
+                    dcmp_emit_one(decompiler, decompiler->func->insts.data[i]); 
+                }
+                /* La condition est maintenant au sommet de la pile abstraite */
+                dk_expr *cond = dcmp_stack_pop(&decompiler->stack);
+                cond        = dcmp_simplify_condition(decompiler, cond);
+
+                decompiler->indent--;
+
+                dcmp_emit_indent(decompiler);
+                printf("} while (");
+                dcmp_print_expr(cond);
+                printf(")\n");
+            } else {
+                dcmp_emit_block(decompiler, stbds_arrlenu(l->header->successors) > 0 ? l->header : l->body, l->exit, emitted);
+                decompiler->indent--;
+                
+                /* Condition depuis le latch */
+                dk_expr *cond = dcmp_extract_condition(decompiler, l->latch, false);
+                cond        = dcmp_simplify_condition(decompiler, cond);
+                emitted[l->latch->start] = true;
+
+                dcmp_emit_indent(decompiler);
+                printf("} while (");
+                dcmp_emit_condition(decompiler, l->latch);
+                printf(");\n");
+            }
+            break;
+        }
         case LOOP_FOR:
             dcmp_emit_indent(decompiler);
             printf("for (/* init */; ");
