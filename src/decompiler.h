@@ -1525,14 +1525,23 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
     case OP_STORE_INDEXED: {
         dk_expr* index = decompiler->stack.data[--decompiler->stack.size];
         dk_expr* table = decompiler->stack.data[--decompiler->stack.size];
-        dk_expr* value = decompiler->stack.data[--decompiler->stack.size];
-        dcmp_emit_indent(decompiler);
-        dcmp_print_expr(table);
-        fprintf(stdout, "[");
-        dcmp_print_expr(index);
-        fprintf(stdout, "] = ");
-        dcmp_print_expr(value);
-        fprintf(stdout, "\n");
+        if(NG_PARAM3(opcode) != 2) {
+            dk_expr* value = decompiler->stack.data[--decompiler->stack.size];
+            dcmp_emit_indent(decompiler);
+            dcmp_print_expr(table);
+            fprintf(stdout, "[");
+            dcmp_print_expr(index);
+            fprintf(stdout, "] = ");
+            dcmp_print_expr(value);
+            fprintf(stdout, "\n");
+        } else {
+            dcmp_emit_indent(decompiler);
+            fprintf(stdout, "delete ");
+            dcmp_print_expr(table);
+            fprintf(stdout, "[");
+            dcmp_print_expr(index);
+            fprintf(stdout, "]\n");
+        }
         break;
     }
     case OP_NEW_ARRAY: {
