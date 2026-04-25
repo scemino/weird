@@ -88,7 +88,6 @@ typedef struct dcmp_decompiler {
     dcmp_back_edge* back_edges;    // List of back edges in the function
 
     dcmp_stack stack;
-    // dk_table_expr** table_stack;
     dcmp_loop_set loops;
     uint16_t indent;
     FILE* out;
@@ -705,9 +704,35 @@ static void dcmp_classify_loop(dcmp_decompiler* decompiler, dcmp_loop *l) {
         l->kind = LOOP_DO_WHILE;
         return;
     }
-    dcmp_basic_block *incr = find_incr_block(decompiler, l);
-    if (incr) { l->kind = LOOP_FOR; l->incr_block = incr; }
-    else        l->kind = LOOP_WHILE;
+
+    if (header_exits) {
+        bool has_body_before_jcmp = false;
+        for (uint32_t i = l->header->start; i < l->header->end - 1; i++) {
+            uint32_t op = decompiler->func->insts.data[i] & 0x3f;
+            if (op == OP_CALL || op == OP_FCALL
+                    || op == OP_STORE_VAR || op == OP_STORE_LOCAL || op == OP_STORE_ROOT || op == OP_STORE_UPVAR) {
+                has_body_before_jcmp = true;
+                break;
+            }
+        }
+        if (has_body_before_jcmp) {
+            l->kind = LOOP_INFINITE;   /* ← corps + break dans le header */
+            return;
+        }
+        dcmp_basic_block *incr = find_incr_block(decompiler, l);
+        if (incr) { l->kind = LOOP_FOR; l->incr_block = incr; }
+        else        l->kind = LOOP_WHILE;
+    }
+
+    fprintf(stderr, "classify B%d: kind=%s  latch=B%d  exit=%s\n",
+        l->header->start, loop_kind_str(l->kind),
+        l->latch->start,
+        l->exit ? "B" : "NULL");
+    if (l->exit) fprintf(stderr, "B%d\n", l->exit->start);
+    fprintf(stderr, "  n_blocks=%zu: ", stbds_arrlenu(l->blocks));
+    for (size_t i = 0; i < stbds_arrlenu(l->blocks); i++)
+        fprintf(stderr, "B%d ", l->blocks[i]->start);
+    fprintf(stderr, "\n");
 }
 
 /// @brief Find loops in a function's control flow graph by identifying back edges and constructing natural loops from them
@@ -807,19 +832,26 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
                 dcmp_print_expr(cond);
                 printf(")\n");
             } else {
-                dcmp_emit_block(decompiler, stbds_arrlenu(l->header->successors) > 0 ? l->header : l->body, l->exit, emitted);
-                decompiler->indent--;
-                
+                dcmp_emit_block(decompiler, l->header, l->latch, emitted);
+
+                for (uint32_t i = l->header->start; i < l->header->end - 1; i++) {
+                    dcmp_emit_one(decompiler, decompiler->func->insts.data[i]); 
+                }
+
                 /* Condition depuis le latch */
-                dk_expr *cond = dcmp_extract_condition(decompiler, l->latch, false);
+                dk_expr *cond = dcmp_stack_pop(&decompiler->stack);
                 cond        = dcmp_simplify_condition(decompiler, cond);
                 emitted[l->latch->start] = true;
-
+                
+                decompiler->indent--;
                 dcmp_emit_indent(decompiler);
                 printf("} while (");
-                dcmp_emit_condition(decompiler, l->latch);
+                dcmp_print_expr(cond);
                 printf(");\n");
             }
+
+            if (l->exit && !emitted[l->exit->start])
+                dcmp_emit_block(decompiler, l->exit, 0, emitted);
             break;
         }
         case LOOP_FOR:
@@ -833,15 +865,115 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
             dcmp_emit_indent(decompiler);
             printf("}\n");
             break;
-
+        case LOOP_FOREACH:
+            break; // TODO
         case LOOP_INFINITE:
             dcmp_emit_indent(decompiler);
-            printf("while (true) {\n");
+            printf("do {\n");
+            emitted[l->header->start] = true;
             decompiler->indent++;
-            dcmp_emit_block(decompiler, l->body, l->header, emitted);
+
+            /*
+            * Vérifier si le header contient lui-même le break
+            * (successeur direct vers l'exit).
+            */
+            bool header_has_break = false;
+            for (size_t i = 0; i < stbds_arrlenu(l->header->successors); i++) {
+                dcmp_basic_block *s = l->header->successors[i];
+                if (s == l->exit) { header_has_break = true; break; }
+            }
+
+            if (header_has_break) {
+                /* Simuler les instructions avant le JCMP → corps */
+                for (int i = l->header->start; i < l->header->end - 1; i++)
+                    dcmp_emit_one(decompiler, decompiler->func->insts.data[i]);
+
+                dk_expr *cond = dcmp_stack_pop(&decompiler->stack);
+                cond = dcmp_simplify_condition(decompiler, cond);
+
+                dcmp_emit_indent(decompiler);
+                printf("if (");
+                dcmp_print_expr(cond);
+                printf(") {\n");
+                decompiler->indent++;
+
+               /*
+                * ★ FIX : le bloc exit peut contenir du corps avant de sortir.
+                * Ex : print("break at...") avant le break réel.
+                *
+                * Chercher le vrai exit = successeur de l->exit hors boucle.
+                */
+                dcmp_basic_block *break_body  = l->exit;   /* bloc vers lequel le JCMP saute */
+                dcmp_basic_block *real_exit   = 0;
+
+                if (break_body) {
+                    /* Si break_body a un successeur hors boucle → vrai exit */
+                    for (size_t i = 0; i < stbds_arrlen(break_body->successors); i++) {
+                        dcmp_basic_block *s = break_body->successors[i];
+                        if (!loop_has_block(l, s)) {
+                            real_exit = s;
+                            break;
+                        }
+                    }
+                }
+
+                if (break_body && real_exit) {
+                    /*
+                    * break_body contient des instructions avant de sortir —
+                    * les émettre dans le if, puis émettre break.
+                    */
+                    dcmp_emit_block(decompiler, break_body, real_exit, emitted);
+                    dcmp_emit_indent(decompiler);
+                    printf("break;\n");
+
+                    /* Mettre à jour l->exit pour la continuation après la boucle */
+                    l->exit = real_exit;
+
+                } else if (break_body && !real_exit) {
+                    /*
+                    * break_body n'a pas de successeur hors boucle —
+                    * c'est un RETURN ou THROW : émettre son contenu.
+                    */
+                    dcmp_emit_block(decompiler, break_body, 0, emitted);
+                    /* Pas de break — le return/throw suffit */
+
+                } else {
+                    /* Pas de break_body — break direct */
+                    dcmp_emit_indent(decompiler);
+                    printf("break;\n");
+                }
+
+                decompiler->indent--;
+                dcmp_emit_indent(decompiler);
+                printf("}\n");
+
+                /*
+                * Émettre le reste du corps (blocs entre header et latch)
+                * si le latch n'est pas le seul autre bloc.
+                */
+                if (l->latch != l->header) {
+                    dcmp_basic_block *after_header = 0;
+                    for (size_t i = 0; i < stbds_arrlenu(l->header->successors); i++) {
+                        dcmp_basic_block *s = l->header->successors[i];
+                        if (s != l->exit && loop_has_block(l, s)) {
+                            after_header = s; break;
+                        }
+                    }
+                    if (after_header)
+                        dcmp_emit_block(decompiler, after_header, l->header, emitted);
+                }
+
+            } else {
+                /* Cas général — break dans un bloc intermédiaire */
+                dcmp_emit_block(decompiler, l->header, l->exit, emitted);
+            }
+
             decompiler->indent--;
             dcmp_emit_indent(decompiler);
             printf("}\n");
+
+            if (l->exit && !emitted[l->exit->start])
+                dcmp_emit_block(decompiler, l->exit, 0, emitted);
             break;
     }
 }
@@ -1619,6 +1751,16 @@ static void emit_foreach(dcmp_decompiler *decompiler, dcmp_loop *l, bool *emitte
 
     if (l->exit && !emitted[l->exit->start])
         dcmp_emit_block(decompiler, l->exit, 0, emitted);
+}
+
+static bool is_break(const dcmp_basic_block *b, const dcmp_loop *l) {
+    for (size_t i = 0; i < stbds_arrlenu(b->successors); i++) {
+        dcmp_basic_block *s = b->successors[i];
+        if (!loop_has_block(l, s) && s != l->exit)
+            return false;
+        if (s == l->exit) return true;
+    }
+    return false;
 }
 
 static void dcmp_emit_block(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcmp_basic_block *stop, bool* emitted) {
