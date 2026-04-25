@@ -449,6 +449,7 @@ static void dcmp_find_back_edges(dcmp_decompiler* decompiler) {
 /// @param decompiler The decompiler instance
 /// @param file The file to write the output to
 static void dcmp_dump_blocks(dcmp_decompiler* decompiler, FILE* file) {
+    return;
     fprintf(file, "// leaders\n");
     for (uint32_t i = 0; i < stbds_hmlenu(decompiler->leaders); i++) {
         fprintf(file, "//     leader %u\n", decompiler->leaders[i].key);
@@ -1120,10 +1121,11 @@ static bool is_foreach_header(dcmp_decompiler *decompiler, const dcmp_basic_bloc
 static dcmp_basic_block *dcmp_find_merge(dcmp_basic_block *then_b, dcmp_basic_block *else_b, dcmp_basic_block *header) {
     dcmp_basic_block *merge = header->ipostdom;
 
-    // fprintf(stderr, "find_merge: header=B%d → merge=%s\n",
-    //         header->start,
-    //         merge ? "B" : "NULL");
-    // if (merge) fprintf(stderr, "B%d\n", merge->start);
+    // fprintf(stderr, "emit_if B%d: merge=B%d  then=B%d  else=B%d\n",
+    //     header->start,
+    //     merge ? merge->start : -1,
+    //     then_b ? then_b->start : -1,
+    //     else_b ? else_b->start : -1);
 
     return merge;
 }
@@ -1229,24 +1231,22 @@ static dk_expr *dcmp_simplify_condition(dcmp_decompiler* decompiler, dk_expr *ex
 }
 
 static bool dcmp_is_genuine_else(dcmp_basic_block *header, dcmp_basic_block *else_b) {
-    // An else block is genuine if all its predecessors are dominated by the header, meaning they can only reach the else block through the header. 
-    // If there is a predecessor that can reach the else block without going through the header, it means that the else block is also reachable 
-    // from outside the if statement, which would make it not a genuine else.
-    if (stbds_arrlenu(else_b->predecessors) == 1) {
-        // trivial case: only one predecessor, must be the header
-        return true;
-    }
     for (size_t i = 0; i < stbds_arrlenu(else_b->predecessors); i++) {
         dcmp_basic_block *pred = else_b->predecessors[i];
         if (pred == header) continue;
-        // Check if pred is dominated by header, if not → if is not well-structured and else block is reachable from outside the if statement
-        dcmp_basic_block *cur = pred;
-        bool in_then = false;
-        while (cur && cur->idom) {
-            if (cur == header) { in_then = true; break; }
+
+        /* Remonter les idom depuis pred jusqu'à trouver header ou la racine */
+        dcmp_basic_block *cur      = pred;
+        bool   dominated = false;
+
+        while (cur != NULL) {
+            if (cur == header) { dominated = true; break; }
+            /* ★ S'arrêter si on atteint la racine (idom == NULL ou idom == cur) */
+            if (cur->idom == NULL || cur->idom == cur) break;
             cur = cur->idom;
         }
-        if (!in_then) return false;   // pred can reach else_b without going through header → not a genuine else
+
+        if (!dominated) return false;
     }
     return true;
 }
@@ -1297,41 +1297,39 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
 
     // 4. Emit else body if any
     if (shape.kind == IF_THEN_ELSE && shape.else_block) {
-
-        // Check if we can emit "} else if (cond) {" without emitting the else block as a separate if statement. We can do this if the else block is itself an if statement with the same header and is a genuine else (not reachable from outside the if statement).
-        if (dcmp_is_if_header(shape.else_block, &decompiler->func->insts) &&
-                !emitted[shape.else_block->start] &&
-                dcmp_is_genuine_else(header, shape.else_block)) {
-
-            // Emit "} else if (cond) {" directly without emitting the else block as a separate if statement. This allows us to preserve the structure of chained else if statements in the original code, instead of
+        bool genuine = dcmp_is_genuine_else(header, shape.else_block);
+        if (genuine && dcmp_is_if_header(shape.else_block, &decompiler->func->insts)
+               && !emitted[shape.else_block->start]) {
+            /* elif */
             dcmp_if_shape inner = dcmp_classify_if(decompiler, shape.else_block);
-            dk_expr *inner_cond = dcmp_extract_condition(decompiler, shape.else_block, inner.negate);
-            inner_cond = dcmp_simplify_condition(decompiler, inner_cond);
-
+            dk_expr *ic = dcmp_extract_condition(decompiler, shape.else_block, inner.negate);
+            ic = dcmp_simplify_condition(decompiler, ic);
             dcmp_emit_indent(decompiler);
-            fprintf(decompiler->out, "} else if (");
-            dcmp_print_expr(inner_cond);
-            fprintf(decompiler->out, ") {\n");
+            printf("} else if (");
+            dcmp_print_expr(ic);
+            printf(") {\n");
             emitted[shape.else_block->start] = true;
-
             decompiler->indent++;
             dcmp_emit_block(decompiler, inner.then_block, inner.merge, emitted);
             decompiler->indent--;
-
-            // recurse for chained else if body
-            if (inner.kind == IF_THEN_ELSE && inner.else_block) {
+            /* récursion pour elif chaînés */
+            if (inner.kind == IF_THEN_ELSE && inner.else_block 
+                    && dcmp_is_genuine_else(shape.else_block, inner.else_block)) {
                 dcmp_emit_line(decompiler, "} else {");
                 decompiler->indent++;
                 dcmp_emit_block(decompiler, inner.else_block, inner.merge, emitted);
                 decompiler->indent--;
             }
 
-        } else if (dcmp_is_genuine_else(header, shape.else_block)) {  
+        } else if (genuine) {
+            /* else normal */
             dcmp_emit_line(decompiler, "} else {");
             decompiler->indent++;
             dcmp_emit_block(decompiler, shape.else_block, shape.merge, emitted);
             decompiler->indent--;
+
         }
+        /* ★ Si !genuine : rien — pas de else, juste fermer le if */
     }
 
     dcmp_emit_line(decompiler, "}");
@@ -1505,6 +1503,14 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
     case OP_NULL_LOCAL: {
         uint32_t slot = NG_PARAM3(opcode);
         dcmp_emit_line(decompiler, "local%u = null;", slot);
+        break;
+    }
+    case OP_PUSH_GLOBAL: {
+        decompiler->stack.data[decompiler->stack.size] = ARENA_ALLOC(decompiler->arena, dk_expr);
+        decompiler->stack.data[decompiler->stack.size]->type = DK_EXPR_SYMBOL;
+        decompiler->stack.data[decompiler->stack.size]->symbol = ARENA_ALLOC(decompiler->arena, dk_symbol_expr);
+        decompiler->stack.data[decompiler->stack.size]->symbol->name = str_format(decompiler->arena, "global%u", NG_PARAM3(opcode));
+        decompiler->stack.size++;
         break;
     }
     case OP_NEW_THIS_SLOT: {
