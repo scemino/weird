@@ -110,6 +110,13 @@ typedef struct dcmp_if_shape {
 
 typedef enum dcmp_color { COLOR_WHITE, COLOR_GREY, COLOR_BLACK } dcmp_color;
 
+typedef struct {
+    int   container_slot;   
+    int   val_slot;         
+    int   key_slot;         
+    dk_expr *container_expr;
+} ForeachInfo;
+
 static dcmp_decompiler* dcmp_init(arena_t* arena, dink_func_t* func);
 
 static void dcmp_find_leaders(dcmp_decompiler* decompiler);
@@ -1011,7 +1018,20 @@ static void dcmp_print_expr(const dk_expr* expr) {
                     printf("%g", expr->const_expr->float_value);
                     break;
                 case DK_CONST_STRING:
-                    printf("\"%.*s\"", (int)expr->const_expr->string.size, expr->const_expr->string.data);
+                    putchar('"');
+                    // treat escaped characters properly in the output
+                    for (size_t i = 0; i < expr->const_expr->string.size; i++) {
+                        char c = expr->const_expr->string.data[i];
+                        switch (c) {
+                            case '\n': printf("\\n"); break;
+                            case '\r': printf("\\r"); break;
+                            case '\t': printf("\\t"); break;
+                            case '\"': printf("\\\""); break;
+                            case '\\': printf("\\\\"); break;
+                            default: putchar(c); break;
+                        }
+                    }
+                    putchar('"');
                     break;
                 default: NG_ASSERT(0 && "Unsupported constant type");
             }
@@ -1073,6 +1093,9 @@ static void dcmp_print_expr(const dk_expr* expr) {
                 dcmp_print_expr(expr->func_call->args[i]);
             }
             printf(")");
+            break;
+        case DK_EXPR_FUNC_DEF:
+            fprintf(stdout, "%.*s", expr->func_def_expr->guid.size, expr->func_def_expr->guid.data);
             break;
         default: NG_ASSERT(0 && "Unsupported expression type");
     }
@@ -1544,6 +1567,17 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         }
         break;
     }
+    case OP_PUSH_FUNCTION: {
+        ng_value_t value = decompiler->func->consts.data[NG_PARAM3(opcode)];
+        NG_ASSERT(value.type == NGString);
+        dk_expr* expr = ARENA_ALLOC(decompiler->arena, dk_expr);
+        expr->type = DK_EXPR_FUNC_DEF;
+        expr->func_def_expr = ARENA_ALLOC(decompiler->arena, dk_def_func_expr);
+        expr->func_def_expr->guid = *value.value.string;
+        decompiler->stack.data[decompiler->stack.size] = expr;
+        decompiler->stack.size++;
+        break;
+    }
     case OP_NEW_ARRAY: {
         ng_value_t value = decompiler->func->consts.data[NG_PARAM3(opcode)];
         NG_ASSERT(value.type == NGInteger);
@@ -1655,9 +1689,10 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
     }
     case OP_CALL: {
         int n = NG_PARAM3(opcode);
-        ng_string_t name = decompiler->stack.data[--decompiler->stack.size]->symbol->name;
+        dk_expr* expr = decompiler->stack.data[--decompiler->stack.size];
         dcmp_emit_indent(decompiler);
-        fprintf(stdout, "%.*s(", (int)name.size, name.data);
+        dcmp_print_expr(expr);
+        fprintf(stdout, "(");
         for (uint32_t j = 0; j < n; j++) {
             if(j != 0) fprintf(stdout, ", ");
             dk_expr* arg = decompiler->stack.data[decompiler->stack.size - n + j];
@@ -1681,13 +1716,6 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         break;
     }
 }
-
-typedef struct {
-    int   container_slot;   
-    int   val_slot;         
-    int   key_slot;         
-    dk_expr *container_expr;
-} ForeachInfo;
 
 static ForeachInfo extract_foreach(dcmp_decompiler* decompiler, dcmp_loop *l) {
     ForeachInfo fi = { -1, -1, -1, 0 };
