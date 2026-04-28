@@ -467,7 +467,6 @@ static void dcmp_find_back_edges(dcmp_decompiler* decompiler) {
 /// @param decompiler The decompiler instance
 /// @param file The file to write the output to
 static void dcmp_dump_blocks(dcmp_decompiler* decompiler, FILE* file) {
-    return;
     fprintf(file, "// leaders\n");
     for (uint32_t i = 0; i < stbds_hmlenu(decompiler->leaders); i++) {
         fprintf(file, "//     leader %u\n", decompiler->leaders[i].key);
@@ -686,6 +685,7 @@ static const char* loop_kind_str(dcmp_loop_kind kind) {
 static void dcmp_classify_loop(dcmp_decompiler* decompiler, dcmp_loop *l) {
     if (is_foreach_header(decompiler, l->header)) {
         l->kind = LOOP_FOREACH;
+        l->exit = find_exit_block(l);
         return;
     }
 
@@ -794,6 +794,7 @@ static void dcmp_loops_find(dcmp_decompiler* decompiler) {
 /// @brief Print the loops in a loop set
 /// @param ls The loop set to print
 static void dcmp_loops_print(const dcmp_loop_set *ls) {
+    return;
     const char* loop_kind_names[] = { "while", "do-while", "for", "infinite", "foreach" };
     for (uint32_t i = 0; i < stbds_arrlenu(ls->loops); i++) {
         const dcmp_loop *loop = ls->loops[i];
@@ -2000,7 +2001,8 @@ static void dcmp_emit_block(dcmp_decompiler *decompiler, dcmp_basic_block *b, dc
             dcmp_loop *inner = dcmp_loop_containing(&decompiler->loops, b);
             if(inner && inner->kind == LOOP_FOREACH) {
                 emit_foreach(decompiler, inner, emitted);
-                return;
+                b = inner->exit;
+                continue;
             }
             if (inner && inner->header == b) {
                 dcmp_emit_loop(decompiler, b, inner, emitted);
@@ -2084,7 +2086,7 @@ static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid
             dcmp_find_back_edges(decompiler);
             dcmp_loops_find(decompiler);
             
-            // dcmp_loops_print(&decompiler->loops);
+            dcmp_loops_print(&decompiler->loops);
             dcmp_dump_blocks(decompiler, stdout);
             stbds_arrfree(decompiler->back_edges);
 
