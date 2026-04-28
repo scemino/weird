@@ -212,7 +212,8 @@ static void dcmp_find_leaders(dcmp_decompiler* decompiler) {
                 stbds_hmput(decompiler->leaders, i + 1, 0); // next instruction
                 break;
             }
-            case OP_ITERATE: {
+            case OP_ITERATE:
+            case OP_ITERATEKV: {
                 uint32_t jump_target = i + dcmp_get_jump_amount(opcode) + 1;
                 uint32_t iterate_start = dcmp_find_iterate_start(decompiler, i);
                 // stbds_hmput(decompiler->leaders, iterate_start, 0);
@@ -304,7 +305,8 @@ static void dcmp_connect_blocks(dcmp_decompiler* decompiler) {
                 dcmp_add_edge(decompiler, block, dcmp_build_block(decompiler, block->end));
                 break;
             }
-            case OP_ITERATE: {
+            case OP_ITERATE:
+            case OP_ITERATEKV: {
                 int target = block->end + dcmp_get_jump_amount(decompiler->func->insts.data[last_idx]);
                 dcmp_add_edge(decompiler, block, dcmp_build_block(decompiler, target));
                 dcmp_add_edge(decompiler, block, dcmp_build_block(decompiler, block->end));
@@ -1259,7 +1261,7 @@ static bool is_foreach_header(dcmp_decompiler *decompiler, const dcmp_basic_bloc
      */
     if ( stbds_arrlenu(b->successors) != 2) return false;
     uint32_t last = decompiler->func->insts.data[b->end - 1] & 0x3f;
-    return last == OP_ITERATE;
+    return last == OP_ITERATE || last == OP_ITERATEKV;
 }
 
 static dcmp_basic_block *dcmp_find_merge(dcmp_basic_block *then_b, dcmp_basic_block *else_b, dcmp_basic_block *header) {
@@ -1939,10 +1941,10 @@ static void emit_foreach(dcmp_decompiler *decompiler, dcmp_loop *l, bool *emitte
 
     decompiler->indent++;
     if (body) {
-        int skip = (fi.key_slot >= 0) ? 4 : 3;
+        int skip = (fi.key_slot >= 0) ? 2 : 1;
 
         // Emit the body of the loop, skipping the instructions that store the key and value in local variables, which are not part of the original source code but are artifacts of the compilation process.
-        for (uint32_t i =  body->start + 1; i < body->end - 1; i++) {
+        for (uint32_t i =  body->start + skip; i < body->end - 1; i++) {
             dcmp_emit_one(decompiler, decompiler->func->insts.data[i]);
         }
     }
