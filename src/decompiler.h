@@ -215,9 +215,9 @@ static void dcmp_find_leaders(dcmp_decompiler* decompiler) {
             case OP_ITERATE: {
                 uint32_t jump_target = i + dcmp_get_jump_amount(opcode) + 1;
                 uint32_t iterate_start = dcmp_find_iterate_start(decompiler, i);
-                stbds_hmput(decompiler->leaders, iterate_start, 0); // jump target
-                stbds_hmput(decompiler->leaders, jump_target, 0); // jump target
-                stbds_hmput(decompiler->leaders, i - 1, 0); // previous instruction
+                // stbds_hmput(decompiler->leaders, iterate_start, 0);
+                stbds_hmput(decompiler->leaders, i + 1, 0); // next instruction
+                stbds_hmput(decompiler->leaders, jump_target, 0);
                 break;
             }
         }
@@ -299,6 +299,12 @@ static void dcmp_connect_blocks(dcmp_decompiler* decompiler) {
             case OP_JUMP_TRUE:
             case OP_JUMP_TOPFALSE:
             case OP_JUMP_TOPTRUE: {
+                int target = block->end + dcmp_get_jump_amount(decompiler->func->insts.data[last_idx]);
+                dcmp_add_edge(decompiler, block, dcmp_build_block(decompiler, target));
+                dcmp_add_edge(decompiler, block, dcmp_build_block(decompiler, block->end));
+                break;
+            }
+            case OP_ITERATE: {
                 int target = block->end + dcmp_get_jump_amount(decompiler->func->insts.data[last_idx]);
                 dcmp_add_edge(decompiler, block, dcmp_build_block(decompiler, target));
                 dcmp_add_edge(decompiler, block, dcmp_build_block(decompiler, block->end));
@@ -676,6 +682,11 @@ static const char* loop_kind_str(dcmp_loop_kind kind) {
 /// @param decompiler The decompiler instance
 /// @param loop The loop to classify
 static void dcmp_classify_loop(dcmp_decompiler* decompiler, dcmp_loop *l) {
+    if (is_foreach_header(decompiler, l->header)) {
+        l->kind = LOOP_FOREACH;
+        return;
+    }
+
     l->exit = find_exit_block(l);
     l->body = find_body_block(l);
 
@@ -1166,9 +1177,10 @@ static void dcmp_print_expr(const dk_expr* expr) {
             printf("(");
             if(op == DK_MATH_DOT) {
                 dcmp_print_expr(expr->math_expr->left);
-                printf(".");
                 if(expr->math_expr->right->type == DK_EXPR_CONST) {
-                    printf("%.*s", (int)expr->math_expr->right->const_expr->string.size, expr->math_expr->right->const_expr->string.data);
+                    printf(".%.*s", (int)expr->math_expr->right->const_expr->string.size, expr->math_expr->right->const_expr->string.data);
+                } else if(expr->math_expr->right->type == DK_EXPR_SYMBOL) {
+                    printf("[%.*s]", (int)expr->math_expr->right->symbol->name.size, expr->math_expr->right->symbol->name.data);
                 } else {
                     NG_ASSERT(0 && "Right operand of dot operator must be a constant string");
                 }
@@ -1200,8 +1212,9 @@ static void dcmp_print_expr(const dk_expr* expr) {
 }
 
 static dk_math_op dcmp_to_math_op(int opcode) {
-    // TODO: %=, &=, |=
+    // TODO:  &=, |=
     switch(opcode) {
+        case 0x25: return DK_MATH_MODEQUALS;
         case 0x2b: return DK_MATH_PLUSEQ;
         case 0x2d: return DK_MATH_MINUSEQ;
         case '*': return DK_MATH_MULEQ;
@@ -1240,7 +1253,12 @@ static bool dcmp_is_if_header(const dcmp_basic_block*b, const dink_insts_t *inst
 }
 
 static bool is_foreach_header(dcmp_decompiler *decompiler, const dcmp_basic_block*b) {
-    uint32_t last = decompiler->func->insts.data[b->start + 1] & 0x3f;
+    /*
+     * Un header foreach se termine par OP_ITERATE
+     * (deux successeurs : corps et sortie).
+     */
+    if ( stbds_arrlenu(b->successors) != 2) return false;
+    uint32_t last = decompiler->func->insts.data[b->end - 1] & 0x3f;
     return last == OP_ITERATE;
 }
 
@@ -1847,14 +1865,26 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
 static ForeachInfo extract_foreach(dcmp_decompiler* decompiler, dcmp_loop *l) {
     ForeachInfo fi = { -1, -1, -1, 0 };
 
-    dcmp_basic_block *pre_header = l->blocks[0];
-    int last = pre_header->end + 2;
-    if ((decompiler->func->insts.data[last] & 0x3f) == OP_STORE_LOCAL) {
-        fi.container_slot = NG_PARAM3(decompiler->func->insts.data[last]);
+    dcmp_basic_block *pre_header = 0;
+    for (size_t i = 0; i < stbds_arrlenu(l->header->predecessors); i++) {
+        dcmp_basic_block *pred = l->header->predecessors[i];
+        if (!loop_has_block(l, pred)) {
+            pre_header = pred;   /* prédécesseur hors boucle = init */
+            break;
+        }
     }
-    for (int i = last + 1; i < last + 2; i++)
-        dcmp_emit_one(decompiler, decompiler->func->insts.data[i]);
-    fi.container_expr = dcmp_stack_pop(&decompiler->stack);
+
+    if (pre_header) {
+        /* Dernière instruction du pre_header = STORE_LOCAL container */
+        int last = pre_header->end - 1;
+        if ((decompiler->func->insts.data[last] & 0x3f) == OP_STORE_LOCAL) {
+            fi.container_slot = NG_PARAM3(decompiler->func->insts.data[last]);
+        }
+        for (int i = pre_header->end - 2; i < pre_header->end - 1; i++)
+            dcmp_emit_one(decompiler, decompiler->func->insts.data[i]);
+        // dcmp_emit_one(decompiler, decompiler->func->insts.data[pre_header->end - 2]);
+        fi.container_expr = dcmp_stack_pop(&decompiler->stack);
+    }
 
     dcmp_basic_block *body = 0;
     for (size_t i = 0; i < stbds_arrlenu(l->header->successors); i++) {
@@ -1868,15 +1898,13 @@ static ForeachInfo extract_foreach(dcmp_decompiler* decompiler, dcmp_loop *l) {
     if (body && body->start < body->end) {
         int idx = body->start + 2;
 
-        // foreach (key, val in ...) : pattern = STORE_LOCAL key, STORE_LOCAL val
-        if (body->end - body->start >= 2
-                && (decompiler->func->insts.data[idx] & 0x3f)     == OP_STORE_LOCAL
-                && (decompiler->func->insts.data[idx+1] & 0x3f)   == OP_STORE_LOCAL) {
+        // foreach (key, val in ...)
+        if ((decompiler->func->insts.data[body->start - 1] & 0x3f) == OP_ITERATEKV) {
             fi.key_slot = NG_PARAM3(decompiler->func->insts.data[idx]);
             fi.val_slot = NG_PARAM3(decompiler->func->insts.data[idx+1]);
         }
-        // (val in ...) : pattern = STORE_LOCAL val
-        else if ((decompiler->func->insts.data[idx] & 0x3f) == OP_STORE_LOCAL) {
+        // (val in ...)
+        else {
             fi.val_slot = NG_PARAM3(decompiler->func->insts.data[idx]);
         }
     }
@@ -1914,7 +1942,7 @@ static void emit_foreach(dcmp_decompiler *decompiler, dcmp_loop *l, bool *emitte
         int skip = (fi.key_slot >= 0) ? 4 : 3;
 
         // Emit the body of the loop, skipping the instructions that store the key and value in local variables, which are not part of the original source code but are artifacts of the compilation process.
-        for (uint32_t i =  body->start + skip; i < body->end - 1; i++) {
+        for (uint32_t i =  body->start + 1; i < body->end - 1; i++) {
             dcmp_emit_one(decompiler, decompiler->func->insts.data[i]);
         }
     }
