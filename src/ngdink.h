@@ -5,10 +5,10 @@
 #define MAX_INSTS 4096
 #define MAX_PARAM_DEFAULTS 8
 
-#define NG_PARAM1(inst)  (inst>>7)
-#define NG_PARAM2(inst) ((inst>>0x0F) & 0xFF)
-#define NG_PARAM3(inst) (inst>>0x17)
-#define NG_OP(inst) ((enum dink_opcode_t)(inst & 0x3F))
+#define NG_PARAM1(inst)  ((inst)>>7)
+#define NG_PARAM2(inst) (((inst)>>0x0F) & 0xFF)
+#define NG_PARAM3(inst) ((inst)>>0x17)
+#define NG_OP(inst) ((enum dink_opcode_t)((inst) & 0x3F))
 
 typedef enum dink_opcode_t {
 	OP_NOP = 0x00,

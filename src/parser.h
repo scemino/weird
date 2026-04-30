@@ -161,6 +161,8 @@ typedef enum dk_math_op {
     DK_MATH_MINUSMINUS,
     DK_MATH_PLUSEQ,
     DK_MATH_MINUSEQ,
+    DK_MATH_MULEQ,
+    DK_MATH_DIVEQ,
 } dk_math_op;
 
 /// @brief Represents a mathematical expression, which consists of an operator and two operands (left and right).
@@ -668,7 +670,7 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
         expr->symbol->name = parser_identifier(parser);
         expr->symbol->line_number = parser_line_number(parser);
-        expr->symbol->local = 0xffffffff; // mark as global symbol
+        expr->symbol->local = 0xff; // mark as global symbol
         expr->symbol->global = 1;
     } else if(parser_match(parser, DK_TOKEN_STRING, -1)) {
         dk_token tmp;

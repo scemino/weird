@@ -193,10 +193,13 @@ static void cmp_math_exp_emit(dk_math_expr* math_expr, dk_opcodes* opcodes) {
         return;
     }
     
-    cmp_exp_emit(math_expr->left, opcodes);
-    if(math_expr->right) {
-        cmp_exp_emit(math_expr->right, opcodes);
+    if(math_expr->op != DK_MATH_LOR && math_expr->op != DK_MATH_LAND) {
+        cmp_exp_emit(math_expr->left, opcodes);
+        if(math_expr->right) {
+            cmp_exp_emit(math_expr->right, opcodes);
+        }
     }
+
     switch(math_expr->op) {
         case DK_MATH_DOT:
             cmp_add_opcode2(opcodes, math_expr->line_number, OP_INDEX, 0, 0);
@@ -247,13 +250,33 @@ static void cmp_math_exp_emit(dk_math_expr* math_expr, dk_opcodes* opcodes) {
             cmp_add_opcode1(opcodes, math_expr->line_number, OP_MATH, 0x44);
             break;
         case DK_MATH_AND:
-        case DK_MATH_LAND:
             cmp_add_opcode1(opcodes, math_expr->line_number, OP_MATH, 0x45);
             break;
+        case DK_MATH_LAND: {
+            dk_compiler* compiler = cmp_current_compiler();
+            compiler->label_index++;
+            ng_string_t label_and = str_format(compiler->arena, "$land%06d:", compiler->label_index);
+            cmp_exp_emit(math_expr->left, opcodes);
+            cmp_add_opcode3(opcodes, math_expr->line_number, OP_JUMP_TOPFALSE, 0xffffffff, 0, label_and);
+            cmp_add_opcode(opcodes, math_expr->line_number, OP_POP);
+            cmp_exp_emit(math_expr->right, opcodes);
+            cmp_add_opcode3(opcodes, math_expr->line_number, _OP_COMMENT_, 0, 0, label_and);
+            break;
+        }
         case DK_MATH_OR:
-        case DK_MATH_LOR:
             cmp_add_opcode1(opcodes, math_expr->line_number, OP_MATH, 0x46);
             break;
+        case DK_MATH_LOR: {
+            dk_compiler* compiler = cmp_current_compiler();
+            compiler->label_index++;
+            ng_string_t label_or = str_format(compiler->arena, "$lor%06d:", compiler->label_index);
+            cmp_exp_emit(math_expr->left, opcodes);
+            cmp_add_opcode3(opcodes, math_expr->line_number, OP_JUMP_TOPTRUE, 0xffffffff, 0, label_or);
+            cmp_add_opcode(opcodes, math_expr->line_number, OP_POP);
+            cmp_exp_emit(math_expr->right, opcodes);
+            cmp_add_opcode3(opcodes, math_expr->line_number, _OP_COMMENT_, 0, 0, label_or);
+            break;
+        }
         case DK_MATH_IN:
             cmp_add_opcode1(opcodes, math_expr->line_number, OP_MATH, 0x47);
             break;
