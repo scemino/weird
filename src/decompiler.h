@@ -468,6 +468,7 @@ static void dcmp_find_back_edges(dcmp_decompiler* decompiler) {
 /// @param decompiler The decompiler instance
 /// @param file The file to write the output to
 static void dcmp_dump_blocks(dcmp_decompiler* decompiler, FILE* file) {
+    return;
     fprintf(file, "// leaders\n");
     for (uint32_t i = 0; i < stbds_hmlenu(decompiler->leaders); i++) {
         fprintf(file, "//     leader %u\n", decompiler->leaders[i].key);
@@ -1576,11 +1577,12 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
     dcmp_if_shape shape = dcmp_classify_if(decompiler, header);
     bool then_returns = dcmp_block_always_exits(header, &decompiler->func->insts);
     bool else_returns = shape.else_block && dcmp_block_always_exits(shape.else_block, &decompiler->func->insts);
-                        
-    dcmp_emit_indent(decompiler);
-    fprintf(stdout, "if (");
+    
     dk_expr *cond = dcmp_extract_condition(decompiler, header, shape.negate);
     cond = dcmp_simplify_condition(decompiler, cond);
+
+    dcmp_emit_indent(decompiler);
+    fprintf(stdout, "if (");
     dcmp_print_expr(cond);
     fprintf(stdout, ") {\n");
 
@@ -1681,12 +1683,111 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
         dcmp_emit_block(decompiler, shape.merge, stop, emitted);
 }
 
+static int find_condition_start(const dcmp_basic_block* header,
+                                 const dink_insts_t *instrs) {
+    int last  = header->end - 1;
+    int depth = 1;
+    int i     = last - 1;
+
+    while (i >= header->start) {
+        uint32_t op = instrs->data[i] & 0x3f;
+
+        int pushes = 0, pops = 0;
+        switch (op) {
+            case OP_PUSH_CONST:
+            case OP_PUSH_VAR:
+            case OP_PUSH_LOCAL:
+            case OP_PUSH_NULL:
+                pushes = 1; pops = 0; break;
+            case OP_FCALL:
+                pushes = 1; pops = 1 + dcmp_get_jump_amount(instrs->data[i]); break;
+            case OP_CALL:
+                pushes = 1; pops = 1 + dcmp_get_jump_amount(instrs->data[i]); break;
+            case OP_MATH:
+            case OP_INDEX:
+                pushes = 1; pops = 2; break;
+            case OP_JUMP_TOPTRUE:
+            case OP_JUMP_TOPFALSE:
+                /*
+                 * Court-circuit — consomme 1 valeur (la gauche)
+                 * et en produit 1 (le résultat).
+                 * La valeur droite est évaluée dans le saut.
+                 * depth ne change pas net.
+                 */
+                pushes = 1; pops = 1; break;
+            case OP_POP:
+                /*
+                 * ★ POP dans un court-circuit ne signifie pas
+                 * "fin de la condition" — vérifier si l'instruction
+                 * AVANT est un JUMP_TOPTRUE/TOPFALSE.
+                 */
+                if (i > header->start) {
+                    uint32_t prev = instrs->data[i - 1] & 0x3f;
+                    if (prev == OP_JUMP_TOPTRUE
+                            || prev == OP_JUMP_TOPFALSE) {
+                        /* Fait partie du court-circuit → continuer */
+                        pushes = 0; pops = 1; break;
+                    }
+                }
+                /* POP isolé → frontière */
+                return i + 1;
+            default:
+                return i + 1;
+        }
+
+        depth = depth - pushes + pops;
+
+        /*
+         * ★ Ne pas s'arrêter à depth=0 si on vient de traiter
+         * un JUMP_TOPTRUE/TOPFALSE — la condition continue.
+         */
+        if (depth <= 0) {
+            /* Vérifier si on est au milieu d'un court-circuit */
+            if (op == OP_JUMP_TOPTRUE || op == OP_JUMP_TOPFALSE) {
+                depth = 1;  /* réinitialiser pour la partie gauche */
+            } else {
+                break;
+            }
+        }
+
+        i--;
+    }
+
+    return i + 1;
+}
+
+static dk_expr* expr_bool(dcmp_decompiler* decompiler, bool value) {
+    dk_expr *e = ARENA_ALLOC(decompiler->arena, dk_expr);
+    e->type = DK_EXPR_CONST;
+    dk_const_expr *c = ARENA_ALLOC(decompiler->arena, dk_const_expr);
+    c->type = DK_CONST_INT;
+    c->int_value = value ? 1 : 0;
+    e->const_expr = c;
+    return e;
+}
+
 static dk_expr *dcmp_extract_condition(dcmp_decompiler *decompiler, const dcmp_basic_block *header, bool negate) {
-    // Simulate
-    emit_instrs_sc(decompiler, header->start, header->end - 1);
+
+    int cond_start = find_condition_start(header, &decompiler->func->insts);
+
+    // fprintf(stderr, "extract_condition B%d: cond_start=%d header->start=%d\n",
+    //         header->start, cond_start, header->start);
+
+    int next_start = cond_start;
+    /* Corps avant la condition */
+    if (cond_start > header->start) {
+        // fprintf(stderr, "  émission corps [%d..%d)\n",
+        //         header->start, cond_start);
+        next_start = emit_instrs_sc(decompiler, header->start, cond_start);
+    }
+
+    /* Condition */
+    // fprintf(stderr, "  émission cond [%d..%d)\n",
+    //         cond_start, header->end - 1);
+    emit_instrs_sc(decompiler, next_start, header->end - 1);
 
     dk_expr *cond = dcmp_stack_pop(&decompiler->stack);
-    NG_ASSERT(cond && "Condition stack underflow");
+    if (!cond) cond = expr_bool(decompiler, true);
 
     // Negate if necessary
     if (negate) {
@@ -1781,13 +1882,13 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
     }
     case OP_INC_REF: {
         dcmp_emit_indent(decompiler);
-        dcmp_print_expr(dcmp_stack_pop(&decompiler->stack));
+        dcmp_print_expr(dcmp_stack_peek(&decompiler->stack));
         fprintf(stdout, "++\n");
         break;
     }
     case OP_DEC_REF: {
         dcmp_emit_indent(decompiler);
-        dcmp_print_expr(dcmp_stack_pop(&decompiler->stack));
+        dcmp_print_expr(dcmp_stack_peek(&decompiler->stack));
         fprintf(stdout, "--\n");
         break;
     }
@@ -1845,7 +1946,17 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         printf("\n");
         break;
     }
-     case OP_SET_LOCAL: {
+    case OP_STORE_ROOT: {
+        ng_value_t key = decompiler->func->consts.data[NG_PARAM3(opcode)];
+        dk_expr* value = dcmp_stack_pop(&decompiler->stack);
+        NG_ASSERT(key.type == NGString);
+        dcmp_emit_indent(decompiler);
+        fprintf(stdout, "%.*s = ", (int)key.value.string->size, key.value.string->data);
+        dcmp_print_expr(value);
+        fprintf(stdout, "\n");
+        break;
+    }
+    case OP_SET_LOCAL: {
         dcmp_emit_indent(decompiler);
         fprintf(stdout, "local local%u = ", NG_PARAM3(opcode));
         dcmp_print_literal(decompiler->func->consts.data[NG_PARAM3(opcode)]);
@@ -1866,10 +1977,22 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         break;
     }
     case OP_PUSH_GLOBAL: {
+        ng_value_t key = decompiler->func->consts.data[NG_PARAM3(opcode)];
+        NG_ASSERT(key.type == NGString);
         decompiler->stack.data[decompiler->stack.size] = ARENA_ALLOC(decompiler->arena, dk_expr);
         decompiler->stack.data[decompiler->stack.size]->type = DK_EXPR_SYMBOL;
         decompiler->stack.data[decompiler->stack.size]->symbol = ARENA_ALLOC(decompiler->arena, dk_symbol_expr);
-        decompiler->stack.data[decompiler->stack.size]->symbol->name = str_format(decompiler->arena, "global%u", NG_PARAM3(opcode));
+        decompiler->stack.data[decompiler->stack.size]->symbol->name = *key.value.string;
+        decompiler->stack.size++;
+        break;
+    }
+    case OP_PUSH_GLOBALREF: {
+        ng_value_t key = decompiler->func->consts.data[NG_PARAM3(opcode)];
+        NG_ASSERT(key.type == NGString);
+        decompiler->stack.data[decompiler->stack.size] = ARENA_ALLOC(decompiler->arena, dk_expr);
+        decompiler->stack.data[decompiler->stack.size]->type = DK_EXPR_SYMBOL;
+        decompiler->stack.data[decompiler->stack.size]->symbol = ARENA_ALLOC(decompiler->arena, dk_symbol_expr);
+        decompiler->stack.data[decompiler->stack.size]->symbol->name = *key.value.string;
         decompiler->stack.size++;
         break;
     }
@@ -2156,20 +2279,24 @@ dcmp_loop *loop_of_header(const dcmp_loop_set *ls, const dcmp_basic_block *b) {
     return 0;
 }
 
+// static bool block_is_implicit_return(dcmp_decompiler *decompiler, const dcmp_basic_block *b) {
+//     /*
+//      * Bloc synthétique de fin de fonction :
+//      * contient uniquement OP_RETURN sans valeur,
+//      * et n'a aucun prédécesseur réel (ou seulement des blocs
+//      * qui se terminent aussi par RETURN).
+//      */
+//     if (b->end - b->start != 1) return false;
+//     return (decompiler->func->insts.data[b->start] & 0x3f) == OP_RETURN;
+// }
+
 static void dcmp_emit_block(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcmp_basic_block *stop, bool* emitted) {
     while (b && b != stop && !emitted[b->start]) {
-        if (stbds_arrlenu(b->successors) == 1) {
-            dcmp_basic_block *next = b->successors[0];
-            if (dcmp_block_is_loop_header(&decompiler->loops, next)) {
-                dcmp_loop *l = loop_of_header(&decompiler->loops, next);
-                if (l && l->kind == LOOP_FOR && !loop_has_block(l, b)) {
-                    /* Ne pas émettre ici — le for s'en charge */
-                    emitted[b->start] = true;
-                    b = next;
-                    continue;
-                }
-            }
-        }
+        //* ★ Sauter les blocs return implicites en fin de fonction */
+        // if (block_is_implicit_return(decompiler, b) && stbds_arrlenu(b->predecessors) == 0) {
+        //     emitted[b->start] = true;
+        //     break;
+        // }
         
         emitted[b->start] = true;
 
@@ -2200,18 +2327,18 @@ static void dcmp_emit_block(dcmp_decompiler *decompiler, dcmp_basic_block *b, dc
         }
 
         // Normal block: emit its instructions
-        if (stbds_arrlenu(b->successors) == 1) {
-            dcmp_basic_block *next = b->successors[0];
-            if (dcmp_block_is_loop_header(&decompiler->loops, next)) {
-                dcmp_loop *l = dcmp_loop_containing(&decompiler->loops, next);
-                if (l && l->kind == LOOP_FOR && !dcmp_loop_has_block(l, b)) {
-                    /* Ne pas émettre — passer directement au for */
-                    emitted[b->start] = true;
-                    b = next;
-                    continue;
-                }
-            }
-        }
+        // if (stbds_arrlenu(b->successors) == 1) {
+        //     dcmp_basic_block *next = b->successors[0];
+        //     if (dcmp_block_is_loop_header(&decompiler->loops, next)) {
+        //         dcmp_loop *l = dcmp_loop_containing(&decompiler->loops, next);
+        //         if (l && l->kind == LOOP_FOR && !dcmp_loop_has_block(l, b)) {
+        //             /* Ne pas émettre — passer directement au for */
+        //             emitted[b->start] = true;
+        //             b = next;
+        //             continue;
+        //         }
+        //     }
+        // }
         
         // Single successor → continue
         emitted[b->start] = true;
