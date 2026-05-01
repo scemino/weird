@@ -559,7 +559,7 @@ static dcmp_loop *dcmp_natural_loop(dcmp_decompiler* decompiler, dcmp_basic_bloc
         for (uint32_t i = 0; i < stbds_arrlenu(current->predecessors); i++) {
             dcmp_basic_block *pred = current->predecessors[i];
             if (pred == header) continue; 
-            if (loop_has_block(loop->blocks, pred)) continue;
+            if (loop_has_block(loop, pred)) continue;
             stbds_arrput(loop->blocks, pred);
             worklist[worklist_size++] = pred;
         }
@@ -1091,6 +1091,9 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
 
 static void dcmp_set_value(dk_const_expr* expr, ng_value_t value) {
     switch(value.type) {
+        case NGNull:
+             expr->type = DK_CONST_NULL;
+             break;
         case NGInteger:
             expr->type = DK_CONST_INT;
             expr->int_value = value.value.integer;
@@ -1166,7 +1169,7 @@ static void dcmp_print_expr(const dk_expr* expr) {
             break;
         case DK_EXPR_MATH: {
             dk_math_op op = expr->math_expr->op;
-            static const char* op_names[] = { "+", "-", "~", "*", "*=", "%=", "&=", "|=", "^=", "/", "/=", "%", "!", "&&", "&", "||", "|", "==", "!=", ".", "<<", ">>", "<", "<=", ">", ">=", "^", "in", "++", "--", "+=", "-=", "*=", "/=" };
+            static const char* op_names[] = { "+", "-", "~", "*", "*=", "%=", "&=", "|=", "^=", "/", "/=", "%", "!", "&&", "&", "||", "|", "==", "!=", ".", "<<", ">>", "<", "<=", ">", ">=", "^", "in", "++", "--", "+=", "-=", "*=", "/="};
             // TODO: handle operator precedence and associativity properly, here we just parenthesize everything for simplicity
             printf("(");
             if(op == DK_MATH_DOT) {
@@ -1180,6 +1183,9 @@ static void dcmp_print_expr(const dk_expr* expr) {
                 }
             } else if(op == DK_MATH_NOT) {
                 printf("!");
+                dcmp_print_expr(expr->math_expr->left);
+            } else if(op == DK_MATH_UMINUS) {
+                printf("-");
                 dcmp_print_expr(expr->math_expr->left);
             } else {
                 dcmp_print_expr(expr->math_expr->left);
@@ -1229,6 +1235,7 @@ static dk_math_op dcmp_to_math_op(int opcode) {
         case 0x45: return DK_MATH_AND;
         case 0x46: return DK_MATH_OR;
         case 0x47: return DK_MATH_IN;
+        case '|': return DK_MATH_OREQUALS;
         default: NG_ASSERT(0 && "Unsupported opcode");
              return 0;
     }
@@ -1875,6 +1882,16 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         decompiler->stack.size++;
         break;
     }
+    case OP_PUSH_UPVAR: {
+      int closure = NG_PARAM2(opcode);
+      int local =  NG_PARAM3(opcode);
+      decompiler->stack.data[decompiler->stack.size] = ARENA_ALLOC(decompiler->arena, dk_expr);
+      decompiler->stack.data[decompiler->stack.size]->type = DK_EXPR_SYMBOL;
+      decompiler->stack.data[decompiler->stack.size]->symbol = ARENA_ALLOC(decompiler->arena, dk_symbol_expr);
+      decompiler->stack.data[decompiler->stack.size]->symbol->name = str_format(decompiler->arena, "closure%u_local%u", closure, local);
+      decompiler->stack.size++;
+      break;
+    }
     case OP_POP: {
         NG_ASSERT(decompiler->stack.size > 0 && "Stack underflow on POP");
         decompiler->stack.size--;
@@ -1948,13 +1965,33 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
     }
     case OP_STORE_ROOT: {
         ng_value_t key = decompiler->func->consts.data[NG_PARAM3(opcode)];
-        dk_expr* value = dcmp_stack_pop(&decompiler->stack);
         NG_ASSERT(key.type == NGString);
+        dk_expr* value = dcmp_stack_pop(&decompiler->stack);
         dcmp_emit_indent(decompiler);
         fprintf(stdout, "%.*s = ", (int)key.value.string->size, key.value.string->data);
         dcmp_print_expr(value);
         fprintf(stdout, "\n");
         break;
+    }
+    case OP_STORE_VAR: {
+      ng_value_t key = decompiler->func->consts.data[NG_PARAM3(opcode)];
+      dk_expr* value = dcmp_stack_pop(&decompiler->stack);
+      dcmp_emit_indent(decompiler);
+      fprintf(stdout, "%.*s = ", (int)key.value.string->size, key.value.string->data);
+      dcmp_print_expr(value);
+      fprintf(stdout, "\n");
+      break;
+    }
+    case OP_STORE_UPVAR: {
+      int closure = NG_PARAM2(opcode);
+      int local = NG_PARAM3(opcode);
+      ng_string_t local_name = str_format(decompiler->arena, "closure%u_local%u", closure, local);
+      dk_expr* value = dcmp_stack_pop(&decompiler->stack);
+      dcmp_emit_indent(decompiler);
+      fprintf(stdout, "%.*s = ", (int)local_name.size, local_name.data);
+      dcmp_print_expr(value);
+      fprintf(stdout, "\n");
+      break;
     }
     case OP_SET_LOCAL: {
         dcmp_emit_indent(decompiler);
@@ -1975,6 +2012,12 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         uint32_t slot = NG_PARAM3(opcode);
         dcmp_emit_line(decompiler, "local%u = null;", slot);
         break;
+    }
+    case OP_ADD_LOCAL: {
+      uint32_t slot = NG_PARAM2(opcode);
+      ng_value_t v = decompiler->func->consts.data[NG_PARAM3(opcode)];
+      dcmp_emit_line(decompiler, "local%u += %d;", slot, ng_int(v));
+      break;
     }
     case OP_PUSH_GLOBAL: {
         ng_value_t key = decompiler->func->consts.data[NG_PARAM3(opcode)];
@@ -2047,7 +2090,9 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         expr->array->element_count = value.value.integer;
 
         for (uint32_t j = 0; j < value.value.integer; j++) {
-            dk_expr* e = decompiler->stack.data[decompiler->stack.size - value.value.integer + j];
+            int slot = decompiler->stack.size - value.value.integer + j;
+            NG_ASSERT(slot >= 0 && slot < decompiler->stack.size);
+            dk_expr* e = decompiler->stack.data[slot];
             expr->array->elements[j] = e;
         }
         decompiler->stack.size -= value.value.integer;
@@ -2097,6 +2142,16 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         table_value->element_count++;
         break;
     }
+    case OP_UMINUS: {
+        dk_expr* expr = ARENA_ALLOC(decompiler->arena, dk_expr);
+        expr->type = DK_EXPR_MATH; // using math expr for indexing as a simplification
+        expr->math_expr = ARENA_ALLOC(decompiler->arena, dk_math_expr);
+        expr->math_expr->op = DK_MATH_UMINUS;
+        expr->math_expr->left = dcmp_stack_pop(&decompiler->stack);
+        decompiler->stack.data[decompiler->stack.size] = expr;
+        decompiler->stack.size++;
+        break;
+    }
     case OP_INDEX: {
         dk_expr* index;
         if(NG_PARAM1(opcode) & 2) {
@@ -2119,7 +2174,6 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         decompiler->stack.size++;
         break;
     }
-    break;
     case OP_RETURN: {
         dcmp_emit_indent(decompiler);
         fprintf(stdout, "return");
@@ -2418,6 +2472,7 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
         uint8_t op = opcode & 0x3f;
         switch(op) {
             case OP_STORE_ROOT: {
+                if((func->insts.data[i-1] & 0x3f) != OP_PUSH_FUNCTION) continue;
                 ng_string_t func_name = ng_str(func->consts.data[NG_PARAM3(opcode)]);
                 ng_string_t guid_name = ng_str(func->consts.data[NG_PARAM3(func->insts.data[i-1])]);
                 fprintf(stdout, "// %s\n", func->script_name);
