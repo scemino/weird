@@ -44,7 +44,7 @@ typedef enum dcmp_loop_kind {
     LOOP_WHILE,     /* while (cond) { ... }            */
     LOOP_DO_WHILE,  /* do { ... } while (cond)         */
     LOOP_FOR,       /* for (init; cond; incr) { ... }  */
-    LOOP_INFINITE,  /* while (true) { ... }            */
+    LOOP_INFINITE,  /* do { ... }                      */
     LOOP_FOREACH,     /* foreach (var in iterable) { ... } */
 } dcmp_loop_kind;
 
@@ -873,17 +873,21 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
             decompiler->indent++;
 
             if (l->latch == l->header) {
+                uint32_t last_op = decompiler->func->insts.data[l->header->end - 1] & 0x3f;
                 emit_instrs_sc(decompiler, l->header->start, l->header->end - 1);
-                /* La condition est maintenant au sommet de la pile abstraite */
-                dk_expr *cond = dcmp_stack_pop(&decompiler->stack);
-                cond        = dcmp_simplify_condition(decompiler, cond);
-
                 decompiler->indent--;
-
                 dcmp_emit_indent(decompiler);
-                printf("} while (");
-                dcmp_print_expr(cond);
-                printf(")\n");
+                if (last_op == OP_JUMP) {
+                    /* Boucle infinie Dinky : pas de clause while */
+                    printf("}\n");
+                } else {
+                    /* La condition est maintenant au sommet de la pile abstraite */
+                    dk_expr *cond = dcmp_stack_pop(&decompiler->stack);
+                    cond = dcmp_simplify_condition(decompiler, cond);
+                    printf("} while (");
+                    dcmp_print_expr(cond);
+                    printf(")\n");
+                }
             } else {
                 dcmp_emit_block(decompiler, l->header, l->latch, emitted);
 
@@ -1200,7 +1204,9 @@ static void dcmp_print_expr(const dk_expr* expr) {
                 } else if(expr->math_expr->right->type == DK_EXPR_SYMBOL) {
                     printf("[%.*s]", (int)expr->math_expr->right->symbol->name.size, expr->math_expr->right->symbol->name.data);
                 } else {
-                    NG_ASSERT(0 && "Right operand of dot operator must be a constant string");
+                    printf("[");
+                    dcmp_print_expr(expr->math_expr->right);
+                    printf("]");
                 }
             } else if(op == DK_MATH_NOT) {
                 printf("!");
@@ -1955,22 +1961,18 @@ static dk_expr *dcmp_extract_condition(dcmp_decompiler *decompiler, const dcmp_b
 
     int cond_start = find_condition_start(header, &decompiler->func->insts);
 
-    // fprintf(stderr, "extract_condition B%d: cond_start=%d header->start=%d\n",
-    //         header->start, cond_start, header->start);
-
     int next_start = cond_start;
     /* Corps avant la condition */
     if (cond_start > header->start) {
-        // fprintf(stderr, "  émission corps [%d..%d)\n",
-        //         header->start, cond_start);
         next_start = emit_instrs_sc(decompiler, header->start, cond_start);
     }
 
     /* Condition */
-    // fprintf(stderr, "  émission cond [%d..%d)\n",
-    //         cond_start, header->end - 1);
     emit_instrs_sc(decompiler, next_start, header->end - 1);
 
+    if (decompiler->stack.size == 0) {
+        return expr_bool(decompiler, true);
+    }
     dk_expr *cond = dcmp_stack_pop(&decompiler->stack);
     if (!cond) cond = expr_bool(decompiler, true);
 
