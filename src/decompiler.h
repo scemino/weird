@@ -1171,7 +1171,6 @@ static void dcmp_print_expr(const dk_expr* expr) {
             dk_math_op op = expr->math_expr->op;
             static const char* op_names[] = { "+", "-", "~", "*", "*=", "%=", "&=", "|=", "^=", "/", "/=", "%", "!", "&&", "&", "||", "|", "==", "!=", ".", "<<", ">>", "<", "<=", ">", ">=", "^", "in", "++", "--", "+=", "-=", "*=", "/="};
             // TODO: handle operator precedence and associativity properly, here we just parenthesize everything for simplicity
-            printf("(");
             if(op == DK_MATH_DOT) {
                 dcmp_print_expr(expr->math_expr->left);
                 if(expr->math_expr->right->type == DK_EXPR_CONST) {
@@ -1192,7 +1191,6 @@ static void dcmp_print_expr(const dk_expr* expr) {
                 printf(" %s ", op_names[op]); // This is a simplification, real code would need to map opcodes to operators
                 dcmp_print_expr(expr->math_expr->right);
             }
-            printf(")");
             break;
         }
         case DK_EXPR_FUNC_CALL:
@@ -1384,7 +1382,7 @@ static dcmp_if_shape dcmp_classify_if(dcmp_decompiler *decompiler, const dcmp_ba
     if (jmp_op == OP_JUMP_TRUE) {
         then_b = succ1;
         else_b = succ0;
-        shape.negate = false;
+        shape.negate = true;
     } else if (jmp_op == OP_JUMP_FALSE) {
         then_b = succ1;
         else_b = succ0;
@@ -1920,7 +1918,6 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         decompiler->stack.size++;
         break;
     }
-    break;
     case OP_MATH_REF: {
         dk_expr* expr = ARENA_ALLOC(decompiler->arena, dk_expr);
         expr->type = DK_EXPR_MATH;
@@ -1930,13 +1927,17 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         if(expr->math_expr->op != DK_MATH_PLUSEQ && expr->math_expr->op != DK_MATH_MINUSEQ && expr->math_expr->op != DK_MATH_MULEQ && expr->math_expr->op != DK_MATH_DIVEQ) {
             expr->math_expr->left = dcmp_stack_pop(&decompiler->stack);
         } else {
-            dk_const_expr* const_expr = ARENA_ALLOC(decompiler->arena, dk_const_expr);
-            ng_value_t value = decompiler->func->consts.data[NG_PARAM3(opcode)];
-            dcmp_set_value(const_expr, value);
             expr->math_expr->left = expr->math_expr->right;
-            expr->math_expr->right = ARENA_ALLOC(decompiler->arena, dk_expr);
-            expr->math_expr->right->type = DK_EXPR_CONST;
-            expr->math_expr->right->const_expr = const_expr;
+            if(NG_PARAM3(opcode) == 0x1ff) {
+                expr->math_expr->right = dcmp_stack_pop(&decompiler->stack);
+            } else {
+                expr->math_expr->right = ARENA_ALLOC(decompiler->arena, dk_expr);
+                dk_const_expr* const_expr = ARENA_ALLOC(decompiler->arena, dk_const_expr);
+                ng_value_t value = decompiler->func->consts.data[NG_PARAM3(opcode)];
+                dcmp_set_value(const_expr, value);
+                expr->math_expr->right->type = DK_EXPR_CONST;
+                expr->math_expr->right->const_expr = const_expr;
+            }
         }
         decompiler->stack.data[decompiler->stack.size] = expr;
         decompiler->stack.size++;
@@ -2354,10 +2355,9 @@ static void dcmp_emit_block(dcmp_decompiler *decompiler, dcmp_basic_block *b, dc
         
         emitted[b->start] = true;
 
-        // fprintf(stderr, "emit_block_cfg: B%d  is_loop=%d  successors=%zu\n",
-        //         b->start,
-        //         dcmp_block_is_loop_header(&decompiler->loops, b),
-        //         stbds_arrlenu(b->successors));
+        // fprintf(stdout, "B%d: succs=%zu last_op=0x%02X\n",
+        // b->start, stbds_arrlenu(b->successors),
+        // decompiler->func->insts.data[b->end-1] & 0x3f);
 
         // This block is a loop header ?
         if (dcmp_block_is_loop_header(&decompiler->loops, b)) {
