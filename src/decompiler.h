@@ -1189,7 +1189,14 @@ static void dcmp_print_expr(const dk_expr* expr) {
             if(op == DK_MATH_DOT) {
                 dcmp_print_expr(expr->math_expr->left);
                 if(expr->math_expr->right->type == DK_EXPR_CONST) {
-                    printf(".%.*s", (int)expr->math_expr->right->const_expr->string.size, expr->math_expr->right->const_expr->string.data);
+                    dk_const_expr *c = expr->math_expr->right->const_expr;
+                    if (c->type == DK_CONST_STRING) {
+                        printf(".%.*s", (int)c->string.size, c->string.data);
+                    } else {
+                        printf("[");
+                        dcmp_print_expr(expr->math_expr->right);
+                        printf("]");
+                    }
                 } else if(expr->math_expr->right->type == DK_EXPR_SYMBOL) {
                     printf("[%.*s]", (int)expr->math_expr->right->symbol->name.size, expr->math_expr->right->symbol->name.data);
                 } else {
@@ -1219,6 +1226,15 @@ static void dcmp_print_expr(const dk_expr* expr) {
             break;
         case DK_EXPR_FUNC_DEF:
             fprintf(stdout, "%.*s", expr->func_def_expr->guid.size, expr->func_def_expr->guid.data);
+            break;
+        case DK_EXPR_TERNARY:
+            printf("(");
+            dcmp_print_expr(expr->ternary_expr->condition);
+            printf(" ? ");
+            dcmp_print_expr(expr->ternary_expr->then_branch);
+            printf(" : ");
+            dcmp_print_expr(expr->ternary_expr->else_branch);
+            printf(")");
             break;
         default: NG_ASSERT(0 && "Unsupported expression type");
     }
@@ -1451,6 +1467,52 @@ dk_expr *dcmp_expr_binop(dcmp_decompiler *decompiler, dk_math_op op, dk_expr *le
     return e;
 }
 
+static dk_expr *dcmp_expr_ternary(dcmp_decompiler *decompiler, dk_expr *cond, dk_expr *then_expr, dk_expr *else_expr) {
+    dk_expr *e = ARENA_ALLOC(decompiler->arena, dk_expr);
+    e->type = DK_EXPR_TERNARY;
+    e->ternary_expr = ARENA_ALLOC(decompiler->arena, dk_ternary_expr);
+    e->ternary_expr->condition = cond;
+    e->ternary_expr->then_branch = then_expr;
+    e->ternary_expr->else_branch = else_expr;
+    return e;
+}
+
+static bool dcmp_block_is_pure_selector_expr(dcmp_decompiler *decompiler, const dcmp_basic_block *b) {
+    for (uint32_t i = b->start; i < b->end; i++) {
+        uint32_t op = decompiler->func->insts.data[i] & 0x3f;
+        switch (op) {
+            case OP_PUSH_CONST:
+            case OP_PUSH_VAR:
+            case OP_PUSH_LOCAL:
+            case OP_PUSH_NULL:
+            case OP_PUSH_GLOBAL:
+            case OP_PUSH_UPVAR:
+            case OP_INDEX:
+            case OP_MATH:
+            case OP_UNOT:
+            case OP_UMINUS:
+            case OP_FCALL:
+            case OP_JUMP:
+                break;
+            default:
+                return false;
+        }
+    }
+    return true;
+}
+
+static bool dcmp_extract_block_expr(dcmp_decompiler *decompiler, const dcmp_basic_block *b, dk_expr **out_expr) {
+    int base = decompiler->stack.size;
+    emit_instrs_sc(decompiler, b->start, b->end);
+    if (decompiler->stack.size != base + 1) {
+        decompiler->stack.size = base;
+        return false;
+    }
+    *out_expr = dcmp_stack_pop(&decompiler->stack);
+    decompiler->stack.size = base;
+    return true;
+}
+
 static dk_expr *dcmp_simplify_condition(dcmp_decompiler* decompiler, dk_expr *exp) {
     if(exp->type != DK_EXPR_MATH || exp->math_expr->op != DK_MATH_NOT || exp->math_expr->left->type != DK_EXPR_MATH)
         return exp;
@@ -1636,6 +1698,31 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
     
     dk_expr *cond = dcmp_extract_condition(decompiler, header, shape.negate);
     cond = dcmp_simplify_condition(decompiler, cond);
+
+    if (shape.kind == IF_THEN_ELSE
+            && shape.merge
+            && shape.then_block
+            && shape.else_block
+            && stbds_arrlenu(shape.then_block->successors) == 1
+            && shape.then_block->successors[0] == shape.merge
+            && stbds_arrlenu(shape.else_block->successors) == 1
+            && shape.else_block->successors[0] == shape.merge
+            && dcmp_block_is_pure_selector_expr(decompiler, shape.then_block)
+            && dcmp_block_is_pure_selector_expr(decompiler, shape.else_block)) {
+        dk_expr *then_expr = 0;
+        dk_expr *else_expr = 0;
+        if (dcmp_extract_block_expr(decompiler, shape.then_block, &then_expr)
+                && dcmp_extract_block_expr(decompiler, shape.else_block, &else_expr)) {
+            emitted[header->start] = true;
+            emitted[shape.then_block->start] = true;
+            emitted[shape.else_block->start] = true;
+            dcmp_stack_push(&decompiler->stack, dcmp_expr_ternary(decompiler, cond, then_expr, else_expr));
+            if (!emitted[shape.merge->start]) {
+                dcmp_emit_block(decompiler, shape.merge, stop, emitted);
+            }
+            return;
+        }
+    }
 
     dcmp_emit_indent(decompiler);
     fprintf(stdout, "if (");
