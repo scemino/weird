@@ -2440,7 +2440,16 @@ static ForeachInfo extract_foreach(dcmp_decompiler* decompiler, dcmp_loop *l) {
         if ((decompiler->func->insts.data[last] & 0x3f) == OP_STORE_LOCAL) {
             fi.container_slot = NG_PARAM3(decompiler->func->insts.data[last]);
         }
-        emit_instrs_sc(decompiler, pre_header->end - 2, pre_header->end - 1);
+        /* Remonter jusqu'au SET_LOCAL qui initialise le compteur d'itération,
+           puis émettre depuis SET_LOCAL+1 jusqu'à STORE_LOCAL (exclu). */
+        int container_start = pre_header->start;
+        for (int i = last - 1; i >= pre_header->start; i--) {
+            if ((decompiler->func->insts.data[i] & 0x3f) == OP_SET_LOCAL) {
+                container_start = i + 1;
+                break;
+            }
+        }
+        emit_instrs_sc(decompiler, container_start, last);
         fi.container_expr = dcmp_stack_pop(&decompiler->stack);
     }
 
