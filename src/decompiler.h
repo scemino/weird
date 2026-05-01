@@ -95,6 +95,8 @@ typedef struct dcmp_decompiler {
     dcmp_loop_set loops;
     uint16_t indent;
     FILE* out;
+    bool local_declared[256];
+    uint8_t foreach_skip_store_local;
 } dcmp_decompiler;
 
 typedef enum dcmp_if_kind {
@@ -168,7 +170,20 @@ static dcmp_decompiler* dcmp_init(arena_t* arena, dink_func_t* func) {
     decompiler->func = func;
     decompiler->leaders = 0;
     decompiler->blocks = 0;
+    memset(decompiler->local_declared, 0, sizeof(decompiler->local_declared));
+    decompiler->local_declared[0] = true;
+    decompiler->foreach_skip_store_local = 0;
+    for (uint32_t i = 1; i <= func->param_count && i < 256; i++) {
+        decompiler->local_declared[i] = true;
+    }
     return decompiler;
+}
+
+static bool dcmp_local_needs_decl(dcmp_decompiler *decompiler, uint32_t slot) {
+    if (slot >= 256) return false;
+    if (decompiler->local_declared[slot]) return false;
+    decompiler->local_declared[slot] = true;
+    return slot > decompiler->func->param_count;
 }
 
 /// @brief Get the jump amount from a jump instruction
@@ -1486,8 +1501,14 @@ static bool dcmp_is_genuine_else(dcmp_basic_block *header, dcmp_basic_block *els
 
 static bool dcmp_block_always_exits(const dcmp_basic_block *b, const dink_insts_t *instrs) {
     if (b->end <= b->start) return false;
-    uint32_t last = instrs->data[b->end - 1];
+    uint32_t last = instrs->data[b->end - 1] & 0x3f;
     return last == OP_RETURN;
+}
+
+static bool dcmp_is_value_return_block(dcmp_decompiler *decompiler, const dcmp_basic_block *b) {
+    if (!b || b->end - b->start != 1) return false;
+    uint32_t inst = decompiler->func->insts.data[b->start];
+    return (inst & 0x3f) == OP_RETURN && NG_PARAM3(inst) != 0;
 }
 
 static int emit_instrs_sc(dcmp_decompiler *decompiler, int start, int end) {
@@ -1562,14 +1583,44 @@ static int emit_instrs_sc(dcmp_decompiler *decompiler, int start, int end) {
              * Si le sommet est un appel → émettre comme statement.
              */
             dk_expr *top = dcmp_stack_pop(&decompiler->stack);
-            if (top && (top->type == DK_EXPR_FUNC_CALL))
+            bool is_side_effect_math = top && top->type == DK_EXPR_MATH
+                && (top->math_expr->op == DK_MATH_PLUSEQ
+                    || top->math_expr->op == DK_MATH_MINUSEQ
+                    || top->math_expr->op == DK_MATH_MULEQ
+                    || top->math_expr->op == DK_MATH_DIVEQ
+                    || top->math_expr->op == DK_MATH_MODEQUALS
+                    || top->math_expr->op == DK_MATH_ANDEQUALS
+                    || top->math_expr->op == DK_MATH_OREQUALS
+                    || top->math_expr->op == DK_MATH_XOREQUALS);
+
+            if (top && (top->type == DK_EXPR_FUNC_CALL || is_side_effect_math)) {
+                dcmp_emit_indent(decompiler);
                 dcmp_print_expr(top);
+                fprintf(stdout, "\n");
+            }
             i++;
             continue;
         }
 
         /* Instruction normale */
-        dcmp_emit_one(decompiler, decompiler->func->insts.data[i]);
+        uint32_t inst = decompiler->func->insts.data[i];
+        if (op == OP_STORE_LOCAL && (i + 2) < decompiler->func->insts.count) {
+            uint32_t next1 = decompiler->func->insts.data[i + 1];
+            uint32_t next2 = decompiler->func->insts.data[i + 2];
+            uint32_t slot = NG_PARAM3(inst);
+            if (((next1 & 0x3f) == OP_PUSH_LOCAL)
+                    && NG_PARAM3(next1) == slot
+                    && (((next2 & 0x3f) == OP_ITERATE) || ((next2 & 0x3f) == OP_ITERATEKV))) {
+                (void)dcmp_stack_pop(&decompiler->stack);
+                i++;
+                continue;
+            }
+        }
+        if (op == OP_RETURN && NG_PARAM3(inst) == 0 && i == (int)decompiler->func->insts.count - 1) {
+            i++;
+            continue;
+        }
+        dcmp_emit_one(decompiler, inst);
         i++;
     }
     return i;
@@ -1580,7 +1631,7 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
 
     // condition
     dcmp_if_shape shape = dcmp_classify_if(decompiler, header);
-    bool then_returns = dcmp_block_always_exits(header, &decompiler->func->insts);
+    bool then_returns = shape.then_block && dcmp_block_always_exits(shape.then_block, &decompiler->func->insts);
     bool else_returns = shape.else_block && dcmp_block_always_exits(shape.else_block, &decompiler->func->insts);
     
     dk_expr *cond = dcmp_extract_condition(decompiler, header, shape.negate);
@@ -1590,6 +1641,48 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
     fprintf(stdout, "if (");
     dcmp_print_expr(cond);
     fprintf(stdout, ") {\n");
+
+    if (shape.kind == IF_THEN_ELSE
+            && dcmp_is_value_return_block(decompiler, shape.merge)
+            && shape.then_block
+            && shape.else_block
+            && stbds_arrlenu(shape.then_block->successors) <= 1
+            && stbds_arrlenu(shape.else_block->successors) <= 1) {
+        decompiler->indent++;
+        emitted[shape.then_block->start] = true;
+        emit_instrs_sc(decompiler, shape.then_block->start, shape.then_block->end);
+        if (decompiler->stack.size > 0) {
+            dk_expr *then_expr = dcmp_stack_pop(&decompiler->stack);
+            dcmp_emit_indent(decompiler);
+            fprintf(stdout, "return ");
+            dcmp_print_expr(then_expr);
+            fprintf(stdout, "\n");
+        }
+        decompiler->indent--;
+
+        dcmp_emit_line(decompiler, "} else {");
+        decompiler->indent++;
+        emitted[shape.else_block->start] = true;
+        emit_instrs_sc(decompiler, shape.else_block->start, shape.else_block->end);
+        if (decompiler->stack.size > 0) {
+            dk_expr *else_expr = dcmp_stack_pop(&decompiler->stack);
+            dcmp_emit_indent(decompiler);
+            fprintf(stdout, "return ");
+            dcmp_print_expr(else_expr);
+            fprintf(stdout, "\n");
+        }
+        decompiler->indent--;
+        dcmp_emit_line(decompiler, "}");
+
+        emitted[shape.merge->start] = true;
+        if (shape.merge && stbds_arrlenu(shape.merge->successors) == 1) {
+            dcmp_basic_block *next = shape.merge->successors[0];
+            if (next && !emitted[next->start]) {
+                dcmp_emit_block(decompiler, next, stop, emitted);
+            }
+        }
+        return;
+    }
 
     // body
     decompiler->indent++;
@@ -1956,10 +2049,23 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         break;
     }
     case OP_STORE_LOCAL: {
-        NG_ASSERT(decompiler->stack.size > 0);
+        if (decompiler->foreach_skip_store_local > 0) {
+            decompiler->foreach_skip_store_local--;
+            if (decompiler->stack.size > 0) {
+                (void)dcmp_stack_pop(&decompiler->stack);
+            }
+            break;
+        }
+
+        if (decompiler->stack.size == 0) {
+            break;
+        }
+
         dk_expr* value = dcmp_stack_pop(&decompiler->stack);
+
         dcmp_emit_indent(decompiler);
-        fprintf(stdout, "local local%u = ", NG_PARAM3(opcode));
+        uint32_t slot = NG_PARAM3(opcode);
+        fprintf(stdout, "%slocal%u = ", dcmp_local_needs_decl(decompiler, slot) ? "local " : "", slot);
         dcmp_print_expr(value);
         printf("\n");
         break;
@@ -1996,7 +2102,8 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
     }
     case OP_SET_LOCAL: {
         dcmp_emit_indent(decompiler);
-        fprintf(stdout, "local local%u = ", NG_PARAM3(opcode));
+        uint32_t slot = NG_PARAM2(opcode);
+        fprintf(stdout, "%slocal%u = ", dcmp_local_needs_decl(decompiler, slot) ? "local " : "", slot);
         dcmp_print_literal(decompiler->func->consts.data[NG_PARAM3(opcode)]);
         fprintf(stdout, "\n");
         break;
@@ -2010,8 +2117,7 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         break;
     }
     case OP_NULL_LOCAL: {
-        uint32_t slot = NG_PARAM3(opcode);
-        dcmp_emit_line(decompiler, "local%u = null;", slot);
+        // cleanup artifact in bytecode; skip in source decompilation
         break;
     }
     case OP_ADD_LOCAL: {
@@ -2261,16 +2367,23 @@ static ForeachInfo extract_foreach(dcmp_decompiler* decompiler, dcmp_loop *l) {
     }
 
     if (body && body->start < body->end) {
-        int idx = body->start + 2;
-
-        // foreach (key, val in ...)
-        if ((decompiler->func->insts.data[body->start - 1] & 0x3f) == OP_ITERATEKV) {
-            fi.key_slot = NG_PARAM3(decompiler->func->insts.data[idx]);
-            fi.val_slot = NG_PARAM3(decompiler->func->insts.data[idx+1]);
-        }
-        // (val in ...)
-        else {
-            fi.val_slot = NG_PARAM3(decompiler->func->insts.data[idx]);
+        int idx = body->start;
+        if ((decompiler->func->insts.data[l->header->end - 1] & 0x3f) == OP_ITERATEKV) {
+            if ((decompiler->func->insts.data[idx] & 0x3f) == OP_STORE_LOCAL) {
+                fi.key_slot = NG_PARAM3(decompiler->func->insts.data[idx]);
+                idx++;
+            }
+            if (idx < body->end && (decompiler->func->insts.data[idx] & 0x3f) == OP_STORE_LOCAL) {
+                fi.val_slot = NG_PARAM3(decompiler->func->insts.data[idx]);
+            }
+        } else {
+            while (idx < body->end) {
+                if ((decompiler->func->insts.data[idx] & 0x3f) == OP_STORE_LOCAL) {
+                    fi.val_slot = NG_PARAM3(decompiler->func->insts.data[idx]);
+                    break;
+                }
+                idx++;
+            }
         }
     }
 
@@ -2283,14 +2396,25 @@ static void emit_foreach(dcmp_decompiler *decompiler, dcmp_loop *l, bool *emitte
     const char *val_name = fi.val_slot >= 0 ? cstr_format("local%u", fi.val_slot) : "val";
     const char *key_name = fi.key_slot >= 0 ? cstr_format("local%u", fi.key_slot) : 0;
 
+    dcmp_basic_block *pre_header = 0;
+    for (size_t i = 0; i < stbds_arrlenu(l->header->predecessors); i++) {
+        dcmp_basic_block *pred = l->header->predecessors[i];
+        if (!loop_has_block(l, pred)) {
+            pre_header = pred;
+            break;
+        }
+    }
+    if (pre_header) emitted[pre_header->start] = true;
+
     if (key_name) {
         dcmp_emit_indent(decompiler);
-        fprintf(stdout, "foreach (%s, %s in ", key_name, val_name);
+        fprintf(stdout, "foreach (local %s, local %s in ", key_name, val_name);
     } else {
         dcmp_emit_indent(decompiler);
-        fprintf(stdout, "foreach (%s in ", val_name);
+        fprintf(stdout, "foreach (local %s in ", val_name);
     }
-    dcmp_print_expr(fi.container_expr);
+    if (fi.container_expr) dcmp_print_expr(fi.container_expr);
+    else fprintf(stdout, "local%d", fi.container_slot);
     fprintf(stdout, ") {\n");
     
     emitted[l->header->start] = true;
@@ -2304,10 +2428,9 @@ static void emit_foreach(dcmp_decompiler *decompiler, dcmp_loop *l, bool *emitte
 
     decompiler->indent++;
     if (body) {
-        int skip = (fi.key_slot >= 0) ? 2 : 1;
-
-        // Emit the body of the loop, skipping the instructions that store the key and value in local variables, which are not part of the original source code but are artifacts of the compilation process.
-        emit_instrs_sc(decompiler, body->start + skip, body->end - 1);
+        decompiler->foreach_skip_store_local = (fi.key_slot >= 0) ? 2 : 1;
+        dcmp_emit_block(decompiler, body, l->header, emitted);
+        decompiler->foreach_skip_store_local = 0;
     }
     decompiler->indent--;
 
