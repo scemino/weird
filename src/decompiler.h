@@ -1126,6 +1126,14 @@ static void dcmp_set_value(dk_const_expr* expr, ng_value_t value) {
     }
 }
 
+static void dcmp_print_integer_literal(int32_t value) {
+    if (value > 1000 || value < -1000) {
+        printf("0x%X", (uint32_t)value);
+    } else {
+        printf("%d", value);
+    }
+}
+
 static void dcmp_print_expr(const dk_expr* expr) {
     switch(expr->type) {
         case DK_EXPR_CONST:
@@ -1134,7 +1142,7 @@ static void dcmp_print_expr(const dk_expr* expr) {
                      printf("null");
                      break;
                 case DK_CONST_INT:
-                    printf("%u", (uint32_t)expr->const_expr->int_value);
+                    dcmp_print_integer_literal(expr->const_expr->int_value);
                     break;
                 case DK_CONST_FLOAT:
                     printf("%g", expr->const_expr->float_value);
@@ -2038,11 +2046,7 @@ static dk_expr *dcmp_extract_condition(dcmp_decompiler *decompiler, const dcmp_b
 static void dcmp_print_literal(ng_value_t value) {
     switch(value.type) {
         case NGInteger:
-            if(value.value.integer>1000 || value.value.integer<-1000)
-                printf("0x%X", (uint32_t)value.value.integer);
-            else {
-                printf("%d", value.value.integer);
-            }
+            dcmp_print_integer_literal(value.value.integer);
             break;
         case NGFloat: {
             char tmp[32];
