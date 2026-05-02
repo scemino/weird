@@ -3631,12 +3631,23 @@ static ng_string_t dcmp_root_stmt_val_to_text(dcmp_root_stmt_val v) {
     return NG_STRING("null");
 }
 
-static void dcmp_root_emit_stmt(bool guard_open, ng_string_t stmt) {
-    if (guard_open) {
-        fprintf(stdout, "    %.*s\n", (int)stmt.size, stmt.data);
-    } else {
-        fprintf(stdout, "%.*s\n", (int)stmt.size, stmt.data);
+static void dcmp_root_print_multiline_with_prefix(const char *prefix, ng_string_t text) {
+    uint32_t start = 0;
+    while (start < text.size) {
+        uint32_t end = start;
+        while (end < text.size && text.data[end] != '\n') {
+            end++;
+        }
+        fprintf(stdout, "%s%.*s\n", prefix ? prefix : "", (int)(end - start), text.data + start);
+        if (end >= text.size) {
+            break;
+        }
+        start = end + 1;
     }
+}
+
+static void dcmp_root_emit_stmt(bool guard_open, ng_string_t stmt) {
+    dcmp_root_print_multiline_with_prefix(guard_open ? "    " : "", stmt);
 }
 
 static ng_string_t dcmp_root_key_to_ident_or_text(dcmp_root_stmt_val key) {
@@ -3779,9 +3790,33 @@ static void dcmp_root_emit_table_literal(
         dcmp_root_table_entry *e = &builder->entries[i];
         ng_string_t value_t = dcmp_root_stmt_val_to_text(e->value);
         if (dcmp_is_identifier_string(e->key)) {
-            fprintf(stdout, "%s%.*s <- %.*s\n", field_indent, (int)e->key.size, e->key.data, (int)value_t.size, value_t.data);
+            uint32_t line_start = 0;
+            uint32_t line_end = 0;
+            while (line_end < value_t.size && value_t.data[line_end] != '\n') {
+                line_end++;
+            }
+            fprintf(stdout, "%s%.*s <- %.*s\n", field_indent, (int)e->key.size, e->key.data, (int)(line_end - line_start), value_t.data + line_start);
+            if (line_end < value_t.size) {
+                ng_string_t rest = {
+                    .data = value_t.data + line_end + 1,
+                    .size = value_t.size - line_end - 1
+                };
+                dcmp_root_print_multiline_with_prefix(field_indent, rest);
+            }
         } else {
-            fprintf(stdout, "%s\"%.*s\" <- %.*s\n", field_indent, (int)e->key.size, e->key.data, (int)value_t.size, value_t.data);
+            uint32_t line_start = 0;
+            uint32_t line_end = 0;
+            while (line_end < value_t.size && value_t.data[line_end] != '\n') {
+                line_end++;
+            }
+            fprintf(stdout, "%s\"%.*s\" <- %.*s\n", field_indent, (int)e->key.size, e->key.data, (int)(line_end - line_start), value_t.data + line_start);
+            if (line_end < value_t.size) {
+                ng_string_t rest = {
+                    .data = value_t.data + line_end + 1,
+                    .size = value_t.size - line_end - 1
+                };
+                dcmp_root_print_multiline_with_prefix(field_indent, rest);
+            }
         }
     }
     fprintf(stdout, "%s}\n", base_indent);
