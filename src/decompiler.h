@@ -3522,6 +3522,7 @@ typedef enum dcmp_root_stmt_kind {
     DCMP_ROOT_STMT_STRING,
     DCMP_ROOT_STMT_INT,
     DCMP_ROOT_STMT_EXPR,
+    DCMP_ROOT_STMT_TABLE,
 } dcmp_root_stmt_kind;
 
 typedef struct dcmp_root_stmt_val {
@@ -3529,6 +3530,52 @@ typedef struct dcmp_root_stmt_val {
     ng_string_t s;
     int i;
 } dcmp_root_stmt_val;
+
+#define DCMP_MAX_ROOT_TABLES 64
+#define DCMP_MAX_ROOT_TABLE_FIELDS 256
+
+typedef struct dcmp_root_table_entry {
+    ng_string_t key;
+    dcmp_root_stmt_val value;
+} dcmp_root_table_entry;
+
+typedef struct dcmp_root_table_builder {
+    bool used;
+    bool emitted;
+    ng_string_t target;
+    uint32_t count;
+    dcmp_root_table_entry entries[DCMP_MAX_ROOT_TABLE_FIELDS];
+} dcmp_root_table_builder;
+
+static bool dcmp_ng_string_equal(ng_string_t a, ng_string_t b) {
+    if (a.size != b.size) {
+        return false;
+    }
+    if (a.size == 0) {
+        return true;
+    }
+    return memcmp(a.data, b.data, a.size) == 0;
+}
+
+static int dcmp_root_find_or_add_table_builder(
+        dcmp_root_table_builder *tables,
+        int *next_table_id,
+        ng_string_t target) {
+    for (int i = 0; i < *next_table_id; i++) {
+        if (tables[i].used && dcmp_ng_string_equal(tables[i].target, target)) {
+            return i;
+        }
+    }
+    if (*next_table_id >= DCMP_MAX_ROOT_TABLES) {
+        return -1;
+    }
+    int tid = (*next_table_id)++;
+    tables[tid].used = true;
+    tables[tid].target = target;
+    tables[tid].count = 0;
+    tables[tid].emitted = false;
+    return tid;
+}
 
 static ng_string_t dcmp_root_stmt_val_to_text(dcmp_root_stmt_val v) {
     switch (v.kind) {
@@ -3542,6 +3589,11 @@ static ng_string_t dcmp_root_stmt_val_to_text(dcmp_root_stmt_val v) {
                 return str_format(state.arena, "0x%X", (uint32_t)v.i);
             }
             return str_format(state.arena, "%d", v.i);
+        case DCMP_ROOT_STMT_TABLE:
+            if (v.s.size > 0) {
+                return v.s;
+            }
+            return NG_STRING("{}");
         default:
             break;
     }
@@ -3563,12 +3615,36 @@ static ng_string_t dcmp_root_key_to_ident_or_text(dcmp_root_stmt_val key) {
     return dcmp_root_stmt_val_to_text(key);
 }
 
+static void dcmp_root_emit_table_literal(
+        dcmp_root_table_builder *builder,
+        bool guard_open) {
+    const char* base_indent = guard_open ? "    " : "";
+    const char* field_indent = guard_open ? "        " : "    ";
+    if (dcmp_is_identifier_string(builder->target)) {
+        fprintf(stdout, "%s%.*s <- {\n", base_indent, (int)builder->target.size, builder->target.data);
+    } else {
+        fprintf(stdout, "%s\"%.*s\" <- {\n", base_indent, (int)builder->target.size, builder->target.data);
+    }
+    for (uint32_t i = 0; i < builder->count; i++) {
+        dcmp_root_table_entry *e = &builder->entries[i];
+        ng_string_t value_t = dcmp_root_stmt_val_to_text(e->value);
+        if (dcmp_is_identifier_string(e->key)) {
+            fprintf(stdout, "%s%.*s <- %.*s\n", field_indent, (int)e->key.size, e->key.data, (int)value_t.size, value_t.data);
+        } else {
+            fprintf(stdout, "%s\"%.*s\" <- %.*s\n", field_indent, (int)e->key.size, e->key.data, (int)value_t.size, value_t.data);
+        }
+    }
+    fprintf(stdout, "%s}\n", base_indent);
+}
+
 static bool dcmp_emit_root_prelude_from_bytecode(dink_func_t *func) {
     dcmp_root_stmt_val stack[MAX_STACK_SIZE];
     uint32_t sp = 0;
     bool emitted_any = false;
     bool guard_open = false;
     uint32_t guard_end = 0;
+    dcmp_root_table_builder tables[DCMP_MAX_ROOT_TABLES] = {0};
+    int next_table_id = 0;
 
     for (uint32_t i = 0; i < func->insts.count; i++) {
         uint32_t inst = func->insts.data[i];
@@ -3579,8 +3655,8 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_func_t *func) {
             guard_open = false;
         }
 
-        // Stop once root starts binding functions; this pass only emits prelude statements.
-        if (op == OP_PUSH_FUNCTION || op == OP_STORE_ROOT || op == OP_STORE_VAR) {
+        // Stop once root starts binding top-level functions; this pass only emits prelude statements.
+        if (op == OP_STORE_ROOT || op == OP_STORE_VAR) {
             break;
         }
 
@@ -3610,9 +3686,70 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_func_t *func) {
                 if (sp < MAX_STACK_SIZE) stack[sp++] = v;
                 break;
             }
+            case OP_PUSH_FUNCTION: {
+                dcmp_root_stmt_val v = { .kind = DCMP_ROOT_STMT_UNKNOWN };
+                ng_string_t s = {0};
+                if (dcmp_try_const_string(func, NG_PARAM3(inst), &s)) {
+                    v.kind = DCMP_ROOT_STMT_EXPR;
+                    v.s = s;
+                }
+                if (sp < MAX_STACK_SIZE) stack[sp++] = v;
+                break;
+            }
             case OP_PUSH_NULL:
                 if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_stmt_val){ .kind = DCMP_ROOT_STMT_UNKNOWN };
                 break;
+            case OP_DUP_TOP:
+                if (sp > 0 && sp < MAX_STACK_SIZE) {
+                    stack[sp] = stack[sp - 1];
+                    sp++;
+                }
+                break;
+            case OP_NEW_ARRAY: {
+                uint32_t n = 0;
+                uint32_t ci = NG_PARAM3(inst);
+                if (ci < func->consts.count) {
+                    ng_value_t c = func->consts.data[ci];
+                    if (c.type == NGInteger && c.value.integer > 0) {
+                        n = (uint32_t)c.value.integer;
+                    }
+                }
+                while (n-- > 0 && sp > 0) {
+                    sp--;
+                }
+                if (sp < MAX_STACK_SIZE) {
+                    stack[sp++] = (dcmp_root_stmt_val){ .kind = DCMP_ROOT_STMT_EXPR, .s = NG_STRING("[]") };
+                }
+                break;
+            }
+            case OP_NEW_TABLE: {
+                if (NG_PARAM3(inst) == 0) {
+                    ng_string_t target = {0};
+                    if (sp > 0 && stack[sp - 1].kind == DCMP_ROOT_STMT_STRING) {
+                        target = stack[sp - 1].s;
+                    }
+
+                    int tid = -1;
+                    tid = dcmp_root_find_or_add_table_builder(tables, &next_table_id, target);
+                    if (sp < MAX_STACK_SIZE) {
+                        stack[sp++] = (dcmp_root_stmt_val){ .kind = DCMP_ROOT_STMT_TABLE, .s = target, .i = tid };
+                    }
+                } else if (NG_PARAM3(inst) == 1) {
+                    if (sp > 0 && stack[sp - 1].kind == DCMP_ROOT_STMT_TABLE) {
+                        dcmp_root_stmt_val tv = stack[sp - 1];
+                        int tid = tv.i;
+                        if (tid >= 0 && tid < DCMP_MAX_ROOT_TABLES
+                                && tables[tid].used
+                                && !tables[tid].emitted
+                                && tables[tid].target.size > 0) {
+                            dcmp_root_emit_table_literal(&tables[tid], guard_open);
+                            tables[tid].emitted = true;
+                            emitted_any = true;
+                        }
+                    }
+                }
+                break;
+            }
             case OP_POP:
                 if (sp > 0) sp--;
                 break;
@@ -3719,6 +3856,30 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_func_t *func) {
                 dcmp_root_stmt_val value = stack[--sp];
                 dcmp_root_stmt_val table = stack[--sp];
 
+                if (table.kind == DCMP_ROOT_STMT_TABLE
+                        && table.i >= 0
+                        && table.i < DCMP_MAX_ROOT_TABLES
+                        && tables[table.i].used
+                        && key_v.kind == DCMP_ROOT_STMT_STRING) {
+                    dcmp_root_table_builder *tb = &tables[table.i];
+                    if (tb->count < DCMP_MAX_ROOT_TABLE_FIELDS) {
+                        tb->entries[tb->count].key = key_v.s;
+                        tb->entries[tb->count].value = value;
+                        tb->count++;
+                    }
+                    break;
+                }
+
+                if (table.kind == DCMP_ROOT_STMT_STRING && key_v.kind == DCMP_ROOT_STMT_STRING) {
+                    int tid = dcmp_root_find_or_add_table_builder(tables, &next_table_id, table.s);
+                    if (tid >= 0 && tables[tid].count < DCMP_MAX_ROOT_TABLE_FIELDS) {
+                        tables[tid].entries[tables[tid].count].key = key_v.s;
+                        tables[tid].entries[tables[tid].count].value = value;
+                        tables[tid].count++;
+                    }
+                    break;
+                }
+
                 ng_string_t table_t = dcmp_root_stmt_val_to_text(table);
                 ng_string_t value_t = dcmp_root_stmt_val_to_text(value);
                 ng_string_t stmt = {0};
@@ -3765,6 +3926,16 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_func_t *func) {
     if (guard_open) {
         fprintf(stdout, "}\n");
     }
+
+    for (int tid = 0; tid < next_table_id; tid++) {
+        if (!tables[tid].used || tables[tid].emitted || tables[tid].target.size == 0 || tables[tid].count == 0) {
+            continue;
+        }
+        dcmp_root_emit_table_literal(&tables[tid], false);
+        tables[tid].emitted = true;
+        emitted_any = true;
+    }
+
     return emitted_any;
 }
 
