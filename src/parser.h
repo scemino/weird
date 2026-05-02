@@ -163,6 +163,7 @@ typedef enum dk_math_op {
     DK_MATH_MINUSEQ,
     DK_MATH_MULEQ,
     DK_MATH_DIVEQ,
+    DK_MATH_UMINUS,
 } dk_math_op;
 
 /// @brief Represents a mathematical expression, which consists of an operator and two operands (left and right).
