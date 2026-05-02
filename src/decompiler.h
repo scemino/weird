@@ -3573,6 +3573,98 @@ static ng_string_t dcmp_root_decompile_val_to_text(dink_t *dink, int kind, ng_st
     return dcmp_root_simple_val_to_text(kind, value);
 }
 
+static ng_string_t dcmp_root_indent_multiline_value(ng_string_t value, ng_string_t indent) {
+    if (!value.data || value.size == 0 || indent.size == 0) {
+        return value;
+    }
+
+    uint32_t newline_count = 0;
+    for (uint32_t i = 0; i + 1 < value.size; i++) {
+        if (value.data[i] == '\n') {
+            newline_count++;
+        }
+    }
+    if (newline_count == 0) {
+        return value;
+    }
+
+    uint32_t out_size = value.size + newline_count * indent.size;
+    uint8_t *out = ARENA_ALLOC_ARRAY(state.arena, uint8_t, out_size);
+    uint32_t w = 0;
+    for (uint32_t i = 0; i < value.size; i++) {
+        out[w++] = value.data[i];
+        if (value.data[i] == '\n' && i + 1 < value.size) {
+            memcpy(out + w, indent.data, indent.size);
+            w += indent.size;
+        }
+    }
+
+    return (ng_string_t){ .data = out, .size = w };
+}
+
+static ng_string_t dcmp_root_normalize_multiline_value(ng_string_t value) {
+    if (!value.data || value.size == 0) {
+        return value;
+    }
+    bool has_newline = false;
+    for (uint32_t i = 0; i < value.size; i++) {
+        if (value.data[i] == '\n') {
+            has_newline = true;
+            break;
+        }
+    }
+    if (!has_newline) {
+        return value;
+    }
+
+    ng_string_t out = NG_STRING("");
+    int depth = 0;
+    uint32_t start = 0;
+    while (start <= value.size) {
+        uint32_t end = start;
+        while (end < value.size && value.data[end] != '\n') {
+            end++;
+        }
+
+        ng_string_t line = { .data = value.data + start, .size = end - start };
+        uint32_t trim = 0;
+        while (trim < line.size && (line.data[trim] == ' ' || line.data[trim] == '\t')) {
+            trim++;
+        }
+        ng_string_t tline = { .data = line.data + trim, .size = line.size - trim };
+
+        int line_depth = depth;
+        if (tline.size > 0 && tline.data[0] == '}' && line_depth > 0) {
+            line_depth--;
+        }
+
+        for (int i = 0; i < line_depth; i++) {
+            out = str_append(state.arena, out, NG_STRING("    "));
+        }
+        out = str_append(state.arena, out, tline);
+
+        if (end < value.size) {
+            out = str_append(state.arena, out, NG_STRING("\n"));
+        }
+
+        for (uint32_t i = 0; i < tline.size; i++) {
+            if (tline.data[i] == '{') {
+                depth++;
+            } else if (tline.data[i] == '}') {
+                if (depth > 0) {
+                    depth--;
+                }
+            }
+        }
+
+        if (end >= value.size) {
+            break;
+        }
+        start = end + 1;
+    }
+    return out;
+}
+
 typedef enum dcmp_root_stmt_kind {
     DCMP_ROOT_STMT_UNKNOWN,
     DCMP_ROOT_STMT_IDENT,
@@ -4489,22 +4581,29 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                     ng_string_t tstr = stack[sp - 1].str;
                     ng_string_t key_t = dcmp_root_simple_val_to_text(key.kind, key.str);
                     ng_string_t val_t = dcmp_root_decompile_val_to_text(dink, value.kind, value.str);
+                    ng_string_t val_norm = dcmp_root_normalize_multiline_value(val_t);
+                    ng_string_t val_inline = dcmp_root_indent_multiline_value(val_norm, NG_STRING("    "));
                     // Check if table is empty: str is "{}"
                     bool empty = tstr.size == 2 && tstr.data && memcmp(tstr.data, "{}", 2) == 0;
                     ng_string_t new_str;
                     if (empty) {
-                        new_str = str_append(state.arena, NG_STRING("{"), key_t);
+                        new_str = str_append(state.arena, NG_STRING("{\n    "), key_t);
                         new_str = str_append(state.arena, new_str, NG_STRING(": "));
-                        new_str = str_append(state.arena, new_str, val_t);
-                        new_str = str_append(state.arena, new_str, NG_STRING("}"));
+                        new_str = str_append(state.arena, new_str, val_inline);
+                        new_str = str_append(state.arena, new_str, NG_STRING("\n}"));
                     } else if (tstr.size > 1) {
-                        // Strip trailing '}'
-                        ng_string_t prefix = { tstr.data, tstr.size - 1 };
-                        new_str = str_append(state.arena, prefix, NG_STRING(", "));
+                        // Strip trailing "\n}" (preferred) or trailing '}' (fallback)
+                        ng_string_t prefix;
+                        if (tstr.size >= 2 && tstr.data[tstr.size - 2] == '\n' && tstr.data[tstr.size - 1] == '}') {
+                            prefix = (ng_string_t){ tstr.data, tstr.size - 2 };
+                        } else {
+                            prefix = (ng_string_t){ tstr.data, tstr.size - 1 };
+                        }
+                        new_str = str_append(state.arena, prefix, NG_STRING("\n    "));
                         new_str = str_append(state.arena, new_str, key_t);
                         new_str = str_append(state.arena, new_str, NG_STRING(": "));
-                        new_str = str_append(state.arena, new_str, val_t);
-                        new_str = str_append(state.arena, new_str, NG_STRING("}"));
+                        new_str = str_append(state.arena, new_str, val_inline);
+                        new_str = str_append(state.arena, new_str, NG_STRING("\n}"));
                     } else {
                         new_str = NG_STRING("{...}");
                     }
