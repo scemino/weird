@@ -3749,6 +3749,25 @@ static ng_string_t dcmp_root_stmt_val_to_text(dcmp_root_stmt_val v) {
     return NG_STRING("null");
 }
 
+static bool dcmp_string_has_space(ng_string_t s) {
+    if (!s.data || s.size == 0) {
+        return false;
+    }
+    for (uint32_t i = 0; i < s.size; i++) {
+        if (s.data[i] == ' ') {
+            return true;
+        }
+    }
+    return false;
+}
+
+static ng_string_t dcmp_root_table_key_to_text(ng_string_t key) {
+    if (dcmp_string_has_space(key)) {
+        return str_format(state.arena, "\"%.*s\"", (int)key.size, key.data);
+    }
+    return key;
+}
+
 static void dcmp_root_print_multiline_with_prefix(const char *prefix, ng_string_t text) {
     uint32_t start = 0;
     while (start < text.size) {
@@ -3769,8 +3788,8 @@ static void dcmp_root_emit_stmt(bool guard_open, ng_string_t stmt) {
 }
 
 static ng_string_t dcmp_root_key_to_ident_or_text(dcmp_root_stmt_val key) {
-    if (key.kind == DCMP_ROOT_STMT_STRING && dcmp_is_identifier_string(key.s)) {
-        return key.s;
+    if (key.kind == DCMP_ROOT_STMT_STRING) {
+        return dcmp_root_table_key_to_text(key.s);
     }
     return dcmp_root_stmt_val_to_text(key);
 }
@@ -3911,27 +3930,14 @@ static void dcmp_root_emit_table_literal(
     for (uint32_t i = 0; i < builder->count; i++) {
         dcmp_root_table_entry *e = &builder->entries[i];
         ng_string_t value_t = dcmp_root_stmt_val_to_text(e->value);
-        if (dcmp_is_identifier_string(e->key)) {
+        ng_string_t key_t = dcmp_root_table_key_to_text(e->key);
+        {
             uint32_t line_start = 0;
             uint32_t line_end = 0;
             while (line_end < value_t.size && value_t.data[line_end] != '\n') {
                 line_end++;
             }
-            fprintf(stdout, "%s%.*s <- %.*s\n", field_indent, (int)e->key.size, e->key.data, (int)(line_end - line_start), value_t.data + line_start);
-            if (line_end < value_t.size) {
-                ng_string_t rest = {
-                    .data = value_t.data + line_end + 1,
-                    .size = value_t.size - line_end - 1
-                };
-                dcmp_root_print_multiline_with_prefix(field_indent, rest);
-            }
-        } else {
-            uint32_t line_start = 0;
-            uint32_t line_end = 0;
-            while (line_end < value_t.size && value_t.data[line_end] != '\n') {
-                line_end++;
-            }
-            fprintf(stdout, "%s\"%.*s\" <- %.*s\n", field_indent, (int)e->key.size, e->key.data, (int)(line_end - line_start), value_t.data + line_start);
+            fprintf(stdout, "%s%.*s <- %.*s\n", field_indent, (int)key_t.size, key_t.data, (int)(line_end - line_start), value_t.data + line_start);
             if (line_end < value_t.size) {
                 ng_string_t rest = {
                     .data = value_t.data + line_end + 1,
@@ -4580,6 +4586,13 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                 if (sp > 0 && stack[sp - 1].kind == DCMP_ROOT_TABLE) {
                     ng_string_t tstr = stack[sp - 1].str;
                     ng_string_t key_t = dcmp_root_simple_val_to_text(key.kind, key.str);
+                    ng_string_t key_sep = NG_STRING(": ");
+                    if (key.kind == DCMP_ROOT_STRING) {
+                        key_t = dcmp_root_table_key_to_text(key.str);
+                        if (!dcmp_string_has_space(key.str)) {
+                            key_sep = NG_STRING(" = ");
+                        }
+                    }
                     ng_string_t val_t = dcmp_root_decompile_val_to_text(dink, value.kind, value.str);
                     ng_string_t val_norm = dcmp_root_normalize_multiline_value(val_t);
                     ng_string_t val_inline = dcmp_root_indent_multiline_value(val_norm, NG_STRING("    "));
@@ -4588,7 +4601,7 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                     ng_string_t new_str;
                     if (empty) {
                         new_str = str_append(state.arena, NG_STRING("{\n    "), key_t);
-                        new_str = str_append(state.arena, new_str, NG_STRING(": "));
+                        new_str = str_append(state.arena, new_str, key_sep);
                         new_str = str_append(state.arena, new_str, val_inline);
                         new_str = str_append(state.arena, new_str, NG_STRING("\n}"));
                     } else if (tstr.size > 1) {
@@ -4601,7 +4614,7 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                         }
                         new_str = str_append(state.arena, prefix, NG_STRING("\n    "));
                         new_str = str_append(state.arena, new_str, key_t);
-                        new_str = str_append(state.arena, new_str, NG_STRING(": "));
+                        new_str = str_append(state.arena, new_str, key_sep);
                         new_str = str_append(state.arena, new_str, val_inline);
                         new_str = str_append(state.arena, new_str, NG_STRING("\n}"));
                     } else {
