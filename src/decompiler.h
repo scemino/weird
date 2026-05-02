@@ -162,7 +162,6 @@ static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid
 static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file);
 static void dcmp_decompile(dink_t* dink, uint32_t start, uint32_t end, FILE* file);
 static void dcmp_decompile_to_dir(const char* path, const char* dir);
-
 static dk_expr *dcmp_extract_condition(dcmp_decompiler *decompiler, const dcmp_basic_block *header, bool negate);
 static void dcmp_emit_indent(dcmp_decompiler *decompiler);
 static void dcmp_emit_condition(dcmp_decompiler *decompiler, const dcmp_basic_block *header);
@@ -173,6 +172,8 @@ dk_expr* dcmp_stack_pop(dcmp_stack *s);
 static void dcmp_print_expr(const dk_expr* expr);
 static dink_func_t* dcmp_find_func_by_guid(dcmp_decompiler *decompiler, ng_string_t guid);
 static void dcmp_print_inline_func_expr(dcmp_decompiler *decompiler, ng_string_t guid);
+static ng_string_t dcmp_root_inline_guid_lambda_text(dink_t *dink, ng_string_t guid, uint16_t indent);
+static ng_string_t dcmp_root_inline_guid_lambda_full_text(dink_t *dink, ng_string_t guid);
 static dk_expr* dcmp_extract_lambda_expr(dcmp_decompiler *decompiler);
 static bool dcmp_extract_value_return_expr(dcmp_decompiler *decompiler, const dcmp_basic_block *b, dk_expr **out_expr);
 static dk_expr* dcmp_extract_cfg_expr(dcmp_decompiler *decompiler, dcmp_basic_block *entry);
@@ -3547,6 +3548,31 @@ static void dcmp_try_emit_root_binding(
     dcmp_decompile_func(dink, func_name, guid_name, file);
 }
 
+static ng_string_t dcmp_root_simple_val_to_text(int kind, ng_string_t value) {
+    switch (kind) {
+        case 1:
+        case 3:
+        case 4:
+        case 5:
+            return value;
+        case 2:
+            return str_format(state.arena, "\"%.*s\"", (int)value.size, value.data);
+        default:
+            return NG_STRING("null");
+    }
+}
+
+static ng_string_t dcmp_root_decompile_val_to_text(dink_t *dink, int kind, ng_string_t value) {
+    if (kind == 4) {
+        ng_string_t full = dcmp_root_inline_guid_lambda_full_text(dink, value);
+        if (full.size > 0) {
+            return full;
+        }
+        return dcmp_root_inline_guid_lambda_text(dink, value, 0);
+    }
+    return dcmp_root_simple_val_to_text(kind, value);
+}
+
 typedef enum dcmp_root_stmt_kind {
     DCMP_ROOT_STMT_UNKNOWN,
     DCMP_ROOT_STMT_IDENT,
@@ -3771,6 +3797,15 @@ static bool dcmp_root_allow_full_inline(const char *script_name) {
     return true;
 }
 
+static bool dcmp_root_target_matches_script_name(ng_string_t target, const char *script_name) {
+    if (!script_name || !target.data || target.size == 0) {
+        return false;
+    }
+    const char *dot = strchr(script_name, '.');
+    size_t script_len = dot ? (size_t)(dot - script_name) : strlen(script_name);
+    return script_len == target.size && memcmp(target.data, script_name, script_len) == 0;
+}
+
 static void dcmp_root_emit_table_literal(
         dcmp_root_table_builder *builder,
         bool guard_open) {
@@ -3835,9 +3870,15 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
             guard_open = false;
         }
 
-        // Stop once root starts binding top-level functions; this pass only emits prelude statements.
+        // Stop only when root starts binding top-level functions (STORE_* of inline function expr).
+        // Plain root assignments can appear before table/call prelude and should not stop this pass.
         if (op == OP_STORE_ROOT || op == OP_STORE_VAR) {
-            break;
+            if (sp > 0 && stack[sp - 1].kind == DCMP_ROOT_STMT_EXPR) {
+                ng_string_t top = stack[sp - 1].s;
+                if (top.size >= 8 && memcmp(top.data, "function", 8) == 0) {
+                    break;
+                }
+            }
         }
 
         switch (op) {
@@ -3857,6 +3898,17 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                 break;
             }
             case OP_PUSH_VAR: {
+                dcmp_root_stmt_val v = { .kind = DCMP_ROOT_STMT_UNKNOWN };
+                ng_string_t s = {0};
+                if (dcmp_try_const_string(func, NG_PARAM3(inst), &s)) {
+                    v.kind = DCMP_ROOT_STMT_IDENT;
+                    v.s = s;
+                }
+                if (sp < MAX_STACK_SIZE) stack[sp++] = v;
+                break;
+            }
+            case OP_PUSH_GLOBAL:
+            case OP_PUSH_GLOBALREF: {
                 dcmp_root_stmt_val v = { .kind = DCMP_ROOT_STMT_UNKNOWN };
                 ng_string_t s = {0};
                 if (dcmp_try_const_string(func, NG_PARAM3(inst), &s)) {
@@ -3902,11 +3954,27 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                         n = (uint32_t)c.value.integer;
                     }
                 }
-                while (n-- > 0 && sp > 0) {
+                dcmp_root_stmt_val items[64] = {0};
+                uint32_t m = n > 64 ? 64 : n;
+                for (uint32_t a = 0; a < m; a++) {
+                    if (sp > 0) {
+                        items[m - a - 1] = stack[--sp];
+                    }
+                }
+                while (n-- > m && sp > 0) {
                     sp--;
                 }
                 if (sp < MAX_STACK_SIZE) {
-                    stack[sp++] = (dcmp_root_stmt_val){ .kind = DCMP_ROOT_STMT_EXPR, .s = NG_STRING("[]") };
+                    ng_string_t expr = NG_STRING("[");
+                    for (uint32_t a = 0; a < m; a++) {
+                        ng_string_t at = dcmp_root_stmt_val_to_text(items[a]);
+                        expr = str_append(state.arena, expr, at);
+                        if (a + 1 < m) {
+                            expr = str_append(state.arena, expr, NG_STRING(", "));
+                        }
+                    }
+                    expr = str_append(state.arena, expr, NG_STRING("]"));
+                    stack[sp++] = (dcmp_root_stmt_val){ .kind = DCMP_ROOT_STMT_EXPR, .s = expr };
                 }
                 break;
             }
@@ -3929,7 +3997,8 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                         if (tid >= 0 && tid < DCMP_MAX_ROOT_TABLES
                                 && tables[tid].used
                                 && !tables[tid].emitted
-                                && tables[tid].target.size > 0) {
+                                && tables[tid].target.size > 0
+                                && !dcmp_root_target_matches_script_name(tables[tid].target, func->script_name)) {
                             dcmp_root_emit_table_literal(&tables[tid], guard_open);
                             tables[tid].emitted = true;
                             emitted_any = true;
@@ -3969,13 +4038,26 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                     sp--;
                 }
 
+                // Skip the prelude form `_defineRoom("Name", RoomVar)`.
+                // The root pass emits the preferred inline form `_defineRoom("Name", { ... })`.
+                if (callee.kind == DCMP_ROOT_STMT_IDENT
+                        && callee.s.size == 11
+                        && memcmp(callee.s.data, "_defineRoom", 11) == 0
+                        && n >= 2
+                        && args[1].kind == DCMP_ROOT_STMT_TABLE) {
+                    break;
+                }
+
                 ng_string_t callee_text = dcmp_root_stmt_val_to_text(callee);
-                ng_string_t expr = str_format(state.arena, "%.*s(", (int)callee_text.size, callee_text.data);
+                ng_string_t expr = str_append(state.arena, callee_text, NG_STRING("("));
                 for (uint32_t a = 0; a < n; a++) {
                     ng_string_t at = dcmp_root_stmt_val_to_text(args[a]);
-                    expr = str_format(state.arena, "%.*s%.*s%s", (int)expr.size, expr.data, (int)at.size, at.data, (a + 1 < n) ? ", " : "");
+                    expr = str_append(state.arena, expr, at);
+                    if (a + 1 < n) {
+                        expr = str_append(state.arena, expr, NG_STRING(", "));
+                    }
                 }
-                expr = str_format(state.arena, "%.*s)", (int)expr.size, expr.data);
+                expr = str_append(state.arena, expr, NG_STRING(")"));
 
                 dcmp_root_emit_stmt(guard_open, expr);
                 emitted_any = true;
@@ -3998,12 +4080,15 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                 }
 
                 ng_string_t callee_text = dcmp_root_stmt_val_to_text(callee);
-                ng_string_t expr = str_format(state.arena, "%.*s(", (int)callee_text.size, callee_text.data);
+                ng_string_t expr = str_append(state.arena, callee_text, NG_STRING("("));
                 for (uint32_t a = 0; a < n; a++) {
                     ng_string_t at = dcmp_root_stmt_val_to_text(args[a]);
-                    expr = str_format(state.arena, "%.*s%.*s%s", (int)expr.size, expr.data, (int)at.size, at.data, (a + 1 < n) ? ", " : "");
+                    expr = str_append(state.arena, expr, at);
+                    if (a + 1 < n) {
+                        expr = str_append(state.arena, expr, NG_STRING(", "));
+                    }
                 }
-                expr = str_format(state.arena, "%.*s)", (int)expr.size, expr.data);
+                expr = str_append(state.arena, expr, NG_STRING(")"));
 
                 if (sp < MAX_STACK_SIZE) {
                     stack[sp++] = (dcmp_root_stmt_val){ .kind = DCMP_ROOT_STMT_EXPR, .s = expr };
@@ -4019,7 +4104,8 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                 dcmp_root_stmt_val value = stack[--sp];
                 ng_string_t lhs = dcmp_root_key_to_ident_or_text(key);
                 ng_string_t rhs = dcmp_root_stmt_val_to_text(value);
-                ng_string_t stmt = str_format(state.arena, "%.*s <- %.*s", (int)lhs.size, lhs.data, (int)rhs.size, rhs.data);
+                ng_string_t stmt = str_append(state.arena, lhs, NG_STRING(" <- "));
+                stmt = str_append(state.arena, stmt, rhs);
                 dcmp_root_emit_stmt(guard_open, stmt);
                 emitted_any = true;
                 break;
@@ -4058,6 +4144,12 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                     break;
                 }
 
+                // If this is still a tracked table builder but key is not resolvable,
+                // skip fallback text emission to avoid giant synthetic statements.
+                if (table.kind == DCMP_ROOT_STMT_TABLE) {
+                    break;
+                }
+
                 if (table.kind == DCMP_ROOT_STMT_STRING && key_v.kind == DCMP_ROOT_STMT_STRING) {
                     int tid = dcmp_root_find_or_add_table_builder(tables, &next_table_id, table.s);
                     if (tid >= 0 && tables[tid].count < DCMP_MAX_ROOT_TABLE_FIELDS) {
@@ -4072,10 +4164,16 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                 ng_string_t value_t = dcmp_root_stmt_val_to_text(value);
                 ng_string_t stmt = {0};
                 if (key_v.kind == DCMP_ROOT_STMT_STRING && dcmp_is_identifier_string(key_v.s)) {
-                    stmt = str_format(state.arena, "%.*s.%.*s = %.*s", (int)table_t.size, table_t.data, (int)key_v.s.size, key_v.s.data, (int)value_t.size, value_t.data);
+                    stmt = str_append(state.arena, table_t, NG_STRING("."));
+                    stmt = str_append(state.arena, stmt, key_v.s);
+                    stmt = str_append(state.arena, stmt, NG_STRING(" = "));
+                    stmt = str_append(state.arena, stmt, value_t);
                 } else {
                     ng_string_t key_t = dcmp_root_stmt_val_to_text(key_v);
-                    stmt = str_format(state.arena, "%.*s[%.*s] = %.*s", (int)table_t.size, table_t.data, (int)key_t.size, key_t.data, (int)value_t.size, value_t.data);
+                    stmt = str_append(state.arena, table_t, NG_STRING("["));
+                    stmt = str_append(state.arena, stmt, key_t);
+                    stmt = str_append(state.arena, stmt, NG_STRING("] = "));
+                    stmt = str_append(state.arena, stmt, value_t);
                 }
                 dcmp_root_emit_stmt(guard_open, stmt);
                 emitted_any = true;
@@ -4091,7 +4189,10 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                 ng_string_t table_t = dcmp_root_stmt_val_to_text(table);
                 ng_string_t index_t = dcmp_root_stmt_val_to_text(index);
                 if (NG_PARAM3(inst) == 2) {
-                    ng_string_t stmt = str_format(state.arena, "delete %.*s[%.*s]", (int)table_t.size, table_t.data, (int)index_t.size, index_t.data);
+                    ng_string_t stmt = str_append(state.arena, NG_STRING("delete "), table_t);
+                    stmt = str_append(state.arena, stmt, NG_STRING("["));
+                    stmt = str_append(state.arena, stmt, index_t);
+                    stmt = str_append(state.arena, stmt, NG_STRING("]"));
                     dcmp_root_emit_stmt(guard_open, stmt);
                     emitted_any = true;
                     break;
@@ -4101,7 +4202,10 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                 }
                 dcmp_root_stmt_val value = stack[--sp];
                 ng_string_t value_t = dcmp_root_stmt_val_to_text(value);
-                ng_string_t stmt = str_format(state.arena, "%.*s[%.*s] = %.*s", (int)table_t.size, table_t.data, (int)index_t.size, index_t.data, (int)value_t.size, value_t.data);
+                ng_string_t stmt = str_append(state.arena, table_t, NG_STRING("["));
+                stmt = str_append(state.arena, stmt, index_t);
+                stmt = str_append(state.arena, stmt, NG_STRING("] = "));
+                stmt = str_append(state.arena, stmt, value_t);
                 dcmp_root_emit_stmt(guard_open, stmt);
                 emitted_any = true;
                 break;
@@ -4119,6 +4223,9 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
         if (!tables[tid].used || tables[tid].emitted || tables[tid].target.size == 0 || tables[tid].count == 0) {
             continue;
         }
+        if (dcmp_root_target_matches_script_name(tables[tid].target, func->script_name)) {
+            continue;
+        }
         dcmp_root_emit_table_literal(&tables[tid], false);
         tables[tid].emitted = true;
         emitted_any = true;
@@ -4134,8 +4241,11 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
 static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
     typedef enum dcmp_root_val_kind {
         DCMP_ROOT_UNKNOWN,
+        DCMP_ROOT_IDENT,
         DCMP_ROOT_STRING,
+        DCMP_ROOT_EXPR,
         DCMP_ROOT_FUNC_GUID,
+        DCMP_ROOT_TABLE,
     } dcmp_root_val_kind;
 
     typedef struct dcmp_root_val {
@@ -4167,20 +4277,26 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                 break;
             }
             case OP_PUSH_CONST: {
-                ng_string_t s = {0};
-                if (dcmp_try_const_string(func, NG_PARAM3(inst), &s)) {
-                    if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_STRING, .str = s };
+                uint32_t ci = NG_PARAM3(inst);
+                if (ci < func->consts.count) {
+                    ng_value_t c = func->consts.data[ci];
+                    if (c.type == NGString) {
+                        if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_STRING, .str = *c.value.string };
+                    } else if (c.type == NGInteger) {
+                        if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_EXPR, .str = str_format(state.arena, "%d", c.value.integer) };
+                    } else {
+                        if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                    }
                 } else {
                     if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
                 }
                 break;
             }
             case OP_PUSH_NULL:
+                if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_EXPR, .str = NG_STRING("null") };
+                break;
             case OP_PUSH_LOCAL:
             case OP_PUSH_UPVAR:
-            case OP_PUSH_GLOBAL:
-            case OP_PUSH_VAR:
-            case OP_PUSH_GLOBALREF:
             case OP_PUSH_LOCALREF:
             case OP_PUSH_UPVARREF:
             case OP_PUSH_VARREF:
@@ -4188,6 +4304,27 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
             case OP_CLONE:
                 if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
                 break;
+
+            case OP_PUSH_VAR: {
+                ng_string_t s = {0};
+                if (dcmp_try_const_string(func, NG_PARAM3(inst), &s)) {
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_IDENT, .str = s };
+                } else {
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                }
+                break;
+            }
+
+            case OP_PUSH_GLOBAL:
+            case OP_PUSH_GLOBALREF: {
+                ng_string_t s = {0};
+                if (dcmp_try_const_string(func, NG_PARAM3(inst), &s)) {
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_IDENT, .str = s };
+                } else {
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                }
+                break;
+            }
 
             case OP_DUP_TOP:
                 if (sp > 0 && sp < MAX_STACK_SIZE) stack[sp] = stack[sp - 1], sp++;
@@ -4225,31 +4362,88 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
             }
 
             case OP_NEW_ARRAY: {
-                uint32_t n = NG_PARAM3(inst);
-                while (n-- > 0 && sp > 0) sp--;
-                if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                uint32_t n = 0;
+                uint32_t ci = NG_PARAM3(inst);
+                if (ci < func->consts.count) {
+                    ng_value_t c = func->consts.data[ci];
+                    if (c.type == NGInteger && c.value.integer > 0) {
+                        n = (uint32_t)c.value.integer;
+                    }
+                }
+                dcmp_root_val items[64] = {0};
+                uint32_t m = n > 64 ? 64 : n;
+                for (uint32_t a = 0; a < m; a++) {
+                    items[m - a - 1] = sp > 0 ? stack[--sp] : root_unknown;
+                }
+                while (n-- > m && sp > 0) sp--;
+                ng_string_t expr = NG_STRING("[");
+                for (uint32_t a = 0; a < m; a++) {
+                    ng_string_t at = dcmp_root_decompile_val_to_text(dink, items[a].kind, items[a].str);
+                    expr = str_append(state.arena, expr, at);
+                    if (a + 1 < m) {
+                        expr = str_append(state.arena, expr, NG_STRING(", "));
+                    }
+                }
+                expr = str_append(state.arena, expr, NG_STRING("]"));
+                if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_EXPR, .str = expr };
                 break;
             }
 
             case OP_NEW_TABLE:
                 if (NG_PARAM3(inst) == 0) {
-                    if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_TABLE, .str = NG_STRING("{}") };
                 }
                 break;
 
             case OP_FCALL: {
                 uint32_t argc = NG_PARAM3(inst);
-                while (argc-- > 0 && sp > 0) sp--;
-                if (sp > 0) sp--;
-                if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                dcmp_root_val callee = sp > 0 ? stack[--sp] : root_unknown;
+                dcmp_root_val args[32] = {0};
+                uint32_t n = argc > 32 ? 32 : argc;
+                for (uint32_t a = 0; a < n; a++) {
+                    args[n - a - 1] = sp > 0 ? stack[--sp] : root_unknown;
+                }
+                while (argc-- > n && sp > 0) sp--;
+
+                if ((callee.kind == DCMP_ROOT_IDENT || callee.kind == DCMP_ROOT_EXPR) && sp < MAX_STACK_SIZE) {
+                    ng_string_t expr = str_append(state.arena, callee.str, NG_STRING("("));
+                    for (uint32_t a = 0; a < n; a++) {
+                        ng_string_t at = dcmp_root_decompile_val_to_text(dink, args[a].kind, args[a].str);
+                        expr = str_append(state.arena, expr, at);
+                        if (a + 1 < n) {
+                            expr = str_append(state.arena, expr, NG_STRING(", "));
+                        }
+                    }
+                    expr = str_append(state.arena, expr, NG_STRING(")"));
+                    stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_EXPR, .str = expr };
+                } else if (sp < MAX_STACK_SIZE) {
+                    stack[sp++] = root_unknown;
+                }
                 break;
             }
 
             case OP_CALL:
             case OP_CALLINDEXED: {
                 uint32_t argc = NG_PARAM3(inst);
-                while (argc-- > 0 && sp > 0) sp--;
-                if (sp > 0) sp--;
+                dcmp_root_val callee = sp > 0 ? stack[--sp] : root_unknown;
+                dcmp_root_val args[32] = {0};
+                uint32_t n = argc > 32 ? 32 : argc;
+                for (uint32_t a = 0; a < n; a++) {
+                    args[n - a - 1] = sp > 0 ? stack[--sp] : root_unknown;
+                }
+                while (argc-- > n && sp > 0) sp--;
+                if (callee.kind == DCMP_ROOT_IDENT || callee.kind == DCMP_ROOT_EXPR) {
+                    ng_string_t expr = str_append(state.arena, callee.str, NG_STRING("("));
+                    for (uint32_t a = 0; a < n; a++) {
+                        ng_string_t at = dcmp_root_decompile_val_to_text(dink, args[a].kind, args[a].str);
+                        expr = str_append(state.arena, expr, at);
+                        if (a + 1 < n) {
+                            expr = str_append(state.arena, expr, NG_STRING(", "));
+                        }
+                    }
+                    expr = str_append(state.arena, expr, NG_STRING(")"));
+                    fprintf(stdout, "%.*s\n", (int)expr.size, expr.data);
+                }
                 break;
             }
 
@@ -4258,9 +4452,13 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                 dcmp_root_val value = root_unknown;
                 if (sp > 0) value = stack[--sp];
                 ng_string_t func_name = {0};
-                if (value.kind == DCMP_ROOT_FUNC_GUID
-                        && dcmp_try_const_string(func, NG_PARAM3(inst), &func_name)) {
-                    dcmp_try_emit_root_binding(dink, func, func_name, value.str, emitted_func_index, file);
+                if (dcmp_try_const_string(func, NG_PARAM3(inst), &func_name)) {
+                    if (value.kind == DCMP_ROOT_FUNC_GUID) {
+                        dcmp_try_emit_root_binding(dink, func, func_name, value.str, emitted_func_index, file);
+                    } else if (value.kind == DCMP_ROOT_STRING || value.kind == DCMP_ROOT_EXPR || value.kind == DCMP_ROOT_IDENT || value.kind == DCMP_ROOT_TABLE) {
+                        ng_string_t rhs = dcmp_root_decompile_val_to_text(dink, value.kind, value.str);
+                        fprintf(stdout, "%.*s = %.*s\n", (int)func_name.size, func_name.data, (int)rhs.size, rhs.data);
+                    }
                 }
                 break;
             }
@@ -4270,10 +4468,48 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                 break;
 
             case OP_NEW_SLOT: {
+                // Pattern: NEW_TABLE → DUP_TOP → push value → NEW_SLOT key
+                // NEW_SLOT consumes the DUP'd table copy + value; original table stays at stack[sp-1]
                 dcmp_root_val value = root_unknown;
                 if (sp > 0) value = stack[--sp];
+                // Pop the DUP'd table copy (not the original)
                 if (sp > 0) sp--;
-                (void)value;
+                // Get key
+                dcmp_root_val key = root_unknown;
+                if (NG_PARAM3(inst) == 0x1ff) {
+                    if (sp > 0) key = stack[--sp];
+                } else {
+                    ng_string_t s = {0};
+                    if (dcmp_try_const_string(func, NG_PARAM3(inst), &s)) {
+                        key = (dcmp_root_val){ .kind = DCMP_ROOT_STRING, .str = s };
+                    }
+                }
+                // Accumulate field into the original table still at stack[sp-1]
+                if (sp > 0 && stack[sp - 1].kind == DCMP_ROOT_TABLE) {
+                    ng_string_t tstr = stack[sp - 1].str;
+                    ng_string_t key_t = dcmp_root_simple_val_to_text(key.kind, key.str);
+                    ng_string_t val_t = dcmp_root_decompile_val_to_text(dink, value.kind, value.str);
+                    // Check if table is empty: str is "{}"
+                    bool empty = tstr.size == 2 && tstr.data && memcmp(tstr.data, "{}", 2) == 0;
+                    ng_string_t new_str;
+                    if (empty) {
+                        new_str = str_append(state.arena, NG_STRING("{"), key_t);
+                        new_str = str_append(state.arena, new_str, NG_STRING(": "));
+                        new_str = str_append(state.arena, new_str, val_t);
+                        new_str = str_append(state.arena, new_str, NG_STRING("}"));
+                    } else if (tstr.size > 1) {
+                        // Strip trailing '}'
+                        ng_string_t prefix = { tstr.data, tstr.size - 1 };
+                        new_str = str_append(state.arena, prefix, NG_STRING(", "));
+                        new_str = str_append(state.arena, new_str, key_t);
+                        new_str = str_append(state.arena, new_str, NG_STRING(": "));
+                        new_str = str_append(state.arena, new_str, val_t);
+                        new_str = str_append(state.arena, new_str, NG_STRING("}"));
+                    } else {
+                        new_str = NG_STRING("{...}");
+                    }
+                    stack[sp - 1].str = new_str;
+                }
                 break;
             }
 
@@ -4282,8 +4518,9 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                 dcmp_root_val value = root_unknown;
                 if (sp > 0) key = stack[--sp];
                 if (sp > 0) value = stack[--sp];
-                (void)key;
-                (void)value;
+                ng_string_t key_t = dcmp_root_decompile_val_to_text(dink, key.kind, key.str);
+                ng_string_t value_t = dcmp_root_decompile_val_to_text(dink, value.kind, value.str);
+                fprintf(stdout, "%.*s <- %.*s\n", (int)key_t.size, key_t.data, (int)value_t.size, value_t.data);
                 break;
             }
 
