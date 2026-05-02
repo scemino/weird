@@ -3696,11 +3696,6 @@ static ng_string_t dcmp_root_inline_guid_lambda_full_text(dink_t *dink, ng_strin
         return (ng_string_t){0};
     }
 
-    // Full inline decompilation is not robust yet on very large functions.
-    if (f->insts.count > 256) {
-        return (ng_string_t){0};
-    }
-
     fflush(stdout);
     int saved_stdout = dup(fileno(stdout));
     if (saved_stdout < 0) {
