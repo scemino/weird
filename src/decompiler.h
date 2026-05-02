@@ -1,3 +1,15 @@
+static const char* dcmp_last_script_header = NULL;
+
+static void dcmp_emit_script_header_once(const char* script_name) {
+    if (!script_name) {
+        return;
+    }
+    if (dcmp_last_script_header && strcmp(dcmp_last_script_header, script_name) == 0) {
+        return;
+    }
+    fprintf(stdout, "// %s\n", script_name);
+    dcmp_last_script_header = script_name;
+}
 // TODO: this file is a mess, needs to be cleaned up and organized better
 #ifdef _WIN32
 #include <windows.h>
@@ -3457,27 +3469,483 @@ static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid
     }
 }
 
+static bool dcmp_try_const_string(dink_func_t *func, uint32_t idx, ng_string_t *out) {
+    if (idx >= func->consts.count) {
+        return false;
+    }
+    ng_value_t v = func->consts.data[idx];
+    if (v.type != NGString) {
+        return false;
+    }
+    *out = *v.value.string;
+    return true;
+}
+
+static int dcmp_find_func_index_by_guid(dink_t *dink, ng_string_t guid) {
+    for (uint32_t i = 1; i < dink->funcs.count; i++) {
+        dink_func_t *f = &dink->funcs.data[i];
+        if (!f->uid) {
+            continue;
+        }
+        if (str_cequals(guid, f->uid)) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+static void dcmp_try_emit_root_binding(
+        dink_t *dink,
+        dink_func_t *root,
+        ng_string_t func_name,
+        ng_string_t guid_name,
+        bool *emitted_func_index,
+        FILE *file) {
+    if (!dcmp_is_identifier_string(func_name)) {
+        return;
+    }
+    int fi = dcmp_find_func_index_by_guid(dink, guid_name);
+    if (fi < 0 || fi >= MAX_FUNCS) {
+        return;
+    }
+    if (emitted_func_index[fi]) {
+        return;
+    }
+    emitted_func_index[fi] = true;
+    dcmp_emit_script_header_once(root->script_name);
+    dcmp_decompile_func(dink, func_name, guid_name, file);
+}
+
+typedef enum dcmp_root_stmt_kind {
+    DCMP_ROOT_STMT_UNKNOWN,
+    DCMP_ROOT_STMT_IDENT,
+    DCMP_ROOT_STMT_STRING,
+    DCMP_ROOT_STMT_INT,
+    DCMP_ROOT_STMT_EXPR,
+} dcmp_root_stmt_kind;
+
+typedef struct dcmp_root_stmt_val {
+    dcmp_root_stmt_kind kind;
+    ng_string_t s;
+    int i;
+} dcmp_root_stmt_val;
+
+static ng_string_t dcmp_root_stmt_val_to_text(dcmp_root_stmt_val v) {
+    switch (v.kind) {
+        case DCMP_ROOT_STMT_IDENT:
+        case DCMP_ROOT_STMT_EXPR:
+            return v.s;
+        case DCMP_ROOT_STMT_STRING:
+            return str_format(state.arena, "\"%.*s\"", (int)v.s.size, v.s.data);
+        case DCMP_ROOT_STMT_INT:
+            if (v.i >= 256 || v.i <= -256) {
+                return str_format(state.arena, "0x%X", (uint32_t)v.i);
+            }
+            return str_format(state.arena, "%d", v.i);
+        default:
+            break;
+    }
+    return NG_STRING("null");
+}
+
+static void dcmp_root_emit_stmt(bool guard_open, ng_string_t stmt) {
+    if (guard_open) {
+        fprintf(stdout, "    %.*s\n", (int)stmt.size, stmt.data);
+    } else {
+        fprintf(stdout, "%.*s\n", (int)stmt.size, stmt.data);
+    }
+}
+
+static ng_string_t dcmp_root_key_to_ident_or_text(dcmp_root_stmt_val key) {
+    if (key.kind == DCMP_ROOT_STMT_STRING && dcmp_is_identifier_string(key.s)) {
+        return key.s;
+    }
+    return dcmp_root_stmt_val_to_text(key);
+}
+
+static bool dcmp_emit_root_prelude_from_bytecode(dink_func_t *func) {
+    dcmp_root_stmt_val stack[MAX_STACK_SIZE];
+    uint32_t sp = 0;
+    bool emitted_any = false;
+    bool guard_open = false;
+    uint32_t guard_end = 0;
+
+    for (uint32_t i = 0; i < func->insts.count; i++) {
+        uint32_t inst = func->insts.data[i];
+        uint8_t op = inst & 0x3f;
+
+        if (guard_open && i >= guard_end) {
+            fprintf(stdout, "}\n");
+            guard_open = false;
+        }
+
+        // Stop once root starts binding functions; this pass only emits prelude statements.
+        if (op == OP_PUSH_FUNCTION || op == OP_STORE_ROOT || op == OP_STORE_VAR) {
+            break;
+        }
+
+        switch (op) {
+            case OP_PUSH_CONST: {
+                dcmp_root_stmt_val v = { .kind = DCMP_ROOT_STMT_UNKNOWN };
+                if (NG_PARAM3(inst) < func->consts.count) {
+                    ng_value_t c = func->consts.data[NG_PARAM3(inst)];
+                    if (c.type == NGString) {
+                        v.kind = DCMP_ROOT_STMT_STRING;
+                        v.s = *c.value.string;
+                    } else if (c.type == NGInteger) {
+                        v.kind = DCMP_ROOT_STMT_INT;
+                        v.i = c.value.integer;
+                    }
+                }
+                if (sp < MAX_STACK_SIZE) stack[sp++] = v;
+                break;
+            }
+            case OP_PUSH_VAR: {
+                dcmp_root_stmt_val v = { .kind = DCMP_ROOT_STMT_UNKNOWN };
+                ng_string_t s = {0};
+                if (dcmp_try_const_string(func, NG_PARAM3(inst), &s)) {
+                    v.kind = DCMP_ROOT_STMT_IDENT;
+                    v.s = s;
+                }
+                if (sp < MAX_STACK_SIZE) stack[sp++] = v;
+                break;
+            }
+            case OP_PUSH_NULL:
+                if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_stmt_val){ .kind = DCMP_ROOT_STMT_UNKNOWN };
+                break;
+            case OP_POP:
+                if (sp > 0) sp--;
+                break;
+            case OP_JUMP_TRUE: {
+                if (sp > 0) {
+                    dcmp_root_stmt_val cond = stack[--sp];
+                    ng_string_t cond_text = dcmp_root_stmt_val_to_text(cond);
+                    fprintf(stdout, "if(!%.*s) {\n", (int)cond_text.size, cond_text.data);
+                    guard_open = true;
+                    int jump_amount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
+                    guard_end = i + 1 + (uint32_t)jump_amount;
+                    emitted_any = true;
+                }
+                break;
+            }
+            case OP_CALL: {
+                uint32_t argc = NG_PARAM3(inst);
+                if (sp < argc + 1) {
+                    sp = 0;
+                    break;
+                }
+                dcmp_root_stmt_val callee = stack[--sp];
+                dcmp_root_stmt_val args[32] = {0};
+                uint32_t n = argc > 32 ? 32 : argc;
+                for (uint32_t a = 0; a < n; a++) {
+                    args[n - a - 1] = stack[--sp];
+                }
+                for (uint32_t a = n; a < argc && sp > 0; a++) {
+                    sp--;
+                }
+
+                ng_string_t callee_text = dcmp_root_stmt_val_to_text(callee);
+                ng_string_t expr = str_format(state.arena, "%.*s(", (int)callee_text.size, callee_text.data);
+                for (uint32_t a = 0; a < n; a++) {
+                    ng_string_t at = dcmp_root_stmt_val_to_text(args[a]);
+                    expr = str_format(state.arena, "%.*s%.*s%s", (int)expr.size, expr.data, (int)at.size, at.data, (a + 1 < n) ? ", " : "");
+                }
+                expr = str_format(state.arena, "%.*s)", (int)expr.size, expr.data);
+
+                dcmp_root_emit_stmt(guard_open, expr);
+                emitted_any = true;
+                break;
+            }
+            case OP_FCALL: {
+                uint32_t argc = NG_PARAM3(inst);
+                if (sp < argc + 1) {
+                    sp = 0;
+                    break;
+                }
+                dcmp_root_stmt_val callee = stack[--sp];
+                dcmp_root_stmt_val args[32] = {0};
+                uint32_t n = argc > 32 ? 32 : argc;
+                for (uint32_t a = 0; a < n; a++) {
+                    args[n - a - 1] = stack[--sp];
+                }
+                for (uint32_t a = n; a < argc && sp > 0; a++) {
+                    sp--;
+                }
+
+                ng_string_t callee_text = dcmp_root_stmt_val_to_text(callee);
+                ng_string_t expr = str_format(state.arena, "%.*s(", (int)callee_text.size, callee_text.data);
+                for (uint32_t a = 0; a < n; a++) {
+                    ng_string_t at = dcmp_root_stmt_val_to_text(args[a]);
+                    expr = str_format(state.arena, "%.*s%.*s%s", (int)expr.size, expr.data, (int)at.size, at.data, (a + 1 < n) ? ", " : "");
+                }
+                expr = str_format(state.arena, "%.*s)", (int)expr.size, expr.data);
+
+                if (sp < MAX_STACK_SIZE) {
+                    stack[sp++] = (dcmp_root_stmt_val){ .kind = DCMP_ROOT_STMT_EXPR, .s = expr };
+                }
+                break;
+            }
+            case OP_NEW_THIS_SLOT: {
+                if (sp < 2) {
+                    sp = 0;
+                    break;
+                }
+                dcmp_root_stmt_val key = stack[--sp];
+                dcmp_root_stmt_val value = stack[--sp];
+                ng_string_t lhs = dcmp_root_key_to_ident_or_text(key);
+                ng_string_t rhs = dcmp_root_stmt_val_to_text(value);
+                ng_string_t stmt = str_format(state.arena, "%.*s <- %.*s", (int)lhs.size, lhs.data, (int)rhs.size, rhs.data);
+                dcmp_root_emit_stmt(guard_open, stmt);
+                emitted_any = true;
+                break;
+            }
+            case OP_NEW_SLOT: {
+                ng_string_t key = {0};
+                dcmp_root_stmt_val key_v = { .kind = DCMP_ROOT_STMT_UNKNOWN };
+                if (NG_PARAM3(inst) == 0x1ff) {
+                    if (sp < 3) {
+                        sp = 0;
+                        break;
+                    }
+                    key_v = stack[--sp];
+                } else if (dcmp_try_const_string(func, NG_PARAM3(inst), &key)) {
+                    key_v.kind = DCMP_ROOT_STMT_STRING;
+                    key_v.s = key;
+                }
+                if (sp < 2) {
+                    sp = 0;
+                    break;
+                }
+                dcmp_root_stmt_val value = stack[--sp];
+                dcmp_root_stmt_val table = stack[--sp];
+
+                ng_string_t table_t = dcmp_root_stmt_val_to_text(table);
+                ng_string_t value_t = dcmp_root_stmt_val_to_text(value);
+                ng_string_t stmt = {0};
+                if (key_v.kind == DCMP_ROOT_STMT_STRING && dcmp_is_identifier_string(key_v.s)) {
+                    stmt = str_format(state.arena, "%.*s.%.*s = %.*s", (int)table_t.size, table_t.data, (int)key_v.s.size, key_v.s.data, (int)value_t.size, value_t.data);
+                } else {
+                    ng_string_t key_t = dcmp_root_stmt_val_to_text(key_v);
+                    stmt = str_format(state.arena, "%.*s[%.*s] = %.*s", (int)table_t.size, table_t.data, (int)key_t.size, key_t.data, (int)value_t.size, value_t.data);
+                }
+                dcmp_root_emit_stmt(guard_open, stmt);
+                emitted_any = true;
+                break;
+            }
+            case OP_STORE_INDEXED: {
+                if (sp < 2) {
+                    sp = 0;
+                    break;
+                }
+                dcmp_root_stmt_val index = stack[--sp];
+                dcmp_root_stmt_val table = stack[--sp];
+                ng_string_t table_t = dcmp_root_stmt_val_to_text(table);
+                ng_string_t index_t = dcmp_root_stmt_val_to_text(index);
+                if (NG_PARAM3(inst) == 2) {
+                    ng_string_t stmt = str_format(state.arena, "delete %.*s[%.*s]", (int)table_t.size, table_t.data, (int)index_t.size, index_t.data);
+                    dcmp_root_emit_stmt(guard_open, stmt);
+                    emitted_any = true;
+                    break;
+                }
+                if (sp == 0) {
+                    break;
+                }
+                dcmp_root_stmt_val value = stack[--sp];
+                ng_string_t value_t = dcmp_root_stmt_val_to_text(value);
+                ng_string_t stmt = str_format(state.arena, "%.*s[%.*s] = %.*s", (int)table_t.size, table_t.data, (int)index_t.size, index_t.data, (int)value_t.size, value_t.data);
+                dcmp_root_emit_stmt(guard_open, stmt);
+                emitted_any = true;
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    if (guard_open) {
+        fprintf(stdout, "}\n");
+    }
+    return emitted_any;
+}
+
 /// @brief Decompile the root function of a script and write the output to a .dinky file
 /// @param dink The dink instance
 /// @param func The root function to decompile
 /// @param file The file to write the output to
 static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
+    typedef enum dcmp_root_val_kind {
+        DCMP_ROOT_UNKNOWN,
+        DCMP_ROOT_STRING,
+        DCMP_ROOT_FUNC_GUID,
+    } dcmp_root_val_kind;
+
+    typedef struct dcmp_root_val {
+        dcmp_root_val_kind kind;
+        ng_string_t str;
+    } dcmp_root_val;
+
+    dcmp_root_val stack[MAX_STACK_SIZE];
+    uint32_t sp = 0;
+    bool emitted_func_index[MAX_FUNCS];
+    memset(emitted_func_index, 0, sizeof(emitted_func_index));
+
+    dcmp_root_val root_unknown = { .kind = DCMP_ROOT_UNKNOWN };
+
+    (void)dcmp_emit_root_prelude_from_bytecode(func);
+
     for (uint32_t i = 0; i < func->insts.count; i++) {
-        uint32_t opcode = func->insts.data[i];
-        uint8_t op = opcode & 0x3f;
-        switch(op) {
-            case OP_STORE_ROOT: {
-                if((func->insts.data[i-1] & 0x3f) != OP_PUSH_FUNCTION) continue;
-                ng_string_t func_name = ng_str(func->consts.data[NG_PARAM3(opcode)]);
-                ng_string_t guid_name = ng_str(func->consts.data[NG_PARAM3(func->insts.data[i-1])]);
-                fprintf(stdout, "// %s\n", func->script_name);
-                dcmp_decompile_func(dink, func_name, guid_name, file);
+        uint32_t inst = func->insts.data[i];
+        uint8_t op = inst & 0x3f;
+
+        switch (op) {
+            case OP_PUSH_FUNCTION: {
+                ng_string_t guid = {0};
+                if (dcmp_try_const_string(func, NG_PARAM3(inst), &guid)) {
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_FUNC_GUID, .str = guid };
+                } else {
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                }
                 break;
             }
+            case OP_PUSH_CONST: {
+                ng_string_t s = {0};
+                if (dcmp_try_const_string(func, NG_PARAM3(inst), &s)) {
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_STRING, .str = s };
+                } else {
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                }
+                break;
+            }
+            case OP_PUSH_NULL:
+            case OP_PUSH_LOCAL:
+            case OP_PUSH_UPVAR:
+            case OP_PUSH_GLOBAL:
+            case OP_PUSH_VAR:
+            case OP_PUSH_GLOBALREF:
+            case OP_PUSH_LOCALREF:
+            case OP_PUSH_UPVARREF:
+            case OP_PUSH_VARREF:
+            case OP_PUSH_INDEXREF:
+            case OP_CLONE:
+                if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                break;
+
+            case OP_DUP_TOP:
+                if (sp > 0 && sp < MAX_STACK_SIZE) stack[sp] = stack[sp - 1], sp++;
+                break;
+
+            case OP_POP:
+                if (sp > 0) sp--;
+                break;
+
+            case OP_UNOT:
+            case OP_UMINUS:
+            case OP_UONECOMP:
+                if (sp > 0) {
+                    sp--;
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                }
+                break;
+
+            case OP_MATH:
+            case OP_LAND:
+            case OP_LOR:
+            case OP_TERNARY:
+                if (sp > 0) sp--;
+                if (sp > 0) sp--;
+                if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                break;
+
+            case OP_INDEX: {
+                if ((NG_PARAM1(inst) & 2) == 0 && sp > 0) {
+                    sp--;
+                }
+                if (sp > 0) sp--;
+                if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                break;
+            }
+
+            case OP_NEW_ARRAY: {
+                uint32_t n = NG_PARAM3(inst);
+                while (n-- > 0 && sp > 0) sp--;
+                if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                break;
+            }
+
+            case OP_NEW_TABLE:
+                if (NG_PARAM3(inst) == 0) {
+                    if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                }
+                break;
+
+            case OP_FCALL: {
+                uint32_t argc = NG_PARAM3(inst);
+                while (argc-- > 0 && sp > 0) sp--;
+                if (sp > 0) sp--;
+                if (sp < MAX_STACK_SIZE) stack[sp++] = root_unknown;
+                break;
+            }
+
+            case OP_CALL:
+            case OP_CALLINDEXED: {
+                uint32_t argc = NG_PARAM3(inst);
+                while (argc-- > 0 && sp > 0) sp--;
+                if (sp > 0) sp--;
+                break;
+            }
+
+            case OP_STORE_ROOT:
+            case OP_STORE_VAR: {
+                dcmp_root_val value = root_unknown;
+                if (sp > 0) value = stack[--sp];
+                ng_string_t func_name = {0};
+                if (value.kind == DCMP_ROOT_FUNC_GUID
+                        && dcmp_try_const_string(func, NG_PARAM3(inst), &func_name)) {
+                    dcmp_try_emit_root_binding(dink, func, func_name, value.str, emitted_func_index, file);
+                }
+                break;
+            }
+
+            case OP_STORE_UPVAR:
+                if (sp > 0) sp--;
+                break;
+
+            case OP_NEW_SLOT: {
+                dcmp_root_val value = root_unknown;
+                if (sp > 0) value = stack[--sp];
+                if (sp > 0) sp--;
+                (void)value;
+                break;
+            }
+
+            case OP_NEW_THIS_SLOT: {
+                dcmp_root_val key = root_unknown;
+                dcmp_root_val value = root_unknown;
+                if (sp > 0) key = stack[--sp];
+                if (sp > 0) value = stack[--sp];
+                (void)key;
+                (void)value;
+                break;
+            }
+
+            case OP_STORE_INDEXED: {
+                dcmp_root_val index = root_unknown;
+                if (sp > 0) index = stack[--sp];
+                if (sp > 0) sp--;
+                if (NG_PARAM3(inst) != 2) {
+                    dcmp_root_val value = root_unknown;
+                    if (sp > 0) value = stack[--sp];
+                    (void)value;
+                }
+                (void)index;
+                break;
+            }
+
+            default:
+                break;
         }
     }
 }
-
 /// @brief Decompile a range of functions from a .dink file and write the output to a .dinky file
 /// @param dink The dink instance
 /// @param start The index of the first function to decompile
@@ -3490,6 +3958,32 @@ static void dcmp_decompile(dink_t* dink, uint32_t start, uint32_t end, FILE* fil
             dcmp_decompile_root(dink, func, file);
         }
     }
+}
+
+static void dcmp_decompile_redirect_stdout(dink_t* dink, uint32_t start, uint32_t end, FILE* file) {
+    fflush(stdout);
+    dcmp_last_script_header = NULL;
+
+    int saved_stdout = dup(fileno(stdout));
+    if (saved_stdout < 0) {
+        dcmp_decompile(dink, start, end, file);
+        dcmp_last_script_header = NULL;
+        return;
+    }
+
+    if (dup2(fileno(file), fileno(stdout)) < 0) {
+        close(saved_stdout);
+        dcmp_decompile(dink, start, end, file);
+        dcmp_last_script_header = NULL;
+        return;
+    }
+
+    dcmp_decompile(dink, start, end, file);
+    fflush(stdout);
+
+    (void)dup2(saved_stdout, fileno(stdout));
+    close(saved_stdout);
+    dcmp_last_script_header = NULL;
 }
 
 /// @brief Decompile a .dink file and write the output to a directory
@@ -3511,9 +4005,9 @@ static void dcmp_decompile_to_dir(const char* path, const char* dir) {
 
         strcpy(tmp, dir);
         strcat(tmp, "/");
-        strcat(tmp, func->script_name);
+        strcat(tmp, script_name);
         FILE* file = fopen(tmp, "w");
-        dcmp_decompile(dink, last_index, i-1, file);
+        dcmp_decompile_redirect_stdout(dink, last_index, i-1, file);
         fclose(file);
         last_index = i;
         script_name = func->script_name;
@@ -3521,9 +4015,9 @@ static void dcmp_decompile_to_dir(const char* path, const char* dir) {
     
     strcpy(tmp, dir);
     strcat(tmp, "/");
-    strcat(tmp, func->script_name);
+    strcat(tmp, script_name);
     FILE* file = fopen(tmp, "w");
-    dcmp_decompile(dink, last_index, dink->funcs.count-1, file);
+    dcmp_decompile_redirect_stdout(dink, last_index, dink->funcs.count-1, file);
     fclose(file);
 }
 
