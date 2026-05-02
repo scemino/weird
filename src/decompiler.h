@@ -224,14 +224,70 @@ static bool dcmp_const_string_equals(dcmp_decompiler *decompiler, uint32_t const
     return sv.size == n && memcmp(sv.data, s, n) == 0;
 }
 
+static bool dcmp_ng_string_equal(ng_string_t a, ng_string_t b) {
+    if (a.size != b.size) {
+        return false;
+    }
+    if (a.size == 0) {
+        return true;
+    }
+    return memcmp(a.data, b.data, a.size) == 0;
+}
+
+static bool dcmp_local_name_taken(dcmp_decompiler *decompiler, uint32_t except_slot, ng_string_t name) {
+    for (uint32_t s = 1; s < 256; s++) {
+        if (s == except_slot || !decompiler->local_name_set[s]) {
+            continue;
+        }
+        if (dcmp_ng_string_equal(decompiler->local_name[s], name)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void dcmp_set_local_slot_name(dcmp_decompiler *decompiler, uint32_t slot, ng_string_t name) {
     if (slot >= 256 || !dcmp_is_identifier_string(name)) {
         return;
     }
-    if (!decompiler->local_name_set[slot]) {
-        decompiler->local_name_set[slot] = true;
-        decompiler->local_name[slot] = name;
+
+    bool name_is_generated = false;
+    if (name.size > 5 && memcmp(name.data, "local", 5) == 0) {
+        name_is_generated = true;
+        for (uint32_t i = 5; i < name.size; i++) {
+            char c = name.data[i];
+            if (c < '0' || c > '9') {
+                name_is_generated = false;
+                break;
+            }
+        }
     }
+
+    if (decompiler->local_name_set[slot]) {
+        ng_string_t cur = decompiler->local_name[slot];
+        bool cur_is_generated = false;
+        if (cur.size > 5 && memcmp(cur.data, "local", 5) == 0) {
+            cur_is_generated = true;
+            for (uint32_t i = 5; i < cur.size; i++) {
+                char c = cur.data[i];
+                if (c < '0' || c > '9') {
+                    cur_is_generated = false;
+                    break;
+                }
+            }
+        }
+
+        // Keep established semantic names; only replace compiler-generated localN names.
+        if (!(cur_is_generated && !name_is_generated)) {
+            return;
+        }
+    }
+
+    if (dcmp_local_name_taken(decompiler, slot, name)) {
+        name = str_format(decompiler->arena, "%.*s_%u", (int)name.size, name.data, slot);
+    }
+    decompiler->local_name_set[slot] = true;
+    decompiler->local_name[slot] = name;
 }
 
 static bool dcmp_const_index_used_in_instructions(dcmp_decompiler *decompiler, uint32_t const_index) {
@@ -265,6 +321,37 @@ static bool dcmp_is_global_like_name(ng_string_t s) {
 static bool dcmp_starts_with(ng_string_t s, const char *prefix) {
     size_t n = strlen(prefix);
     return s.size >= n && memcmp(s.data, prefix, n) == 0;
+}
+
+static bool dcmp_ends_with(ng_string_t s, const char *suffix) {
+    size_t n = strlen(suffix);
+    if (s.size < n) {
+        return false;
+    }
+    return memcmp(s.data + s.size - n, suffix, n) == 0;
+}
+
+static bool dcmp_is_generated_local_name(ng_string_t s) {
+    if (!dcmp_starts_with(s, "local")) {
+        return false;
+    }
+    if (s.size == 5) {
+        return false;
+    }
+    for (uint32_t i = 5; i < s.size; i++) {
+        char c = s.data[i];
+        if (c < '0' || c > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static ng_string_t dcmp_singularize_name(arena_t *arena, ng_string_t plural) {
+    if (plural.size > 1 && plural.data[plural.size - 1] == 's') {
+        return str_format(arena, "%.*s", (int)(plural.size - 1), plural.data);
+    }
+    return plural;
 }
 
 static bool dcmp_find_const_ident(dcmp_decompiler *decompiler, const char *ident, ng_string_t *out) {
@@ -421,10 +508,193 @@ static void dcmp_try_infer_param_names_from_consts(dcmp_decompiler *decompiler) 
     }
 }
 
+static ng_string_t dcmp_alias_name_for_call_result(dcmp_decompiler *decompiler, ng_string_t callee) {
+    if (callee.size == 7 && memcmp(callee.data, "newFont", 7) == 0) {
+        return NG_STRING("font");
+    }
+    if (callee.size == 10 && memcmp(callee.data, "createFont", 10) == 0) {
+        return NG_STRING("font");
+    }
+    if (callee.size == 15 && memcmp(callee.data, "createTextImage", 15) == 0) {
+        return NG_STRING("image");
+    }
+    if (callee.size == 10 && memcmp(callee.data, "createImage", 10) == 0) {
+        return NG_STRING("image");
+    }
+    if (callee.size == 12 && memcmp(callee.data, "createButton", 12) == 0) {
+        return NG_STRING("button");
+    }
+    if (callee.size == 9 && memcmp(callee.data, "isDesktop", 9) == 0) {
+        return NG_STRING("is_desktop");
+    }
+    if (callee.size == 10 && memcmp(callee.data, "systemtime", 10) == 0) {
+        return NG_STRING("now");
+    }
+    if (callee.size == 5 && memcmp(callee.data, "point", 5) == 0) {
+        return NG_STRING("pos");
+    }
+    if (callee.size == 13 && memcmp(callee.data, "has_savegames", 13) == 0) {
+        return NG_STRING("has_savegames");
+    }
+    return callee;
+}
+
+static void dcmp_try_infer_local_names_from_call_results(dcmp_decompiler *decompiler) {
+    for (uint32_t i = 2; i < decompiler->func->insts.count; i++) {
+        if ((decompiler->func->insts.data[i] & 0x3f) != OP_STORE_LOCAL) {
+            continue;
+        }
+        if ((decompiler->func->insts.data[i - 1] & 0x3f) != OP_FCALL) {
+            continue;
+        }
+
+        uint32_t slot = NG_PARAM3(decompiler->func->insts.data[i]);
+        if (slot >= 256 || decompiler->local_name_set[slot]) {
+            continue;
+        }
+
+        uint32_t call_inst = decompiler->func->insts.data[i - 1];
+        uint32_t argc = NG_PARAM3(call_inst);
+        uint32_t callee_inst = decompiler->func->insts.data[i - 2];
+        uint8_t callee_op = callee_inst & 0x3f;
+        if (callee_op != OP_PUSH_VAR && callee_op != OP_PUSH_GLOBAL) {
+            continue;
+        }
+
+        ng_string_t callee = {0};
+        uint32_t callee_ci = NG_PARAM3(callee_inst);
+        if (callee_ci >= decompiler->func->consts.count) {
+            continue;
+        }
+        ng_value_t callee_v = decompiler->func->consts.data[callee_ci];
+        if (callee_v.type != NGString) {
+            continue;
+        }
+        callee = *callee_v.value.string;
+        if (!dcmp_is_identifier_string(callee) || dcmp_is_global_like_name(callee)) {
+            continue;
+        }
+
+        ng_string_t chosen = dcmp_alias_name_for_call_result(decompiler, callee);
+
+        // Special case: infer from first string key in APIs like gameprop/getuserpref.
+        if (argc == 1 && i >= 4 && (decompiler->func->insts.data[i - 3] & 0x3f) == OP_PUSH_CONST) {
+            uint32_t ci = NG_PARAM3(decompiler->func->insts.data[i - 3]);
+            if (ci < decompiler->func->consts.count) {
+                ng_value_t cv = decompiler->func->consts.data[ci];
+                if (cv.type == NGString && dcmp_is_identifier_string(*cv.value.string)) {
+                    if (callee.size == 8 && memcmp(callee.data, "gameprop", 8) == 0) {
+                        chosen = *cv.value.string;
+                    } else if (callee.size == 11 && memcmp(callee.data, "getuserpref", 11) == 0) {
+                        chosen = str_format(decompiler->arena, "%.*s_pref", (int)cv.value.string->size, cv.value.string->data);
+                    }
+                }
+            }
+        }
+
+        if (argc == 2 && i >= 5 && (decompiler->func->insts.data[i - 4] & 0x3f) == OP_PUSH_CONST) {
+            uint32_t ci = NG_PARAM3(decompiler->func->insts.data[i - 4]);
+            if (ci < decompiler->func->consts.count) {
+                ng_value_t cv = decompiler->func->consts.data[ci];
+                if (cv.type == NGString && dcmp_is_identifier_string(*cv.value.string)) {
+                    if (callee.size == 11 && memcmp(callee.data, "getuserpref", 11) == 0) {
+                        chosen = str_format(decompiler->arena, "%.*s_pref", (int)cv.value.string->size, cv.value.string->data);
+                    }
+                }
+            }
+        }
+
+        if (dcmp_is_identifier_string(chosen) && !dcmp_is_global_like_name(chosen)) {
+            dcmp_set_local_slot_name(decompiler, slot, chosen);
+        }
+    }
+}
+
+static void dcmp_try_infer_local_names_from_usage(dcmp_decompiler *decompiler) {
+    for (uint32_t i = 0; i + 1 < decompiler->func->insts.count; i++) {
+        uint32_t op = decompiler->func->insts.data[i] & 0x3f;
+        if (op != OP_ITERATE && op != OP_ITERATEKV) {
+            continue;
+        }
+        if ((decompiler->func->insts.data[i + 1] & 0x3f) != OP_STORE_LOCAL) {
+            continue;
+        }
+
+        uint32_t val_slot = NG_PARAM3(decompiler->func->insts.data[i + 1]);
+        if (val_slot >= 256) {
+            continue;
+        }
+        if (decompiler->local_name_set[val_slot] && !dcmp_is_generated_local_name(decompiler->local_name[val_slot])) {
+            continue;
+        }
+
+        if (i > 0 && (decompiler->func->insts.data[i - 1] & 0x3f) == OP_PUSH_LOCAL) {
+            uint32_t container_slot = NG_PARAM3(decompiler->func->insts.data[i - 1]);
+            if (container_slot < 256 && decompiler->local_name_set[container_slot]) {
+                ng_string_t container = decompiler->local_name[container_slot];
+                ng_string_t singular = dcmp_singularize_name(decompiler->arena, container);
+                if (dcmp_is_identifier_string(singular)
+                        && !dcmp_is_generated_local_name(singular)
+                        && !dcmp_is_global_like_name(singular)) {
+                    dcmp_set_local_slot_name(decompiler, val_slot, singular);
+                }
+            }
+        }
+    }
+
+    for (uint32_t slot = decompiler->func->param_count + 1; slot < 256; slot++) {
+        if (decompiler->local_name_set[slot] && !dcmp_is_generated_local_name(decompiler->local_name[slot])) {
+            continue;
+        }
+        if (dcmp_has_call_pattern(decompiler, slot, "isSavegame", 1)) {
+            dcmp_set_local_slot_name(decompiler, slot, NG_STRING("save_slot"));
+            continue;
+        }
+    }
+
+    for (uint32_t i = 3; i < decompiler->func->insts.count; i++) {
+        if ((decompiler->func->insts.data[i] & 0x3f) != OP_STORE_LOCAL) {
+            continue;
+        }
+        uint32_t slot = NG_PARAM3(decompiler->func->insts.data[i]);
+        if (slot >= 256) {
+            continue;
+        }
+        if (decompiler->local_name_set[slot] && !dcmp_is_generated_local_name(decompiler->local_name[slot])) {
+            continue;
+        }
+
+        if ((decompiler->func->insts.data[i - 1] & 0x3f) != OP_INDEX) {
+            continue;
+        }
+
+        uint32_t container_inst = decompiler->func->insts.data[i - 3];
+        uint8_t cop = container_inst & 0x3f;
+        if (cop != OP_PUSH_VAR && cop != OP_PUSH_GLOBAL) {
+            continue;
+        }
+        uint32_t ci = NG_PARAM3(container_inst);
+        if (ci >= decompiler->func->consts.count) {
+            continue;
+        }
+        ng_value_t cv = decompiler->func->consts.data[ci];
+        if (cv.type != NGString) {
+            continue;
+        }
+
+        ng_string_t c = *cv.value.string;
+        if (dcmp_ng_string_equal(c, NG_STRING("_buttons"))) {
+            dcmp_set_local_slot_name(decompiler, slot, NG_STRING("button"));
+        }
+    }
+}
+
 static void dcmp_infer_slot_names_from_bytecode(dcmp_decompiler *decompiler) {
     dcmp_try_infer_single_actor_param(decompiler);
     dcmp_try_infer_name_actor_params(decompiler);
     dcmp_try_infer_param_names_from_consts(decompiler);
+    dcmp_try_infer_local_names_from_call_results(decompiler);
+    dcmp_try_infer_local_names_from_usage(decompiler);
 
     for (uint32_t i = 0; i + 1 < decompiler->func->insts.count; i++) {
         uint32_t op = decompiler->func->insts.data[i] & 0x3f;
@@ -3695,16 +3965,6 @@ typedef struct dcmp_root_table_builder {
     uint32_t count;
     dcmp_root_table_entry entries[DCMP_MAX_ROOT_TABLE_FIELDS];
 } dcmp_root_table_builder;
-
-static bool dcmp_ng_string_equal(ng_string_t a, ng_string_t b) {
-    if (a.size != b.size) {
-        return false;
-    }
-    if (a.size == 0) {
-        return true;
-    }
-    return memcmp(a.data, b.data, a.size) == 0;
-}
 
 static int dcmp_root_find_or_add_table_builder(
         dcmp_root_table_builder *tables,
