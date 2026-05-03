@@ -3118,6 +3118,67 @@ static dk_expr *dcmp_simplify_condition(dcmp_decompiler* decompiler, dk_expr *ex
     return math_expr;
 }
 
+static bool dcmp_expr_same_selector(const dk_expr *a, const dk_expr *b) {
+    if (!a || !b || a->type != b->type) {
+        return false;
+    }
+    if (a->type == DK_EXPR_SYMBOL && a->symbol && b->symbol) {
+        return a->symbol->name.size == b->symbol->name.size
+            && memcmp(a->symbol->name.data, b->symbol->name.data, a->symbol->name.size) == 0;
+    }
+    if (a->type == DK_EXPR_MATH && a->math_expr && b->math_expr
+            && a->math_expr->op == DK_MATH_DOT && b->math_expr->op == DK_MATH_DOT) {
+        return dcmp_expr_same_selector(a->math_expr->left, b->math_expr->left)
+            && dcmp_expr_same_selector(a->math_expr->right, b->math_expr->right);
+    }
+    if (a->type == DK_EXPR_CONST && b->type == DK_EXPR_CONST
+            && a->const_expr && b->const_expr
+            && a->const_expr->type == DK_CONST_STRING
+            && b->const_expr->type == DK_CONST_STRING) {
+        return a->const_expr->string.size == b->const_expr->string.size
+            && memcmp(a->const_expr->string.data, b->const_expr->string.data, a->const_expr->string.size) == 0;
+    }
+    return false;
+}
+
+static bool dcmp_expr_is_selector_cmp_string(const dk_expr *e, dk_expr **selector, ng_string_t *str_value, bool *is_eq) {
+    if (!e || e->type != DK_EXPR_MATH || !e->math_expr) {
+        return false;
+    }
+    bool eq = false;
+    if (e->math_expr->op == DK_MATH_EQUALS) { eq = true; }
+    else if (e->math_expr->op == DK_MATH_NOT_EQUALS) { eq = false; }
+    else { return false; }
+    dk_expr *l = e->math_expr->left;
+    dk_expr *r = e->math_expr->right;
+    if (l && r && l->type == DK_EXPR_CONST && l->const_expr && l->const_expr->type == DK_CONST_STRING) {
+        *selector = r; *str_value = l->const_expr->string; *is_eq = eq; return true;
+    }
+    if (l && r && r->type == DK_EXPR_CONST && r->const_expr && r->const_expr->type == DK_CONST_STRING) {
+        *selector = l; *str_value = r->const_expr->string; *is_eq = eq; return true;
+    }
+    return false;
+}
+
+static bool dcmp_expr_is_selector_eq_string(const dk_expr *e, dk_expr **selector, ng_string_t *str_value) {
+    if (!e || e->type != DK_EXPR_MATH || !e->math_expr || e->math_expr->op != DK_MATH_EQUALS) {
+        return false;
+    }
+    dk_expr *l = e->math_expr->left;
+    dk_expr *r = e->math_expr->right;
+    if (l && r && l->type == DK_EXPR_CONST && l->const_expr && l->const_expr->type == DK_CONST_STRING) {
+        *selector = r;
+        *str_value = l->const_expr->string;
+        return true;
+    }
+    if (l && r && r->type == DK_EXPR_CONST && r->const_expr && r->const_expr->type == DK_CONST_STRING) {
+        *selector = l;
+        *str_value = r->const_expr->string;
+        return true;
+    }
+    return false;
+}
+
 static bool dcmp_is_genuine_else(dcmp_basic_block *header, dcmp_basic_block *else_b, dcmp_basic_block *merge) {
     if (!merge) return false;
 
@@ -3162,6 +3223,25 @@ static bool dcmp_block_is_empty_branch(dcmp_decompiler *decompiler, const dcmp_b
         }
     }
     return true;
+}
+
+// Some CFG shapes wrap an if-header in one or more empty trampoline blocks.
+// Resolve those wrappers so we can emit a proper `else if` chain.
+static dcmp_basic_block *dcmp_resolve_elif_header(dcmp_decompiler *decompiler, dcmp_basic_block *b) {
+    dcmp_basic_block *cur = b;
+    for (int guard = 0; guard < 8 && cur; guard++) {
+        if (dcmp_is_if_header(cur, &decompiler->func->insts)) {
+            return cur;
+        }
+        if (!dcmp_block_is_empty_branch(decompiler, cur)) {
+            return 0;
+        }
+        if (stbds_arrlenu(cur->successors) != 1) {
+            return 0;
+        }
+        cur = cur->successors[0];
+    }
+    return 0;
 }
 
 static bool dcmp_is_value_return_block(dcmp_decompiler *decompiler, const dcmp_basic_block *b) {
@@ -3253,6 +3333,135 @@ static int emit_instrs_sc(dcmp_decompiler *decompiler, int start, int end) {
     return i;
 }
 
+// Collapse a chain of if-headers that all compare the same selector to different
+// string constants and share the same body (either then_block for pattern A, or
+// else_block for pattern B) into a single OR-condition.
+// Returns the collapsed condition and shape via out_cond / out_shape.
+static void dcmp_collapse_shared_selector_chain(
+        dcmp_decompiler *decompiler,
+        dk_expr *cond,
+        dcmp_if_shape shape,
+        bool *emitted,
+        dk_expr **out_cond,
+        dcmp_if_shape *out_shape) {
+    dk_expr *base_selector = 0;
+    ng_string_t base_value = {0};
+    bool base_is_eq = false;
+    if (!dcmp_expr_is_selector_cmp_string(cond, &base_selector, &base_value, &base_is_eq) || !base_is_eq) {
+        *out_cond = cond;
+        *out_shape = shape;
+        return;
+    }
+    dcmp_if_shape collapsed = shape;
+    // Track the shared body block for pattern B/C matching
+    dcmp_basic_block *shared_body = 0;
+    for (int guard = 0; guard < 16; guard++) {
+        // Pattern A: IF_THEN where then_block is another if-header (same selector, nested body)
+        // Pattern B: IF_THEN_ELSE where else_block is an if-header (next in chain)
+        // Pattern C: IF_THEN_ELSE where then_block is an if-header (next in chain), body on else side
+        bool is_pattern_a = collapsed.kind == IF_THEN && collapsed.then_block
+            && dcmp_resolve_elif_header(decompiler, collapsed.then_block)
+            && !emitted[dcmp_resolve_elif_header(decompiler, collapsed.then_block)->start];
+        bool is_pattern_b = collapsed.kind == IF_THEN_ELSE
+            && collapsed.else_block
+            && dcmp_is_if_header(collapsed.else_block, &decompiler->func->insts)
+            && !emitted[collapsed.else_block->start];
+        bool is_pattern_c = collapsed.kind == IF_THEN_ELSE
+            && collapsed.then_block
+            && dcmp_is_if_header(collapsed.then_block, &decompiler->func->insts)
+            && !emitted[collapsed.then_block->start]
+            && !is_pattern_b;
+        if (!is_pattern_a && !is_pattern_b && !is_pattern_c) {
+            break;
+        }
+        dcmp_basic_block *inner_header = 0;
+        if (is_pattern_a) {
+            inner_header = dcmp_resolve_elif_header(decompiler, collapsed.then_block);
+        } else if (is_pattern_b) {
+            inner_header = collapsed.else_block;
+        } else {
+            inner_header = collapsed.then_block;
+        }
+        if (!inner_header || emitted[inner_header->start]) {
+            break;
+        }
+        dcmp_if_shape inner = dcmp_classify_if(decompiler, inner_header);
+        dk_expr *inner_cond = dcmp_extract_condition(decompiler, inner_header, inner.negate);
+        inner_cond = dcmp_simplify_condition(decompiler, inner_cond);
+        dk_expr *inner_selector = 0;
+        ng_string_t inner_value = {0};
+        bool inner_is_eq = false;
+        if (!dcmp_expr_is_selector_cmp_string(inner_cond, &inner_selector, &inner_value, &inner_is_eq)) {
+            // Try the raw condition (body may be on the other side: extract without negate)
+            dk_expr *raw = dcmp_extract_condition(decompiler, inner_header, false);
+            raw = dcmp_simplify_condition(decompiler, raw);
+            if (!dcmp_expr_is_selector_cmp_string(raw, &inner_selector, &inner_value, &inner_is_eq)) {
+                break;
+            }
+        }
+        if (!dcmp_expr_same_selector(base_selector, inner_selector)) {
+            break;
+        }
+        if (base_value.size == inner_value.size
+                && memcmp(base_value.data, inner_value.data, base_value.size) == 0) {
+            break;
+        }
+        if (is_pattern_b || is_pattern_c) {
+            if (inner.kind != IF_THEN_ELSE) {
+                break;
+            }
+            // Determine the current shared body block
+            dcmp_basic_block *cur_body = shared_body;
+            if (!cur_body) {
+                // First step: determine shared body from the collapsed shape
+                if (is_pattern_b) {
+                    cur_body = collapsed.then_block; // body is on then side
+                } else {
+                    cur_body = collapsed.else_block; // body is on else side
+                }
+            }
+            // Check if inner header's then or else matches the shared body
+            dk_expr *or_cond = 0;
+            dcmp_basic_block *new_next_header = 0; // which side is the next header
+            dcmp_basic_block *body_to_check = cur_body;
+            if (inner.then_block == body_to_check) {
+                // Body is on the then side: inner_cond is the equality condition
+                or_cond = inner_cond;
+                new_next_header = inner.else_block;
+            } else if (inner.else_block == body_to_check) {
+                // Body is on the else side: need the == condition (not !=)
+                dk_expr *inner_cond_eq = dcmp_extract_condition(decompiler, inner_header, !inner.negate);
+                inner_cond_eq = dcmp_simplify_condition(decompiler, inner_cond_eq);
+                // Verify it is now a == condition
+                dk_expr *check_sel = 0; ng_string_t check_val = {0}; bool check_eq = false;
+                if (!dcmp_expr_is_selector_cmp_string(inner_cond_eq, &check_sel, &check_val, &check_eq) || !check_eq) {
+                    break;
+                }
+                or_cond = inner_cond_eq;
+                new_next_header = inner.then_block;
+            } else {
+                break; // inner header's body doesn't match — different group
+            }
+            shared_body = body_to_check;
+            cond = dcmp_expr_binop(decompiler, DK_MATH_LOR, cond, or_cond);
+            emitted[inner_header->start] = true;
+            // Update collapsed: keep then_block = shared body, else_block = next header to visit
+            dcmp_if_shape next = collapsed;
+            next.then_block = cur_body;
+            next.kind = IF_THEN_ELSE;
+            next.else_block = new_next_header;
+            next.merge = inner.merge;
+            collapsed = next;
+            continue;
+        }
+        cond = dcmp_expr_binop(decompiler, DK_MATH_LOR, cond, inner_cond);
+        emitted[inner_header->start] = true;
+        collapsed = inner;
+    }
+    *out_cond = cond;
+    *out_shape = collapsed;
+}
+
 static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, dcmp_basic_block *stop, bool *emitted) {
     emitted[header->start] = true;
 
@@ -3272,11 +3481,14 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
         }
     }
 
-    bool then_returns = shape.then_block && dcmp_block_always_exits(shape.then_block, &decompiler->func->insts);
-    bool else_returns = shape.else_block && dcmp_block_always_exits(shape.else_block, &decompiler->func->insts);
-    
     dk_expr *cond = dcmp_extract_condition(decompiler, header, shape.negate);
     cond = dcmp_simplify_condition(decompiler, cond);
+
+    // Collapse shared-selector chains (pattern A and B) into OR conditions
+    dcmp_collapse_shared_selector_chain(decompiler, cond, shape, emitted, &cond, &shape);
+
+    bool then_returns = shape.then_block && dcmp_block_always_exits(shape.then_block, &decompiler->func->insts);
+    bool else_returns = shape.else_block && dcmp_block_always_exits(shape.else_block, &decompiler->func->insts);
 
     if (shape.kind == IF_THEN_ELSE
             && shape.merge
@@ -3406,26 +3618,55 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
         // header->start, shape.else_block->start,
         // genuine);
 
-        if (genuine && dcmp_is_if_header(shape.else_block, &decompiler->func->insts)
-               && !emitted[shape.else_block->start]) {
-            /* elif */
-            dcmp_if_shape inner = dcmp_classify_if(decompiler, shape.else_block);
-            dk_expr *ic = dcmp_extract_condition(decompiler, shape.else_block, inner.negate);
+        dcmp_basic_block *elif_header = genuine ? dcmp_resolve_elif_header(decompiler, shape.else_block) : 0;
+        if (elif_header && !emitted[elif_header->start]) {
+            /* elif — apply shared-selector collapse to this header too */
+            dcmp_if_shape inner = dcmp_classify_if(decompiler, elif_header);
+            dk_expr *ic = dcmp_extract_condition(decompiler, elif_header, inner.negate);
             ic = dcmp_simplify_condition(decompiler, ic);
+            emitted[elif_header->start] = true;
+            dcmp_collapse_shared_selector_chain(decompiler, ic, inner, emitted, &ic, &inner);
             dcmp_emit_indent(decompiler);
             printf("} else if (");
             dcmp_print_expr(ic);
             printf(") {\n");
-            emitted[shape.else_block->start] = true;
             decompiler->indent++;
             dcmp_emit_block(decompiler, inner.then_block, inner.merge, emitted);
             decompiler->indent--;
-            /* récursion pour elif chaînés */
-            if (inner.kind == IF_THEN_ELSE && inner.else_block 
-                    && dcmp_is_genuine_else(shape.else_block, inner.else_block, inner.merge)) {
+            /* Continue chained else-if through wrapped else blocks when possible. */
+            dcmp_basic_block *chain_header = elif_header;
+            dcmp_if_shape chain = inner;
+            while (chain.kind == IF_THEN_ELSE && chain.else_block
+                    && dcmp_is_genuine_else(chain_header, chain.else_block, chain.merge)) {
+                dcmp_basic_block *next_elif = dcmp_resolve_elif_header(decompiler, chain.else_block);
+                if (!next_elif || emitted[next_elif->start]) {
+                    break;
+                }
+                dcmp_if_shape next_shape = dcmp_classify_if(decompiler, next_elif);
+                dk_expr *next_cond = dcmp_extract_condition(decompiler, next_elif, next_shape.negate);
+                next_cond = dcmp_simplify_condition(decompiler, next_cond);
+                emitted[next_elif->start] = true;
+                dcmp_collapse_shared_selector_chain(decompiler, next_cond, next_shape, emitted, &next_cond, &next_shape);
+
+                dcmp_emit_indent(decompiler);
+                printf("} else if (");
+                dcmp_print_expr(next_cond);
+                printf(") {\n");
+
+                decompiler->indent++;
+                dcmp_emit_block(decompiler, next_shape.then_block, next_shape.merge, emitted);
+                decompiler->indent--;
+
+                chain_header = next_elif;
+                chain = next_shape;
+            }
+
+            if (chain.kind == IF_THEN_ELSE && chain.else_block
+                    && dcmp_is_genuine_else(chain_header, chain.else_block, chain.merge)
+                    && !dcmp_block_is_empty_branch(decompiler, chain.else_block)) {
                 dcmp_emit_line(decompiler, "} else {");
                 decompiler->indent++;
-                dcmp_emit_block(decompiler, inner.else_block, inner.merge, emitted);
+                dcmp_emit_block(decompiler, chain.else_block, chain.merge, emitted);
                 decompiler->indent--;
             }
 
@@ -4315,7 +4556,7 @@ static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid
             dcmp_loops_find(decompiler);
             
             dcmp_loops_print(&decompiler->loops);
-            dcmp_dump_blocks(decompiler, stdout);
+            dcmp_dump_blocks(decompiler, stderr);
             stbds_arrfree(decompiler->back_edges);
 
             bool* emitted = ARENA_ALLOC_ARRAY(arena, bool, func->insts.count); // emitted flags for each block
