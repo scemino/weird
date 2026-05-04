@@ -166,7 +166,11 @@ static dk_expr *dcmp_extract_condition(dcmp_decompiler *decompiler, const dcmp_b
 static void dcmp_emit_indent(dcmp_decompiler *decompiler);
 static void dcmp_emit_condition(dcmp_decompiler *decompiler, const dcmp_basic_block *header);
 static void dcmp_emit_block(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcmp_basic_block *stop, bool* emitted);
+static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, dcmp_basic_block *stop, bool *emitted);
+static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcmp_loop *l, bool* emitted);
+static void emit_foreach(dcmp_decompiler *decompiler, dcmp_loop *l, bool *emitted);
 static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode);
+static void dcmp_print_literal(ng_value_t value);
 static void cfg_compute_ipostdom(dcmp_decompiler *decompiler, int* po_counter);
 dk_expr* dcmp_stack_pop(dcmp_stack *s);
 static void dcmp_print_expr(const dk_expr* expr);
@@ -1962,13 +1966,13 @@ static void dcmp_classify_loop(dcmp_decompiler* decompiler, dcmp_loop *l) {
     /* ── Cas général : latch != header ── */
     bool header_exits = false;
     for (size_t i = 0; i < stbds_arrlenu(l->header->successors); i++) {
-        dcmp_basic_block *s = &l->header->successors[i];
+        dcmp_basic_block *s = l->header->successors[i];
         if (!loop_has_block(l, s)) { header_exits = true; break; }
     }
 
     bool latch_exits = false;
     for (size_t i = 0; i < stbds_arrlenu(l->latch->successors); i++) {
-        dcmp_basic_block *s = &l->latch->successors[i];
+        dcmp_basic_block *s = l->latch->successors[i];
         if (!loop_has_block(l, s)) { latch_exits = true; break; }
     }
 
@@ -2068,6 +2072,51 @@ static void dcmp_emit_condition(dcmp_decompiler* decompiler, const dcmp_basic_bl
     dcmp_print_expr(condition);
 }
 
+static void dcmp_emit_block_inside_loop(
+        dcmp_decompiler *decompiler,
+        dcmp_basic_block *b,
+        dcmp_basic_block *stop,
+        bool *emitted,
+        const dcmp_loop *active_loop) {
+    while (b && b != stop && !emitted[b->start]) {
+        emitted[b->start] = true;
+
+        if (dcmp_block_is_loop_header(&decompiler->loops, b)) {
+            dcmp_loop *inner = dcmp_loop_containing(&decompiler->loops, b);
+            if (inner && inner->kind == LOOP_FOREACH) {
+                emit_foreach(decompiler, inner, emitted);
+                b = inner->exit;
+                continue;
+            }
+            if (inner && inner->header == b) {
+                if (!active_loop || inner->header != active_loop->header) {
+                    dcmp_emit_loop(decompiler, b, inner, emitted);
+                    b = inner->exit;
+                    continue;
+                }
+            }
+        }
+
+        if (stbds_arrlenu(b->successors) == 2) {
+            dcmp_basic_block *if_stop = active_loop ? active_loop->header : stop;
+            dcmp_emit_if(decompiler, b, if_stop, emitted);
+            return;
+        }
+
+        emit_instrs_sc(decompiler, b->start, b->end);
+
+        if (stbds_arrlenu(b->successors) == 1) {
+            dcmp_basic_block *next = b->successors[0];
+            if (active_loop && next == active_loop->header) {
+                break;
+            }
+            b = next;
+        } else {
+            break;
+        }
+    }
+}
+
 static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcmp_loop *l, bool* emitted) {
     switch (l->kind) {
 
@@ -2091,6 +2140,19 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
 
             if (l->latch == l->header) {
                 uint32_t last_op = decompiler->func->insts.data[l->header->end - 1] & 0x3f;
+                dcmp_basic_block *body_start = l->body;
+                if (!body_start || body_start == l->header) {
+                    for (size_t bi = 0; bi < stbds_arrlenu(l->blocks); bi++) {
+                        dcmp_basic_block *cand = l->blocks[bi];
+                        if (cand && cand != l->header) {
+                            body_start = cand;
+                            break;
+                        }
+                    }
+                }
+                if (body_start && body_start != l->header && !emitted[body_start->start]) {
+                    dcmp_emit_block(decompiler, body_start, l->header, emitted);
+                }
                 emit_instrs_sc(decompiler, l->header->start, l->header->end - 1);
                 decompiler->indent--;
                 dcmp_emit_indent(decompiler);
@@ -2219,7 +2281,6 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
         case LOOP_INFINITE:
             dcmp_emit_indent(decompiler);
             printf("do {\n");
-            emitted[l->header->start] = true;
             decompiler->indent++;
 
             /*
@@ -2311,7 +2372,17 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
 
             } else {
                 /* Cas général — break dans un bloc intermédiaire */
-                dcmp_emit_block(decompiler, l->header, l->exit, emitted);
+                if (!l->exit) {
+                    /*
+                     * Le header est déjà marqué emitted par dcmp_emit_block()
+                     * avant l'appel à dcmp_emit_loop(). Pour les boucles infinies
+                     * sans exit, on doit quand même le parcourir structurellement.
+                     */
+                    emitted[l->header->start] = false;
+                    dcmp_emit_block_inside_loop(decompiler, l->header, 0, emitted, l);
+                } else {
+                    dcmp_emit_block(decompiler, l->header, l->exit, emitted);
+                }
             }
 
             decompiler->indent--;
@@ -2873,6 +2944,96 @@ static dcmp_basic_block *dcmp_find_merge(dcmp_basic_block *header) {
     return merge;
 }
 
+static bool dcmp_reaches_block_without(
+        const dcmp_basic_block *from,
+        const dcmp_basic_block *target,
+        const dcmp_basic_block *avoid,
+        int max_nodes) {
+    if (!from || !target) {
+        return false;
+    }
+    if (from == target) {
+        return true;
+    }
+
+    const int CAP = 256;
+    const dcmp_basic_block *queue[256];
+    int head = 0;
+    int tail = 0;
+    queue[tail++] = from;
+
+    while (head < tail && head < max_nodes) {
+        const dcmp_basic_block *cur = queue[head++];
+        for (size_t i = 0; i < stbds_arrlenu(cur->successors); i++) {
+            const dcmp_basic_block *succ = cur->successors[i];
+            if (!succ || succ == avoid) {
+                continue;
+            }
+            if (succ == target) {
+                return true;
+            }
+            bool seen = false;
+            for (int q = 0; q < tail; q++) {
+                if (queue[q] == succ) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen && tail < CAP) {
+                queue[tail++] = succ;
+            }
+        }
+    }
+
+    return false;
+}
+
+static dcmp_basic_block *dcmp_find_common_reachable_join(
+        dcmp_basic_block *a,
+        dcmp_basic_block *b,
+        dcmp_basic_block *avoid,
+        int max_nodes) {
+    if (!a || !b) {
+        return 0;
+    }
+
+    const int CAP = 256;
+    dcmp_basic_block *queue[256];
+    int head = 0;
+    int tail = 0;
+    queue[tail++] = a;
+
+    while (head < tail && head < max_nodes) {
+        dcmp_basic_block *cur = queue[head++];
+        if (cur && cur != a && cur != b && cur != avoid) {
+            if (dcmp_reaches_block_without(b, cur, avoid, max_nodes)) {
+                return cur;
+            }
+        }
+        if (!cur) {
+            continue;
+        }
+        for (size_t i = 0; i < stbds_arrlenu(cur->successors); i++) {
+            dcmp_basic_block *succ = cur->successors[i];
+            if (!succ || succ == avoid) {
+                continue;
+            }
+            bool seen = false;
+            for (int q = 0; q < tail; q++) {
+                if (queue[q] == succ) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen && tail < CAP) {
+                queue[tail++] = succ;
+            }
+        }
+    }
+
+    return 0;
+}
+
 // static dk_expr* detect_short_circuit(dcmp_decompiler* decompiler, dcmp_basic_block *header, bool* emitted, dcmp_basic_block **out_last_header) {
 //     *out_last_header = header;
     
@@ -2977,19 +3138,94 @@ static dcmp_if_shape dcmp_classify_if(dcmp_decompiler *decompiler, const dcmp_ba
     dcmp_basic_block  *succ1 = num_successors > 1 ? header->successors[1] : 0; // fallthrough block if condition is false
 
     uint32_t jmp_op = decompiler->func->insts.data[header->end - 1] & 0x3f;
+    dcmp_basic_block *jump_succ = 0;
+    dcmp_basic_block *fallthrough_succ = 0;
+    if (num_successors == 2 && (jmp_op == OP_JUMP_TRUE || jmp_op == OP_JUMP_FALSE)) {
+        int jump_amount = dcmp_get_jump_amount(decompiler->func->insts.data[header->end - 1]);
+        uint32_t fallthrough_idx = header->end;
+        uint32_t jump_target_a = header->end + jump_amount;
+        uint32_t jump_target_b = (header->end - 1) + jump_amount;
+        uint32_t jump_target_c = header->end + jump_amount + 1;
+        for (size_t i = 0; i < num_successors; i++) {
+            dcmp_basic_block *s = header->successors[i];
+            if (!s) continue;
+            if (!jump_succ
+                    && (s->start == jump_target_a
+                        || s->start == jump_target_b
+                        || s->start == jump_target_c)) {
+                jump_succ = s;
+            }
+            if (!fallthrough_succ && s->start == fallthrough_idx) fallthrough_succ = s;
+        }
+    }
     dcmp_basic_block *then_b, *else_b;
 
     if (jmp_op == OP_JUMP_TRUE) {
-        then_b = succ1;
-        else_b = succ0;
+        then_b = (fallthrough_succ && jump_succ) ? fallthrough_succ : succ1;
+        else_b = (fallthrough_succ && jump_succ) ? jump_succ : succ0;
         shape.negate = true;
     } else if (jmp_op == OP_JUMP_FALSE) {
+        then_b = (fallthrough_succ && jump_succ) ? fallthrough_succ : succ1;
+        else_b = (fallthrough_succ && jump_succ) ? jump_succ : succ0;
+        shape.negate = false;
+    } else {
         then_b = succ1;
         else_b = succ0;
-        shape.negate = false;
     }
 
     dcmp_basic_block *merge = dcmp_find_merge(header);
+
+    // In loops, ipostdom can collapse to the loop header itself; that value is
+    // not a usable structural merge for the current if.
+    if (merge == header) {
+        merge = 0;
+    }
+
+    // If one branch reaches the other without cycling through the current
+    // header, treat the reached branch as merge (classic if-then shape).
+    if (!merge && then_b && else_b) {
+        if (dcmp_reaches_block_without(then_b, else_b, header, 128)) {
+            merge = else_b;
+        } else if (dcmp_reaches_block_without(else_b, then_b, header, 128)) {
+            merge = then_b;
+        }
+    }
+
+    // Fallback: in some loop-local CFGs ipostdom can be missing even when both
+    // branches immediately reconverge. Recover that local merge conservatively.
+    if (!merge && then_b && else_b
+            && stbds_arrlenu(then_b->successors) == 1
+            && stbds_arrlenu(else_b->successors) == 1
+            && then_b->successors[0] == else_b->successors[0]
+            && then_b->successors[0] != header) {
+        merge = then_b->successors[0];
+    }
+
+    // If one branch flows directly to a candidate block and the other branch
+    // can reach that same block without cycling through the header, treat it
+    // as the structural merge.
+    if (!merge && then_b && else_b) {
+        if (stbds_arrlenu(then_b->successors) == 1) {
+            dcmp_basic_block *cand = then_b->successors[0];
+            if (cand && cand != header && dcmp_reaches_block_without(else_b, cand, header, 128)) {
+                merge = cand;
+            }
+        }
+    }
+    if (!merge && then_b && else_b) {
+        if (stbds_arrlenu(else_b->successors) == 1) {
+            dcmp_basic_block *cand = else_b->successors[0];
+            if (cand && cand != header && dcmp_reaches_block_without(then_b, cand, header, 128)) {
+                merge = cand;
+            }
+        }
+    }
+
+    // General fallback: find a common reconvergence block reachable from both
+    // branches without looping through the current header.
+    if (!merge && then_b && else_b) {
+        merge = dcmp_find_common_reachable_join(then_b, else_b, header, 128);
+    }
 
     // Classify the if shape based on the presence of then and else blocks and their relation to the merge
     if (then_b == merge) {
@@ -3093,6 +3329,44 @@ static bool dcmp_extract_block_expr(dcmp_decompiler *decompiler, const dcmp_basi
     return true;
 }
 
+static bool dcmp_extract_selector_arm_expr(
+        dcmp_decompiler *decompiler,
+        const dcmp_basic_block *b,
+        const dcmp_basic_block *merge,
+        dk_expr **out_expr) {
+    if (!decompiler || !b || !merge || !out_expr) {
+        return false;
+    }
+    if (stbds_arrlenu(b->successors) != 1 || b->successors[0] != merge) {
+        return false;
+    }
+
+    int expr_start = (int)b->start;
+    int expr_end = (int)b->end;
+
+    if (expr_start < expr_end
+            && (decompiler->func->insts.data[expr_start] & 0x3f) == OP_POP) {
+        expr_start++;
+    }
+    if (expr_start < expr_end
+            && (decompiler->func->insts.data[expr_end - 1] & 0x3f) == OP_JUMP) {
+        expr_end--;
+    }
+    if (expr_start >= expr_end) {
+        return false;
+    }
+
+    int base = decompiler->stack.size;
+    (void)emit_instrs_sc(decompiler, expr_start, expr_end);
+    if (decompiler->stack.size != base + 1) {
+        decompiler->stack.size = base;
+        return false;
+    }
+    *out_expr = dcmp_stack_pop(&decompiler->stack);
+    decompiler->stack.size = base;
+    return true;
+}
+
 static dk_expr *dcmp_simplify_condition(dcmp_decompiler* decompiler, dk_expr *exp) {
     if(exp->type != DK_EXPR_MATH || exp->math_expr->op != DK_MATH_NOT || exp->math_expr->left->type != DK_EXPR_MATH)
         return exp;
@@ -3115,7 +3389,7 @@ static dk_expr *dcmp_simplify_condition(dcmp_decompiler* decompiler, dk_expr *ex
     if (math_expr->op == DK_MATH_NOT)
         return math_expr->left;
 
-    return math_expr;
+    return exp;
 }
 
 static bool dcmp_expr_same_selector(const dk_expr *a, const dk_expr *b) {
@@ -3177,6 +3451,53 @@ static bool dcmp_expr_is_selector_eq_string(const dk_expr *e, dk_expr **selector
         return true;
     }
     return false;
+}
+
+static bool dcmp_expr_is_selector_eq_int(const dk_expr *e, dk_expr **selector, int32_t *int_value) {
+    if (!e || e->type != DK_EXPR_MATH || !e->math_expr || e->math_expr->op != DK_MATH_EQUALS) {
+        return false;
+    }
+    dk_expr *l = e->math_expr->left;
+    dk_expr *r = e->math_expr->right;
+    if (l && r && l->type == DK_EXPR_CONST && l->const_expr && l->const_expr->type == DK_CONST_INT) {
+        *selector = r;
+        *int_value = l->const_expr->int_value;
+        return true;
+    }
+    if (l && r && r->type == DK_EXPR_CONST && r->const_expr && r->const_expr->type == DK_CONST_INT) {
+        *selector = l;
+        *int_value = r->const_expr->int_value;
+        return true;
+    }
+    return false;
+}
+
+static bool dcmp_header_dup_top_eq_int_const(
+        dcmp_decompiler *decompiler,
+        const dcmp_basic_block *header,
+        int32_t *out_value) {
+    if (!decompiler || !header || !out_value) {
+        return false;
+    }
+    if ((header->end - header->start) < 4) {
+        return false;
+    }
+    uint32_t i0 = decompiler->func->insts.data[header->start + 0];
+    uint32_t i1 = decompiler->func->insts.data[header->start + 1];
+    uint32_t i2 = decompiler->func->insts.data[header->start + 2];
+    if ((i0 & 0x3f) != OP_DUP_TOP || (i1 & 0x3f) != OP_PUSH_CONST || (i2 & 0x3f) != OP_MATH || NG_PARAM3(i2) != 0x3f) {
+        return false;
+    }
+    uint32_t ci = NG_PARAM3(i1);
+    if (ci >= decompiler->func->consts.count) {
+        return false;
+    }
+    ng_value_t v = decompiler->func->consts.data[ci];
+    if (v.type != NGInteger) {
+        return false;
+    }
+    *out_value = v.value.integer;
+    return true;
 }
 
 static bool dcmp_is_genuine_else(dcmp_basic_block *header, dcmp_basic_block *else_b, dcmp_basic_block *merge) {
@@ -3250,6 +3571,63 @@ static bool dcmp_is_value_return_block(dcmp_decompiler *decompiler, const dcmp_b
     return (inst & 0x3f) == OP_RETURN && NG_PARAM3(inst) != 0;
 }
 
+static bool dcmp_block_set_local_const_to_merge(
+        dcmp_decompiler *decompiler,
+        const dcmp_basic_block *b,
+        const dcmp_basic_block *merge,
+        uint32_t *out_slot,
+        ng_value_t *out_value) {
+    if (!decompiler || !b || !merge || !out_slot || !out_value) {
+        return false;
+    }
+    if (stbds_arrlenu(b->successors) != 1 || b->successors[0] != merge) {
+        return false;
+    }
+
+    uint32_t i = b->start;
+    if (i >= b->end) {
+        return false;
+    }
+    uint32_t first = decompiler->func->insts.data[i];
+    if ((first & 0x3f) != OP_SET_LOCAL) {
+        return false;
+    }
+    uint32_t slot = NG_PARAM2(first);
+    uint32_t const_idx = NG_PARAM3(first);
+    if (const_idx >= decompiler->func->consts.count) {
+        return false;
+    }
+    i++;
+
+    if (i < b->end) {
+        uint32_t op = decompiler->func->insts.data[i] & 0x3f;
+        if (op == OP_JUMP) {
+            i++;
+        }
+    }
+
+    if (i != b->end) {
+        return false;
+    }
+
+    *out_slot = slot;
+    *out_value = decompiler->func->consts.data[const_idx];
+    return true;
+}
+
+static bool dcmp_eval_stack_expr_range(dcmp_decompiler *decompiler, int start, int end, int base, dk_expr **out_expr) {
+    int saved = decompiler->stack.size;
+    decompiler->stack.size = base;
+    (void)emit_instrs_sc(decompiler, start, end);
+    if (decompiler->stack.size != base || decompiler->stack.size == 0) {
+        decompiler->stack.size = saved;
+        return false;
+    }
+    *out_expr = dcmp_stack_pop(&decompiler->stack);
+    decompiler->stack.size = saved;
+    return true;
+}
+
 static int emit_instrs_sc(dcmp_decompiler *decompiler, int start, int end) {
     /* Vérifier les valeurs réelles dans votre bytecode */
 // fprintf(stderr, "SC opcodes: TOPTRUE=0x%02X TOPFALSE=0x%02X\n",
@@ -3262,6 +3640,62 @@ static int emit_instrs_sc(dcmp_decompiler *decompiler, int start, int end) {
     int i = start;
     while (i < end) {
         uint32_t op = decompiler->func->insts.data[i] & 0x3f;
+
+        // Bytecode pattern: selector mapping via duplicated top and two conditional arms.
+        // Rebuild as ternary to avoid spurious nested if/else in output.
+        if (op == OP_DUP_TOP && (i + 11) < end && decompiler->stack.size > 0) {
+            int cmp1_idx = i + 2;
+            int jf1_idx = i + 3;
+            uint32_t cmp1 = decompiler->func->insts.data[cmp1_idx];
+            uint32_t jf1 = decompiler->func->insts.data[jf1_idx];
+            if (((decompiler->func->insts.data[i + 1] & 0x3f) == OP_PUSH_CONST)
+                    && ((cmp1 & 0x3f) == OP_MATH) && NG_PARAM3(cmp1) == 0x3f
+                    && ((jf1 & 0x3f) == OP_JUMP_FALSE)
+                    && ((decompiler->func->insts.data[i + 4] & 0x3f) == OP_POP)) {
+                int else_test_start = jf1_idx + 1 + dcmp_get_jump_amount(jf1);
+                if ((else_test_start + 4) < end
+                        && (decompiler->func->insts.data[else_test_start] & 0x3f) == OP_DUP_TOP
+                        && (decompiler->func->insts.data[else_test_start + 1] & 0x3f) == OP_PUSH_CONST
+                        && (decompiler->func->insts.data[else_test_start + 2] & 0x3f) == OP_MATH
+                        && NG_PARAM3(decompiler->func->insts.data[else_test_start + 2]) == 0x3f
+                        && (decompiler->func->insts.data[else_test_start + 3] & 0x3f) == OP_JUMP_FALSE
+                        && (decompiler->func->insts.data[else_test_start + 4] & 0x3f) == OP_POP) {
+                    int j_then_idx = else_test_start - 1;
+                    if (j_then_idx > i + 4 && (decompiler->func->insts.data[j_then_idx] & 0x3f) == OP_JUMP) {
+                        int join = j_then_idx + 1 + dcmp_get_jump_amount(decompiler->func->insts.data[j_then_idx]);
+                        int else_expr_start = else_test_start + 3 + 1 + dcmp_get_jump_amount(decompiler->func->insts.data[else_test_start + 3]);
+                        int then_expr_start = i + 5;
+                        int then_expr_end = j_then_idx;
+                        int else_expr_end = join;
+                        if (else_test_start == j_then_idx + 1
+                                && else_expr_start >= else_test_start + 5
+                                && then_expr_start < then_expr_end
+                                && else_expr_start < else_expr_end
+                                && join <= end) {
+                            int base = decompiler->stack.size;
+                            dk_expr *selector = dcmp_stack_peek(&decompiler->stack);
+                            dk_expr *then_expr = 0;
+                            dk_expr *else_expr = 0;
+
+                            if (dcmp_eval_stack_expr_range(decompiler, then_expr_start, then_expr_end, base, &then_expr)
+                                    && dcmp_eval_stack_expr_range(decompiler, else_expr_start, else_expr_end, base, &else_expr)) {
+                                dk_expr *cmp_const = ARENA_ALLOC(decompiler->arena, dk_expr);
+                                cmp_const->type = DK_EXPR_CONST;
+                                cmp_const->const_expr = ARENA_ALLOC(decompiler->arena, dk_const_expr);
+                                dcmp_set_value(cmp_const->const_expr, decompiler->func->consts.data[NG_PARAM3(decompiler->func->insts.data[i + 1])]);
+
+                                dk_expr *cond = dcmp_expr_binop(decompiler, DK_MATH_EQUALS, selector, cmp_const);
+
+                                decompiler->stack.size = base - 1;
+                                dcmp_stack_push(&decompiler->stack, dcmp_expr_ternary(decompiler, cond, then_expr, else_expr));
+                                i = join;
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         if (op == OP_JUMP_TOPTRUE) {
             int join = i + 1 + dcmp_get_jump_amount(decompiler->func->insts.data[i]);
@@ -3493,6 +3927,41 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
     if (shape.kind == IF_THEN_ELSE
             && shape.merge
             && shape.then_block
+            && shape.else_block) {
+        uint32_t then_slot = 0;
+        uint32_t else_slot = 0;
+        ng_value_t then_val = {0};
+        ng_value_t else_val = {0};
+        bool then_ok = dcmp_block_set_local_const_to_merge(decompiler, shape.then_block, shape.merge, &then_slot, &then_val);
+        bool else_ok = dcmp_block_set_local_const_to_merge(decompiler, shape.else_block, shape.merge, &else_slot, &else_val);
+        if (then_ok
+            && else_ok
+                && then_slot == else_slot) {
+            uint32_t slot = then_slot;
+            ng_string_t slot_name = dcmp_local_slot_name(decompiler, slot);
+
+            dcmp_emit_indent(decompiler);
+            fprintf(stdout, "%s%.*s = ", dcmp_local_needs_decl(decompiler, slot) ? "local " : "", (int)slot_name.size, slot_name.data);
+            dcmp_print_expr(cond);
+            fprintf(stdout, " ? ");
+            dcmp_print_literal(then_val);
+            fprintf(stdout, " : ");
+            dcmp_print_literal(else_val);
+            fprintf(stdout, "\n");
+
+            emitted[shape.then_block->start] = true;
+            emitted[shape.else_block->start] = true;
+            emitted[header->start] = true;
+            if (!emitted[shape.merge->start]) {
+                dcmp_emit_block(decompiler, shape.merge, stop, emitted);
+            }
+            return;
+        }
+    }
+
+    if (shape.kind == IF_THEN_ELSE
+            && shape.merge
+            && shape.then_block
             && shape.else_block
             && stbds_arrlenu(shape.then_block->successors) == 1
             && shape.then_block->successors[0] == shape.merge
@@ -3512,6 +3981,71 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
                 dcmp_emit_block(decompiler, shape.merge, stop, emitted);
             }
             return;
+        }
+    }
+
+    if (shape.kind == IF_THEN_ELSE
+            && shape.merge
+            && shape.then_block
+            && shape.else_block
+            && stbds_arrlenu(shape.then_block->successors) == 1
+            && shape.then_block->successors[0] == shape.merge
+            && dcmp_is_if_header(shape.else_block, &decompiler->func->insts)
+            && !emitted[shape.else_block->start]) {
+        dcmp_if_shape inner = dcmp_classify_if(decompiler, shape.else_block);
+        if (inner.kind == IF_THEN
+                && inner.merge == shape.merge
+                && inner.then_block
+                && stbds_arrlenu(inner.then_block->successors) == 1
+                && inner.then_block->successors[0] == shape.merge) {
+            dk_expr *inner_cond = dcmp_extract_condition(decompiler, shape.else_block, inner.negate);
+            inner_cond = dcmp_simplify_condition(decompiler, inner_cond);
+            dk_expr *inner_cond_raw = dcmp_extract_condition(decompiler, shape.else_block, false);
+            inner_cond_raw = dcmp_simplify_condition(decompiler, inner_cond_raw);
+
+            dk_expr *s1 = 0;
+            dk_expr *s2 = 0;
+            int32_t v1 = 0;
+            int32_t v2 = 0;
+            bool outer_ok = dcmp_expr_is_selector_eq_int(cond, &s1, &v1);
+            bool inner_ok = false;
+            if (outer_ok && dcmp_expr_is_selector_eq_int(inner_cond, &s2, &v2)
+                    && dcmp_expr_same_selector(s1, s2)) {
+                inner_ok = true;
+            } else if (outer_ok && dcmp_expr_is_selector_eq_int(inner_cond_raw, &s2, &v2)
+                    && dcmp_expr_same_selector(s1, s2)) {
+                inner_ok = true;
+            } else if (outer_ok && dcmp_header_dup_top_eq_int_const(decompiler, shape.else_block, &v2)) {
+                s2 = s1;
+                inner_ok = true;
+            }
+
+            if (outer_ok && inner_ok && v1 != v2) {
+                dk_expr *then_expr = 0;
+                dk_expr *else_expr = 0;
+                if (dcmp_extract_selector_arm_expr(decompiler, shape.then_block, shape.merge, &then_expr)
+                        && dcmp_extract_selector_arm_expr(decompiler, inner.then_block, shape.merge, &else_expr)) {
+                    emitted[shape.then_block->start] = true;
+                    emitted[shape.else_block->start] = true;
+                    emitted[inner.then_block->start] = true;
+
+                    int removed = 0;
+                    while (decompiler->stack.size > 0 && removed < 2) {
+                        dk_expr *top = dcmp_stack_peek(&decompiler->stack);
+                        if (!dcmp_expr_same_selector(top, s1)) {
+                            break;
+                        }
+                        (void)dcmp_stack_pop(&decompiler->stack);
+                        removed++;
+                    }
+
+                    dcmp_stack_push(&decompiler->stack, dcmp_expr_ternary(decompiler, cond, then_expr, else_expr));
+                    if (!emitted[shape.merge->start]) {
+                        dcmp_emit_block(decompiler, shape.merge, stop, emitted);
+                    }
+                    return;
+                }
+            }
         }
     }
 
