@@ -5546,7 +5546,7 @@ static void dcmp_root_emit_table_literal(
     fprintf(stdout, "%s}\n", base_indent);
 }
 
-static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func) {
+static uint32_t dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func) {
     dcmp_root_stmt_val stack[MAX_STACK_SIZE];
     uint32_t sp = 0;
     bool emitted_any = false;
@@ -5581,8 +5581,14 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                 if (NG_PARAM3(inst) < func->consts.count) {
                     ng_value_t c = func->consts.data[NG_PARAM3(inst)];
                     if (c.type == NGString) {
-                        v.kind = DCMP_ROOT_STMT_STRING;
-                        v.s = *c.value.string;
+                        ng_string_t s = *c.value.string;
+                        // Classify string constants as IDENT if they're valid identifiers
+                        if (dcmp_is_identifier_string(s)) {
+                            v.kind = DCMP_ROOT_STMT_IDENT;
+                        } else {
+                            v.kind = DCMP_ROOT_STMT_STRING;
+                        }
+                        v.s = s;
                     } else if (c.type == NGInteger) {
                         v.kind = DCMP_ROOT_STMT_INT;
                         v.i = c.value.integer;
@@ -5796,12 +5802,8 @@ static bool dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *func
                 }
                 dcmp_root_stmt_val key = stack[--sp];
                 dcmp_root_stmt_val value = stack[--sp];
-                ng_string_t lhs = dcmp_root_key_to_ident_or_text(key);
-                ng_string_t rhs = dcmp_root_stmt_val_to_text(value);
-                ng_string_t stmt = str_append(state.arena, lhs, NG_STRING(" <- "));
-                stmt = str_append(state.arena, stmt, rhs);
-                dcmp_root_emit_stmt(guard_open, stmt);
-                emitted_any = true;
+                // Don't emit here - let the main pass handle OP_NEW_THIS_SLOT output
+                // The prelude pass just consumes the stack values for proper stack state
                 break;
             }
             case OP_NEW_SLOT: {
@@ -5975,7 +5977,13 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                 if (ci < func->consts.count) {
                     ng_value_t c = func->consts.data[ci];
                     if (c.type == NGString) {
-                        if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_STRING, .str = *c.value.string };
+                        ng_string_t s = *c.value.string;
+                        // Classify string constants as IDENT if they're valid identifiers
+                        if (dcmp_is_identifier_string(s)) {
+                            if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_IDENT, .str = s };
+                        } else {
+                            if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_STRING, .str = s };
+                        }
                     } else if (c.type == NGInteger) {
                         if (sp < MAX_STACK_SIZE) stack[sp++] = (dcmp_root_val){ .kind = DCMP_ROOT_EXPR, .str = str_format(state.arena, "%d", c.value.integer) };
                     } else {
