@@ -114,6 +114,7 @@ typedef struct dcmp_decompiler {
     bool local_hidden[256];
     ng_string_t local_name[256];
     uint8_t foreach_skip_store_local;
+    struct dcmp_decompiler *parent; // Parent decompiler (for nested functions)
 } dcmp_decompiler;
 
 typedef enum dcmp_if_kind {
@@ -159,7 +160,7 @@ static dcmp_loop *dcmp_natural_loop(dcmp_decompiler* decompiler, dcmp_basic_bloc
 static void dcmp_classify_loop(dcmp_decompiler* decompiler, dcmp_loop *loop);
 static bool is_foreach_header(dcmp_decompiler *decompiler, const dcmp_basic_block*b);
 static void dcmp_loops_print(const dcmp_loop_set *ls);
-static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid_name, FILE* file);
+static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid_name, FILE* file, dcmp_decompiler *parent);
 static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file);
 static void dcmp_decompile(dink_t* dink, uint32_t start, uint32_t end, FILE* file);
 static void dcmp_decompile_to_dir(const char* path, const char* dir);
@@ -1724,6 +1725,7 @@ static dcmp_decompiler* dcmp_init(arena_t* arena, dink_t* dink, dink_func_t* fun
     memset(decompiler->local_hidden, 0, sizeof(decompiler->local_hidden));
     decompiler->local_declared[0] = true;
     decompiler->foreach_skip_store_local = 0;
+    decompiler->parent = NULL;
     for (uint32_t i = 1; i <= func->param_count && i < 256; i++) {
         decompiler->local_declared[i] = true;
     }
@@ -1796,6 +1798,22 @@ static ng_string_t dcmp_upvar_slot_name(dcmp_decompiler *decompiler, uint32_t cl
                     }
                 }
             }
+        }
+    }
+
+    // Walk up the parent chain: closure N = N levels up
+    if (slot < 256) {
+        dcmp_decompiler *ancestor = decompiler->parent;
+        for (uint32_t depth = 1; depth < closure && ancestor; depth++) {
+            ancestor = ancestor->parent;
+        }
+        if (ancestor && closure > 0) {
+            // The slot in the ancestor is 1-based (slot 0 = "this", slots 1..param_count = params)
+            if (ancestor->local_name_set[slot]) {
+                return ancestor->local_name[slot];
+            }
+            // Fall back to the ancestor's default slot name (param0, param1, localN)
+            return dcmp_local_slot_name(ancestor, slot);
         }
     }
 
@@ -3076,6 +3094,7 @@ static void dcmp_print_inline_func_expr(dcmp_decompiler *decompiler, ng_string_t
     arena_t* arena = arena_init(MB(4));
     dcmp_decompiler* nested = dcmp_init(arena, decompiler->dink, func);
     nested->indent = decompiler->indent + 1;
+    nested->parent = decompiler;
 
     dcmp_find_leaders(nested);
     dcmp_build_blocks(nested);
@@ -5637,12 +5656,13 @@ static void dcmp_emit_block(dcmp_decompiler *decompiler, dcmp_basic_block *b, dc
 /// @param name The name of the function
 /// @param guid_name The GUID name of the function
 /// @param file The file to write the output to
-static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid_name, FILE* file) {
+static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid_name, FILE* file, dcmp_decompiler *parent) {
     for (uint32_t i = 1; i < dink->funcs.count; i++) {
         dink_func_t* func = &dink->funcs.data[i];
         if(str_cequals(guid_name, func->uid)) {
             arena_t* arena = arena_init(MB(4));
             dcmp_decompiler* decompiler = dcmp_init(arena, dink, func);
+            decompiler->parent = parent ? parent : dcmp_active_decompiler;
             decompiler->indent++;
             decompiler->out = file;
 
@@ -5868,6 +5888,7 @@ static void dcmp_try_emit_root_binding(
         dink_func_t *root,
         ng_string_t func_name,
         ng_string_t guid_name,
+    dcmp_decompiler *parent,
         bool *emitted_func_index,
         FILE *file) {
     if (!dcmp_is_identifier_string(func_name)) {
@@ -5882,7 +5903,7 @@ static void dcmp_try_emit_root_binding(
     }
     emitted_func_index[fi] = true;
     dcmp_emit_script_header_once(root->script_name);
-    dcmp_decompile_func(dink, func_name, guid_name, file);
+    dcmp_decompile_func(dink, func_name, guid_name, file, parent);
 }
 
 static ng_string_t dcmp_root_simple_val_to_text(int kind, ng_string_t value) {
@@ -6178,7 +6199,7 @@ static ng_string_t dcmp_root_inline_guid_lambda_full_text(dink_t *dink, ng_strin
         return (ng_string_t){0};
     }
 
-    dcmp_decompile_func(dink, NG_STRING("__inline__"), guid, NULL);
+    dcmp_decompile_func(dink, NG_STRING("__inline__"), guid, NULL, dcmp_active_decompiler);
 
     fflush(stdout);
     (void)dup2(saved_stdout, fileno(stdout));
@@ -6685,6 +6706,18 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
 
     dcmp_root_collect_upvar_local_names(dink, func, root_local_name_set, root_local_name);
 
+    arena_t *root_arena = arena_init(MB(1));
+    dcmp_decompiler *root_decompiler = dcmp_init(root_arena, dink, func);
+    for (uint32_t slot = 0; slot < 256; slot++) {
+        if (root_local_name_set[slot]) {
+            root_decompiler->local_name_set[slot] = true;
+            root_decompiler->local_name[slot] = root_local_name[slot];
+        }
+    }
+
+    dcmp_decompiler *prev_active = dcmp_active_decompiler;
+    dcmp_active_decompiler = root_decompiler;
+
     (void)dcmp_emit_root_prelude_from_bytecode(dink, func);
 
     for (uint32_t i = 0; i < func->insts.count; i++) {
@@ -6904,7 +6937,7 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                 ng_string_t func_name = {0};
                 if (dcmp_try_const_string(func, NG_PARAM3(inst), &func_name)) {
                     if (value.kind == DCMP_ROOT_FUNC_GUID) {
-                        dcmp_try_emit_root_binding(dink, func, func_name, value.str, emitted_func_index, file);
+                        dcmp_try_emit_root_binding(dink, func, func_name, value.str, root_decompiler, emitted_func_index, file);
                     } else if (value.kind == DCMP_ROOT_STRING || value.kind == DCMP_ROOT_EXPR || value.kind == DCMP_ROOT_IDENT || value.kind == DCMP_ROOT_TABLE) {
                         ng_string_t rhs = dcmp_root_decompile_val_to_text(dink, value.kind, value.str);
                         fprintf(stdout, "%.*s = %.*s\n", (int)func_name.size, func_name.data, (int)rhs.size, rhs.data);
@@ -7043,6 +7076,8 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                 break;
         }
     }
+
+    dcmp_active_decompiler = prev_active;
 }
 /// @brief Decompile a range of functions from a .dink file and write the output to a .dinky file
 /// @param dink The dink instance

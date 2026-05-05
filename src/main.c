@@ -1,6 +1,7 @@
 #include "nglib.h"
 #include "lexer.h"
 #include "parser.h"
+#include "stream.h"
 #include "compiler.h"
 
 #define MAC         1
