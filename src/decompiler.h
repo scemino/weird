@@ -4923,7 +4923,7 @@ static void emit_foreach(dcmp_decompiler *decompiler, dcmp_loop *l, bool *emitte
 
     if (key_name) {
         dcmp_emit_indent(decompiler);
-        fprintf(stdout, "foreach (local %s, local %s in ", key_name, val_name);
+        fprintf(stdout, "foreach (local %s, %s in ", key_name, val_name);
     } else {
         dcmp_emit_indent(decompiler);
         fprintf(stdout, "foreach (local %s in ", val_name);
