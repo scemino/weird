@@ -111,6 +111,7 @@ typedef struct dcmp_decompiler {
     FILE* out;
     bool local_declared[256];
     bool local_name_set[256];
+    bool local_hidden[256];
     ng_string_t local_name[256];
     uint8_t foreach_skip_store_local;
 } dcmp_decompiler;
@@ -904,6 +905,7 @@ static void dcmp_try_infer_local_names_from_bool_store(dcmp_decompiler *decompil
                             && push_uses <= 1
                             && dcmp_has_iterate_soon(decompiler, i + 1, 24)) {
                         dcmp_set_local_slot_name(decompiler, slot, NG_STRING("iter_state"));
+                        decompiler->local_hidden[slot] = true;
                     }
 
                     // Boolean-ish guard initialized to 1 and toggled to 0 in several branches.
@@ -1001,6 +1003,7 @@ static void dcmp_try_infer_local_names_from_set_local(dcmp_decompiler *decompile
         }
         if (cv.value.integer == 0 && dcmp_has_iterate_soon(decompiler, i + 1, 24)) {
             dcmp_set_local_slot_name(decompiler, slot, NG_STRING("iter_state"));
+            decompiler->local_hidden[slot] = true;
         }
         if (cv.value.integer == 1
                 && dcmp_count_store_const_local(decompiler, slot, 0) >= 2
@@ -1382,6 +1385,7 @@ static dcmp_decompiler* dcmp_init(arena_t* arena, dink_t* dink, dink_func_t* fun
     decompiler->blocks = 0;
     memset(decompiler->local_declared, 0, sizeof(decompiler->local_declared));
     memset(decompiler->local_name_set, 0, sizeof(decompiler->local_name_set));
+    memset(decompiler->local_hidden, 0, sizeof(decompiler->local_hidden));
     decompiler->local_declared[0] = true;
     decompiler->foreach_skip_store_local = 0;
     for (uint32_t i = 1; i <= func->param_count && i < 256; i++) {
@@ -1395,6 +1399,10 @@ static dcmp_decompiler *dcmp_active_decompiler = 0;
 
 static bool dcmp_local_needs_decl(dcmp_decompiler *decompiler, uint32_t slot) {
     if (slot >= 256) return false;
+    if (decompiler->local_hidden[slot]) {
+        decompiler->local_declared[slot] = true;
+        return false;
+    }
     if (decompiler->local_declared[slot]) return false;
     decompiler->local_declared[slot] = true;
     return slot > decompiler->func->param_count;
@@ -4510,6 +4518,14 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
             break;
         }
 
+        uint32_t slot = NG_PARAM3(opcode);
+        if (slot < 256 && decompiler->local_hidden[slot]) {
+            if (decompiler->stack.size > 0) {
+                (void)dcmp_stack_pop(&decompiler->stack);
+            }
+            break;
+        }
+
         if (decompiler->stack.size == 0) {
             break;
         }
@@ -4517,7 +4533,6 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         dk_expr* value = dcmp_stack_pop(&decompiler->stack);
 
         dcmp_emit_indent(decompiler);
-        uint32_t slot = NG_PARAM3(opcode);
         ng_string_t slot_name = dcmp_local_slot_name(decompiler, slot);
         fprintf(stdout, "%s%.*s = ", dcmp_local_needs_decl(decompiler, slot) ? "local " : "", (int)slot_name.size, slot_name.data);
         dcmp_print_expr(value);
@@ -4555,8 +4570,11 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
       break;
     }
     case OP_SET_LOCAL: {
-        dcmp_emit_indent(decompiler);
         uint32_t slot = NG_PARAM2(opcode);
+        if (slot < 256 && decompiler->local_hidden[slot]) {
+            break;
+        }
+        dcmp_emit_indent(decompiler);
         ng_string_t slot_name = dcmp_local_slot_name(decompiler, slot);
         fprintf(stdout, "%s%.*s = ", dcmp_local_needs_decl(decompiler, slot) ? "local " : "", (int)slot_name.size, slot_name.data);
         dcmp_print_literal(decompiler->func->consts.data[NG_PARAM3(opcode)]);
