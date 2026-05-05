@@ -1277,16 +1277,21 @@ static void dcmp_infer_slot_names_from_bytecode(dcmp_decompiler *decompiler) {
 
         if ((decompiler->func->insts.data[i + 1] & 0x3f) == OP_STORE_LOCAL) {
             uint32_t val_slot = NG_PARAM3(decompiler->func->insts.data[i + 1]);
-            dcmp_set_local_slot_name(decompiler, val_slot, iter_name);
-
             if (op == OP_ITERATEKV && i + 2 < decompiler->func->insts.count
                     && (decompiler->func->insts.data[i + 2] & 0x3f) == OP_STORE_LOCAL) {
+                if (!dcmp_local_name_taken(decompiler, val_slot, NG_STRING("key"))) {
+                    dcmp_set_local_slot_name(decompiler, val_slot, NG_STRING("key"));
+                } else if (!dcmp_local_name_taken(decompiler, val_slot, NG_STRING("idx"))) {
+                    dcmp_set_local_slot_name(decompiler, val_slot, NG_STRING("idx"));
+                }
                 uint32_t value_slot = NG_PARAM3(decompiler->func->insts.data[i + 2]);
                 if (!dcmp_local_name_taken(decompiler, value_slot, NG_STRING("value"))) {
                     dcmp_set_local_slot_name(decompiler, value_slot, NG_STRING("value"));
                 } else if (!dcmp_local_name_taken(decompiler, value_slot, NG_STRING("val"))) {
                     dcmp_set_local_slot_name(decompiler, value_slot, NG_STRING("val"));
                 }
+            } else {
+                dcmp_set_local_slot_name(decompiler, val_slot, iter_name);
             }
         }
 
