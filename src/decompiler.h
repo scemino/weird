@@ -6457,15 +6457,25 @@ static uint32_t dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *
                 if (sp > 0) sp--;
                 break;
             case OP_JUMP_TRUE: {
-                if (sp > 0) {
-                    dcmp_root_stmt_val cond = stack[--sp];
-                    ng_string_t cond_text = dcmp_root_stmt_val_to_text(cond);
-                    fprintf(stdout, "if(!%.*s) {\n", (int)cond_text.size, cond_text.data);
-                    guard_open = true;
-                    int jump_amount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
-                    guard_end = i + 1 + (uint32_t)jump_amount;
-                    emitted_any = true;
-                }
+                // Prelude pass should not synthesize conditional blocks.
+                // It only tracks stack/value flow and lets the main root pass emit control-flow.
+                if (sp > 0) sp--;
+                int jump_amount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
+                if (jump_amount > 0) i += (uint32_t)jump_amount;
+                break;
+            }
+            case OP_JUMP_FALSE: {
+                // Conditional block: pop condition and skip forward over the body.
+                // The main pass handles emitting the content of the conditional.
+                if (sp > 0) sp--;
+                int jump_amount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
+                if (jump_amount > 0) i += (uint32_t)jump_amount;
+                break;
+            }
+            case OP_JUMP: {
+                // Unconditional forward jump (e.g. end of then-branch skipping else).
+                int jump_amount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
+                if (jump_amount > 0) i += (uint32_t)jump_amount;
                 break;
             }
             case OP_CALL: {
@@ -6720,11 +6730,41 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
 
     (void)dcmp_emit_root_prelude_from_bytecode(dink, func);
 
+    bool guard_open = false;
+    uint32_t guard_end = 0;
+
     for (uint32_t i = 0; i < func->insts.count; i++) {
         uint32_t inst = func->insts.data[i];
         uint8_t op = inst & 0x3f;
 
+        if (guard_open && i >= guard_end) {
+            fprintf(stdout, "}\n");
+            guard_open = false;
+        }
+
         switch (op) {
+            case OP_JUMP_FALSE: {
+                dcmp_root_val cond = root_unknown;
+                if (sp > 0) cond = stack[--sp];
+                ng_string_t cond_text = dcmp_root_decompile_val_to_text(dink, cond.kind, cond.str);
+                if (cond_text.size == 0) {
+                    cond_text = NG_STRING("?");
+                }
+                fprintf(stdout, "if(%.*s) {\n", (int)cond_text.size, cond_text.data);
+                guard_open = true;
+                int jump_amount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
+                guard_end = i + 1 + (uint32_t)jump_amount;
+                break;
+            }
+            case OP_JUMP: {
+                if (guard_open) {
+                    fprintf(stdout, "}\n");
+                    guard_open = false;
+                }
+                int jump_amount = (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
+                if (jump_amount > 0) i += (uint32_t)jump_amount;
+                break;
+            }
             case OP_PUSH_FUNCTION: {
                 ng_string_t guid = {0};
                 if (dcmp_try_const_string(func, NG_PARAM3(inst), &guid)) {
@@ -6925,7 +6965,7 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                         }
                     }
                     expr = str_append(state.arena, expr, NG_STRING(")"));
-                    fprintf(stdout, "%.*s\n", (int)expr.size, expr.data);
+                    fprintf(stdout, "%s%.*s\n", guard_open ? "    " : "", (int)expr.size, expr.data);
                 }
                 break;
             }
@@ -6940,7 +6980,7 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                         dcmp_try_emit_root_binding(dink, func, func_name, value.str, root_decompiler, emitted_func_index, file);
                     } else if (value.kind == DCMP_ROOT_STRING || value.kind == DCMP_ROOT_EXPR || value.kind == DCMP_ROOT_IDENT || value.kind == DCMP_ROOT_TABLE) {
                         ng_string_t rhs = dcmp_root_decompile_val_to_text(dink, value.kind, value.str);
-                        fprintf(stdout, "%.*s = %.*s\n", (int)func_name.size, func_name.data, (int)rhs.size, rhs.data);
+                        fprintf(stdout, "%s%.*s = %.*s\n", guard_open ? "    " : "", (int)func_name.size, func_name.data, (int)rhs.size, rhs.data);
                     }
                 }
                 break;
@@ -6957,7 +6997,7 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                 uint32_t slot = NG_PARAM3(inst);
                 if (slot < 256 && root_local_name_set[slot]) {
                     ng_string_t rhs = dcmp_root_decompile_val_to_text(dink, value.kind, value.str);
-                    fprintf(stdout, "local %.*s = %.*s\n",
+                    fprintf(stdout, "%slocal %.*s = %.*s\n", guard_open ? "    " : "",
                             (int)root_local_name[slot].size, root_local_name[slot].data,
                             (int)rhs.size, rhs.data);
                 }
@@ -6979,7 +7019,7 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                     rhs = str_format(state.arena, "%d", cv.value.integer);
                 }
 
-                fprintf(stdout, "local %.*s = %.*s\n",
+                fprintf(stdout, "%slocal %.*s = %.*s\n", guard_open ? "    " : "",
                         (int)root_local_name[slot].size, root_local_name[slot].data,
                         (int)rhs.size, rhs.data);
                 break;
@@ -7055,7 +7095,7 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                     key_t = key.str;
                 }
                 ng_string_t value_t = dcmp_root_decompile_val_to_text(dink, value.kind, value.str);
-                fprintf(stdout, "%.*s <- %.*s\n", (int)key_t.size, key_t.data, (int)value_t.size, value_t.data);
+                fprintf(stdout, "%s%.*s <- %.*s\n", guard_open ? "    " : "", (int)key_t.size, key_t.data, (int)value_t.size, value_t.data);
                 break;
             }
 
@@ -7075,6 +7115,10 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
             default:
                 break;
         }
+    }
+
+    if (guard_open) {
+        fprintf(stdout, "}\n");
     }
 
     dcmp_active_decompiler = prev_active;
