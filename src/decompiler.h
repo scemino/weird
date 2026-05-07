@@ -81,6 +81,14 @@ typedef struct dcmp_loop {
     int               init_start_idx;// index of first instruction of the init expr
     int               init_end_idx;  // index of STORE_LOCAL (exclusive upper bound)
     uint32_t          init_slot;     // local slot being initialised
+    uint8_t           init_store_op; // OP_STORE_LOCAL or OP_SET_LOCAL
+    uint32_t          init_const_idx;// const index for OP_SET_LOCAL, UINT32_MAX otherwise
+
+    // Set to true when the incr instruction(s) were successfully emitted in the
+    // for-header.  When incr_block == body, dcmp_emit_block_inside_loop uses
+    // this to stop body emission at incr_start_idx and suppress the trailing
+    // backward-jump "continue".
+    bool              incr_absorbed; // true when incr is in the for(;;) header
 } dcmp_loop;
 
 /// @brief Represents a set of loops found in a function
@@ -2335,6 +2343,8 @@ static dcmp_loop *dcmp_natural_loop(dcmp_decompiler* decompiler, dcmp_basic_bloc
     loop->kind = LOOP_WHILE; // default to while, will be reclassified later
     loop->incr_start_idx = -1;
     loop->incr_end_idx = -1;
+    loop->init_slot = UINT32_MAX;
+    loop->init_const_idx = UINT32_MAX;
 
     stbds_arrput(loop->blocks, header);
     if (tail != header) stbds_arrput(loop->blocks, tail);
@@ -2452,6 +2462,12 @@ static dcmp_basic_block* find_incr_block(dcmp_decompiler* decompiler, dcmp_loop 
                 l->incr_block = b;
                 l->incr_start_idx = j;
                 l->incr_end_idx = b->end - 2;
+                return b;
+            }
+            if (op == OP_ADD_LOCAL) {
+                l->incr_block = b;
+                l->incr_start_idx = j;
+                l->incr_end_idx = j;  // single instruction
                 return b;
             }
         }
@@ -2649,9 +2665,117 @@ static void dcmp_emit_block_inside_loop(
             return;
         }
 
-        emit_instrs_sc(decompiler, b->start, b->end);
+        // When the active loop has absorbed the incr into the for-header and
+        // this block is the incr_block (body == incr_block case), stop emitting
+        // instructions just before the incr instruction so it isn't printed
+        // twice and no spurious backward-jump "continue" is emitted.
+        uint32_t emit_end = b->end;
+        if (active_loop && active_loop->incr_absorbed
+                && active_loop->incr_block
+                && b->start == active_loop->incr_block->start) {
+            emit_end = active_loop->incr_start_idx;
+        }
+
+        dcmp_loop *for_from_succ = 0;
+        if (stbds_arrlenu(b->successors) == 1) {
+            dcmp_basic_block *succ = b->successors[0];
+            for (uint32_t li = 0; li < stbds_arrlenu(decompiler->loops.loops); li++) {
+                dcmp_loop *cand = decompiler->loops.loops[li];
+                if (!cand || cand->kind != LOOP_FOR) continue;
+                if (cand->header != succ) continue;
+                if (cand->pre_header == b) {
+                    if (cand->init_end_idx < cand->init_start_idx) continue;
+                    for_from_succ = cand;
+                    break;
+                }
+
+                if (cand->pre_header) continue;
+
+                uint32_t incr_slot = UINT32_MAX;
+                if (cand->incr_start_idx <= cand->incr_end_idx) {
+                    uint32_t incr_inst = decompiler->func->insts.data[cand->incr_start_idx];
+                    uint32_t incr_op = incr_inst & 0x3f;
+                    if (incr_op == OP_PUSH_LOCALREF) {
+                        incr_slot = NG_PARAM3(incr_inst);
+                    } else if (incr_op == OP_ADD_LOCAL) {
+                        incr_slot = NG_PARAM2(incr_inst);
+                    }
+                }
+                if (incr_slot == UINT32_MAX) continue;
+
+                int pred_last = (int)b->end - 1;
+                if (pred_last >= (int)b->start
+                        && (decompiler->func->insts.data[pred_last] & 0x3f) == OP_JUMP) {
+                    pred_last--;
+                }
+                if (pred_last < (int)b->start) continue;
+
+                uint32_t pred_inst = decompiler->func->insts.data[pred_last];
+                uint8_t pred_op = pred_inst & 0x3f;
+                if (pred_op != OP_STORE_LOCAL && pred_op != OP_SET_LOCAL) continue;
+
+                uint32_t pred_slot = (pred_op == OP_SET_LOCAL)
+                        ? NG_PARAM2(pred_inst)
+                        : NG_PARAM3(pred_inst);
+                if (pred_slot != incr_slot) continue;
+
+                uint32_t pred_const_idx = UINT32_MAX;
+                if (pred_op == OP_STORE_LOCAL && pred_last - 1 >= (int)b->start) {
+                    uint32_t prev_inst = decompiler->func->insts.data[pred_last - 1];
+                    if ((prev_inst & 0x3f) == OP_PUSH_CONST) {
+                        pred_const_idx = NG_PARAM3(prev_inst);
+                    }
+                }
+
+                int init_start = (int)b->start;
+                for (int j = pred_last - 1; j >= (int)b->start; j--) {
+                    uint32_t op = decompiler->func->insts.data[j] & 0x3f;
+                    if (op == OP_STORE_LOCAL || op == OP_SET_LOCAL
+                            || op == OP_NULL_LOCAL
+                            || op == OP_STORE_VAR || op == OP_STORE_ROOT
+                            || op == OP_STORE_UPVAR || op == OP_STORE_INDEXED) {
+                        init_start = j + 1;
+                        break;
+                    }
+                }
+
+                cand->pre_header = b;
+                cand->init_start_idx = init_start;
+                cand->init_end_idx = pred_last;
+                cand->init_slot = pred_slot;
+                cand->init_store_op = pred_op;
+                cand->init_const_idx = (pred_op == OP_SET_LOCAL)
+                        ? NG_PARAM3(pred_inst)
+                        : pred_const_idx;
+                for_from_succ = cand;
+                break;
+            }
+        }
+
+        if (for_from_succ) {
+            if (for_from_succ->init_start_idx > (int)b->start) {
+                int before_end = for_from_succ->init_start_idx;
+                if (before_end > (int)emit_end) before_end = (int)emit_end;
+                if (before_end > (int)b->start)
+                    emit_instrs_sc(decompiler, b->start, (uint32_t)before_end);
+            }
+            if (for_from_succ->init_end_idx + 1 < (int)emit_end) {
+                emit_instrs_sc(decompiler, (uint32_t)(for_from_succ->init_end_idx + 1), emit_end);
+            }
+        } else {
+            emit_instrs_sc(decompiler, b->start, emit_end);
+        }
 
         if (dcmp_block_terminal_jump_is_backward(decompiler, b)) {
+            // If the active loop absorbed the increment into the for-header and
+            // this block IS the incr_block (i.e. body == incr_block), the
+            // backward-jump was already counted in the header — suppress the
+            // spurious `continue` and stop traversal.
+            if (active_loop && active_loop->incr_absorbed
+                    && active_loop->incr_block
+                    && b->start == active_loop->incr_block->start) {
+                break;
+            }
             dcmp_emit_line(decompiler, "continue");
             break;
         }
@@ -2742,8 +2866,6 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
             break;
         }
         case LOOP_FOR: {
-            dcmp_emit_indent(decompiler);
-
             // ── Init ───────────────────────────────────────────────────────────
             // If the pre_header was pre-marked (its STORE_LOCAL is the iterator
             // initialisation), extract the expression and emit it in the for header.
@@ -2758,12 +2880,21 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
                 }
             }
 
-            if (init_expr) {
+            dcmp_emit_indent(decompiler);
+
+            if ((init_expr || l->init_store_op == OP_SET_LOCAL || l->init_const_idx != UINT32_MAX)
+                    && l->init_slot != UINT32_MAX) {
                 ng_string_t slot_name = dcmp_local_slot_name(decompiler, l->init_slot);
                 bool needs_decl = dcmp_local_needs_decl(decompiler, l->init_slot);
                 printf("for (%s%.*s = ", needs_decl ? "local " : "",
                        (int)slot_name.size, slot_name.data);
-                dcmp_print_expr(init_expr);
+                if (init_expr) {
+                    dcmp_print_expr(init_expr);
+                } else if (l->init_const_idx < decompiler->func->consts.count) {
+                    dcmp_print_literal(decompiler->func->consts.data[l->init_const_idx]);
+                } else {
+                    printf("0");
+                }
             } else {
                 printf("for (");
             }
@@ -2799,7 +2930,27 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
                         } else {
                             decompiler->stack.size = base;
                         }
+                    } else if (op1 == OP_MATH_REF) {
+                        int base = decompiler->stack.size;
+                        dcmp_emit_one(decompiler, inst0); // pushes ref expr
+                        dcmp_emit_one(decompiler, decompiler->func->insts.data[l->incr_start_idx + 1]);
+                        if (decompiler->stack.size == base + 1) {
+                            dk_expr *incr_expr = dcmp_stack_pop(&decompiler->stack);
+                            printf("; ");
+                            dcmp_print_expr(incr_expr);
+                            incr_in_header = true;
+                        } else {
+                            decompiler->stack.size = base;
+                        }
                     }
+                }
+                // Handle ADD_LOCAL pattern: emit  varname += N
+                if (!incr_in_header && op0 == OP_ADD_LOCAL) {
+                    uint32_t slot = NG_PARAM2(inst0);
+                    ng_value_t v  = decompiler->func->consts.data[NG_PARAM3(inst0)];
+                    ng_string_t slot_name = dcmp_local_slot_name(decompiler, slot);
+                    printf("; %.*s += %d", (int)slot_name.size, slot_name.data, ng_int(v));
+                    incr_in_header = true;
                 }
                 // Fallback: try existing pure-selector path
                 if (!incr_in_header) {
@@ -2823,6 +2974,9 @@ static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcm
             printf(") {\n");
 
             decompiler->indent++;
+
+            // Record whether incr was absorbed into the header.
+            l->incr_absorbed = incr_in_header;
 
             // When the incr is already in the header, pre-mark its block so the
             // body traversal doesn't re-emit it (which would produce a spurious
@@ -5846,8 +6000,70 @@ static void dcmp_emit_block(dcmp_decompiler *decompiler, dcmp_basic_block *b, dc
                 dcmp_loop *cand = decompiler->loops.loops[li];
                 if (!cand || cand->kind != LOOP_FOR) continue;
                 if (cand->header != succ) continue;
-                if (cand->pre_header != b) continue;
-                if (cand->init_end_idx <= cand->init_start_idx) continue;
+                if (cand->pre_header == b) {
+                    if (cand->init_end_idx < cand->init_start_idx) continue;
+                    for_from_succ = cand;
+                    break;
+                }
+
+                if (cand->pre_header) continue;
+
+                uint32_t incr_slot = UINT32_MAX;
+                if (cand->incr_start_idx <= cand->incr_end_idx) {
+                    uint32_t incr_inst = decompiler->func->insts.data[cand->incr_start_idx];
+                    uint32_t incr_op = incr_inst & 0x3f;
+                    if (incr_op == OP_PUSH_LOCALREF) {
+                        incr_slot = NG_PARAM3(incr_inst);
+                    } else if (incr_op == OP_ADD_LOCAL) {
+                        incr_slot = NG_PARAM2(incr_inst);
+                    }
+                }
+                if (incr_slot == UINT32_MAX) continue;
+
+                int pred_last = (int)b->end - 1;
+                if (pred_last >= (int)b->start
+                        && (decompiler->func->insts.data[pred_last] & 0x3f) == OP_JUMP) {
+                    pred_last--;
+                }
+                if (pred_last < (int)b->start) continue;
+
+                uint32_t pred_inst = decompiler->func->insts.data[pred_last];
+                uint8_t pred_op = pred_inst & 0x3f;
+                if (pred_op != OP_STORE_LOCAL && pred_op != OP_SET_LOCAL) continue;
+
+                uint32_t pred_slot = (pred_op == OP_SET_LOCAL)
+                        ? NG_PARAM2(pred_inst)
+                        : NG_PARAM3(pred_inst);
+                if (pred_slot != incr_slot) continue;
+
+                uint32_t pred_const_idx = UINT32_MAX;
+                if (pred_op == OP_STORE_LOCAL && pred_last - 1 >= (int)b->start) {
+                    uint32_t prev_inst = decompiler->func->insts.data[pred_last - 1];
+                    if ((prev_inst & 0x3f) == OP_PUSH_CONST) {
+                        pred_const_idx = NG_PARAM3(prev_inst);
+                    }
+                }
+
+                int init_start = (int)b->start;
+                for (int j = pred_last - 1; j >= (int)b->start; j--) {
+                    uint32_t op = decompiler->func->insts.data[j] & 0x3f;
+                    if (op == OP_STORE_LOCAL || op == OP_SET_LOCAL
+                            || op == OP_NULL_LOCAL
+                            || op == OP_STORE_VAR || op == OP_STORE_ROOT
+                            || op == OP_STORE_UPVAR || op == OP_STORE_INDEXED) {
+                        init_start = j + 1;
+                        break;
+                    }
+                }
+
+                cand->pre_header = b;
+                cand->init_start_idx = init_start;
+                cand->init_end_idx = pred_last;
+                cand->init_slot = pred_slot;
+                cand->init_store_op = pred_op;
+                cand->init_const_idx = (pred_op == OP_SET_LOCAL)
+                        ? NG_PARAM3(pred_inst)
+                        : pred_const_idx;
                 for_from_succ = cand;
                 break;
             }
@@ -5934,28 +6150,74 @@ static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid
                 dcmp_loop *l = decompiler->loops.loops[li];
                 if (l->kind != LOOP_FOR || !l->incr_block || !l->header) continue;
 
-                // Find the unique non-loop predecessor of the loop header.
-                dcmp_basic_block *ph = NULL;
-                for (size_t pi = 0; pi < stbds_arrlenu(l->header->predecessors); pi++) {
-                    dcmp_basic_block *pred = l->header->predecessors[pi];
-                    if (!loop_has_block(l, pred)) {
-                        ph = pred;
-                        break;
+                // If incr starts from a local ref, prefer an init STORE_LOCAL on
+                // the same slot in the pre-header.
+                uint32_t incr_slot = UINT32_MAX;
+                if (l->incr_start_idx <= l->incr_end_idx) {
+                    uint32_t incr_inst = decompiler->func->insts.data[l->incr_start_idx];
+                    if ((incr_inst & 0x3f) == OP_PUSH_LOCALREF) {
+                        incr_slot = NG_PARAM3(incr_inst);
+                    } else if ((incr_inst & 0x3f) == OP_ADD_LOCAL) {
+                        incr_slot = NG_PARAM2(incr_inst);
                     }
                 }
-                if (!ph) continue;
 
-                // The last meaningful instruction (before an optional trailing JUMP)
-                // should be STORE_LOCAL to be a valid for-loop init.
-                int last = (int)ph->end - 1;
-                if (last >= (int)ph->start
-                        && (decompiler->func->insts.data[last] & 0x3f) == OP_JUMP) {
-                    last--;
+                // Find a non-loop predecessor of the loop header that ends with
+                // a STORE_LOCAL/SET_LOCAL (optionally matching the incr local slot).
+                // When incr_slot is unknown (e.g., MATH_REF increment), skip init absorption
+                // to avoid picking the wrong slot.
+                dcmp_basic_block *ph = NULL;
+                int last = -1;
+                uint32_t init_slot = UINT32_MAX;
+                uint8_t init_store_op = 0;
+                uint32_t init_const_idx = UINT32_MAX;
+                if (incr_slot != UINT32_MAX) {
+                for (size_t pi = 0; pi < stbds_arrlenu(l->header->predecessors); pi++) {
+                    dcmp_basic_block *pred = l->header->predecessors[pi];
+                    bool pred_in_loop = loop_has_block(l, pred);
+                    // Some CFG shapes misclassify a pre-header as part of the natural
+                    // loop. Keep rejecting true loop-internal predecessors, but allow
+                    // candidates that are not dominated by the loop header.
+                    if (pred_in_loop && dcmp_dominates(decompiler, l->header, pred)) continue;
+
+                    int pred_last = (int)pred->end - 1;
+                    if (pred_last >= (int)pred->start
+                            && (decompiler->func->insts.data[pred_last] & 0x3f) == OP_JUMP) {
+                        pred_last--;
+                    }
+                    if (pred_last < (int)pred->start) continue;
+                    uint32_t pred_inst = decompiler->func->insts.data[pred_last];
+                    uint8_t pred_op = pred_inst & 0x3f;
+                    if (pred_op != OP_STORE_LOCAL && pred_op != OP_SET_LOCAL) continue;
+
+                    uint32_t pred_slot = (pred_op == OP_SET_LOCAL)
+                        ? NG_PARAM2(pred_inst)
+                        : NG_PARAM3(pred_inst);
+                    if (incr_slot != UINT32_MAX && pred_slot != incr_slot) continue;
+
+                    uint32_t pred_const_idx = UINT32_MAX;
+                    if (pred_op == OP_STORE_LOCAL && pred_last - 1 >= (int)pred->start) {
+                        uint32_t prev_inst = decompiler->func->insts.data[pred_last - 1];
+                        if ((prev_inst & 0x3f) == OP_PUSH_CONST) {
+                            pred_const_idx = NG_PARAM3(prev_inst);
+                        }
+                    }
+
+                    if (pred_last > last) {
+                        ph = pred;
+                        last = pred_last;
+                        init_slot = pred_slot;
+                        init_store_op = pred_op;
+                        if (pred_op == OP_SET_LOCAL) {
+                            init_const_idx = NG_PARAM3(pred_inst);
+                        } else {
+                            init_const_idx = pred_const_idx;
+                        }
+                    }
                 }
-                if (last < (int)ph->start) continue;
-                if ((decompiler->func->insts.data[last] & 0x3f) != OP_STORE_LOCAL) continue;
+                }  // closing brace for "if (incr_slot != UINT32_MAX)"
 
-                uint32_t init_slot = NG_PARAM3(decompiler->func->insts.data[last]);
+                if (!ph) continue;
 
                 // Find the start of the init expression by scanning back for the
                 // previous statement boundary (another STORE/SET/NULL_LOCAL).
@@ -5964,7 +6226,8 @@ static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid
                     uint32_t op = decompiler->func->insts.data[j] & 0x3f;
                     if (op == OP_STORE_LOCAL || op == OP_SET_LOCAL
                             || op == OP_NULL_LOCAL
-                            || op == OP_STORE_VAR || op == OP_STORE_ROOT) {
+                            || op == OP_STORE_VAR || op == OP_STORE_ROOT
+                            || op == OP_STORE_UPVAR || op == OP_STORE_INDEXED) {
                         init_start = j + 1;
                         break;
                     }
@@ -5974,6 +6237,8 @@ static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid
                 l->init_start_idx = init_start;
                 l->init_end_idx   = last;     // exclusive: points TO the STORE_LOCAL
                 l->init_slot      = init_slot;
+                l->init_store_op  = init_store_op;
+                l->init_const_idx = init_const_idx;
             }
             dcmp_decompiler *prev = dcmp_active_decompiler;
             dcmp_active_decompiler = decompiler;
