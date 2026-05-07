@@ -3284,6 +3284,25 @@ static void dcmp_print_inline_func_params(dcmp_decompiler *decompiler, const din
     for (uint32_t narg = 0; narg < func->param_count; narg++) {
         ng_string_t arg_name = dcmp_local_slot_name(decompiler, narg + 1);
         fprintf(stdout, "%.*s", (int)arg_name.size, arg_name.data);
+
+        uint32_t def_count = func->param_defaults.count;
+        if (def_count > func->param_count) {
+            def_count = func->param_count;
+        }
+        if (def_count > 0) {
+            uint32_t first_default_param = func->param_count - def_count;
+            if (narg >= first_default_param) {
+                uint32_t def_index = narg - first_default_param;
+                uint32_t def_const_index = func->param_defaults.data[def_index];
+                fprintf(stdout, " = ");
+                if (def_const_index == 0xFFFFFFFF || def_const_index >= func->consts.count) {
+                    fprintf(stdout, "null");
+                } else {
+                    dcmp_print_literal(func->consts.data[def_const_index]);
+                }
+            }
+        }
+
         if (narg + 1 < func->param_count) {
             fprintf(stdout, ", ");
         }
@@ -6112,6 +6131,25 @@ static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid
             for (uint32_t narg = 0; narg < func->param_count; narg++) {
                 ng_string_t arg_name = dcmp_local_slot_name(decompiler, narg + 1);
                 fprintf(stdout, "%.*s", (int)arg_name.size, arg_name.data);
+
+                uint32_t def_count = func->param_defaults.count;
+                if (def_count > func->param_count) {
+                    def_count = func->param_count;
+                }
+                if (def_count > 0) {
+                    uint32_t first_default_param = func->param_count - def_count;
+                    if (narg >= first_default_param) {
+                        uint32_t def_index = narg - first_default_param;
+                        uint32_t def_const_index = func->param_defaults.data[def_index];
+                        fprintf(stdout, " = ");
+                        if (def_const_index == 0xFFFFFFFF || def_const_index >= func->consts.count) {
+                            fprintf(stdout, "null");
+                        } else {
+                            dcmp_print_literal(func->consts.data[def_const_index]);
+                        }
+                    }
+                }
+
                 if (narg < func->param_count - 1) {
                     fprintf(stdout, ", ");
                 }
