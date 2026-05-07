@@ -6381,6 +6381,50 @@ static void dcmp_root_collect_upvar_local_names(dink_t *dink, dink_func_t *root,
             name_set[slot] = true;
         }
     }
+
+    // Pass: root-local function bindings (PUSH_FUNCTION + STORE_LOCAL).
+    // This captures helper names like `createSliderText` that are defined in
+    // root locals and later referenced through upvars from other root helpers.
+    for (uint32_t i = 1; i < root->insts.count; i++) {
+        uint32_t prev = root->insts.data[i - 1];
+        uint32_t curr = root->insts.data[i];
+        if ((prev & 0x3f) != OP_PUSH_FUNCTION || (curr & 0x3f) != OP_STORE_LOCAL) {
+            continue;
+        }
+
+        uint32_t slot = NG_PARAM3(curr);
+        if (slot >= 256 || name_set[slot]) {
+            continue;
+        }
+
+        ng_string_t guid = {0};
+        if (!dcmp_try_const_string(root, NG_PARAM3(prev), &guid)) {
+            continue;
+        }
+
+        int fi = dcmp_find_func_index_by_guid(dink, guid);
+        if (fi < 0) {
+            continue;
+        }
+
+        dink_func_t *nested = &dink->funcs.data[fi];
+        if (!nested->name) {
+            continue;
+        }
+
+        ng_string_t nested_name = {
+            .data = (uint8_t *)nested->name,
+            .size = (uint32_t)strlen(nested->name)
+        };
+        if (!dcmp_is_identifier_string(nested_name)
+                || dcmp_is_generated_local_name(nested_name)
+                || strcmp(nested->name, "lamda") == 0) {
+            continue;
+        }
+
+        names[slot] = nested_name;
+        name_set[slot] = true;
+    }
 }
 
 static bool dcmp_try_find_root_upvar_name(dink_t *dink, const char *script_name, uint32_t slot, ng_string_t *out) {
