@@ -246,6 +246,18 @@ static bool dcmp_is_identifier_string(ng_string_t s) {
     return true;
 }
 
+static bool dcmp_string_has_space(ng_string_t s) {
+    if (!s.data) {
+        return false;
+    }
+    for (uint32_t i = 0; i < s.size; i++) {
+        if (s.data[i] == ' ') {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool dcmp_const_string_equals(dcmp_decompiler *decompiler, uint32_t const_index, const char *s) {
     if (const_index >= decompiler->func->consts.count) {
         return false;
@@ -2887,6 +2899,21 @@ static dcmp_decompiler* dcmp_init(arena_t* arena, dink_t* dink, dink_func_t* fun
 
 static dcmp_decompiler *dcmp_active_decompiler = 0;
 
+static bool dcmp_symbol_is_local_name(dcmp_decompiler *decompiler, ng_string_t name) {
+    if (!decompiler || !name.data) {
+        return false;
+    }
+    for (uint32_t slot = 0; slot < 256; slot++) {
+        if (!decompiler->local_name_set[slot]) {
+            continue;
+        }
+        if (dcmp_ng_string_equal(decompiler->local_name[slot], name)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool dcmp_name_has_numeric_suffix(ng_string_t name) {
     if (name.size < 3) {
         return false;
@@ -4654,14 +4681,27 @@ static void dcmp_print_expr(const dk_expr* expr) {
                 if(expr->math_expr->right->type == DK_EXPR_CONST) {
                     dk_const_expr *c = expr->math_expr->right->const_expr;
                     if (c->type == DK_CONST_STRING) {
-                        printf(".%.*s", (int)c->string.size, c->string.data);
+                        if (!dcmp_string_has_space(c->string)) {
+                            printf(".%.*s", (int)c->string.size, c->string.data);
+                        } else {
+                            printf("[");
+                            dcmp_print_expr(expr->math_expr->right);
+                            printf("]");
+                        }
                     } else {
                         printf("[");
                         dcmp_print_expr(expr->math_expr->right);
                         printf("]");
                     }
                 } else if(expr->math_expr->right->type == DK_EXPR_SYMBOL) {
-                    printf("[%.*s]", (int)expr->math_expr->right->symbol->name.size, expr->math_expr->right->symbol->name.data);
+                    ng_string_t s = expr->math_expr->right->symbol->name;
+                    bool as_dot = !dcmp_string_has_space(s)
+                        && !dcmp_symbol_is_local_name(dcmp_active_decompiler, s);
+                    if (as_dot) {
+                        printf(".%.*s", (int)s.size, s.data);
+                    } else {
+                        printf("[%.*s]", (int)s.size, s.data);
+                    }
                 } else {
                     printf("[");
                     dcmp_print_expr(expr->math_expr->right);
@@ -6940,22 +6980,47 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
     case OP_STORE_INDEXED: {
         dk_expr* index = dcmp_stack_pop(&decompiler->stack);
         dk_expr* table = dcmp_stack_pop(&decompiler->stack);
+        bool index_is_dot = false;
+        ng_string_t index_name = {0};
+        if (index && index->type == DK_EXPR_CONST && index->const_expr
+                && index->const_expr->type == DK_CONST_STRING) {
+            ng_string_t s = index->const_expr->string;
+            if (!dcmp_string_has_space(s)) {
+                index_is_dot = true;
+                index_name = s;
+            }
+        } else if (index && index->type == DK_EXPR_SYMBOL && index->symbol) {
+            ng_string_t s = index->symbol->name;
+            if (!dcmp_string_has_space(s)
+                    && !dcmp_symbol_is_local_name(decompiler, s)) {
+                index_is_dot = true;
+                index_name = s;
+            }
+        }
         if(NG_PARAM3(opcode) != 2) {
             dk_expr* value = dcmp_stack_pop(&decompiler->stack);
             dcmp_emit_indent(decompiler);
             dcmp_print_expr(table);
-            fprintf(stdout, "[");
-            dcmp_print_expr(index);
-            fprintf(stdout, "] = ");
+            if (index_is_dot) {
+                fprintf(stdout, ".%.*s = ", (int)index_name.size, index_name.data);
+            } else {
+                fprintf(stdout, "[");
+                dcmp_print_expr(index);
+                fprintf(stdout, "] = ");
+            }
             dcmp_print_expr(value);
             fprintf(stdout, "\n");
         } else {
             dcmp_emit_indent(decompiler);
             fprintf(stdout, "delete ");
             dcmp_print_expr(table);
-            fprintf(stdout, "[");
-            dcmp_print_expr(index);
-            fprintf(stdout, "]\n");
+            if (index_is_dot) {
+                fprintf(stdout, ".%.*s\n", (int)index_name.size, index_name.data);
+            } else {
+                fprintf(stdout, "[");
+                dcmp_print_expr(index);
+                fprintf(stdout, "]\n");
+            }
         }
         break;
     }
@@ -8744,11 +8809,18 @@ static uint32_t dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *
                 dcmp_root_stmt_val table = stack[--sp];
                 ng_string_t table_t = dcmp_root_stmt_val_to_text(table);
                 ng_string_t index_t = dcmp_root_stmt_val_to_text(index);
+                bool index_is_dot = index.kind == DCMP_ROOT_STMT_STRING
+                    && !dcmp_string_has_space(index.s);
                 if (NG_PARAM3(inst) == 2) {
                     ng_string_t stmt = str_append(state.arena, NG_STRING("delete "), table_t);
-                    stmt = str_append(state.arena, stmt, NG_STRING("["));
-                    stmt = str_append(state.arena, stmt, index_t);
-                    stmt = str_append(state.arena, stmt, NG_STRING("]"));
+                    if (index_is_dot) {
+                        stmt = str_append(state.arena, stmt, NG_STRING("."));
+                        stmt = str_append(state.arena, stmt, index.s);
+                    } else {
+                        stmt = str_append(state.arena, stmt, NG_STRING("["));
+                        stmt = str_append(state.arena, stmt, index_t);
+                        stmt = str_append(state.arena, stmt, NG_STRING("]"));
+                    }
                     dcmp_root_emit_stmt(guard_open, stmt);
                     emitted_any = true;
                     break;
@@ -8758,9 +8830,16 @@ static uint32_t dcmp_emit_root_prelude_from_bytecode(dink_t *dink, dink_func_t *
                 }
                 dcmp_root_stmt_val value = stack[--sp];
                 ng_string_t value_t = dcmp_root_stmt_val_to_text(value);
-                ng_string_t stmt = str_append(state.arena, table_t, NG_STRING("["));
-                stmt = str_append(state.arena, stmt, index_t);
-                stmt = str_append(state.arena, stmt, NG_STRING("] = "));
+                ng_string_t stmt = table_t;
+                if (index_is_dot) {
+                    stmt = str_append(state.arena, stmt, NG_STRING("."));
+                    stmt = str_append(state.arena, stmt, index.s);
+                    stmt = str_append(state.arena, stmt, NG_STRING(" = "));
+                } else {
+                    stmt = str_append(state.arena, stmt, NG_STRING("["));
+                    stmt = str_append(state.arena, stmt, index_t);
+                    stmt = str_append(state.arena, stmt, NG_STRING("] = "));
+                }
                 stmt = str_append(state.arena, stmt, value_t);
                 dcmp_root_emit_stmt(guard_open, stmt);
                 emitted_any = true;
@@ -9268,6 +9347,85 @@ static void dcmp_decompile_redirect_stdout(dink_t* dink, uint32_t start, uint32_
     dcmp_last_script_header = NULL;
 }
 
+static bool dcmp_is_index_base_char(char c) {
+    return (c >= 'a' && c <= 'z')
+        || (c >= 'A' && c <= 'Z')
+        || (c >= '0' && c <= '9')
+        || c == '_'
+        || c == ')'
+        || c == ']'
+        || c == '}';
+}
+
+static void dcmp_rewrite_string_index_notation_in_file(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        return;
+    }
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        return;
+    }
+    long size = ftell(f);
+    if (size <= 0) {
+        fclose(f);
+        return;
+    }
+    rewind(f);
+
+    char *in = malloc((size_t)size + 1);
+    if (!in) {
+        fclose(f);
+        return;
+    }
+    size_t n = fread(in, 1, (size_t)size, f);
+    fclose(f);
+    in[n] = 0;
+
+    char *out = malloc(n * 2 + 1);
+    if (!out) {
+        free(in);
+        return;
+    }
+
+    size_t oi = 0;
+    for (size_t i = 0; i < n; ) {
+        if (in[i] == '[' && i + 2 < n && in[i + 1] == '"') {
+            size_t j = i + 2;
+            bool has_space = false;
+            bool valid = true;
+            while (j < n && in[j] != '"') {
+                if (in[j] == '\\' || in[j] == '\n' || in[j] == '\r') {
+                    valid = false;
+                    break;
+                }
+                if (in[j] == ' ') {
+                    has_space = true;
+                }
+                j++;
+            }
+            if (valid && j < n && in[j] == '"' && j + 1 < n && in[j + 1] == ']' && !has_space && j > i + 2) {
+                out[oi++] = '.';
+                memcpy(out + oi, in + i + 2, j - (i + 2));
+                oi += j - (i + 2);
+                i = j + 2;
+                continue;
+            }
+        }
+        out[oi++] = in[i++];
+    }
+    out[oi] = 0;
+
+    FILE *wf = fopen(path, "wb");
+    if (wf) {
+        fwrite(out, 1, oi, wf);
+        fclose(wf);
+    }
+
+    free(out);
+    free(in);
+}
+
 /// @brief Decompile a .dink file and write the output to a directory
 /// @param path The path to the .dink file
 /// @param dir The directory to write the output to
@@ -9291,6 +9449,7 @@ static void dcmp_decompile_to_dir(const char* path, const char* dir) {
         FILE* file = fopen(tmp, "w");
         dcmp_decompile_redirect_stdout(dink, last_index, i-1, file);
         fclose(file);
+        dcmp_rewrite_string_index_notation_in_file(tmp);
         last_index = i;
         script_name = func->script_name;
     }
@@ -9301,6 +9460,7 @@ static void dcmp_decompile_to_dir(const char* path, const char* dir) {
     FILE* file = fopen(tmp, "w");
     dcmp_decompile_redirect_stdout(dink, last_index, dink->funcs.count-1, file);
     fclose(file);
+    dcmp_rewrite_string_index_notation_in_file(tmp);
 }
 
 static dcmp_basic_block *find_or_make_exit_node(dcmp_decompiler *decompiler) {
