@@ -190,6 +190,7 @@ static void dcmp_emit_block(dcmp_decompiler *decompiler, dcmp_basic_block *b, dc
 static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, dcmp_basic_block *stop, bool *emitted);
 static void dcmp_emit_loop(dcmp_decompiler *decompiler, dcmp_basic_block *b, dcmp_loop *l, bool* emitted);
 static void emit_foreach(dcmp_decompiler *decompiler, dcmp_loop *l, bool *emitted);
+static bool dcmp_block_has_side_effect_setup_before_condition(dcmp_decompiler *decompiler, const dcmp_basic_block *header);
 static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode);
 static void dcmp_print_literal(ng_value_t value);
 static void dcmp_print_escaped_string(ng_string_t s);
@@ -6005,6 +6006,9 @@ static void dcmp_collapse_shared_selector_chain(
         if (!inner_header || emitted[inner_header->start]) {
             break;
         }
+        if (dcmp_block_has_side_effect_setup_before_condition(decompiler, inner_header)) {
+            break;
+        }
         dcmp_if_shape inner = dcmp_classify_if(decompiler, inner_header);
         dk_expr *inner_cond = dcmp_extract_condition(decompiler, inner_header, inner.negate);
         inner_cond = dcmp_simplify_condition(decompiler, inner_cond);
@@ -6296,6 +6300,7 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
             && stbds_arrlenu(shape.then_block->successors) == 1
             && shape.then_block->successors[0] == shape.merge
             && dcmp_is_if_header(shape.else_block, &decompiler->func->insts)
+            && !dcmp_block_has_side_effect_setup_before_condition(decompiler, shape.else_block)
             && !emitted[shape.else_block->start]) {
         dcmp_if_shape inner = dcmp_classify_if(decompiler, shape.else_block);
         if (inner.kind == IF_THEN
@@ -6473,8 +6478,15 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
         return;
     }
 
+    dcmp_basic_block *then_emit_stop = shape.merge;
+    if (shape.kind == IF_THEN_ELSE && shape.else_block) {
+        // Prevent then-arm traversal from bleeding into else/else-if headers
+        // when merge detection is too broad for selector-style chains.
+        then_emit_stop = shape.else_block;
+    }
+
     if (then_returns) {
-        dcmp_emit_block(decompiler, shape.then_block, shape.merge, emitted);
+        dcmp_emit_block(decompiler, shape.then_block, then_emit_stop, emitted);
         decompiler->indent--;
         dcmp_emit_line(decompiler, "}");
         
@@ -6483,7 +6495,7 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
         return;
     }
 
-    dcmp_emit_block(decompiler, shape.then_block, shape.merge, emitted);
+    dcmp_emit_block(decompiler, shape.then_block, then_emit_stop, emitted);
     decompiler->indent--;
 
     // 4. Emit else body if any
@@ -6495,7 +6507,9 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
         // genuine);
 
         dcmp_basic_block *elif_header = genuine ? dcmp_resolve_elif_header(decompiler, shape.else_block) : 0;
-        if (elif_header && !emitted[elif_header->start]) {
+        if (elif_header
+            && !dcmp_block_has_side_effect_setup_before_condition(decompiler, elif_header)
+            && !emitted[elif_header->start]) {
             /* elif — apply shared-selector collapse to this header too */
             dcmp_if_shape inner = dcmp_classify_if(decompiler, elif_header);
             dk_expr *ic = dcmp_extract_condition(decompiler, elif_header, inner.negate);
@@ -6507,7 +6521,8 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
             dcmp_print_expr(ic);
             printf(") {\n");
             decompiler->indent++;
-            dcmp_emit_block(decompiler, inner.then_block, inner.merge, emitted);
+            dcmp_basic_block *inner_then_stop = inner.merge ? inner.merge : inner.else_block;
+            dcmp_emit_block(decompiler, inner.then_block, inner_then_stop, emitted);
             decompiler->indent--;
             /* Continue chained else-if through wrapped else blocks when possible. */
             dcmp_basic_block *chain_header = elif_header;
@@ -6516,6 +6531,9 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
                     && dcmp_is_genuine_else(chain_header, chain.else_block, chain.merge)) {
                 dcmp_basic_block *next_elif = dcmp_resolve_elif_header(decompiler, chain.else_block);
                 if (!next_elif || emitted[next_elif->start]) {
+                    break;
+                }
+                if (dcmp_block_has_side_effect_setup_before_condition(decompiler, next_elif)) {
                     break;
                 }
                 dcmp_if_shape next_shape = dcmp_classify_if(decompiler, next_elif);
@@ -6530,7 +6548,8 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
                 printf(") {\n");
 
                 decompiler->indent++;
-                dcmp_emit_block(decompiler, next_shape.then_block, next_shape.merge, emitted);
+                dcmp_basic_block *next_then_stop = next_shape.merge ? next_shape.merge : next_shape.else_block;
+                dcmp_emit_block(decompiler, next_shape.then_block, next_then_stop, emitted);
                 decompiler->indent--;
 
                 chain_header = next_elif;
@@ -6645,6 +6664,27 @@ static int find_condition_start(const dcmp_basic_block* header,
     }
 
     return i + 1;
+}
+
+static bool dcmp_block_has_side_effect_setup_before_condition(
+        dcmp_decompiler *decompiler,
+        const dcmp_basic_block *header) {
+    if (!decompiler || !header || header->end <= header->start) {
+        return false;
+    }
+    int cond_start = find_condition_start(header, &decompiler->func->insts);
+    if (cond_start <= (int)header->start) {
+        return false;
+    }
+    for (int i = (int)header->start; i < cond_start; i++) {
+        uint32_t op = decompiler->func->insts.data[i] & 0x3f;
+        if (op == OP_STORE_LOCAL || op == OP_SET_LOCAL || op == OP_STORE_INDEXED
+                || op == OP_STORE_VAR || op == OP_STORE_ROOT || op == OP_STORE_UPVAR
+                || op == OP_CALL || op == OP_FCALL) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static dk_expr* expr_bool(dcmp_decompiler* decompiler, bool value) {
