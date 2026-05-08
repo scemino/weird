@@ -9469,121 +9469,6 @@ static bool dcmp_is_index_base_char(char c) {
         || c == '}';
 }
 
-static void dcmp_rewrite_string_index_notation_in_file(const char *path) {
-    FILE *f = fopen(path, "rb");
-    if (!f) {
-        return;
-    }
-    if (fseek(f, 0, SEEK_END) != 0) {
-        fclose(f);
-        return;
-    }
-    long size = ftell(f);
-    if (size <= 0) {
-        fclose(f);
-        return;
-    }
-    rewind(f);
-
-    char *in = malloc((size_t)size + 1);
-    if (!in) {
-        fclose(f);
-        return;
-    }
-    size_t n = fread(in, 1, (size_t)size, f);
-    fclose(f);
-    in[n] = 0;
-
-    char *out = malloc(n * 2 + 1);
-    if (!out) {
-        free(in);
-        return;
-    }
-
-    size_t oi = 0;
-    for (size_t i = 0; i < n; ) {
-        size_t line_start = i;
-        while (line_start > 0 && in[line_start - 1] != '\n') {
-            line_start--;
-        }
-
-        size_t cursor = line_start;
-        while (cursor < n && (in[cursor] == ' ' || in[cursor] == '\t')) {
-            cursor++;
-        }
-        bool field_decl = false;
-        size_t after_name = cursor;
-        if (cursor == i) {
-            size_t name_end = cursor;
-            while (name_end < n) {
-                char c = in[name_end];
-                if ((c >= 'a' && c <= 'z')
-                        || (c >= 'A' && c <= 'Z')
-                        || (c >= '0' && c <= '9')
-                        || c == '_' || c == '.' || c == '/') {
-                    name_end++;
-                    continue;
-                }
-                break;
-            }
-            after_name = name_end;
-            while (after_name < n && (in[after_name] == ' ' || in[after_name] == '\t')) {
-                after_name++;
-            }
-            if (name_end > cursor && after_name + 3 < n
-                    && in[after_name] == '='
-                    && in[after_name + 1] == ' '
-                    && in[after_name + 2] == '@'
-                    && in[after_name + 3] == '(') {
-                field_decl = true;
-            }
-        }
-        if (field_decl) {
-            while (i < after_name + 2) {
-                out[oi++] = in[i++];
-            }
-            memcpy(out + oi, "function", 8);
-            oi += 8;
-            i++;
-            continue;
-        }
-
-        if (in[i] == '[' && i + 2 < n && in[i + 1] == '"') {
-            size_t j = i + 2;
-            bool has_space = false;
-            bool valid = true;
-            while (j < n && in[j] != '"') {
-                if (in[j] == '\\' || in[j] == '\n' || in[j] == '\r') {
-                    valid = false;
-                    break;
-                }
-                if (in[j] == ' ') {
-                    has_space = true;
-                }
-                j++;
-            }
-            if (valid && j < n && in[j] == '"' && j + 1 < n && in[j + 1] == ']' && !has_space && j > i + 2) {
-                out[oi++] = '.';
-                memcpy(out + oi, in + i + 2, j - (i + 2));
-                oi += j - (i + 2);
-                i = j + 2;
-                continue;
-            }
-        }
-        out[oi++] = in[i++];
-    }
-    out[oi] = 0;
-
-    FILE *wf = fopen(path, "wb");
-    if (wf) {
-        fwrite(out, 1, oi, wf);
-        fclose(wf);
-    }
-
-    free(out);
-    free(in);
-}
-
 /// @brief Decompile a .dink file and write the output to a directory
 /// @param path The path to the .dink file
 /// @param dir The directory to write the output to
@@ -9607,7 +9492,6 @@ static void dcmp_decompile_to_dir(const char* path, const char* dir) {
         FILE* file = fopen(tmp, "w");
         dcmp_decompile_redirect_stdout(dink, last_index, i-1, file);
         fclose(file);
-        dcmp_rewrite_string_index_notation_in_file(tmp);
         last_index = i;
         script_name = func->script_name;
     }
@@ -9618,7 +9502,6 @@ static void dcmp_decompile_to_dir(const char* path, const char* dir) {
     FILE* file = fopen(tmp, "w");
     dcmp_decompile_redirect_stdout(dink, last_index, dink->funcs.count-1, file);
     fclose(file);
-    dcmp_rewrite_string_index_notation_in_file(tmp);
 }
 
 static dcmp_basic_block *find_or_make_exit_node(dcmp_decompiler *decompiler) {
