@@ -8100,6 +8100,27 @@ static ng_string_t dcmp_root_decompile_val_to_text(dink_t *dink, int kind, ng_st
     return dcmp_root_simple_val_to_text(kind, value);
 }
 
+static ng_string_t dcmp_root_table_field_value_to_text(dink_t *dink, int kind, ng_string_t value) {
+    ng_string_t text = dcmp_root_decompile_val_to_text(dink, kind, value);
+    if (!text.data || text.size < 4 || text.data[0] != '@' || text.data[1] != '(') {
+        return text;
+    }
+
+    uint32_t brace = 0;
+    while (brace < text.size && text.data[brace] != '{') {
+        brace++;
+    }
+    if (brace >= text.size) {
+        return text;
+    }
+
+    ng_string_t out = NG_STRING("function");
+    out = str_append(state.arena, out, (ng_string_t){ .data = text.data + 1, .size = brace - 1 });
+    out = str_append(state.arena, out, NG_STRING(" "));
+    out = str_append(state.arena, out, (ng_string_t){ .data = text.data + brace, .size = text.size - brace });
+    return out;
+}
+
 static ng_string_t dcmp_root_indent_multiline_value(ng_string_t value, ng_string_t indent) {
     if (!value.data || value.size == 0 || indent.size == 0) {
         return value;
@@ -8447,6 +8468,19 @@ static void dcmp_root_emit_table_literal(
     for (uint32_t i = 0; i < builder->count; i++) {
         dcmp_root_table_entry *e = &builder->entries[i];
         ng_string_t value_t = dcmp_root_stmt_val_to_text(e->value);
+        if (value_t.data && value_t.size >= 3 && value_t.data[0] == '@' && value_t.data[1] == '(') {
+            uint32_t brace = 0;
+            while (brace < value_t.size && value_t.data[brace] != '{') {
+                brace++;
+            }
+            if (brace < value_t.size) {
+                ng_string_t converted = NG_STRING("function");
+                converted = str_append(state.arena, converted, (ng_string_t){ .data = value_t.data + 1, .size = brace - 1 });
+                converted = str_append(state.arena, converted, NG_STRING(" "));
+                converted = str_append(state.arena, converted, (ng_string_t){ .data = value_t.data + brace, .size = value_t.size - brace });
+                value_t = converted;
+            }
+        }
         ng_string_t key_t = dcmp_root_table_key_to_text(e->key);
         {
             uint32_t line_start = 0;
@@ -9237,7 +9271,7 @@ static void dcmp_decompile_root(dink_t* dink, dink_func_t* func, FILE* file) {
                             key_sep = NG_STRING(" = ");
                         }
                     }
-                    ng_string_t val_t = dcmp_root_decompile_val_to_text(dink, value.kind, value.str);
+                    ng_string_t val_t = dcmp_root_table_field_value_to_text(dink, value.kind, value.str);
                     ng_string_t val_norm = dcmp_root_normalize_multiline_value(val_t);
                     ng_string_t val_inline = dcmp_root_indent_multiline_value(val_norm, NG_STRING("    "));
                     // Check if table is empty: str is "{}"
@@ -9390,6 +9424,52 @@ static void dcmp_rewrite_string_index_notation_in_file(const char *path) {
 
     size_t oi = 0;
     for (size_t i = 0; i < n; ) {
+        size_t line_start = i;
+        while (line_start > 0 && in[line_start - 1] != '\n') {
+            line_start--;
+        }
+
+        size_t cursor = line_start;
+        while (cursor < n && (in[cursor] == ' ' || in[cursor] == '\t')) {
+            cursor++;
+        }
+        bool field_decl = false;
+        size_t after_name = cursor;
+        if (cursor == i) {
+            size_t name_end = cursor;
+            while (name_end < n) {
+                char c = in[name_end];
+                if ((c >= 'a' && c <= 'z')
+                        || (c >= 'A' && c <= 'Z')
+                        || (c >= '0' && c <= '9')
+                        || c == '_' || c == '.' || c == '/') {
+                    name_end++;
+                    continue;
+                }
+                break;
+            }
+            after_name = name_end;
+            while (after_name < n && (in[after_name] == ' ' || in[after_name] == '\t')) {
+                after_name++;
+            }
+            if (name_end > cursor && after_name + 3 < n
+                    && in[after_name] == '='
+                    && in[after_name + 1] == ' '
+                    && in[after_name + 2] == '@'
+                    && in[after_name + 3] == '(') {
+                field_decl = true;
+            }
+        }
+        if (field_decl) {
+            while (i < after_name + 2) {
+                out[oi++] = in[i++];
+            }
+            memcpy(out + oi, "function", 8);
+            oi += 8;
+            i++;
+            continue;
+        }
+
         if (in[i] == '[' && i + 2 < n && in[i + 1] == '"') {
             size_t j = i + 2;
             bool has_space = false;
