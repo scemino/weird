@@ -128,6 +128,8 @@ typedef struct dcmp_decompiler {
     bool local_declared[256];
     bool local_name_set[256];
     bool local_hidden[256];
+    uint16_t local_ssa_version[256];
+    bool ssa_enabled;
     ng_string_t local_name[256];
     uint8_t foreach_skip_store_local;
     struct dcmp_decompiler *parent; // Parent decompiler (for nested functions)
@@ -198,6 +200,7 @@ static void dcmp_print_expr(const dk_expr* expr);
 static dink_func_t* dcmp_find_func_by_guid(dcmp_decompiler *decompiler, ng_string_t guid);
 static int dcmp_find_func_index_by_guid(dink_t *dink, ng_string_t guid);
 static ng_string_t dcmp_local_slot_name(dcmp_decompiler *decompiler, uint32_t slot);
+static bool dcmp_op_uses_const_pool(uint8_t op);
 static bool dcmp_try_find_root_upvar_name(dink_t *dink, const char *script_name, uint32_t slot, ng_string_t *out);
 static void dcmp_print_inline_func_expr(dcmp_decompiler *decompiler, ng_string_t guid);
 static ng_string_t dcmp_root_inline_guid_lambda_text(dink_t *dink, ng_string_t guid, uint16_t indent);
@@ -275,6 +278,8 @@ static bool dcmp_local_name_taken(dcmp_decompiler *decompiler, uint32_t except_s
     return false;
 }
 
+static bool dcmp_slot_has_direct_opcode_name_source(dcmp_decompiler *decompiler, uint32_t slot);
+
 static void dcmp_set_local_slot_name(dcmp_decompiler *decompiler, uint32_t slot, ng_string_t name) {
     if (slot >= 256 || !dcmp_is_identifier_string(name)) {
         return;
@@ -306,8 +311,17 @@ static void dcmp_set_local_slot_name(dcmp_decompiler *decompiler, uint32_t slot,
             }
         }
 
-        // Keep established semantic names; only replace compiler-generated localN names.
-        if (!(cur_is_generated && !name_is_generated)) {
+        // Only hard-protect names that come directly from opcode sources.
+        // Otherwise, allow later semantic refinement as long as it is not a downgrade
+        // to a generated localN name.
+        if (!cur_is_generated) {
+            if (dcmp_slot_has_direct_opcode_name_source(decompiler, slot)) {
+                return;
+            }
+            if (name_is_generated) {
+                return;
+            }
+        } else if (name_is_generated) {
             return;
         }
     }
@@ -323,17 +337,26 @@ static bool dcmp_const_index_used_in_instructions(dcmp_decompiler *decompiler, u
     for (uint32_t i = 0; i < decompiler->func->insts.count; i++) {
         uint32_t inst = decompiler->func->insts.data[i];
         uint32_t op = inst & 0x3f;
-        if ((op == OP_PUSH_CONST
-                    || op == OP_PUSH_VAR
-                    || op == OP_PUSH_VARREF
-                    || op == OP_PUSH_GLOBAL
-                    || op == OP_PUSH_GLOBALREF
-                    || op == OP_PUSH_FUNCTION
-                    || op == OP_INDEX
-                    || op == OP_INC_REF
-                    || op == OP_NEW_TABLE
-                    || op == OP_ITERATE
-                    || op == OP_ITERATEKV)
+        if (dcmp_op_uses_const_pool(op) && NG_PARAM3(inst) == const_index) {
+            return true;
+        }
+        if (op == OP_ADD_LOCAL && NG_PARAM2(inst) == const_index) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Returns true when a const index is used as a symbol name operand
+// (e.g. PUSH_VAR/PUSH_GLOBAL/PUSH_FUNCTION), not as data.
+static bool dcmp_const_index_used_as_symbol(dcmp_decompiler *decompiler, uint32_t const_index) {
+    if (!decompiler || !decompiler->func || const_index >= decompiler->func->consts.count) {
+        return false;
+    }
+    for (uint32_t i = 0; i < decompiler->func->insts.count; i++) {
+        uint32_t inst = decompiler->func->insts.data[i];
+        uint8_t op = inst & 0x3f;
+        if ((op == OP_PUSH_VAR || op == OP_PUSH_GLOBAL || op == OP_PUSH_FUNCTION)
                 && NG_PARAM3(inst) == const_index) {
             return true;
         }
@@ -642,17 +665,84 @@ static void dcmp_try_infer_local_names_from_direct_source(dcmp_decompiler *decom
             for (uint32_t depth = 1; depth < closure && ancestor; depth++) {
                 ancestor = ancestor->parent;
             }
-            if (!ancestor || upvar_slot >= 256 || !ancestor->local_name_set[upvar_slot]) {
+
+            if (ancestor && upvar_slot < 256 && ancestor->local_name_set[upvar_slot]) {
+                ng_string_t candidate = ancestor->local_name[upvar_slot];
+                if (!dcmp_is_identifier_string(candidate)
+                        || dcmp_is_generated_local_name(candidate)
+                        || dcmp_is_global_like_name(candidate)
+                        || dcmp_local_name_taken(decompiler, slot, candidate)) {
+                    continue;
+                }
+                dcmp_set_local_slot_name(decompiler, slot, candidate);
                 continue;
             }
-            ng_string_t candidate = ancestor->local_name[upvar_slot];
-            if (!dcmp_is_identifier_string(candidate)
-                    || dcmp_is_generated_local_name(candidate)
-                    || dcmp_is_global_like_name(candidate)
-                    || dcmp_local_name_taken(decompiler, slot, candidate)) {
+
+            bool iterated_soon = false;
+            uint32_t iter_idx = 0xFFFFFFFF;
+            uint32_t scan_end = i + 1 + 12;
+            if (scan_end > decompiler->func->insts.count) scan_end = decompiler->func->insts.count;
+            for (uint32_t j = i + 1; j + 1 < scan_end; j++) {
+                uint32_t j0 = decompiler->func->insts.data[j];
+                uint32_t j1 = decompiler->func->insts.data[j + 1];
+                if ((j0 & 0x3f) == OP_PUSH_LOCAL && NG_PARAM3(j0) == slot
+                        && ((j1 & 0x3f) == OP_ITERATE || (j1 & 0x3f) == OP_ITERATEKV)) {
+                    iterated_soon = true;
+                    iter_idx = j + 1;
+                    break;
+                }
+            }
+            if (!iterated_soon) {
                 continue;
             }
-            dcmp_set_local_slot_name(decompiler, slot, candidate);
+
+            uint32_t first_body_ci = 0xFFFFFFFF;
+            uint32_t body_end = iter_idx + 1 + 30;
+            if (body_end > decompiler->func->insts.count) body_end = decompiler->func->insts.count;
+            for (uint32_t j = iter_idx + 1; j < body_end; j++) {
+                uint32_t ji = decompiler->func->insts.data[j];
+                if (!dcmp_op_uses_const_pool(ji & 0x3f)) continue;
+                uint32_t ci = NG_PARAM3(ji);
+                if (ci >= decompiler->func->consts.count) continue;
+                ng_value_t cv = decompiler->func->consts.data[ci];
+                if (cv.type == NGString) {
+                    first_body_ci = ci;
+                    break;
+                }
+            }
+            if (first_body_ci == 0xFFFFFFFF || first_body_ci == 0) {
+                continue;
+            }
+
+            ng_string_t best = {0};
+            uint32_t best_score = 0;
+            for (uint32_t ci = 0; ci < first_body_ci; ci++) {
+                if (dcmp_const_index_used_in_instructions(decompiler, ci)) continue;
+                ng_value_t cv = decompiler->func->consts.data[ci];
+                if (cv.type != NGString) continue;
+                ng_string_t s = dcmp_normalize_symbol_name(*cv.value.string);
+                if (!dcmp_is_identifier_string(s)
+                        || dcmp_is_generated_local_name(s)
+                        || dcmp_is_global_like_name(s)
+                        || s.size <= 1) {
+                    continue;
+                }
+                uint32_t score = s.size;
+                for (uint32_t c = 0; c < s.size; c++) {
+                    if (s.data[c] == '_') {
+                        score += 2;
+                        break;
+                    }
+                }
+                if (score >= best_score) {
+                    best_score = score;
+                    best = s;
+                }
+            }
+            if (best.size == 0 || dcmp_local_name_taken(decompiler, slot, best)) {
+                continue;
+            }
+            dcmp_set_local_slot_name(decompiler, slot, best);
             continue;
         }
 
@@ -666,6 +756,39 @@ static void dcmp_try_infer_local_names_from_direct_source(dcmp_decompiler *decom
         }
 
         ng_string_t candidate = dcmp_normalize_symbol_name(*cv.value.string);
+
+        if (slot <= decompiler->func->param_count && ci > 0) {
+            uint32_t prev_used_ci = 0xFFFFFFFF;
+            for (uint32_t k = 0; k < ci; k++) {
+                if (dcmp_const_index_used_in_instructions(decompiler, k)) {
+                    prev_used_ci = k;
+                }
+            }
+
+            uint32_t best_ci = 0xFFFFFFFF;
+            uint32_t start = (prev_used_ci == 0xFFFFFFFF) ? 0 : (prev_used_ci + 1);
+            for (uint32_t k = start; k < ci; k++) {
+                if (dcmp_const_index_used_in_instructions(decompiler, k)) {
+                    continue;
+                }
+                ng_value_t kv = decompiler->func->consts.data[k];
+                if (kv.type != NGString) {
+                    continue;
+                }
+                ng_string_t ks = dcmp_normalize_symbol_name(*kv.value.string);
+                if (!dcmp_is_identifier_string(ks)
+                        || dcmp_is_generated_local_name(ks)
+                        || dcmp_is_global_like_name(ks)) {
+                    continue;
+                }
+                best_ci = k;
+            }
+
+            if (best_ci != 0xFFFFFFFF) {
+                candidate = dcmp_normalize_symbol_name(*decompiler->func->consts.data[best_ci].value.string);
+            }
+        }
+
         if (!dcmp_is_identifier_string(candidate)
                 || dcmp_is_generated_local_name(candidate)
                 || dcmp_is_global_like_name(candidate)) {
@@ -780,14 +903,227 @@ static void dcmp_try_infer_param_names_from_consts(dcmp_decompiler *decompiler) 
                 return;
             }
         }
+
+        // Generic fallback for single-parameter functions: if we have orphan
+        // identifier candidates, the earliest one is usually the semantic
+        // parameter name (e.g. from_door).
+        if (cand_count >= 1) {
+            dcmp_set_local_slot_name(decompiler, 1, cand[0]);
+            return;
+        }
     }
 
     if (cand_count != pcount) {
         return;
     }
 
+    // Map candidate names to parameter slots by first bytecode use order.
+    // This follows the observed PUSH_LOCAL access order rather than assuming
+    // candidate index i always maps to slot i+1.
+    uint32_t slot_order[32] = {0};
+    uint32_t slot_order_count = 0;
+    for (uint32_t i = 0; i < decompiler->func->insts.count && slot_order_count < pcount; i++) {
+        uint32_t inst = decompiler->func->insts.data[i];
+        uint8_t op = inst & 0x3f;
+        if (op != OP_PUSH_LOCAL && op != OP_PUSH_LOCALREF) {
+            continue;
+        }
+        uint32_t slot = NG_PARAM3(inst);
+        if (slot < 1 || slot > pcount) {
+            continue;
+        }
+        bool seen = false;
+        for (uint32_t j = 0; j < slot_order_count; j++) {
+            if (slot_order[j] == slot) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen) {
+            continue;
+        }
+        slot_order[slot_order_count++] = slot;
+    }
+
+    if (slot_order_count == pcount) {
+        for (uint32_t i = 0; i < pcount; i++) {
+            dcmp_set_local_slot_name(decompiler, slot_order[i], cand[i]);
+        }
+        return;
+    }
+
     for (uint32_t i = 0; i < pcount; i++) {
         dcmp_set_local_slot_name(decompiler, i + 1, cand[i]);
+    }
+}
+
+static void dcmp_try_infer_this_slot_name(dcmp_decompiler *decompiler) {
+    if (decompiler->local_name_set[0] && !dcmp_is_generated_local_name(decompiler->local_name[0])) {
+        return;
+    }
+
+    bool uses_slot0 = false;
+    for (uint32_t i = 0; i < decompiler->func->insts.count; i++) {
+        uint32_t inst = decompiler->func->insts.data[i];
+        uint8_t op = inst & 0x3f;
+        if ((op == OP_PUSH_LOCAL || op == OP_PUSH_LOCALREF) && NG_PARAM3(inst) == 0) {
+            uses_slot0 = true;
+            break;
+        }
+    }
+    if (!uses_slot0) {
+        return;
+    }
+
+    for (uint32_t i = 0; i < decompiler->func->consts.count; i++) {
+        ng_value_t v = decompiler->func->consts.data[i];
+        if (v.type != NGString) {
+            continue;
+        }
+        ng_string_t s = dcmp_normalize_symbol_name(*v.value.string);
+        if (dcmp_ng_string_equal(s, NG_STRING("this"))) {
+            dcmp_set_local_slot_name(decompiler, 0, NG_STRING("this"));
+            return;
+        }
+    }
+}
+
+// A slot is considered to have a direct opcode name source when bytecode writes
+// to it directly from a named source (global/upvar/local/string const).
+// This lets later passes avoid overwriting explicit opcode-derived naming while
+// still allowing refinement of heuristic names.
+static bool dcmp_slot_has_direct_opcode_name_source(dcmp_decompiler *decompiler, uint32_t slot) {
+    if (!decompiler || slot >= 256) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < decompiler->func->insts.count; i++) {
+        uint32_t inst = decompiler->func->insts.data[i];
+        uint8_t op = inst & 0x3f;
+
+        if (op == OP_STORE_LOCAL && NG_PARAM3(inst) == slot && i > 0) {
+            uint32_t prev = decompiler->func->insts.data[i - 1];
+            uint8_t pop = prev & 0x3f;
+            if (pop == OP_PUSH_VAR || pop == OP_PUSH_GLOBAL || pop == OP_PUSH_UPVAR) {
+                return true;
+            }
+            if (pop == OP_PUSH_CONST) {
+                uint32_t ci = NG_PARAM3(prev);
+                if (ci < decompiler->func->consts.count) {
+                    ng_value_t cv = decompiler->func->consts.data[ci];
+                    if (cv.type == NGString) {
+                        ng_string_t s = dcmp_normalize_symbol_name(*cv.value.string);
+                        if (dcmp_is_identifier_string(s)
+                                && !dcmp_is_generated_local_name(s)
+                                && !dcmp_is_global_like_name(s)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // OP_SET_LOCAL often stores data constants and is not a reliable direct
+        // local-name source for overwrite protection.
+    }
+
+    return false;
+}
+
+static void dcmp_try_refine_param_names_from_null_fallback(dcmp_decompiler *decompiler) {
+    uint32_t pcount = decompiler->func->param_count;
+    if (pcount == 0) {
+        return;
+    }
+
+    for (uint32_t i = 5; i < decompiler->func->insts.count; i++) {
+        uint32_t inst = decompiler->func->insts.data[i];
+        if ((inst & 0x3f) != OP_STORE_LOCAL) {
+            continue;
+        }
+
+        uint32_t slot = NG_PARAM3(inst);
+        if (slot == 0 || slot > pcount || slot >= 256) {
+            continue;
+        }
+
+        uint32_t src_inst = decompiler->func->insts.data[i - 1];
+        uint8_t src_op = src_inst & 0x3f;
+        if (src_op != OP_PUSH_VAR && src_op != OP_PUSH_GLOBAL) {
+            continue;
+        }
+
+        // Detect bytecode shape: if (param == null) { param = <source> }
+        if ((decompiler->func->insts.data[i - 5] & 0x3f) != OP_PUSH_LOCAL
+                || NG_PARAM3(decompiler->func->insts.data[i - 5]) != slot) {
+            continue;
+        }
+        if ((decompiler->func->insts.data[i - 4] & 0x3f) != OP_PUSH_NULL) {
+            continue;
+        }
+        if ((decompiler->func->insts.data[i - 3] & 0x3f) != OP_MATH) {
+            continue;
+        }
+        uint8_t jop = decompiler->func->insts.data[i - 2] & 0x3f;
+        if (jop != OP_JUMP_FALSE && jop != OP_JUMP_TOPFALSE) {
+            continue;
+        }
+
+        uint32_t src_ci = NG_PARAM3(src_inst);
+        if (src_ci >= decompiler->func->consts.count || src_ci == 0) {
+            continue;
+        }
+        ng_value_t src_cv = decompiler->func->consts.data[src_ci];
+        if (src_cv.type != NGString) {
+            continue;
+        }
+        ng_string_t src_name = dcmp_normalize_symbol_name(*src_cv.value.string);
+
+        uint32_t prev_used_ci = 0xFFFFFFFF;
+        for (uint32_t k = 0; k < src_ci; k++) {
+            if (dcmp_const_index_used_in_instructions(decompiler, k)) {
+                prev_used_ci = k;
+            }
+        }
+
+        uint32_t best_ci = 0xFFFFFFFF;
+        uint32_t start = (prev_used_ci == 0xFFFFFFFF) ? 0 : (prev_used_ci + 1);
+        for (uint32_t k = start; k < src_ci; k++) {
+            if (dcmp_const_index_used_in_instructions(decompiler, k)) {
+                continue;
+            }
+            ng_value_t kv = decompiler->func->consts.data[k];
+            if (kv.type != NGString) {
+                continue;
+            }
+            ng_string_t ks = dcmp_normalize_symbol_name(*kv.value.string);
+            if (!dcmp_is_identifier_string(ks)
+                    || dcmp_is_generated_local_name(ks)
+                    || dcmp_is_global_like_name(ks)) {
+                continue;
+            }
+            best_ci = k;
+        }
+
+        if (best_ci == 0xFFFFFFFF) {
+            continue;
+        }
+
+        ng_string_t chosen = dcmp_normalize_symbol_name(*decompiler->func->consts.data[best_ci].value.string);
+        if (!dcmp_is_identifier_string(chosen)
+                || dcmp_is_generated_local_name(chosen)
+                || dcmp_is_global_like_name(chosen)
+                || dcmp_ng_string_equal(chosen, src_name)) {
+            continue;
+        }
+
+        if (decompiler->local_name_set[slot]
+            && !dcmp_is_generated_local_name(decompiler->local_name[slot])
+            && dcmp_slot_has_direct_opcode_name_source(decompiler, slot)) {
+            continue;
+        }
+
+        dcmp_set_local_slot_name(decompiler, slot, chosen);
     }
 }
 
@@ -916,8 +1252,9 @@ static void dcmp_try_infer_local_names_from_call_results(dcmp_decompiler *decomp
         uint32_t callee_inst = decompiler->func->insts.data[i - 2];
         uint8_t callee_op = callee_inst & 0x3f;
         ng_string_t callee = {0};
+        uint32_t callee_ci = 0xFFFFFFFF;
         if (callee_op == OP_PUSH_VAR || callee_op == OP_PUSH_GLOBAL) {
-            uint32_t callee_ci = NG_PARAM3(callee_inst);
+            callee_ci = NG_PARAM3(callee_inst);
             if (callee_ci >= decompiler->func->consts.count) {
                 continue;
             }
@@ -933,6 +1270,7 @@ static void dcmp_try_infer_local_names_from_call_results(dcmp_decompiler *decomp
                 continue;
             }
             uint32_t key_ci = NG_PARAM3(key_inst);
+            callee_ci = key_ci;
             if (key_ci >= decompiler->func->consts.count) {
                 continue;
             }
@@ -971,6 +1309,96 @@ static void dcmp_try_infer_local_names_from_call_results(dcmp_decompiler *decomp
                         chosen = *cv.value.string;
                     }
                 }
+            }
+        }
+
+        // For generic "findAll*" style results, prefer a nearby orphan identifier
+        // in the callee-const neighborhood (e.g. findAllObjects -> objects).
+        if (dcmp_starts_with(chosen, "all_")
+                && callee_ci != 0xFFFFFFFF
+                && callee_ci + 1 < decompiler->func->consts.count) {
+            uint32_t next_used_ci = decompiler->func->consts.count;
+            for (uint32_t k = callee_ci + 1; k < decompiler->func->consts.count; k++) {
+                if (dcmp_const_index_used_in_instructions(decompiler, k)) {
+                    next_used_ci = k;
+                    break;
+                }
+            }
+
+            for (uint32_t k = callee_ci + 1; k < next_used_ci; k++) {
+                if (dcmp_const_index_used_in_instructions(decompiler, k)) continue;
+                ng_value_t kv = decompiler->func->consts.data[k];
+                if (kv.type != NGString) continue;
+                ng_string_t ks = dcmp_normalize_symbol_name(*kv.value.string);
+                if (!dcmp_is_identifier_string(ks)) continue;
+                if (dcmp_is_global_like_name(ks)) continue;
+                if (dcmp_is_generated_local_name(ks)) continue;
+                chosen = ks;
+                break;
+            }
+        }
+
+        // Generic fallback: when no meaningful alias was found yet, prefer a
+        // nearby orphan identifier immediately after the callee's const index.
+        // This captures patterns like randomodds(...) -> shouldBird.
+        if (dcmp_ng_string_equal(chosen, callee)
+                && callee_ci != 0xFFFFFFFF
+                && callee_ci + 1 < decompiler->func->consts.count) {
+            uint32_t next_used_ci = decompiler->func->consts.count;
+            for (uint32_t k = callee_ci + 1; k < decompiler->func->consts.count; k++) {
+                if (dcmp_const_index_used_in_instructions(decompiler, k)) {
+                    next_used_ci = k;
+                    break;
+                }
+            }
+
+            for (uint32_t k = callee_ci + 1; k < next_used_ci; k++) {
+                if (dcmp_const_index_used_in_instructions(decompiler, k)) continue;
+                ng_value_t kv = decompiler->func->consts.data[k];
+                if (kv.type != NGString) continue;
+                ng_string_t ks = dcmp_normalize_symbol_name(*kv.value.string);
+                if (!dcmp_is_identifier_string(ks)) continue;
+                if (dcmp_is_global_like_name(ks)) continue;
+                if (dcmp_is_generated_local_name(ks)) continue;
+                if (ks.size <= 1) continue;
+                chosen = ks;
+                break;
+            }
+        }
+
+        // Generic metadata override for single-argument calls: compiler-emitted
+        // local-name hints are often stored as orphan identifier consts right
+        // after the callee symbol. Prefer that local hint in encounter order.
+        if (argc == 1 && callee_ci != 0xFFFFFFFF && callee_ci + 1 < decompiler->func->consts.count) {
+            uint32_t next_used_ci = decompiler->func->consts.count;
+            uint32_t scan_end = i + 1 + 20;
+            if (scan_end > decompiler->func->insts.count) scan_end = decompiler->func->insts.count;
+            for (uint32_t t = i + 1; t < scan_end; t++) {
+                uint32_t ti = decompiler->func->insts.data[t];
+                if ((ti & 0x3f) != OP_PUSH_CONST) continue;
+                uint32_t ci = NG_PARAM3(ti);
+                if (ci >= decompiler->func->consts.count) continue;
+                ng_value_t cv = decompiler->func->consts.data[ci];
+                if (cv.type == NGString) {
+                    next_used_ci = ci;
+                    break;
+                }
+            }
+
+            if (next_used_ci <= callee_ci + 1 || next_used_ci > decompiler->func->consts.count) {
+                next_used_ci = decompiler->func->consts.count;
+            }
+
+            for (uint32_t k = callee_ci + 1; k < next_used_ci; k++) {
+                if (dcmp_const_index_used_as_symbol(decompiler, k)) continue;
+                ng_value_t kv = decompiler->func->consts.data[k];
+                if (kv.type != NGString) continue;
+                ng_string_t ks = dcmp_normalize_symbol_name(*kv.value.string);
+                if (!dcmp_is_identifier_string(ks)) continue;
+                if (dcmp_is_global_like_name(ks)) continue;
+                if (dcmp_is_generated_local_name(ks)) continue;
+                chosen = ks;
+                break;
             }
         }
 
@@ -1311,7 +1739,9 @@ static void dcmp_try_infer_local_names_from_usage(dcmp_decompiler *decompiler) {
         if (val_slot >= 256) {
             continue;
         }
-        if (decompiler->local_name_set[val_slot] && !dcmp_is_generated_local_name(decompiler->local_name[val_slot])) {
+        if (decompiler->local_name_set[val_slot]
+                && !dcmp_is_generated_local_name(decompiler->local_name[val_slot])
+                && dcmp_slot_has_direct_opcode_name_source(decompiler, val_slot)) {
             continue;
         }
 
@@ -1323,6 +1753,7 @@ static void dcmp_try_infer_local_names_from_usage(dcmp_decompiler *decompiler) {
                     if (container_slot < 256) {
                         ng_string_t container = {0};
                         bool found = false;
+                        bool container_from_upvar = false;
 
                         // Use semantic name if available
                         if (decompiler->local_name_set[container_slot]
@@ -1331,29 +1762,140 @@ static void dcmp_try_infer_local_names_from_usage(dcmp_decompiler *decompiler) {
                             found = true;
                         }
 
-                        // Trace back to STORE_LOCAL that assigned this slot to find original source
-                        if (!found) {
-                            for (int32_t j = (int32_t)i - 2; j >= 1; j--) {
-                                uint32_t ji = decompiler->func->insts.data[j];
-                                if ((ji & 0x3f) == OP_STORE_LOCAL && NG_PARAM3(ji) == container_slot) {
-                                    uint32_t src = decompiler->func->insts.data[j - 1];
-                                    uint8_t src_op = src & 0x3f;
-                                    if (src_op == OP_PUSH_VAR || src_op == OP_PUSH_GLOBAL) {
-                                        uint32_t ci = NG_PARAM3(src);
-                                        if (ci < decompiler->func->consts.count) {
-                                            ng_value_t cv = decompiler->func->consts.data[ci];
-                                            if (cv.type == NGString) {
-                                                container = *cv.value.string;
-                                                found = true;
+                        // Trace back to STORE_LOCAL that assigned this slot to find original source.
+                        // Do this even when a semantic name already exists, so we can still detect
+                        // upvar-backed foreach containers and apply opcode-order const inference first.
+                        for (int32_t j = (int32_t)i - 2; j >= 1; j--) {
+                            uint32_t ji = decompiler->func->insts.data[j];
+                            if ((ji & 0x3f) == OP_STORE_LOCAL && NG_PARAM3(ji) == container_slot) {
+                                uint32_t src = decompiler->func->insts.data[j - 1];
+                                uint8_t src_op = src & 0x3f;
+                                if (src_op == OP_PUSH_VAR || src_op == OP_PUSH_GLOBAL) {
+                                    uint32_t ci = NG_PARAM3(src);
+                                    if (ci < decompiler->func->consts.count) {
+                                        ng_value_t cv = decompiler->func->consts.data[ci];
+                                        if (cv.type == NGString) {
+                                            container = *cv.value.string;
+                                            found = true;
+                                        }
+                                    }
+                                } else if (src_op == OP_PUSH_UPVAR) {
+                                    container_from_upvar = true;
+
+                                    uint32_t first_body_ci = 0xFFFFFFFF;
+                                    uint32_t scan_end2 = i + 2 + 24;
+                                    if (scan_end2 > decompiler->func->insts.count) scan_end2 = decompiler->func->insts.count;
+                                    for (uint32_t t = i + 2; t < scan_end2; t++) {
+                                        uint32_t ti = decompiler->func->insts.data[t];
+                                        if (!dcmp_op_uses_const_pool(ti & 0x3f)) continue;
+                                        uint32_t tci = NG_PARAM3(ti);
+                                        if (tci >= decompiler->func->consts.count) continue;
+                                        ng_value_t tv = decompiler->func->consts.data[tci];
+                                        if (tv.type == NGString) {
+                                            first_body_ci = tci;
+                                            break;
+                                        }
+                                    }
+
+                                    ng_string_t best = {0};
+                                    uint32_t best_score = 0;
+                                    if (first_body_ci != 0xFFFFFFFF) {
+                                        for (uint32_t tci = 0; tci < first_body_ci && tci < decompiler->func->consts.count; tci++) {
+                                            if (dcmp_const_index_used_in_instructions(decompiler, tci)) continue;
+                                            ng_value_t tv = decompiler->func->consts.data[tci];
+                                            if (tv.type != NGString) continue;
+                                            ng_string_t ts = dcmp_normalize_symbol_name(*tv.value.string);
+                                            if (!dcmp_is_identifier_string(ts)
+                                                    || dcmp_is_generated_local_name(ts)
+                                                    || dcmp_is_global_like_name(ts)
+                                                    || ts.size <= 1) {
+                                                continue;
+                                            }
+                                            uint32_t score = ts.size;
+                                            for (uint32_t c = 0; c < ts.size; c++) {
+                                                if (ts.data[c] == '_') {
+                                                    score += 2;
+                                                    break;
+                                                }
+                                            }
+                                            if (score >= best_score) {
+                                                best_score = score;
+                                                best = ts;
                                             }
                                         }
                                     }
-                                    break;
+
+                                    if (best.size > 0) {
+                                        container = best;
+                                        found = true;
+                                        if (!dcmp_local_name_taken(decompiler, container_slot, best)) {
+                                            dcmp_set_local_slot_name(decompiler, container_slot, best);
+                                        }
+                                    }
                                 }
+                                break;
                             }
                         }
 
                         if (found && container.size > 0) {
+                            bool named_from_gap = false;
+                            if (container_from_upvar && dcmp_count_push_local_uses(decompiler, val_slot) > 0) {
+                                uint32_t scan_end3 = i + 2 + 30;
+                                if (scan_end3 > decompiler->func->insts.count) scan_end3 = decompiler->func->insts.count;
+                                uint32_t prev_used_ci = 0xFFFFFFFF;
+                                for (int32_t t = (int32_t)i + 1; t >= 0; t--) {
+                                    uint32_t ti = decompiler->func->insts.data[(uint32_t)t];
+                                    if (!dcmp_op_uses_const_pool(ti & 0x3f)) continue;
+                                    uint32_t tci = NG_PARAM3(ti);
+                                    if (tci >= decompiler->func->consts.count) continue;
+                                    ng_value_t tv = decompiler->func->consts.data[tci];
+                                    if (tv.type == NGString) {
+                                        prev_used_ci = tci;
+                                        break;
+                                    }
+                                }
+
+                                for (uint32_t t = i + 2; t < scan_end3; t++) {
+                                    uint32_t ti = decompiler->func->insts.data[t];
+                                    if (!dcmp_op_uses_const_pool(ti & 0x3f)) continue;
+                                    uint32_t used_ci = NG_PARAM3(ti);
+                                    if (used_ci >= decompiler->func->consts.count) continue;
+                                    ng_value_t usedv = decompiler->func->consts.data[used_ci];
+                                    if (usedv.type != NGString) continue;
+
+                                    if (prev_used_ci != 0xFFFFFFFF && used_ci > prev_used_ci + 1) {
+                                        for (uint32_t tci = prev_used_ci + 1; tci < used_ci; tci++) {
+                                            ng_value_t tv = decompiler->func->consts.data[tci];
+                                            if (tv.type != NGString) continue;
+                                            if (dcmp_const_index_used_as_symbol(decompiler, tci)) continue;
+                                            ng_string_t cand = dcmp_normalize_symbol_name(*tv.value.string);
+                                            if (!dcmp_is_identifier_string(cand)
+                                                    || dcmp_is_generated_local_name(cand)
+                                                    || dcmp_is_global_like_name(cand)
+                                                    || cand.size <= 1) {
+                                                continue;
+                                            }
+                                            if (container.size > 0 && dcmp_ng_string_equal(cand, container)) {
+                                                continue;
+                                            }
+                                            if (!dcmp_local_name_taken(decompiler, val_slot, cand)) {
+                                                dcmp_set_local_slot_name(decompiler, val_slot, cand);
+                                                named_from_gap = true;
+                                                break;
+                                            }
+                                        }
+                                    }
+
+                                    if (named_from_gap) {
+                                        break;
+                                    }
+                                    prev_used_ci = used_ci;
+                                }
+                            }
+                            if (named_from_gap) {
+                                continue;
+                            }
+
                             // strip leading underscore if present
                             if (container.size > 1 && container.data[0] == '_') {
                                 container.data++;
@@ -1387,13 +1929,7 @@ static void dcmp_try_infer_local_names_from_usage(dcmp_decompiler *decompiler) {
                     }
                 }
             }
-            if (!decompiler->local_name_set[val_slot] || dcmp_is_generated_local_name(decompiler->local_name[val_slot])) {
-                if (!dcmp_local_name_taken(decompiler, val_slot, NG_STRING("item"))) {
-                    dcmp_set_local_slot_name(decompiler, val_slot, NG_STRING("item"));
-                } else if (!dcmp_local_name_taken(decompiler, val_slot, NG_STRING("entry"))) {
-                    dcmp_set_local_slot_name(decompiler, val_slot, NG_STRING("entry"));
-                }
-            }
+            // Keep generated fallback when no semantic candidate is found.
         }
     }
 
@@ -1425,6 +1961,44 @@ static void dcmp_try_infer_local_names_from_usage(dcmp_decompiler *decompiler) {
 
         if ((decompiler->func->insts.data[i - 1] & 0x3f) != OP_INDEX) {
             continue;
+        }
+
+        // Pattern: ... INDEX <const-key>; STORE_LOCAL slot
+        // Some bytecode encodes the property key directly in OP_INDEX PARAM3.
+        {
+            uint32_t index_ci = NG_PARAM3(decompiler->func->insts.data[i - 1]);
+            if (index_ci < decompiler->func->consts.count) {
+                ng_value_t key_v = decompiler->func->consts.data[index_ci];
+                if (key_v.type == NGString) {
+                    ng_string_t key_name = dcmp_normalize_symbol_name(*key_v.value.string);
+                    if (dcmp_is_identifier_string(key_name)
+                            && !dcmp_is_generated_local_name(key_name)
+                            && !dcmp_is_global_like_name(key_name)
+                            && !dcmp_local_name_taken(decompiler, slot, key_name)) {
+                        dcmp_set_local_slot_name(decompiler, slot, key_name);
+                        continue;
+                    }
+                }
+            }
+        }
+
+        // Pattern: ... PUSH_CONST <key>; INDEX; STORE_LOCAL slot
+        // Prefer the key name directly (e.g. .hours -> local hours).
+        if ((decompiler->func->insts.data[i - 2] & 0x3f) == OP_PUSH_CONST) {
+            uint32_t key_ci = NG_PARAM3(decompiler->func->insts.data[i - 2]);
+            if (key_ci < decompiler->func->consts.count) {
+                ng_value_t key_v = decompiler->func->consts.data[key_ci];
+                if (key_v.type == NGString) {
+                    ng_string_t key_name = dcmp_normalize_symbol_name(*key_v.value.string);
+                    if (dcmp_is_identifier_string(key_name)
+                            && !dcmp_is_generated_local_name(key_name)
+                            && !dcmp_is_global_like_name(key_name)
+                            && !dcmp_local_name_taken(decompiler, slot, key_name)) {
+                        dcmp_set_local_slot_name(decompiler, slot, key_name);
+                        continue;
+                    }
+                }
+            }
         }
 
         // container can be at i-3 (index from PUSH_LOCAL/PUSH_CONST at i-2)
@@ -1468,14 +2042,8 @@ static void dcmp_try_infer_local_names_from_usage(dcmp_decompiler *decompiler) {
                         && !dcmp_is_generated_local_name(singular)
                         && !dcmp_is_global_like_name(singular)) {
                     dcmp_set_local_slot_name(decompiler, slot, singular);
-                } else {
-                    dcmp_set_local_slot_name(decompiler, slot, NG_STRING("item"));
                 }
-            } else {
-                dcmp_set_local_slot_name(decompiler, slot, NG_STRING("item"));
             }
-        } else if (cop == OP_PUSH_UPVAR) {
-            dcmp_set_local_slot_name(decompiler, slot, NG_STRING("item"));
         }
     }
 }
@@ -1631,6 +2199,326 @@ static void dcmp_try_infer_local_names_from_const_pool(dcmp_decompiler *decompil
         }
     }
 
+    // ── Pattern H ──────────────────────────────────────────────────────────────
+    // PUSH_UPVAR -> STORE_LOCAL (container), immediately iterated.
+    // Infer container/key names from orphan identifier constants near loop body.
+    for (uint32_t i = 1; i + 3 < decompiler->func->insts.count; i++) {
+        if ((decompiler->func->insts.data[i - 1] & 0x3f) != OP_PUSH_UPVAR) continue;
+        if ((decompiler->func->insts.data[i] & 0x3f) != OP_STORE_LOCAL) continue;
+        uint32_t container_slot = NG_PARAM3(decompiler->func->insts.data[i]);
+        if (container_slot >= 256) continue;
+
+        if ((decompiler->func->insts.data[i + 1] & 0x3f) != OP_PUSH_LOCAL
+                || NG_PARAM3(decompiler->func->insts.data[i + 1]) != container_slot) continue;
+        if ((decompiler->func->insts.data[i + 2] & 0x3f) != OP_ITERATE) continue;
+        if ((decompiler->func->insts.data[i + 3] & 0x3f) != OP_STORE_LOCAL) continue;
+        uint32_t key_slot = NG_PARAM3(decompiler->func->insts.data[i + 3]);
+        if (key_slot >= 256) continue;
+
+        uint32_t first_body_ci = 0xFFFFFFFF;
+        uint32_t scan_end = i + 4 + 30;
+        if (scan_end > decompiler->func->insts.count) scan_end = decompiler->func->insts.count;
+        for (uint32_t j = i + 4; j < scan_end; j++) {
+            uint32_t ji = decompiler->func->insts.data[j];
+            if (!dcmp_op_uses_const_pool(ji & 0x3f)) continue;
+            uint32_t ci = NG_PARAM3(ji);
+            if (ci >= n) continue;
+            ng_value_t cv = decompiler->func->consts.data[ci];
+            if (cv.type == NGString) {
+                first_body_ci = ci;
+                break;
+            }
+        }
+        if (first_body_ci == 0xFFFFFFFF || first_body_ci == 0) continue;
+
+        ng_string_t best_container = {0};
+        uint32_t best_container_score = 0;
+        for (uint32_t ci = 0; ci < first_body_ci && ci < n; ci++) {
+            if (referenced[ci]) continue;
+            ng_value_t cv = decompiler->func->consts.data[ci];
+            if (cv.type != NGString) continue;
+            ng_string_t s = dcmp_normalize_symbol_name(*cv.value.string);
+            if (!dcmp_is_identifier_string(s)
+                    || dcmp_is_generated_local_name(s)
+                    || dcmp_is_global_like_name(s)
+                    || s.size <= 1) {
+                continue;
+            }
+            uint32_t score = s.size;
+            for (uint32_t c = 0; c < s.size; c++) {
+                if (s.data[c] == '_') {
+                    score += 2;
+                    break;
+                }
+            }
+            if (score >= best_container_score) {
+                best_container_score = score;
+                best_container = s;
+            }
+        }
+
+        if (best_container.size > 0
+                && (!decompiler->local_name_set[container_slot]
+                    || dcmp_is_generated_local_name(decompiler->local_name[container_slot]))) {
+            if (!dcmp_local_name_taken(decompiler, container_slot, best_container)) {
+                dcmp_set_local_slot_name(decompiler, container_slot, best_container);
+            }
+        }
+
+        uint32_t best_key_ci = 0xFFFFFFFF;
+        uint32_t prev_used_ci = 0xFFFFFFFF;
+        for (int32_t j = (int32_t)i + 3; j >= 0; j--) {
+            uint32_t ji = decompiler->func->insts.data[(uint32_t)j];
+            if (!dcmp_op_uses_const_pool(ji & 0x3f)) {
+                continue;
+            }
+            uint32_t ci = NG_PARAM3(ji);
+            if (ci >= n) {
+                continue;
+            }
+            ng_value_t cv = decompiler->func->consts.data[ci];
+            if (cv.type == NGString) {
+                prev_used_ci = ci;
+                break;
+            }
+        }
+        for (uint32_t j = i + 4; j < scan_end; j++) {
+            uint32_t ji = decompiler->func->insts.data[j];
+            if (!dcmp_op_uses_const_pool(ji & 0x3f)) {
+                continue;
+            }
+            uint32_t used_ci = NG_PARAM3(ji);
+            if (used_ci >= n) {
+                continue;
+            }
+            ng_value_t used_cv = decompiler->func->consts.data[used_ci];
+            if (used_cv.type != NGString) {
+                continue;
+            }
+
+            if (prev_used_ci != 0xFFFFFFFF && used_ci > prev_used_ci + 1) {
+                for (uint32_t ci = prev_used_ci + 1; ci < used_ci; ci++) {
+                    ng_value_t cv = decompiler->func->consts.data[ci];
+                    if (cv.type != NGString) continue;
+                    ng_string_t s = dcmp_normalize_symbol_name(*cv.value.string);
+                    if (!dcmp_is_identifier_string(s)
+                            || dcmp_is_generated_local_name(s)
+                            || dcmp_is_global_like_name(s)
+                            || s.size <= 1) {
+                        continue;
+                    }
+                    if (best_container.size > 0 && dcmp_ng_string_equal(s, best_container)) {
+                        continue;
+                    }
+                    best_key_ci = ci;
+                    break;
+                }
+                if (best_key_ci != 0xFFFFFFFF) {
+                    break;
+                }
+            }
+            prev_used_ci = used_ci;
+        }
+
+        if (best_key_ci != 0xFFFFFFFF) {
+            ng_string_t best_key = dcmp_normalize_symbol_name(*decompiler->func->consts.data[best_key_ci].value.string);
+            if (decompiler->local_name_set[key_slot]
+                    && !dcmp_is_generated_local_name(decompiler->local_name[key_slot])) {
+                continue;
+            }
+            if (!dcmp_local_name_taken(decompiler, key_slot, best_key)) {
+                dcmp_set_local_slot_name(decompiler, key_slot, best_key);
+            }
+        }
+    }
+
+    // ── Pattern F ──────────────────────────────────────────────────────────────
+    // Some table locals are named by an orphan identifier const that appears
+    // after table-literal setup consts, but before the first semantic const
+    // used after the STORE_LOCAL.
+    for (uint32_t i = 1; i < decompiler->func->insts.count; i++) {
+        if ((decompiler->func->insts.data[i] & 0x3f) != OP_STORE_LOCAL) continue;
+        if ((decompiler->func->insts.data[i - 1] & 0x3f) != OP_NEW_TABLE) continue;
+
+        uint32_t slot = NG_PARAM3(decompiler->func->insts.data[i]);
+        if (slot >= 256 || slot <= decompiler->func->param_count) continue;
+        if (decompiler->local_name_set[slot]
+                && !dcmp_is_generated_local_name(decompiler->local_name[slot])) continue;
+        if (dcmp_count_push_local_uses(decompiler, slot) == 0) continue;
+
+        uint32_t max_back_ci = 0xFFFFFFFF;
+        {
+            uint32_t start = (i > 24) ? (i - 24) : 0;
+            bool found = false;
+            uint32_t best = 0;
+            for (uint32_t j = start; j < i; j++) {
+                uint32_t ji = decompiler->func->insts.data[j];
+                if (!dcmp_op_uses_const_pool(ji & 0x3f)) continue;
+                uint32_t ci = NG_PARAM3(ji);
+                if (!found || ci > best) {
+                    best = ci;
+                    found = true;
+                }
+            }
+            if (found) max_back_ci = best;
+        }
+
+        uint32_t first_forward_ci = 0xFFFFFFFF;
+        {
+            uint32_t end = i + 1 + 40;
+            if (end > decompiler->func->insts.count) end = decompiler->func->insts.count;
+            for (uint32_t j = i + 1; j < end; j++) {
+                uint32_t ji = decompiler->func->insts.data[j];
+                if (!dcmp_op_uses_const_pool(ji & 0x3f)) continue;
+                uint32_t ci = NG_PARAM3(ji);
+                if (ci >= n) continue;
+                ng_value_t cv = decompiler->func->consts.data[ci];
+                if (cv.type != NGString) continue;
+                first_forward_ci = ci;
+                break;
+            }
+        }
+        if (first_forward_ci == 0xFFFFFFFF) continue;
+
+        uint32_t best_ci = 0xFFFFFFFF;
+        for (uint32_t ci = 0; ci < first_forward_ci && ci < n; ci++) {
+            if (max_back_ci != 0xFFFFFFFF && ci <= max_back_ci) continue;
+            if (referenced[ci]) continue;
+
+            ng_value_t cv = decompiler->func->consts.data[ci];
+            if (cv.type != NGString) continue;
+            ng_string_t s = dcmp_normalize_symbol_name(*cv.value.string);
+            if (!dcmp_is_identifier_string(s)) continue;
+            if (dcmp_is_global_like_name(s)) continue;
+            if (dcmp_is_generated_local_name(s)) continue;
+            if (str_cequals(s, "lamda")) continue;
+            if (s.size <= 1) continue;
+            best_ci = ci;
+        }
+        if (best_ci == 0xFFFFFFFF) continue;
+
+        ng_string_t name = dcmp_normalize_symbol_name(*decompiler->func->consts.data[best_ci].value.string);
+        if (!dcmp_local_name_taken(decompiler, slot, name)) {
+            dcmp_set_local_slot_name(decompiler, slot, name);
+        }
+    }
+
+    // ── Pattern G ──────────────────────────────────────────────────────────────
+    // Generic loop-header shape:
+    //   <call result> -> STORE_LOCAL bound_slot
+    //   SET_LOCAL idx_slot <-- 1
+    //   PUSH_LOCAL idx_slot; PUSH_LOCAL bound_slot; <compare>; JUMP_*
+    // Use nearby orphan identifier consts to name idx/bound variables.
+    for (uint32_t i = 4; i + 4 < decompiler->func->insts.count; i++) {
+        if ((decompiler->func->insts.data[i] & 0x3f) != OP_STORE_LOCAL) continue;
+        if ((decompiler->func->insts.data[i + 1] & 0x3f) != OP_SET_LOCAL) continue;
+        if ((decompiler->func->insts.data[i + 2] & 0x3f) != OP_PUSH_LOCAL) continue;
+        if ((decompiler->func->insts.data[i + 3] & 0x3f) != OP_PUSH_LOCAL) continue;
+        if ((decompiler->func->insts.data[i + 4] & 0x3f) != OP_MATH) continue;
+
+        uint32_t bound_slot = NG_PARAM3(decompiler->func->insts.data[i]);
+        uint32_t idx_slot = NG_PARAM2(decompiler->func->insts.data[i + 1]);
+        if (bound_slot >= 256 || idx_slot >= 256) continue;
+        if (bound_slot <= decompiler->func->param_count || idx_slot <= decompiler->func->param_count) continue;
+        if (NG_PARAM3(decompiler->func->insts.data[i + 2]) != idx_slot) continue;
+        if (NG_PARAM3(decompiler->func->insts.data[i + 3]) != bound_slot) continue;
+        if (dcmp_count_push_local_uses(decompiler, bound_slot) == 0
+                || dcmp_count_push_local_uses(decompiler, idx_slot) == 0) continue;
+
+        uint32_t first_body_ci = 0xFFFFFFFF;
+        uint32_t scan_end = i + 5 + 48;
+        if (scan_end > decompiler->func->insts.count) scan_end = decompiler->func->insts.count;
+        for (uint32_t j = i + 5; j < scan_end; j++) {
+            uint32_t ji = decompiler->func->insts.data[j];
+            if (!dcmp_op_uses_const_pool(ji & 0x3f)) continue;
+            uint32_t ci = NG_PARAM3(ji);
+            if (ci >= n) continue;
+            ng_value_t cv = decompiler->func->consts.data[ci];
+            if (cv.type == NGString) {
+                first_body_ci = ci;
+                break;
+            }
+        }
+        if (first_body_ci == 0xFFFFFFFF || first_body_ci == 0) continue;
+
+        uint32_t max_back_ci = 0xFFFFFFFF;
+        {
+            uint32_t start = (i > 28) ? (i - 28) : 0;
+            bool found = false;
+            uint32_t best = 0;
+            for (uint32_t j = start; j < i; j++) {
+                uint32_t ji = decompiler->func->insts.data[j];
+                if (!dcmp_op_uses_const_pool(ji & 0x3f)) continue;
+                uint32_t ci = NG_PARAM3(ji);
+                if (!found || ci > best) {
+                    best = ci;
+                    found = true;
+                }
+            }
+            if (found) max_back_ci = best;
+        }
+
+        uint32_t cand_start = 0;
+        if (max_back_ci != 0xFFFFFFFF) {
+            cand_start = max_back_ci + 1;
+        }
+        if (cand_start >= first_body_ci) continue;
+
+        ng_string_t idx_name = {0};
+        ng_string_t bound_name = {0};
+        for (uint32_t ci = cand_start; ci < first_body_ci && ci < n; ci++) {
+            if (dcmp_const_index_used_in_instructions(decompiler, ci)) continue;
+            ng_value_t cv = decompiler->func->consts.data[ci];
+            if (cv.type != NGString) continue;
+            ng_string_t s = dcmp_normalize_symbol_name(*cv.value.string);
+            if (!dcmp_is_identifier_string(s)) continue;
+            if (dcmp_is_global_like_name(s)) continue;
+            if (dcmp_is_generated_local_name(s)) continue;
+
+            if (idx_name.size == 0
+                    && (s.size == 1
+                        || dcmp_ng_string_equal(s, NG_STRING("idx"))
+                        || dcmp_ng_string_equal(s, NG_STRING("index")))) {
+                idx_name = s;
+                continue;
+            }
+            if (bound_name.size == 0
+                    && (dcmp_ends_with(s, "_times")
+                        || dcmp_ends_with(s, "count")
+                        || dcmp_ends_with(s, "num")
+                        || dcmp_ends_with(s, "limit")
+                        || dcmp_ends_with(s, "max"))) {
+                bound_name = s;
+                continue;
+            }
+            if (bound_name.size == 0 && s.size > 1) {
+                bound_name = s;
+            }
+        }
+
+        if (idx_name.size == 0 && bound_name.size == 0) continue;
+        if (idx_name.size > 0) {
+                if (decompiler->local_name_set[idx_slot]
+                    && !dcmp_is_generated_local_name(decompiler->local_name[idx_slot])
+                    && dcmp_slot_has_direct_opcode_name_source(decompiler, idx_slot)) {
+                idx_name.size = 0;
+            }
+            if (idx_name.size > 0 && !dcmp_local_name_taken(decompiler, idx_slot, idx_name)) {
+                dcmp_set_local_slot_name(decompiler, idx_slot, idx_name);
+            }
+        }
+        if (bound_name.size > 0 && !dcmp_ng_string_equal(bound_name, idx_name)) {
+            if (decompiler->local_name_set[bound_slot]
+                    && !dcmp_is_generated_local_name(decompiler->local_name[bound_slot])
+                    && dcmp_slot_has_direct_opcode_name_source(decompiler, bound_slot)) {
+                bound_name.size = 0;
+            }
+            if (bound_name.size > 0 && !dcmp_local_name_taken(decompiler, bound_slot, bound_name)) {
+                dcmp_set_local_slot_name(decompiler, bound_slot, bound_name);
+            }
+        }
+    }
+
     // ── Pattern D ──────────────────────────────────────────────────────────────
     for (uint32_t i = 0; i + 1 < decompiler->func->insts.count; i++) {
         uint32_t inst = decompiler->func->insts.data[i];
@@ -1639,9 +2527,15 @@ static void dcmp_try_infer_local_names_from_const_pool(dcmp_decompiler *decompil
 
         uint32_t key_slot = NG_PARAM3(decompiler->func->insts.data[i + 1]);
         if (key_slot >= 256) continue;
-        if (decompiler->local_name_set[key_slot] &&
-                !dcmp_is_generated_local_name(decompiler->local_name[key_slot])) continue;
         if (dcmp_count_push_local_uses(decompiler, key_slot) == 0) continue;
+
+        ng_string_t container_name = {0};
+        if (i > 0 && (decompiler->func->insts.data[i - 1] & 0x3f) == OP_PUSH_LOCAL) {
+            uint32_t container_slot = NG_PARAM3(decompiler->func->insts.data[i - 1]);
+            if (container_slot < 256 && decompiler->local_name_set[container_slot]) {
+                container_name = dcmp_normalize_symbol_name(decompiler->local_name[container_slot]);
+            }
+        }
 
         // Find the first const-pool-referencing instruction in the loop body
         // (up to 30 instructions ahead).
@@ -1657,20 +2551,86 @@ static void dcmp_try_infer_local_names_from_const_pool(dcmp_decompiler *decompil
         }
         if (first_body_ci == 0xFFFFFFFF || first_body_ci == 0) continue;
 
-        // Find the largest orphan identifier const with index < first_body_ci.
-        uint32_t best_ci = 0xFFFFFFFF;
-        for (uint32_t ci = 0; ci < first_body_ci && ci < n; ci++) {
+        uint32_t prev_used_ci = 0xFFFFFFFF;
+        for (int32_t j = (int32_t)i + 1; j >= 0; j--) {
+            uint32_t ji = decompiler->func->insts.data[(uint32_t)j];
+            if (!dcmp_op_uses_const_pool(ji & 0x3f)) continue;
+            uint32_t ci = NG_PARAM3(ji);
+            if (ci >= n) continue;
+            ng_value_t cv = decompiler->func->consts.data[ci];
+            if (cv.type == NGString) {
+                prev_used_ci = ci;
+                break;
+            }
+        }
+
+        // Candidate 1: first orphan identifier const in the local pre-body window
+        // [prev_used_ci+1, first_body_ci).
+        uint32_t best_before_ci = 0xFFFFFFFF;
+        uint32_t before_start = (prev_used_ci == 0xFFFFFFFF) ? 0 : (prev_used_ci + 1);
+        for (uint32_t ci = before_start; ci < first_body_ci && ci < n; ci++) {
             if (referenced[ci]) continue;
+            if (dcmp_const_index_used_as_symbol(decompiler, ci)) continue;
             ng_value_t cv = decompiler->func->consts.data[ci];
             if (cv.type != NGString) continue;
-            if (!dcmp_is_identifier_string(*cv.value.string)) continue;
-            if (dcmp_is_global_like_name(*cv.value.string)) continue;
-            if (dcmp_is_generated_local_name(*cv.value.string)) continue;
-            best_ci = ci;  // keep updating; we want the LARGEST (last) index
+            ng_string_t s = dcmp_normalize_symbol_name(*cv.value.string);
+            if (!dcmp_is_identifier_string(s)) continue;
+            if (dcmp_is_global_like_name(s)) continue;
+            if (dcmp_is_generated_local_name(s)) continue;
+            if (container_name.size > 0 && dcmp_ng_string_equal(s, container_name)) continue;
+            best_before_ci = ci;
+            break;
         }
+
+        // Candidate 2: first orphan identifier const in the gap
+        // (first string const used in body, next used const). This catches
+        // foreach key names like "key" that are emitted right after a log literal.
+        uint32_t best_gap_ci = 0xFFFFFFFF;
+        uint32_t first_body_string_ci = 0xFFFFFFFF;
+        for (uint32_t j = i + 2; j < scan_end; j++) {
+            uint32_t ji = decompiler->func->insts.data[j];
+            if (!dcmp_op_uses_const_pool(ji & 0x3f)) continue;
+            uint32_t ci = NG_PARAM3(ji);
+            if (ci >= n) continue;
+            ng_value_t cv = decompiler->func->consts.data[ci];
+            if (cv.type == NGString) {
+                first_body_string_ci = ci;
+                break;
+            }
+        }
+        if (first_body_string_ci != 0xFFFFFFFF) {
+            uint32_t next_used_ci = n;
+            for (uint32_t ci = first_body_string_ci + 1; ci < n; ci++) {
+                if (referenced[ci]) {
+                    next_used_ci = ci;
+                    break;
+                }
+            }
+            for (uint32_t ci = first_body_string_ci + 1; ci < next_used_ci; ci++) {
+                if (referenced[ci]) continue;
+                if (dcmp_const_index_used_as_symbol(decompiler, ci)) continue;
+                ng_value_t cv = decompiler->func->consts.data[ci];
+                if (cv.type != NGString) continue;
+                ng_string_t s = dcmp_normalize_symbol_name(*cv.value.string);
+                if (!dcmp_is_identifier_string(s)) continue;
+                if (dcmp_is_global_like_name(s)) continue;
+                if (dcmp_is_generated_local_name(s)) continue;
+                if (container_name.size > 0 && dcmp_ng_string_equal(s, container_name)) continue;
+                best_gap_ci = ci;
+                break;
+            }
+        }
+
+        uint32_t best_ci = (best_before_ci != 0xFFFFFFFF) ? best_before_ci : best_gap_ci;
         if (best_ci == 0xFFFFFFFF) continue;
 
-        ng_string_t name = *decompiler->func->consts.data[best_ci].value.string;
+        ng_string_t name = dcmp_normalize_symbol_name(*decompiler->func->consts.data[best_ci].value.string);
+
+        if (decompiler->local_name_set[key_slot]
+            && !dcmp_is_generated_local_name(decompiler->local_name[key_slot])) {
+            continue;
+        }
+
         if (!dcmp_local_name_taken(decompiler, key_slot, name)) {
             dcmp_set_local_slot_name(decompiler, key_slot, name);
         }
@@ -1678,6 +2638,7 @@ static void dcmp_try_infer_local_names_from_const_pool(dcmp_decompiler *decompil
 }
 
 static void dcmp_infer_slot_names_from_bytecode(dcmp_decompiler *decompiler) {
+    dcmp_try_infer_this_slot_name(decompiler);
     dcmp_try_infer_single_actor_param(decompiler);
     dcmp_try_infer_name_actor_params(decompiler);
     dcmp_try_infer_param_names_from_consts(decompiler);
@@ -1688,6 +2649,7 @@ static void dcmp_infer_slot_names_from_bytecode(dcmp_decompiler *decompiler) {
     dcmp_try_infer_local_names_from_set_local(decompiler);
     dcmp_try_infer_index_locals_from_arraycount(decompiler);
     dcmp_try_infer_local_names_from_const_pool(decompiler);
+    dcmp_try_refine_param_names_from_null_fallback(decompiler);
 
     for (uint32_t i = 0; i + 1 < decompiler->func->insts.count; i++) {
         uint32_t op = decompiler->func->insts.data[i] & 0x3f;
@@ -1703,9 +2665,47 @@ static void dcmp_infer_slot_names_from_bytecode(dcmp_decompiler *decompiler) {
             if (op == OP_ITERATEKV && i + 2 < decompiler->func->insts.count
                     && (decompiler->func->insts.data[i + 2] & 0x3f) == OP_STORE_LOCAL) {
                 // For ITERATEKV: infer semantic names for key and value from container
-                ng_string_t key_name = NG_STRING("key");
+                ng_string_t key_name = {0};
                 ng_string_t val_name = NG_STRING("value");
                 bool container_looks_like_dataset = false;
+
+                uint32_t first_body_string_ci = 0xFFFFFFFF;
+                uint32_t scan_end = i + 3 + 30;
+                if (scan_end > decompiler->func->insts.count) scan_end = decompiler->func->insts.count;
+                for (uint32_t j = i + 3; j < scan_end; j++) {
+                    uint32_t ji = decompiler->func->insts.data[j];
+                    if (!dcmp_op_uses_const_pool(ji & 0x3f)) continue;
+                    uint32_t ci = NG_PARAM3(ji);
+                    if (ci >= decompiler->func->consts.count) continue;
+                    ng_value_t cv = decompiler->func->consts.data[ci];
+                    if (cv.type == NGString) {
+                        first_body_string_ci = ci;
+                        break;
+                    }
+                }
+                if (first_body_string_ci != 0xFFFFFFFF) {
+                    uint32_t next_used_ci = decompiler->func->consts.count;
+                    for (uint32_t ci = first_body_string_ci + 1; ci < decompiler->func->consts.count; ci++) {
+                        if (dcmp_const_index_used_in_instructions(decompiler, ci)) {
+                            next_used_ci = ci;
+                            break;
+                        }
+                    }
+                    for (uint32_t ci = first_body_string_ci + 1; ci < next_used_ci; ci++) {
+                        if (dcmp_const_index_used_in_instructions(decompiler, ci)) continue;
+                        ng_value_t cv = decompiler->func->consts.data[ci];
+                        if (cv.type != NGString) continue;
+                        ng_string_t cand = dcmp_normalize_symbol_name(*cv.value.string);
+                        if (!dcmp_is_identifier_string(cand)
+                                || dcmp_is_generated_local_name(cand)
+                                || dcmp_is_global_like_name(cand)
+                                || cand.size <= 1) {
+                            continue;
+                        }
+                        key_name = cand;
+                        break;
+                    }
+                }
                 
                 // Try to infer value name from container by looking backward
                 if (i > 0) {
@@ -1762,29 +2762,35 @@ static void dcmp_infer_slot_names_from_bytecode(dcmp_decompiler *decompiler) {
                     }
                 }
                 
-                if (!dcmp_local_name_taken(decompiler, val_slot, key_name)) {
+                if (decompiler->local_name_set[val_slot]
+                    && !dcmp_is_generated_local_name(decompiler->local_name[val_slot])
+                    && dcmp_slot_has_direct_opcode_name_source(decompiler, val_slot)) {
+                    key_name.size = 0;
+                }
+
+                if (key_name.size > 0 && !dcmp_local_name_taken(decompiler, val_slot, key_name)) {
                     dcmp_set_local_slot_name(decompiler, val_slot, key_name);
                 } else if (!dcmp_local_name_taken(decompiler, val_slot, NG_STRING("idx"))) {
                     dcmp_set_local_slot_name(decompiler, val_slot, NG_STRING("idx"));
                 }
                 uint32_t value_slot = NG_PARAM3(decompiler->func->insts.data[i + 2]);
 
-                // If we found a semantic value name (e.g. row), allow it to replace
-                // weak placeholder names assigned by earlier passes.
-                if (value_slot < 256 && decompiler->local_name_set[value_slot]
-                        && !dcmp_ng_string_equal(val_name, NG_STRING("value"))
-                        && !dcmp_ng_string_equal(val_name, NG_STRING("val"))) {
-                    ng_string_t cur = decompiler->local_name[value_slot];
-                    if (dcmp_is_generated_local_name(cur)
-                            || dcmp_ng_string_equal(cur, NG_STRING("value"))
-                            || dcmp_ng_string_equal(cur, NG_STRING("val"))) {
-                        decompiler->local_name_set[value_slot] = false;
-                    }
+                if (value_slot < 256
+                        && decompiler->local_name_set[value_slot]
+                        && !dcmp_is_generated_local_name(decompiler->local_name[value_slot])
+                        && dcmp_slot_has_direct_opcode_name_source(decompiler, value_slot)) {
+                    val_name = NG_STRING("value");
                 }
 
-                if (!dcmp_local_name_taken(decompiler, value_slot, val_name)) {
+                if (value_slot < 256
+                        && (!decompiler->local_name_set[value_slot]
+                            || dcmp_is_generated_local_name(decompiler->local_name[value_slot]))
+                        && !dcmp_local_name_taken(decompiler, value_slot, val_name)) {
                     dcmp_set_local_slot_name(decompiler, value_slot, val_name);
-                } else if (!dcmp_local_name_taken(decompiler, value_slot, NG_STRING("val"))) {
+                } else if (value_slot < 256
+                        && (!decompiler->local_name_set[value_slot]
+                            || dcmp_is_generated_local_name(decompiler->local_name[value_slot]))
+                        && !dcmp_local_name_taken(decompiler, value_slot, NG_STRING("val"))) {
                     dcmp_set_local_slot_name(decompiler, value_slot, NG_STRING("val"));
                 }
             }
@@ -1864,6 +2870,8 @@ static dcmp_decompiler* dcmp_init(arena_t* arena, dink_t* dink, dink_func_t* fun
     memset(decompiler->local_declared, 0, sizeof(decompiler->local_declared));
     memset(decompiler->local_name_set, 0, sizeof(decompiler->local_name_set));
     memset(decompiler->local_hidden, 0, sizeof(decompiler->local_hidden));
+    memset(decompiler->local_ssa_version, 0, sizeof(decompiler->local_ssa_version));
+    decompiler->ssa_enabled = true;
     decompiler->local_declared[0] = true;
     decompiler->foreach_skip_store_local = 0;
     decompiler->parent = NULL;
@@ -1875,6 +2883,57 @@ static dcmp_decompiler* dcmp_init(arena_t* arena, dink_t* dink, dink_func_t* fun
 }
 
 static dcmp_decompiler *dcmp_active_decompiler = 0;
+
+static bool dcmp_name_has_numeric_suffix(ng_string_t name) {
+    if (name.size < 3) {
+        return false;
+    }
+    int32_t i = (int32_t)name.size - 1;
+    if (name.data[i] < '0' || name.data[i] > '9') {
+        return false;
+    }
+    while (i >= 0 && name.data[i] >= '0' && name.data[i] <= '9') {
+        i--;
+    }
+    return i >= 0 && name.data[i] == '_';
+}
+
+static ng_string_t dcmp_strip_numeric_suffix(arena_t *arena, ng_string_t name) {
+    if (!dcmp_name_has_numeric_suffix(name)) {
+        return name;
+    }
+    int32_t i = (int32_t)name.size - 1;
+    while (i >= 0 && name.data[i] >= '0' && name.data[i] <= '9') {
+        i--;
+    }
+    if (i <= 0) {
+        return name;
+    }
+    return str_format(arena, "%.*s", i, name.data);
+}
+
+static ng_string_t dcmp_slot_base_name(dcmp_decompiler *decompiler, uint32_t slot) {
+    ng_string_t cur = {0};
+    if (slot < 256 && decompiler->local_name_set[slot]) {
+        cur = decompiler->local_name[slot];
+    } else if (slot > 0 && slot <= decompiler->func->param_count) {
+        cur = str_format(decompiler->arena, "param%u", slot - 1);
+    } else {
+        cur = str_format(decompiler->arena, "local%u", slot);
+    }
+    return dcmp_strip_numeric_suffix(decompiler->arena, cur);
+}
+
+static void dcmp_promote_slot_ssa_name(dcmp_decompiler *decompiler, uint32_t slot) {
+    if (!decompiler->ssa_enabled || slot >= 256) {
+        return;
+    }
+    ng_string_t base = dcmp_slot_base_name(decompiler, slot);
+    uint16_t next_ver = (uint16_t)(decompiler->local_ssa_version[slot] + 1);
+    decompiler->local_ssa_version[slot] = next_ver;
+    decompiler->local_name_set[slot] = true;
+    decompiler->local_name[slot] = str_format(decompiler->arena, "%.*s_%u", (int)base.size, base.data, (uint32_t)next_ver);
+}
 
 static bool dcmp_local_needs_decl(dcmp_decompiler *decompiler, uint32_t slot) {
     if (slot >= 256) return false;
@@ -5485,9 +6544,15 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
 
         dk_expr* value = dcmp_stack_pop(&decompiler->stack);
 
+        bool is_rebind = (slot < 256) && decompiler->ssa_enabled && decompiler->local_declared[slot];
+        if (is_rebind) {
+            dcmp_promote_slot_ssa_name(decompiler, slot);
+        }
+
         dcmp_emit_indent(decompiler);
         ng_string_t slot_name = dcmp_local_slot_name(decompiler, slot);
-        fprintf(stdout, "%s%.*s = ", dcmp_local_needs_decl(decompiler, slot) ? "local " : "", (int)slot_name.size, slot_name.data);
+        bool emit_local = is_rebind ? true : dcmp_local_needs_decl(decompiler, slot);
+        fprintf(stdout, "%s%.*s = ", emit_local ? "local " : "", (int)slot_name.size, slot_name.data);
         dcmp_print_expr(value);
         printf("\n");
         break;
@@ -5527,9 +6592,16 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
         if (slot < 256 && decompiler->local_hidden[slot]) {
             break;
         }
+
+        bool is_rebind = (slot < 256) && decompiler->ssa_enabled && decompiler->local_declared[slot];
+        if (is_rebind) {
+            dcmp_promote_slot_ssa_name(decompiler, slot);
+        }
+
         dcmp_emit_indent(decompiler);
         ng_string_t slot_name = dcmp_local_slot_name(decompiler, slot);
-        fprintf(stdout, "%s%.*s = ", dcmp_local_needs_decl(decompiler, slot) ? "local " : "", (int)slot_name.size, slot_name.data);
+        bool emit_local = is_rebind ? true : dcmp_local_needs_decl(decompiler, slot);
+        fprintf(stdout, "%s%.*s = ", emit_local ? "local " : "", (int)slot_name.size, slot_name.data);
         dcmp_print_literal(decompiler->func->consts.data[NG_PARAM3(opcode)]);
         fprintf(stdout, "\n");
         break;
@@ -6462,6 +7534,102 @@ static void dcmp_root_collect_upvar_local_names(dink_t *dink, dink_func_t *root,
 
         names[slot] = nested_name;
         name_set[slot] = true;
+    }
+
+    // Pass: infer root upvar names from nested foreach container usage.
+    for (uint32_t i = 1; i < root->insts.count; i++) {
+        uint32_t prev = root->insts.data[i - 1];
+        uint32_t curr = root->insts.data[i];
+        if ((prev & 0x3f) != OP_PUSH_FUNCTION) {
+            continue;
+        }
+        uint8_t op = curr & 0x3f;
+        if (op != OP_STORE_ROOT && op != OP_STORE_VAR) {
+            continue;
+        }
+
+        ng_string_t guid = {0};
+        if (!dcmp_try_const_string(root, NG_PARAM3(prev), &guid)) {
+            continue;
+        }
+
+        int fi = dcmp_find_func_index_by_guid(dink, guid);
+        if (fi < 0) {
+            continue;
+        }
+
+        dink_func_t *nested = &dink->funcs.data[fi];
+        uint32_t n = nested->consts.count;
+        for (uint32_t j = 0; j + 3 < nested->insts.count; j++) {
+            uint32_t i0 = nested->insts.data[j];
+            uint32_t i1 = nested->insts.data[j + 1];
+            uint32_t i2 = nested->insts.data[j + 2];
+            uint32_t i3 = nested->insts.data[j + 3];
+            if ((i0 & 0x3f) != OP_PUSH_UPVAR || (i1 & 0x3f) != OP_STORE_LOCAL) {
+                continue;
+            }
+            if ((i2 & 0x3f) != OP_PUSH_LOCAL || (i3 & 0x3f) != OP_ITERATE) {
+                continue;
+            }
+
+            uint32_t closure = NG_PARAM2(i0);
+            uint32_t root_slot = NG_PARAM3(i0);
+            uint32_t local_slot = NG_PARAM3(i1);
+            if (closure != 1 || root_slot >= 256 || NG_PARAM3(i2) != local_slot) {
+                continue;
+            }
+            if (name_set[root_slot]) {
+                continue;
+            }
+
+            uint32_t first_body_ci = 0xFFFFFFFF;
+            uint32_t scan_end = j + 4 + 30;
+            if (scan_end > nested->insts.count) scan_end = nested->insts.count;
+            for (uint32_t k = j + 4; k < scan_end; k++) {
+                uint32_t ki = nested->insts.data[k];
+                if (!dcmp_op_uses_const_pool(ki & 0x3f)) continue;
+                uint32_t ci = NG_PARAM3(ki);
+                if (ci >= n) continue;
+                ng_value_t cv = nested->consts.data[ci];
+                if (cv.type == NGString) {
+                    first_body_ci = ci;
+                    break;
+                }
+            }
+            if (first_body_ci == 0xFFFFFFFF || first_body_ci == 0) {
+                continue;
+            }
+
+            ng_string_t best = {0};
+            uint32_t best_score = 0;
+            for (uint32_t ci = 0; ci < first_body_ci && ci < n; ci++) {
+                ng_value_t cv = nested->consts.data[ci];
+                if (cv.type != NGString) continue;
+                ng_string_t s = dcmp_normalize_symbol_name(*cv.value.string);
+                if (!dcmp_is_identifier_string(s)
+                        || dcmp_is_generated_local_name(s)
+                        || dcmp_is_global_like_name(s)
+                        || s.size <= 1) {
+                    continue;
+                }
+                uint32_t score = s.size;
+                for (uint32_t c = 0; c < s.size; c++) {
+                    if (s.data[c] == '_') {
+                        score += 2;
+                        break;
+                    }
+                }
+                if (score >= best_score) {
+                    best_score = score;
+                    best = s;
+                }
+            }
+
+            if (best.size > 0) {
+                names[root_slot] = best;
+                name_set[root_slot] = true;
+            }
+        }
     }
 }
 
