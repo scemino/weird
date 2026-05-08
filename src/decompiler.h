@@ -214,6 +214,7 @@ static bool dcmp_header_selector_eq_int_const(dcmp_decompiler *decompiler, const
 static dk_expr *dcmp_expr_ternary(dcmp_decompiler *decompiler, dk_expr *cond, dk_expr *then_expr, dk_expr *else_expr);
 static bool dcmp_block_is_pure_selector_expr(dcmp_decompiler *decompiler, const dcmp_basic_block *b);
 static bool dcmp_extract_block_expr(dcmp_decompiler *decompiler, const dcmp_basic_block *b, dk_expr **out_expr);
+static bool dcmp_extract_selector_arm_expr(dcmp_decompiler *decompiler, const dcmp_basic_block *b, const dcmp_basic_block *merge, dk_expr **out_expr);
 static bool dcmp_block_terminal_jump_is_backward(dcmp_decompiler *decompiler, const dcmp_basic_block *b);
 static bool dcmp_is_value_return_block(dcmp_decompiler *decompiler, const dcmp_basic_block *b);
 static dk_expr *dcmp_expr_null(dcmp_decompiler *decompiler);
@@ -4218,13 +4219,23 @@ static bool dcmp_extract_value_return_expr(dcmp_decompiler *decompiler, const dc
         return false;
     }
 
-    dcmp_basic_block body = *b;
-    uint32_t inst = decompiler->func->insts.data[body.end - 1];
-    if ((inst & 0x3f) != OP_RETURN || NG_PARAM3(inst) == 0) {
+    uint32_t ret_idx = b->end;
+    for (uint32_t i = b->end; i > b->start; i--) {
+        uint32_t inst = decompiler->func->insts.data[i - 1];
+        if ((inst & 0x3f) != OP_RETURN) {
+            return false;
+        }
+        if (NG_PARAM3(inst) != 0) {
+            ret_idx = i - 1;
+            break;
+        }
+    }
+    if (ret_idx == b->end) {
         return false;
     }
 
-    body.end--;
+    dcmp_basic_block body = *b;
+    body.end = ret_idx;
     return dcmp_block_is_pure_selector_expr(decompiler, &body)
         && dcmp_extract_block_expr(decompiler, &body, out_expr);
 }
@@ -4310,6 +4321,29 @@ static dk_expr* dcmp_extract_cfg_expr(dcmp_decompiler *decompiler, dcmp_basic_bl
                 && dcmp_extract_block_expr(decompiler, shape.else_block, &else_expr)) {
             decompiler->stack.size = base;
             return dcmp_expr_ternary(decompiler, cond, then_expr, else_expr);
+        }
+    }
+
+    if (shape.kind == IF_THEN_ELSE
+            && shape.merge
+            && dcmp_is_value_return_block(decompiler, shape.merge)
+            && shape.then_block
+            && shape.else_block
+            && stbds_arrlenu(shape.then_block->successors) == 1
+            && shape.then_block->successors[0] == shape.merge
+            && dcmp_is_if_header(shape.else_block, &decompiler->func->insts)) {
+        dcmp_if_shape inner = dcmp_classify_if(decompiler, shape.else_block);
+        if (inner.merge == shape.merge) {
+            dk_expr *then_expr = 0;
+            dk_expr *else_expr = 0;
+            decompiler->stack.size = base;
+            if (dcmp_extract_selector_arm_expr(decompiler, shape.then_block, shape.merge, &then_expr)) {
+                else_expr = dcmp_extract_cfg_expr(decompiler, shape.else_block);
+            }
+            decompiler->stack.size = base;
+            if (then_expr && else_expr) {
+                return dcmp_expr_ternary(decompiler, cond, then_expr, else_expr);
+            }
         }
     }
 
@@ -5593,9 +5627,26 @@ static dcmp_basic_block *dcmp_resolve_elif_header(dcmp_decompiler *decompiler, d
 }
 
 static bool dcmp_is_value_return_block(dcmp_decompiler *decompiler, const dcmp_basic_block *b) {
-    if (!b || b->end - b->start != 1) return false;
-    uint32_t inst = decompiler->func->insts.data[b->start];
-    return (inst & 0x3f) == OP_RETURN && NG_PARAM3(inst) != 0;
+    if (!decompiler || !b || b->end <= b->start) return false;
+
+    uint32_t ret_idx = b->end;
+    for (uint32_t i = b->end; i > b->start; i--) {
+        uint32_t inst = decompiler->func->insts.data[i - 1];
+        if ((inst & 0x3f) != OP_RETURN) {
+            return false;
+        }
+        if (NG_PARAM3(inst) != 0) {
+            ret_idx = i - 1;
+            break;
+        }
+    }
+    if (ret_idx == b->end) {
+        return false;
+    }
+
+    dcmp_basic_block body = *b;
+    body.end = ret_idx;
+    return dcmp_block_is_pure_selector_expr(decompiler, &body);
 }
 
 static bool dcmp_block_set_local_const_to_merge(
@@ -5980,6 +6031,63 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
 
     dk_expr *cond = dcmp_extract_condition(decompiler, header, shape.negate);
     cond = dcmp_simplify_condition(decompiler, cond);
+
+    if (shape.kind == IF_THEN_ELSE
+            && shape.merge
+            && dcmp_is_value_return_block(decompiler, shape.merge)
+            && shape.then_block
+            && shape.else_block) {
+        int base = decompiler->stack.size;
+        dk_expr *then_expr = dcmp_extract_cfg_expr(decompiler, shape.then_block);
+        decompiler->stack.size = base;
+        dk_expr *else_expr = dcmp_extract_cfg_expr(decompiler, shape.else_block);
+        decompiler->stack.size = base;
+        if (then_expr && else_expr) {
+            emitted[shape.then_block->start] = true;
+            emitted[shape.else_block->start] = true;
+            emitted[shape.merge->start] = true;
+            dcmp_emit_indent(decompiler);
+            fprintf(stdout, "return ");
+            dcmp_print_expr(dcmp_expr_ternary(decompiler, cond, then_expr, else_expr));
+            fprintf(stdout, "\n");
+            return;
+        }
+    }
+
+    if (shape.kind == IF_THEN_ELSE
+            && shape.merge
+            && dcmp_is_value_return_block(decompiler, shape.merge)
+            && shape.then_block
+            && shape.else_block
+            && stbds_arrlenu(shape.then_block->successors) == 1
+            && shape.then_block->successors[0] == shape.merge
+            && dcmp_is_if_header(shape.else_block, &decompiler->func->insts)) {
+        dcmp_if_shape inner = dcmp_classify_if(decompiler, shape.else_block);
+        if (inner.merge == shape.merge) {
+            dk_expr *then_expr = 0;
+            dk_expr *else_expr = 0;
+            int base = decompiler->stack.size;
+            if (dcmp_extract_selector_arm_expr(decompiler, shape.then_block, shape.merge, &then_expr)) {
+                else_expr = dcmp_extract_cfg_expr(decompiler, shape.else_block);
+            }
+            decompiler->stack.size = base;
+            if (then_expr && else_expr) {
+                emitted[shape.then_block->start] = true;
+                emitted[shape.else_block->start] = true;
+                if (inner.then_block) {
+                    emitted[inner.then_block->start] = true;
+                }
+                dcmp_emit_indent(decompiler);
+                fprintf(stdout, "return ");
+                dcmp_print_expr(dcmp_expr_ternary(decompiler, cond, then_expr, else_expr));
+                fprintf(stdout, "\n");
+                if (!emitted[shape.merge->start]) {
+                    emitted[shape.merge->start] = true;
+                }
+                return;
+            }
+        }
+    }
 
     // Collapse shared-selector chains (pattern A and B) into OR conditions
     dcmp_collapse_shared_selector_chain(decompiler, cond, shape, emitted, &cond, &shape);
@@ -7550,7 +7658,15 @@ static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid
             }
             dcmp_decompiler *prev = dcmp_active_decompiler;
             dcmp_active_decompiler = decompiler;
+            dk_expr *body_expr = dcmp_extract_lambda_expr(decompiler);
+            if (body_expr) {
+                dcmp_emit_indent(decompiler);
+                fprintf(stdout, "return ");
+                dcmp_print_expr(body_expr);
+                fprintf(stdout, "\n");
+            } else {
             dcmp_emit_block(decompiler, &decompiler->blocks[0], 0, emitted);
+            }
             dcmp_active_decompiler = prev;
             
             arena_reset(arena);
