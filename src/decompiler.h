@@ -2976,6 +2976,46 @@ static bool dcmp_local_needs_decl(dcmp_decompiler *decompiler, uint32_t slot) {
     return slot > decompiler->func->param_count;
 }
 
+static void dcmp_emit_hoisted_nested_first_locals(dcmp_decompiler *decompiler) {
+    if (!decompiler || stbds_arrlenu(decompiler->blocks) == 0) {
+        return;
+    }
+
+    bool seen_slot[256] = {0};
+
+    for (uint32_t i = 0; i < decompiler->func->insts.count; i++) {
+        uint32_t inst = decompiler->func->insts.data[i];
+        uint8_t op = inst & 0x3f;
+        uint32_t slot = UINT32_MAX;
+        if (op == OP_STORE_LOCAL) {
+            slot = NG_PARAM3(inst);
+        } else if (op == OP_SET_LOCAL) {
+            slot = NG_PARAM2(inst);
+        } else if (op == OP_PUSH_LOCAL || op == OP_PUSH_LOCALREF) {
+            slot = NG_PARAM3(inst);
+        } else if (op == OP_ADD_LOCAL) {
+            slot = NG_PARAM2(inst);
+        }
+        if (slot < 256) {
+            seen_slot[slot] = true;
+        }
+    }
+
+    for (uint32_t slot = decompiler->func->param_count + 1; slot < 256; slot++) {
+        if (decompiler->local_hidden[slot] || decompiler->local_declared[slot]) {
+            continue;
+        }
+        if (!seen_slot[slot]) {
+            continue;
+        }
+
+        ng_string_t slot_name = dcmp_local_slot_name(decompiler, slot);
+        dcmp_emit_indent(decompiler);
+        fprintf(stdout, "local %.*s = null\n", (int)slot_name.size, slot_name.data);
+        decompiler->local_declared[slot] = true;
+    }
+}
+
 static ng_string_t dcmp_local_slot_name(dcmp_decompiler *decompiler, uint32_t slot) {
     if (slot < 256 && decompiler->local_name_set[slot]) {
         return decompiler->local_name[slot];
@@ -6867,7 +6907,11 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
 
         dk_expr* value = dcmp_stack_pop(&decompiler->stack);
 
-        bool is_rebind = (slot < 256) && decompiler->ssa_enabled && decompiler->local_declared[slot];
+        bool is_rebind = (slot < 256)
+            && (slot > decompiler->func->param_count)
+            && decompiler->ssa_enabled
+            && decompiler->local_declared[slot]
+            && decompiler->indent == 0;
         if (is_rebind) {
             dcmp_promote_slot_ssa_name(decompiler, slot);
         }
@@ -6916,7 +6960,11 @@ static void dcmp_emit_one(dcmp_decompiler *decompiler, uint32_t opcode) {
             break;
         }
 
-        bool is_rebind = (slot < 256) && decompiler->ssa_enabled && decompiler->local_declared[slot];
+        bool is_rebind = (slot < 256)
+            && (slot > decompiler->func->param_count)
+            && decompiler->ssa_enabled
+            && decompiler->local_declared[slot]
+            && decompiler->indent == 0;
         if (is_rebind) {
             dcmp_promote_slot_ssa_name(decompiler, slot);
         }
@@ -7622,6 +7670,8 @@ static void dcmp_decompile_func(dink_t* dink, ng_string_t name, ng_string_t guid
             dcmp_dump_blocks(decompiler, stderr);
             stbds_arrfree(decompiler->back_edges);
 
+            dcmp_emit_hoisted_nested_first_locals(decompiler);
+
             bool* emitted = ARENA_ALLOC_ARRAY(arena, bool, func->insts.count); // emitted flags for each block
             memset(emitted, 0, sizeof(bool) * func->insts.count);
 
@@ -8285,18 +8335,6 @@ static ng_string_t dcmp_root_stmt_val_to_text(dcmp_root_stmt_val v) {
             break;
     }
     return NG_STRING("null");
-}
-
-static bool dcmp_string_has_space(ng_string_t s) {
-    if (!s.data || s.size == 0) {
-        return false;
-    }
-    for (uint32_t i = 0; i < s.size; i++) {
-        if (s.data[i] == ' ') {
-            return true;
-        }
-    }
-    return false;
 }
 
 static ng_string_t dcmp_root_table_key_to_text(ng_string_t key) {
