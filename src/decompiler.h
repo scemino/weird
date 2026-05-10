@@ -7003,6 +7003,24 @@ static void dcmp_emit_if(dcmp_decompiler* decompiler, dcmp_basic_block *header, 
     }
     */
 
+    // Aggressive empty-then suppression: if the then-block is strictly visually empty
+    // (only push/pop/math/jump ops) and has no statement side effects, suppress the if
+    // even if the big rule didn't fire. This specifically targets visual-empty branches
+    // that don't get caught by the compound rule's unemit check.
+    if (shape.kind == IF_THEN
+            && shape.then_block
+            && shape.merge
+            && dcmp_block_is_visual_empty_branch(decompiler, shape.then_block)
+            && !dcmp_branch_has_any_statement_effect(decompiler, shape.then_block, shape.merge, 64)
+            && !dcmp_expr_has_side_effect(cond)) {
+        emitted[header->start] = true;
+        emitted[shape.then_block->start] = true;
+        if (!emitted[shape.merge->start]) {
+            dcmp_emit_block(decompiler, shape.merge, stop, emitted);
+        }
+        return;
+    }
+
     if (shape.kind == IF_THEN_ELSE
             && shape.then_block
             && shape.else_block
