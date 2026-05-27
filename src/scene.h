@@ -57,20 +57,37 @@ uint8_t scene_is_image_valid(ng_game_image* image) {
     return 0;
 }
 
+ng_string_t scene_image_name(ng_game_image* image) {
+    ng_string_t s = {0,0};
+    if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
+     s = image->image.image->ss_img->name;
+    } else if(image->type == IMG_TEXT) {
+      s = image->text.text;
+    }
+    return s;
+}
+
 void scene_delete_image(ng_game_image* image) {
+    if(image->deleted) return;
     // mark buttons associated with this image as deleted first
     for(uint32_t i = 0; i < scene_state.buttons.count; i++) {
         if(scene_state.buttons.data[i]->img == image) {
             scene_state.buttons.data[i]->deleted = 1;
+            ng_string_t s = scene_image_name(scene_state.buttons.data[i]->img);
+            printf("Deleted button %p for image %.*s\n", scene_state.buttons.data[i], (int)s.size, s.data);
         }
-        if(scene_state.buttons.data[i]->parent == image) {
+        if(scene_state.buttons.data[i]->img == image) {
             scene_state.buttons.data[i]->deleted = 1;
+            ng_string_t s = scene_image_name(scene_state.buttons.data[i]->img);
+            printf("Deleted button %p for image %.*s\n", scene_state.buttons.data[i], (int)s.size, s.data);
         }
     }
     // then mark image as deleted as well as its children
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
         if(gfx_state.images.data[i] == image) {
             gfx_state.images.data[i]->deleted = 1;
+            ng_string_t s = scene_image_name(gfx_state.images.data[i]);
+            printf("Deleted image %p (%.*s)\n", gfx_state.images.data[i], (int)s.size, s.data);
         }
     }
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {

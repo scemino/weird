@@ -174,27 +174,18 @@ static void app_event(const sapp_event* event) {
                     // mouse leave
                     if(state.hover_button) {
                         dink_func_closure_t* closure = ng_func(state.hover_button->code);
-                        closure->locals.data[1] = state.hover_button->id;
-                        closure->locals.data[2] = ng_integer(BUTTON_EVENT_LEAVE);
-                        closure->pc = 0;
-                        vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                        vm_run_with_args(closure, state_vm.vm->root_table, state.hover_button->id, ng_integer(BUTTON_EVENT_LEAVE), 0);
                     }
 
                     // mouse enter
                     if(hover_button) {
                         dink_func_closure_t* closure = ng_func(hover_button->code);
-                        closure->locals.data[1] = hover_button->id;
-                        closure->locals.data[2] = ng_integer(BUTTON_EVENT_ENTER);
-                        closure->pc = 0;
-                        vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                        vm_run_with_args(closure, state_vm.vm->root_table, hover_button->id, ng_integer(BUTTON_EVENT_ENTER), 0);
                     }
                     state.hover_button = hover_button;
                 } else if(hover_button) {
                     dink_func_closure_t* closure = ng_func(hover_button->code);
-                    closure->locals.data[1] = hover_button->id;
-                    closure->locals.data[2] = ng_integer(BUTTON_EVENT_LOITER);
-                    closure->pc = 0;
-                    vm_run_function(state_vm.vm->arena, vm_new_thread(), closure);
+                    vm_run_with_args(closure, state_vm.vm->root_table, hover_button->id, ng_integer(BUTTON_EVENT_LOITER), 0);
                 }
             }
             ng_room* room = scene_get_room();

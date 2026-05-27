@@ -10,3 +10,8 @@ weird
 Prefs.json
 Save.dat
 imgui.ini
+decompiled/
+packs/
+unpacked/
+testdata/
+dinky

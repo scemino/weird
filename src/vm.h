@@ -1,4 +1,4 @@
-#define MAX_STACK     (3000)
+#define MAX_STACK     (256)
 #define MAX_NAT_FUNCS (300)
 #define MAX_THREADS   (100)
 #define MAX_CALLSTACK (100)
@@ -19,11 +19,6 @@ typedef struct dink_nat_func_t {
   int32_t min_params;
   int32_t max_params;
 } dink_nat_func_t;
-
-typedef struct dink_callstack_t {
-  dink_func_closure_t* data[100];
-  uint32_t count;
-} dink_callstack_t;
 
 typedef enum dink_thread_state_t {
   DEAD,
@@ -454,8 +449,13 @@ dink_func_closure_t* clone_closure(arena_t* arena, dink_func_closure_t* original
   clone->expect_return = original_func->expect_return;
 	clone->func = original_func->func;
 	clone->parent_closure = original_func->parent_closure;
-  clone->pc = original_func->pc;
+  clone->pc = 0;
   clone->table = original_func->table;
+  clone->enclosing_table = ng_null();
+  clone->locals.count = clone->func->local_count;
+  for (uint32_t i = 0; i < clone->func->local_count; i++) {
+    clone->locals.data[i] = ng_null();
+  }
   return clone;
 }
 
@@ -463,28 +463,24 @@ int32_t call_func(dink_thread_t *thread, ng_value_t table, dink_func_closure_t *
   NG_ASSERT(thread->callstack.count < MAX_CALLSTACK && "Callstack limit reached");
   thread->callstack.data[thread->callstack.count++] = thread->closure;
   table = table.type != NGNull ? table : original_closure->table;
+  
+  uint32_t num_defaults = original_closure->func->param_count - num_params;
+  for (uint32_t i = 0; i < num_defaults; i++) {
+    ng_value_t v = (original_closure->func->param_defaults.data[i] == 0xFFFFFFFF)
+      ? ng_null()
+      : original_closure->func->consts.data[original_closure->func->param_defaults.data[i]];
+    vm_push(thread, v);
+  }
   dink_func_closure_t* closure = clone_closure(state_vm.vm->arena, original_closure);
   thread->closure = closure;
   closure->expect_return = expect_return;
-  closure->locals.count = closure->func->local_count;
-  closure->locals.data[0] = table;
   closure->table = table;
-  for(uint32_t i = 0; i<num_params; i++) {
-    closure->locals.data[num_params - i] = _vm_pop(thread);
+  uint32_t total = num_params + num_defaults;
+  for (uint32_t i = 0; i < total; i++) {
+    closure->locals.data[total - i] = _vm_pop(thread);
   }
-  uint32_t num_default_params = closure->func->param_count - num_params;
-  NG_ASSERT(num_default_params <= closure->func->param_defaults.count);
-  if(num_default_params > 0) {
-    for (uint32_t i = 0; i < num_default_params; i++) {
-      ng_value_t v;
-      if(closure->func->param_defaults.data[i] == 0xFFFFFFFF) {
-        v = ng_null();
-      } else {
-        v = closure->func->consts.data[closure->func->param_defaults.data[i]];
-      }
-      closure->locals.data[num_params + i + 1] = v;
-    }
-  }
+  closure->locals.data[0] = table;
+  
   uint32_t count = thread->stack.count;
   int32_t result = vm_run_function(state_vm.vm->arena, thread, closure);
   if(result < 0) {
@@ -516,6 +512,9 @@ dink_func_closure_t* vm_closure(arena_t *arena, dink_func_t* func, dink_func_clo
   closure->parent_closure = parent_closure;
   closure->pc = 0;
   closure->locals.count = func->local_count;
+  for (uint32_t i = 0; i < func->local_count; i++) {
+    closure->locals.data[i] = ng_null();
+  }
   closure->table = table;
   return closure;
 }
@@ -1031,7 +1030,7 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
       } else if(v_func.type == NGClosure) {
         dink_func_closure_t * table_func = ng_func(v_func);
         table_func->enclosing_table = root_table1;
-        ng_value_t this_table2 = this_table2.type == NGNull ? table_func->table : this_table;
+        ng_value_t this_table2 = this_table.type == NGNull ? table_func->table : this_table;
         int32_t result = call_func(thread, this_table2, table_func, NG_PARAM3(inst), (NG_OP(inst) == OP_FCALL) ? 1 : 0);
         if(result < 0) return result;
       } else {
@@ -1041,9 +1040,9 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
     }
     case OP_CALL_NATIVE:
     case OP_FCALL_NATIVE: {
-      int nat_func_index = NG_PARAM1(inst) & 0x1ff;
+      int nat_func_index = NG_PARAM1(inst) & 0xffff;
       dink_nat_func_t* nat_func = &state_vm.vm->nat_funcs.data[nat_func_index];
-      int num_params = NG_PARAM3(inst);
+      int num_params = NG_PARAM3(inst) & 0x1ff;
       NG_ASSERT(nat_func->max_params==0x63 || (num_params >= nat_func->min_params && num_params <= nat_func->max_params));
       
       _vm_pop_n(thread, num_params);
@@ -1596,18 +1595,18 @@ typedef struct func_params {
   uint8_t count;
 } func_params;
 
-void vm_run_with_args(dink_func_closure_t *fun, ...) {
-  int i = 0;
+void vm_run_with_args(dink_func_closure_t *closure, ...) {
   va_list args;
-  va_start(args, fun);
   ng_value_t* v;
+  va_start(args, closure);
+  dink_func_closure_t* cloned_closure = clone_closure(state_vm.vm->arena, closure);
+  int i = 0;
   while((v = va_arg(args, ng_value_t*))) {
-    fun->locals.data[i] = *v;
+    cloned_closure->locals.data[i] = *v;
     i++;
   }
   va_end(args);
-  fun->pc = 0;
-  vm_run_function(state_vm.vm->arena, vm_new_thread(), fun);
+  vm_run_function(state_vm.vm->arena, vm_new_thread(), cloned_closure);
 }
 
 void vm_run_with_args2(const char* name, ...) {
@@ -1630,13 +1629,13 @@ void vm_run_with_args2(const char* name, ...) {
   }
   va_start(args, name);
   int i = 0;
+  dink_func_closure_t* cloned_closure = clone_closure(state_vm.vm->arena, closure);
   while((v = va_arg(args, ng_value_t*))) {
-    closure->locals.data[i] = *v;
+    cloned_closure->locals.data[i] = *v;
     i++;
   }
   va_end(args);
-  closure->pc = 0;
-  vm_run_function(state_vm.vm->arena, t, closure);
+  vm_run_function(state_vm.vm->arena, t, cloned_closure);
 }
 
 dink_thread_t* vm_get_thread(uint32_t id) {
