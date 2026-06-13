@@ -58,7 +58,7 @@ static void app_init(void) {
     
     simgui_desc_t simgui_desc = { 
         .ini_filename = "imgui.ini",
-        .logger.func = slog_func
+        .logger.func = slog_func,
     };
     simgui_setup(&simgui_desc);
     igGetIO()->ConfigFlags |= ImGuiConfigFlags_DockingEnable;
@@ -84,19 +84,21 @@ static void app_init(void) {
     gfx_init();
 
     state.cursor.image = room_get_image(arena, NG_STRING("GameSheet"), NG_STRING("cursor")); // or touch_cursor
+
+    const float dpiscale = sapp_dpi_scale();
     
     // init constants
     ng_dict_set(arena, ng_dict(vm->root_table), "PLATFORM", ng_integer(MAC));
     ng_dict_set(arena, ng_dict(vm->root_table), "TEST_BRANCH", ng_integer(0));
     ng_dict_set(arena, ng_dict(vm->root_table), "RESTARTING_GAME", ng_integer(1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(SCREEN_WIDTH * 0.5f));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(SCREEN_HEIGHT * 0.5f));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(SCREEN_WIDTH));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(SCREEN_HEIGHT));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(SCREEN_HEIGHT));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(SCREEN_WIDTH * 0.5f * dpiscale));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(SCREEN_HEIGHT * 0.5f * dpiscale));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(SCREEN_WIDTH * dpiscale));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(SCREEN_HEIGHT * dpiscale));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(SCREEN_HEIGHT * dpiscale));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_BOTTOM", ng_integer(0));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_LEFT", ng_integer(0));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(SCREEN_WIDTH));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(SCREEN_WIDTH * dpiscale));
     ng_dict_set(arena, ng_dict(vm->root_table), "STEAM", ng_integer(1));
     ng_dict_set(arena, ng_dict(vm->root_table), "USING_PACKFILES", ng_integer(1));
     ng_dict_set(arena, ng_dict(vm->root_table), "ENGINE_BUILD_NUM", ng_integer(573));
@@ -165,8 +167,8 @@ static void app_event(const sapp_event* event) {
                                                 gfx_state.camera_pos.y - delta.y};
                 state.pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
-            state.cursor.pos.x = event->mouse_x * (scene_state.screen_width  - 2 * scene_state.screen_left) / event->window_width + scene_state.screen_left;
-            state.cursor.pos.y = event->mouse_y * (scene_state.screen_height - 2 * scene_state.screen_top) / event->window_height + scene_state.screen_top;
+            state.cursor.pos.x = event->mouse_x * (scene_state.screen_width  - 2 * scene_state.screen_left) / (event->window_width * sapp_dpi_scale()) + scene_state.screen_left;
+            state.cursor.pos.y = event->mouse_y * (scene_state.screen_height - 2 * scene_state.screen_top) / (event->window_height * sapp_dpi_scale()) + scene_state.screen_top;
 
             if(game_state.input_state & INPUT_BUTTONS) {
                 ng_button* hover_button = scene_find_button_at(state.cursor.pos);
@@ -313,16 +315,22 @@ static void app_event(const sapp_event* event) {
 static void app_frame(void) {
     float dw = sapp_widthf();
     float dh = sapp_heightf();
+    float dpi = sapp_dpi_scale();
 
-    simgui_new_frame(&(simgui_frame_desc_t){ dw, dh, sapp_frame_duration(), sapp_dpi_scale() });
+    simgui_new_frame(&(simgui_frame_desc_t){ 
+        .width = dw, 
+        .height = dh, 
+        .delta_time = sapp_frame_duration(), 
+        .dpi_scale = dpi
+    });
 
     double frame_time_s = stm_sec(stm_laptime(&state.last_time));
 
     dbg_draw();
 
     // render room
-    sgl_viewportf(0, 0, dw, dh, true);
     sgl_defaults();
+    sgl_viewportf(0, 0, dw, dh, true);
     sgl_load_pipeline(state.pip);
     sgl_enable_texture();
     font_clear_state();
@@ -336,7 +344,7 @@ static void app_frame(void) {
         // render cursor
         sgl_matrix_mode_modelview();
         sgl_load_identity();
-        sgl_translate(state.cursor.pos.x, state.cursor.pos.y, 0);
+        sgl_translate(state.cursor.pos.x, SCREEN_HEIGHT * sapp_dpi_scale() - state.cursor.pos.y, 0);
         sgl_translate(- state.cursor.image->ss_img->frame.size.x * 0.5f, - state.cursor.image->ss_img->frame.size.y * 0.5f, 0);
         gfx_draw_sprite(state.cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
     }
@@ -374,16 +382,18 @@ static void app_cleanup(void) {
 int main(int argc, char **argv) {
   if (argc == 2) {
     state.pack_path = argv[1];
-    sapp_desc desc = sokol_main(argc, argv);
-    // TODO: desc.high_dpi = true;
-    desc.window_title = "Weird";
-    desc.sample_count = 4;
-    desc.init_cb = app_init;
-    desc.frame_cb = app_frame;
-    desc.event_cb = app_event;
-    desc.cleanup_cb = app_cleanup;
-    desc.enable_clipboard = true;
-    _sapp_macos_run(&desc);
+    sokol_main(argc, argv);
+    sapp_desc desc = {
+        // .high_dpi = true,
+        .window_title = "Weird",
+        .sample_count = 4,
+        .init_cb = app_init,
+        .frame_cb = app_frame,
+        .event_cb = app_event,
+        .cleanup_cb = app_cleanup,
+        .logger.func = slog_func,
+    };
+    sapp_run(&desc);
     return 0;
   }
   fprintf(stderr, "Usage: %s <packfile>\n", argv[0]);

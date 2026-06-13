@@ -8,6 +8,8 @@ static void ng_log(const char *format, ...);
 ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 void dump(ng_value_t value, int type);
 ng_room* scene_get_room(void);
+void ng_load_ktx(arena_t* arena, const char *entry, sg_view view);
+char* to_cstr(ng_string_t str);
 
 typedef enum entity_type_t {
     ENTITY_TYPE_ACTOR = 1,
@@ -245,9 +247,6 @@ entity_t* ntt_from_id(uint32_t id) {
     NG_ASSERT(0 && "Invalid entity id");
     return 0;
 }
-
-void ng_load_ktx(arena_t* arena, const char *entry, sg_view view);
-char* to_cstr(ng_string_t str);
 
 static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity) {
   entity->spine = 1;

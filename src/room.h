@@ -646,26 +646,28 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   if(!room)
     return;
   
+  sfons_set_flags(font_state.fons, SFONS_ZERO_TOPLEFT);
   float w = room->room_size.x;
   float h = room->room_size.y;
-  float aspect_ratio = w / h;
-  float screen_width = sapp_widthf();
-  float screen_height = sapp_heightf();
-  float screen_aspect_ratio = screen_width / screen_height;
-  float dw = w * (screen_aspect_ratio / aspect_ratio);
-  float margin_x = (w - dw) * 0.5f;
-  float dh = h;
+  // float aspect_ratio = w / h;
+  float screen_width = sapp_widthf() * sapp_dpi_scale();
+  float screen_height = sapp_heightf() * sapp_dpi_scale();
+  // float screen_aspect_ratio = screen_width / screen_height;
+  // float dw = w * (screen_aspect_ratio / aspect_ratio);
+  // float margin_x = (w - dw) * 0.5f;
+  // float dh = h;
   
   sgl_matrix_mode_projection();
   sgl_load_identity();
-  sgl_ortho(margin_x, w - margin_x, dh, 0.0f, -1.0f, +1.0f);
+  // sgl_ortho(margin_x, w - margin_x, dh, 0.0f, -1.0f, +1.0f);
+  sgl_ortho(0.0f, w, h, 0.0f, -1.0f, +1.0f);
  
   sgl_matrix_mode_modelview();
   sgl_load_identity();
-  sgl_translate(dw*0.5f, dh*0.5f, 0.0f);
+  // sgl_translate(dw*0.5f, dh*0.5f, 0.0f);
   float zoom = gfx_state.zoom_motor.float_value <= 0 ? 1.0f : gfx_state.zoom_motor.float_value;
   sgl_scale(zoom, zoom, 1.0f);
-  sgl_translate(-dw*0.5f, -dh*0.5f, 0.0f);
+  // sgl_translate(-dw*0.5f, -dh*0.5f, 0.0f);
 
   // sort objects
   sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities.count);

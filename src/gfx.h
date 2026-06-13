@@ -100,10 +100,11 @@ void gfx_draw_sprite(ng_image* sprite, color_t color) {
   float py1 = py0 + ss_img->spriteSourceSize.size.y;
   
   sgl_begin_quads();
-  sgl_v2f_t2f_c4f(px0, py0, tx0, ty0, color.r, color.g, color.b, color.a);
-  sgl_v2f_t2f_c4f(px1, py0, tx1, ty0, color.r, color.g, color.b, color.a);
-  sgl_v2f_t2f_c4f(px1, py1, tx1, ty1, color.r, color.g, color.b, color.a);
-  sgl_v2f_t2f_c4f(px0, py1, tx0, ty1, color.r, color.g, color.b, color.a);
+  sgl_c3f(color.r, color.g, color.b);
+  sgl_v2f_t2f(px0, py0, tx0, ty0);
+  sgl_v2f_t2f(px1, py0, tx1, ty0);
+  sgl_v2f_t2f(px1, py1, tx1, ty1);
+  sgl_v2f_t2f(px0, py1, tx0, ty1);
   sgl_end();
 }
 
@@ -111,13 +112,12 @@ void gfx_draw_image(ng_game_image* img, int layer) {
     if(img->deleted || img->hidden)
         return;
 
-    // float y = (img->flip == FLIP_Y) ? gfx_state.height - img->pos.y : img->pos.y;
     float x = img->pos.x;
     float y = img->pos.y;
     sgl_translate(img->origin.x, img->origin.y, 0);
     sgl_rotate(sgl_rad(img->rotation), 0, 0, 1);
     sgl_translate(-img->origin.x, -img->origin.y, 0);
-    sgl_translate(x-img->origin.x, y-img->origin.y, 0);
+    sgl_translate(x, y, 0);
     float sx = img->scale.x ? img->scale.x : 1.f;
     float sy = img->scale.y ? img->scale.y : 1.f;
     sgl_scale(sx, sy, 1.f);

@@ -227,10 +227,13 @@ typedef struct sfons_allocator_t {
     void* user_data;
 } sfons_allocator_t;
 
+typedef enum sfons_mode { SFONS_ZERO_TOPLEFT, SFONS_ZERO_BOTTOMLEFT } sfons_mode;
+
 typedef struct sfons_desc_t {
     int width;    // initial width of font atlas texture (default: 512, must be power of 2)
     int height;   // initial height of font atlas texture (default: 512, must be power of 2)
     sfons_allocator_t allocator;    // optional memory allocation overrides
+    sfons_mode mode;           // coordinate system mode (default: SFONS_ZERO_TOPLEFT)
 } sfons_desc_t;
 
 SOKOL_FONTSTASH_API_DECL FONScontext* sfons_create(const sfons_desc_t* desc);
@@ -2454,7 +2457,7 @@ SOKOL_API_IMPL FONScontext* sfons_create(const sfons_desc_t* desc) {
     _sfons_clear(&params, sizeof(params));
     params.width = sfons->desc.width;
     params.height = sfons->desc.height;
-    params.flags = FONS_ZERO_TOPLEFT;
+    params.flags = sfons->desc.mode == SFONS_ZERO_TOPLEFT ? FONS_ZERO_TOPLEFT : FONS_ZERO_BOTTOMLEFT;
     params.renderCreate = _sfons_render_create;
     params.renderResize = _sfons_render_resize;
     params.renderUpdate = _sfons_render_update;
@@ -2462,6 +2465,12 @@ SOKOL_API_IMPL FONScontext* sfons_create(const sfons_desc_t* desc) {
     params.renderDelete = _sfons_render_delete;
     params.userPtr = sfons;
     return fonsCreateInternal(&params);
+}
+
+SOKOL_API_IMPL void sfons_set_flags(FONScontext* ctx, sfons_mode mode) {
+    SOKOL_ASSERT(ctx);
+    _sfons_t* sfons = (_sfons_t*) ctx->params.userPtr;
+    fonsSetFlags(ctx, mode == SFONS_ZERO_TOPLEFT ? FONS_ZERO_TOPLEFT : FONS_ZERO_BOTTOMLEFT);
 }
 
 SOKOL_API_IMPL void sfons_destroy(FONScontext* ctx) {

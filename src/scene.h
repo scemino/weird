@@ -31,7 +31,7 @@ ng_room* scene_get_room(void) {
     return scene_state.room;
 }
 
-uint32_t _scene_find_empty_img_slot() {
+uint32_t _scene_find_empty_img_slot(void) {
     if(gfx_state.images.count < 1024)
         return gfx_state.images.count++;
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
@@ -97,7 +97,7 @@ void scene_delete_image(ng_game_image* image) {
     }
 }
 
-uint32_t _scene_find_empty_btn_slot() {
+uint32_t _scene_find_empty_btn_slot(void) {
     if(scene_state.buttons.count < 1024)
         return scene_state.buttons.count++;
     for(uint32_t i = 0; i < scene_state.buttons.count; i++) {
@@ -115,26 +115,16 @@ void scene_add_button(ng_button* button) {
 }
 
 void scene_update_screen(void) {
-    float w = SCREEN_WIDTH;
-    float h = SCREEN_HEIGHT;
-    float aspect_ratio = w / h;
-    float screen_width = sapp_widthf();
-    float screen_height = sapp_heightf();
-    float screen_aspect_ratio = screen_width / screen_height;
-    float dw = w * (screen_aspect_ratio / aspect_ratio);
-    float margin_x = (w - dw) * 0.5f;
-    float dh = h;
-
     sgl_matrix_mode_projection();
     sgl_load_identity();
-    sgl_ortho(margin_x, w - margin_x, dh, 0.0f, -1.0f, +1.0f);
+    sgl_ortho(0.0f, SCREEN_WIDTH * sapp_dpi_scale(), 0.0f, SCREEN_HEIGHT * sapp_dpi_scale(), -1.0f, +1.0f);
 
-    scene_state.screen_left = margin_x;
-    scene_state.screen_right = screen_width - margin_x;
-    scene_state.screen_top = 0.f;
-    scene_state.screen_bottom = screen_height; 
-    scene_state.screen_width = w;
-    scene_state.screen_height = dh;
+    scene_state.screen_left = 0;
+    scene_state.screen_right = SCREEN_WIDTH * sapp_dpi_scale();
+    scene_state.screen_top = 0;
+    scene_state.screen_bottom = SCREEN_HEIGHT * sapp_dpi_scale();
+    scene_state.screen_width = SCREEN_WIDTH * sapp_dpi_scale();
+    scene_state.screen_height = SCREEN_HEIGHT * sapp_dpi_scale();
 
     ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_LEFT", ng_integer(scene_state.screen_left));
     ng_dict_set(state.arena, ng_dict(state_vm.vm->root_table), "SCREEN_TOP", ng_integer(scene_state.screen_top));
@@ -153,6 +143,8 @@ void scene_render(void) {
 
     sgl_matrix_mode_modelview();
     sgl_load_identity();
+
+    sfons_set_flags(font_state.fons, SFONS_ZERO_BOTTOMLEFT);
 
     // render images
     for(uint32_t i = 0; i < gfx_state.images.count; i++) {
@@ -181,7 +173,7 @@ void scene_update(float elapsed_s) {
     }
 }
 
-static ng_point_t scene_screen_size() {
+static ng_point_t scene_screen_size(void) {
     return (ng_point_t){scene_state.screen_width, scene_state.screen_height};
 }
 
@@ -191,7 +183,7 @@ static ng_point_t screen_to_room(ng_point_t pos) {
 
     ng_point_t screen_size = scene_screen_size();
 	float x = (pos.x - scene_state.screen_left) * room->room_source_size.x / screen_size.x + gfx_state.camera_pos.x;
-	float y = (SCREEN_HEIGHT - (pos.y - scene_state.screen_top)) * room->room_source_size.y / screen_size.y + gfx_state.camera_pos.y;
+	float y = (SCREEN_HEIGHT * sapp_dpi_scale() - (pos.y - scene_state.screen_top)) * room->room_source_size.y / screen_size.y + gfx_state.camera_pos.y;
     return (ng_point_t){x, y};
 }
 
@@ -226,7 +218,7 @@ static entity_t* find_object_at(ng_point_t room_pos) {
     return result;
 }
 
-static entity_t* scene_get_actor() {
+static entity_t* scene_get_actor(void) {
     return scene_state.actor;
 }
 

@@ -54,6 +54,8 @@
 #include "../libs/sokol/util/sokol_fontstash.h"
 #include "../libs/dcimgui/src-docking/cimgui.h"
 #include "../libs/sokol/util/sokol_imgui.h"
+#define SOKOL_GFX_IMGUI_IMPL
+#include "sokol_gfx_imgui.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #if defined(__clang__)

@@ -38,6 +38,8 @@ static void dbg_init(void) {
   dbg_add_log("Debug console initialized.");
   ImGuiTextFilter_Clear(&_dbg_state.console.filter);
   stbds_arrsetcap(_dbg_state.console.items, 1024*1024);
+
+  sgimgui_setup(&(sgimgui_desc_t){0});
 }
 
 void dbg_add_log(const char *fmt, ...) {
@@ -532,7 +534,7 @@ static void dbg_images(void) {
     igSeparator();
     for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
       ng_button* button = scene_state.buttons.data[i];
-      if(button->deleted || button->img->deleted || button->parent->deleted) continue;
+      if(button->deleted || !button->img || button->img->deleted || !button->parent || button->parent->deleted) continue;
       igText("Button %p for image %p parent %p zsort %d", button, button->img, button->parent, button->zsort);
     }
   }
@@ -615,15 +617,7 @@ static void dbg_room(void) {
   igEnd();
 }
 
-static void dbg_draw(void) {
-  dbg_console();
-  dbg_images();
-  dbg_objects();
-  dbg_vars();
-  dbg_room();
-
-  igText("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / igGetIO()->Framerate, igGetIO()->Framerate);
-
+static void dbg_threads(void) {
   if (igBeginTable("Threads", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg)) {
     igTableSetupColumnEx("Type", 0, 40, 0);
     igTableSetupColumnEx("Id", 0, 100, 0);
@@ -645,4 +639,34 @@ static void dbg_draw(void) {
     }
     igEndTable();
   }
+}
+
+static void dbg_sokol_gfx(void) {
+  if (igBeginMainMenuBar()) {
+      if (igBeginMenu("sokol-gfx")) {
+          sgimgui_draw_buffer_menu_item("Buffers");
+          sgimgui_draw_image_menu_item("Images");
+          sgimgui_draw_sampler_menu_item("Samplers");
+          sgimgui_draw_shader_menu_item("Shaders");
+          sgimgui_draw_pipeline_menu_item("Pipelines");
+          sgimgui_draw_view_menu_item("Views");
+          sgimgui_draw_capture_menu_item("Calls");
+          sgimgui_draw_capabilities_menu_item("Capabilities");
+          sgimgui_draw_frame_stats_menu_item("Frame Stats");
+          igEndMenu();
+      }
+      igText("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / igGetIO()->Framerate, igGetIO()->Framerate);
+      igEndMainMenuBar();
+  }
+  sgimgui_draw();
+  }
+
+static void dbg_draw(void) {
+  dbg_console();
+  dbg_images();
+  dbg_objects();
+  dbg_vars();
+  dbg_room();
+  dbg_threads();
+  dbg_sokol_gfx();
 }

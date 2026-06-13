@@ -7,7 +7,8 @@ typedef struct ng_font {
 static struct {
     FONScontext* fons;
     float dpi_scale;
-} font_state = {0, 0.0f};
+    sfons_mode mode;
+} font_state = {0, 0.0f, SFONS_ZERO_TOPLEFT};
 
 // round to next power of 2 (see bit-twiddling-hacks)
 static int round_pow2(float v) {
@@ -25,6 +26,7 @@ void font_init(float dpi_scale) {
     FONScontext* fons_context = sfons_create(&(sfons_desc_t){
         .width = atlas_dim,
         .height = atlas_dim,
+        .mode = SFONS_ZERO_BOTTOMLEFT,
     });
     font_state.fons = fons_context;
 }
@@ -105,7 +107,6 @@ void font_render(ng_font* font, ng_string_t text, color_t color, uint32_t flags)
     int max_width = flags & 0xFFFFFF;
     // TODO: use max_width
     
-    float lh;
     if (font->font != FONS_INVALID && text.size) {
         int align = _font_to_align(flags);
         const float dpis = font_state.dpi_scale;
@@ -113,7 +114,6 @@ void font_render(ng_font* font, ng_string_t text, color_t color, uint32_t flags)
         fonsSetAlign(fs, align);
         fonsSetFont(fs, font->font);
         fonsSetSize(fs, font->size*dpis);
-        fonsVertMetrics(fs, 0, 0, &lh);
         fonsSetColor(fs, sfons_rgba(color.r*255, color.g*255, color.b*255, color.a*255));
         fonsDrawText(fs, 0, 0, (char*)text.data, (char*)text.data + text.size);
     }

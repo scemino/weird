@@ -120,6 +120,7 @@ FONS_DEF void fonsGetAtlasSize(FONScontext* s, int* width, int* height);
 FONS_DEF int fonsExpandAtlas(FONScontext* s, int width, int height);
 // Resets the whole stash.
 FONS_DEF int fonsResetAtlas(FONScontext* stash, int width, int height);
+FONS_DEF void fonsSetFlags(FONScontext* s, unsigned char flags);
 
 // Add fonts
 FONS_DEF int fonsAddFont(FONScontext* s, const char* name, const char* path);
@@ -1836,6 +1837,11 @@ FONS_DEF int fonsResetAtlas(FONScontext* stash, int width, int height)
 	fons__addWhiteRect(stash, 2,2);
 
 	return 1;
+}
+
+FONS_DEF void fonsSetFlags(FONScontext* s, unsigned char flags) {
+	if (s == NULL) return;
+	s->params.flags = flags;
 }
 
 #endif // FONTSTASH_IMPLEMENTATION
