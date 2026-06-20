@@ -100,7 +100,7 @@ void gfx_draw_sprite(ng_image* sprite, color_t color) {
   float py1 = py0 + ss_img->spriteSourceSize.size.y;
   
   sgl_begin_quads();
-  sgl_c3f(color.r, color.g, color.b);
+  sgl_c4f(color.r, color.g, color.b, color.a);
   sgl_v2f_t2f(px0, py0, tx0, ty0);
   sgl_v2f_t2f(px1, py0, tx1, ty0);
   sgl_v2f_t2f(px1, py1, tx1, ty1);
