@@ -165,7 +165,7 @@ static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
     return str_parse_point(ng_str(j_parallax));
   }
 
-  float value = j_parallax.type == NGFloat ? ng_flt(j_parallax) : (float)ng_int(j_parallax);
+  float value = ng_flt(j_parallax);
   return (ng_point_t){value, value};
 }
 
@@ -277,13 +277,8 @@ void ng_room_create_images(arena_t *arena, ng_room *room) {
       room->layer_offset[zsort+5] = str_parse_point(ng_str(j_offset));
     }
     room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), "hidden");
-    ng_value_t j_parallax = ng_dict_get(ng_dict(j_layer), "parallax");
-    if(j_parallax.type != NGNull) {
-      if(j_parallax.type == NGPoint) {
-        room->layer_parallax[zsort+5] = str_parse_point(ng_str(j_parallax));
-      } else if(j_parallax.type == NGFloat) {
-        room->layer_parallax[zsort+5] = (ng_point_t){ng_flt(j_parallax), ng_flt(j_parallax)};
-      }
+    if(ng_dict_get(ng_dict(j_layer), "parallax").type != NGNull) {
+      room->layer_parallax[zsort+5] = _ng_read_parallax(ng_dict(j_layer));
     }
     ng_image *layer_image = room_get_image(arena, room->sheet, layer_name);
     if(!layer_image)
@@ -300,8 +295,8 @@ void ng_room_create_images(arena_t *arena, ng_room *room) {
   int h = 0;
   ng_image *img = room->layer_images[5];
   while(img) {
-    w += img->ss_img->frame.size.x;
-    h += img->ss_img->frame.size.y;
+    w += img->ss_img->sourceSize.x;
+    h = MAX(h, img->ss_img->sourceSize.y);
     img = img->next;
   }
   room->room_source_size = (ng_point_t){w, h};
@@ -318,7 +313,7 @@ static int _sort_objects(const void* a, const void* b) {
 
   if(e1->e->layer == e2->e->layer) {
     if(e1->e->zsort == e2->e->zsort) {
-      return e2->index - e1->index;
+      return e1->index - e2->index;
     }
     return (e2->e->zsort - e1->e->zsort);
   }
@@ -473,7 +468,7 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   ng_log("Entering room stage 1\n");
   vm_run_with_args2("_receiveEnterRoom", state_vm.vm->root_table, room->table, ng_integer(1), 0);
 
-  gfx_state.camera_pos = (ng_point_t){ (room->room_source_size.x - room->room_size.x) * .5f, room->room_size.y * .5f };
+  gfx_state.camera_pos = (ng_point_t){ room->room_size.x * .5f, room->room_size.y * .5f };
 
   // create images for all objects
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
@@ -645,29 +640,28 @@ void ng_room_update(ng_room* room, float elapsed_s) {
 void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   if(!room)
     return;
-  
+
   sfons_set_flags(font_state.fons, SFONS_ZERO_TOPLEFT);
-  float w = room->room_size.x;
-  float h = room->room_size.y;
-  // float aspect_ratio = w / h;
-  float screen_width = sapp_widthf() * sapp_dpi_scale();
-  float screen_height = sapp_heightf() * sapp_dpi_scale();
-  // float screen_aspect_ratio = screen_width / screen_height;
-  // float dw = w * (screen_aspect_ratio / aspect_ratio);
-  // float margin_x = (w - dw) * 0.5f;
-  // float dh = h;
-  
+
+  float aw = room->room_source_size.x;
+  float ah = room->room_source_size.y;
+  float dh = room->room_size.y > 0.f ? room->room_size.y : 1.f;
+  float hd_scale = ah / dh;
+
   sgl_matrix_mode_projection();
   sgl_load_identity();
-  // sgl_ortho(margin_x, w - margin_x, dh, 0.0f, -1.0f, +1.0f);
-  sgl_ortho(0.0f, w, h, 0.0f, -1.0f, +1.0f);
- 
+  sgl_ortho(0.0f, aw, ah, 0.0f, -1.0f, +1.0f);
+
   sgl_matrix_mode_modelview();
   sgl_load_identity();
-  // sgl_translate(dw*0.5f, dh*0.5f, 0.0f);
-  float zoom = gfx_state.zoom_motor.float_value <= 0 ? 1.0f : gfx_state.zoom_motor.float_value;
+
+  float cam_tl_x = camera_pos.x * hd_scale - aw * 0.5f;
+  float cam_tl_y = (ah - camera_pos.y * hd_scale) - ah * 0.5f;
+
+  float zoom = gfx_state.zoom_motor.float_value <= 0.f ? 1.0f : gfx_state.zoom_motor.float_value;
   sgl_scale(zoom, zoom, 1.0f);
-  // sgl_translate(-dw*0.5f, -dh*0.5f, 0.0f);
+
+  sgl_translate(-cam_tl_x, -cam_tl_y, 0);
 
   // sort objects
   sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities.count);
@@ -681,59 +675,70 @@ void ng_room_render(ng_room* room, ng_point_t camera_pos) {
 
   for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
     sgl_layer(layer);
-    if(!room->layer_hidden[layer]) {
-      fit_type_t layer_fit = room->layer_fit[layer];
-      ng_point_t offset = room->layer_offset[layer];
-      ng_point_t parallax_pos = (ng_point_t){camera_pos.x * room->layer_parallax[layer].x, camera_pos.y * room->layer_parallax[layer].y};
-      ng_point_t layer_pos = (ng_point_t){offset.x - parallax_pos.x, offset.y - parallax_pos.y};
-      
-      // draw layer
-      ng_image* layer_image = room->layer_images[layer];
-      if(layer_image) {
+    if(room->layer_hidden[layer]) continue;
+
+    ng_point_t px = room->layer_parallax[layer];
+
+    float px_off_x = cam_tl_x * (1.f - px.x);
+    float px_off_y = cam_tl_y * (1.f - px.y);
+
+    ng_point_t auth_off = room->layer_offset[layer];
+    float auth_off_x =  auth_off.x * hd_scale;
+    float auth_off_y = -auth_off.y * hd_scale;
+
+    sgl_push_matrix();
+    sgl_translate(px_off_x + auth_off_x, px_off_y + auth_off_y, 0);
+
+    // draw layer
+    ng_image* layer_image = room->layer_images[layer];
+    if(layer_image) {
+      float tile_origin_x = 0.f;
+      do {
+        ng_spritesheet_image* ss = layer_image->ss_img;
+        float sw = ss->sourceSize.x;
+        float sh = ss->sourceSize.y;
+        // fit:"x": stretch the layer to the full width.
+        float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (aw / sw) : 1.0f;
+        float cx = tile_origin_x * scale_x + sw * scale_x * 0.5f;
+        float cy = ah - sh * 0.5f;
         sgl_push_matrix();
-        sgl_translate(layer_pos.x, layer_pos.y, 0);
-        do {
-        // TODO: create white color
-          gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-          sgl_translate(layer_image->ss_img->frame.size.x, 0, 0);
-          layer_image = layer_image->next;
-        } while(layer_image);
+        sgl_translate(cx, cy, 0);
+        if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
+        gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+        sgl_pop_matrix();
+        tile_origin_x += sw;
+        layer_image = layer_image->next;
+      } while(layer_image);
+    }
+
+    // draw objects
+    for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+      entity_t* entity = nodes[i].e;
+      if(entity->layer != layer || entity->hidden || entity->deleted) continue;
+      ng_game_image* image = entity->sprite;
+      if(image) {
+        float art_x = (entity->pos.x + entity->offset.x) * hd_scale;
+        float art_y = ah - (entity->pos.y + entity->offset.y) * hd_scale;
+        sgl_push_matrix();
+        sgl_translate(art_x, art_y, 0);
+        float sx = entity->scale.x ? entity->scale.x : 1.0f;
+        float sy = entity->scale.y ? entity->scale.y : 1.0f;
+        sgl_scale(sx, sy, 1.0f);
+        gfx_draw_image(image, layer);
+        if(image->type == IMG_SPINE) {
+          if(sspine_instance_valid(image->spine.instance)) {
+            color_t color = image->color;
+            sspine_set_color(image->spine.instance, (sg_color){color.r, color.g, color.b, color.a});
+            sspine_set_scale(image->spine.instance, (sspine_vec2){sx, sy});
+            sspine_set_position(image->spine.instance, (sspine_vec2){art_x, art_y});
+            sspine_draw_instance_in_layer(image->spine.instance, layer);
+          }
+        }
         sgl_pop_matrix();
       }
-
-      // draw objects
-      for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-        entity_t* entity = nodes[i].e;
-        if(entity->layer != layer || entity->hidden || entity->deleted) continue;
-        ng_game_image* image = entity->sprite;
-        if(image) {
-          // ng_point_t pos =  (ng_point_t){
-          //   entity->pos.x + entity->offset.x,
-          //   entity->pos.y + entity->offset.y,
-          // };
-          ng_point_t pos =  (ng_point_t){
-            entity->pos.x + entity->offset.x - parallax_pos.x ,
-            entity->pos.y + entity->offset.y - parallax_pos.y ,
-          };
-          sgl_push_matrix();
-          sgl_translate(pos.x - entity->origin.x, pos.y - entity->origin.y, 0);
-          float sx = entity->scale.x ? entity->scale.x : 1.0f;
-          float sy = entity->scale.y ? entity->scale.y : 1.0f;
-          sgl_scale(sx, sy, 1.0f);
-          gfx_draw_image(image, layer);
-          if(image->type == IMG_SPINE) {
-            if(sspine_instance_valid(image->spine.instance)) {
-              color_t color = image->color;
-              sspine_set_color(image->spine.instance, (sg_color){color.r, color.g, color.b, color.a});
-              sspine_set_scale(image->spine.instance, (sspine_vec2){sx, sy});
-              sspine_set_position(image->spine.instance, (sspine_vec2){pos.x - parallax_pos.x, pos.y - parallax_pos.y});
-              sspine_draw_instance_in_layer(image->spine.instance, layer);
-            }
-          }
-          sgl_pop_matrix();
-        }
-      }
     }
+
+    sgl_pop_matrix();
   }
   free(nodes);
 }

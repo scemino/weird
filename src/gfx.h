@@ -94,8 +94,8 @@ void gfx_draw_sprite(ng_image* sprite, color_t color) {
   float tx1 = (float)(ss_img->frame.pos.x + ss_img->frame.size.x) / desc.width;
   float ty1 = (float)(ss_img->frame.pos.y + ss_img->frame.size.y) / desc.height;
 
-  float px0 = ss_img->spriteSourceSize.pos.x;
-  float py0 = ss_img->spriteSourceSize.pos.y;
+  float px0 = ss_img->spriteSourceSize.pos.x - ss_img->sourceSize.x * 0.5f;
+  float py0 = ss_img->spriteSourceSize.pos.y - ss_img->sourceSize.y * 0.5f;
   float px1 = px0 + ss_img->spriteSourceSize.size.x;
   float py1 = py0 + ss_img->spriteSourceSize.size.y;
   

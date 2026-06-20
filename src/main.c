@@ -324,7 +324,7 @@ static void app_frame(void) {
         .dpi_scale = dpi
     });
 
-    double frame_time_s = stm_sec(stm_laptime(&state.last_time));
+    double frame_time_s = sapp_frame_duration();
 
     dbg_draw();
 
