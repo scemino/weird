@@ -167,8 +167,7 @@ static void app_event(const sapp_event* event) {
                                                 gfx_state.camera_pos.y - delta.y};
                 state.pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
-            state.cursor.pos.x = event->mouse_x * (scene_state.screen_width  - 2 * scene_state.screen_left) / (event->window_width * sapp_dpi_scale()) + scene_state.screen_left;
-            state.cursor.pos.y = event->mouse_y * (scene_state.screen_height - 2 * scene_state.screen_top) / (event->window_height * sapp_dpi_scale()) + scene_state.screen_top;
+            state.cursor.pos = window_to_screen((ng_point_t){event->mouse_x, event->mouse_y});
 
             if(game_state.input_state & INPUT_BUTTONS) {
                 ng_button* hover_button = scene_find_button_at(state.cursor.pos);
@@ -345,7 +344,6 @@ static void app_frame(void) {
         sgl_matrix_mode_modelview();
         sgl_load_identity();
         sgl_translate(state.cursor.pos.x, SCREEN_HEIGHT * sapp_dpi_scale() - state.cursor.pos.y, 0);
-        sgl_translate(- state.cursor.image->ss_img->frame.size.x * 0.5f, - state.cursor.image->ss_img->frame.size.y * 0.5f, 0);
         gfx_draw_sprite(state.cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
     }
     font_flush();

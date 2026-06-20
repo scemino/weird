@@ -177,24 +177,65 @@ static ng_point_t scene_screen_size(void) {
     return (ng_point_t){scene_state.screen_width, scene_state.screen_height};
 }
 
+static ng_point_t window_to_screen(ng_point_t pos) {
+    float dpi = sapp_dpi_scale();
+    return (ng_point_t){SCREEN_WIDTH * pos.x * dpi / sapp_widthf(), SCREEN_HEIGHT * pos.y * dpi / sapp_heightf()};
+}
+
 static ng_point_t screen_to_room(ng_point_t pos) {
     ng_room* room = scene_get_room();
     if(!room) return (ng_point_t){0, 0};
 
-    ng_point_t screen_size = scene_screen_size();
-	float x = (pos.x - scene_state.screen_left) * room->room_source_size.x / screen_size.x + gfx_state.camera_pos.x;
-	float y = (SCREEN_HEIGHT * sapp_dpi_scale() - (pos.y - scene_state.screen_top)) * room->room_source_size.y / screen_size.y + gfx_state.camera_pos.y;
-    return (ng_point_t){x, y};
+    float aw = room->room_source_size.x;
+    float ah = room->room_source_size.y;
+    float dh = room->room_size.y > 0.f ? room->room_size.y : 1.f;
+    float hd_scale = ah / dh;
+
+    float screen_w = scene_state.screen_width;
+    float screen_h = scene_state.screen_height;
+
+    float cam_tl_x = gfx_state.camera_pos.x * hd_scale - aw * 0.5f;
+    float cam_tl_y = (ah - gfx_state.camera_pos.y * hd_scale) - ah * 0.5f;
+
+    float zoom = gfx_state.zoom_motor.float_value <= 0.f ? 1.0f : gfx_state.zoom_motor.float_value;
+    float flipped_y = screen_h - pos.y;
+
+    float art_x = (pos.x    / screen_w) * (aw / zoom) + cam_tl_x;
+    float art_y = (flipped_y / screen_h) * (ah / zoom) + cam_tl_y;
+
+    float design_x = art_x / hd_scale;
+    float design_y = art_y / hd_scale;
+
+    return (ng_point_t){design_x, design_y};
 }
 
 static ng_point_t room_to_screen(ng_point_t pos) {
     ng_room* room = scene_get_room();
     if(!room) return (ng_point_t){0, 0};
 
-    ng_point_t screen_size = scene_screen_size();
-	float x = ((pos.x - gfx_state.camera_pos.x) * screen_size.x / room->room_source_size.x) + scene_state.screen_left;
-	float y = SCREEN_HEIGHT - ((pos.y - gfx_state.camera_pos.y) * screen_size.y / room->room_source_size.y) + scene_state.screen_top;
-    return (ng_point_t){x, y};
+    float aw = room->room_source_size.x;
+    float ah = room->room_source_size.y;
+    float dh = room->room_size.y > 0.f ? room->room_size.y : 1.f;
+    float hd_scale = ah / dh;
+
+    float screen_w = scene_state.screen_width;
+    float screen_h = scene_state.screen_height;
+
+    float cam_tl_x = gfx_state.camera_pos.x * hd_scale - aw * 0.5f;
+    float cam_tl_y = (ah - gfx_state.camera_pos.y * hd_scale) - ah * 0.5f;
+
+    float zoom = gfx_state.zoom_motor.float_value <= 0.f ? 1.0f : gfx_state.zoom_motor.float_value;
+
+    // Design (Y-up) → art (Y-down).
+    float art_x = pos.x * hd_scale;
+    float art_y = ah - pos.y * hd_scale;
+
+    // Art → screen (Y-UP), then flip back to match the ortho.
+    float flipped_y = (art_y - cam_tl_y) * zoom * screen_h / ah;
+    float screen_x  = (art_x - cam_tl_x) * zoom * screen_w / aw;
+    float screen_y  = screen_h - flipped_y;
+
+    return (ng_point_t){screen_x, screen_y};
 }
 
 static entity_t* find_object_at(ng_point_t room_pos) {

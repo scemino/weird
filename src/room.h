@@ -165,7 +165,7 @@ static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
     return str_parse_point(ng_str(j_parallax));
   }
 
-  float value = ng_flt(j_parallax);
+  float value = to_float(j_parallax);
   return (ng_point_t){value, value};
 }
 
