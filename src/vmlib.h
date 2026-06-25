@@ -11,7 +11,7 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
     func = ng_func(vm_get(thread, 1));
     start_args = 2;
   } else {
-    this_table = thread->closure->table;
+    this_table = thread->closure->locals.data[0];
     func = ng_func(v);
     start_args = 1;
   }

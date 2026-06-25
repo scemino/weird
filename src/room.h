@@ -466,7 +466,7 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
 
   // call receiveEnterRoom(1)
   ng_log("Entering room stage 1\n");
-  vm_run_with_args2("_receiveEnterRoom", state_vm.vm->root_table, room->table, ng_integer(1), 0);
+  vm_run_with_args2("_receiveEnterRoom", room->table, room->table, ng_integer(1), 0);
 
   gfx_state.camera_pos = (ng_point_t){ room->room_size.x * .5f, room->room_size.y * .5f };
 
@@ -483,7 +483,7 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   }
 
   ng_log("Entering room stage 2\n");
-  vm_run_with_args2("_receiveEnterRoom", state_vm.vm->root_table, room->table, ng_integer(2), 0);
+  vm_run_with_args2("_receiveEnterRoom", room->table, room->table, ng_integer(2), 0);
 
   // TODO: create images for all actors
   for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
@@ -502,7 +502,7 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
   // }
 
   // TODO: actors
-  vm_run_with_args2("_receiveEnterRoom", state_vm.vm->root_table, room->table, ng_integer(3), 0);
+  vm_run_with_args2("_receiveEnterRoom", room->table, room->table, ng_integer(3), 0);
   
   // TODO: ...
 }

@@ -85,20 +85,18 @@ static void app_init(void) {
 
     state.cursor.image = room_get_image(arena, NG_STRING("GameSheet"), NG_STRING("cursor")); // or touch_cursor
 
-    const float dpiscale = sapp_dpi_scale();
-    
     // init constants
     ng_dict_set(arena, ng_dict(vm->root_table), "PLATFORM", ng_integer(MAC));
     ng_dict_set(arena, ng_dict(vm->root_table), "TEST_BRANCH", ng_integer(0));
     ng_dict_set(arena, ng_dict(vm->root_table), "RESTARTING_GAME", ng_integer(1));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(SCREEN_WIDTH * 0.5f * dpiscale));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(SCREEN_HEIGHT * 0.5f * dpiscale));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(SCREEN_WIDTH * dpiscale));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(SCREEN_HEIGHT * dpiscale));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(SCREEN_HEIGHT * dpiscale));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(SCREEN_WIDTH * 0.5f));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(SCREEN_HEIGHT * 0.5f));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(SCREEN_WIDTH));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(SCREEN_HEIGHT));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(SCREEN_HEIGHT));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_BOTTOM", ng_integer(0));
     ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_LEFT", ng_integer(0));
-    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(SCREEN_WIDTH * dpiscale));
+    ng_dict_set(arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(SCREEN_WIDTH));
     ng_dict_set(arena, ng_dict(vm->root_table), "STEAM", ng_integer(1));
     ng_dict_set(arena, ng_dict(vm->root_table), "USING_PACKFILES", ng_integer(1));
     ng_dict_set(arena, ng_dict(vm->root_table), "ENGINE_BUILD_NUM", ng_integer(573));
@@ -243,7 +241,7 @@ static void app_event(const sapp_event* event) {
                 if(state.hover_button && !state.hover_button->is_pressed) {
                     dink_func_closure_t* closure = ng_func(state.hover_button->code);
                         vm_run_with_args(closure,
-                            state_vm.vm->root_table,
+                            closure->table,
                             state.hover_button->id, // button id
                             ng_integer(BUTTON_EVENT_DOWN), // event
                             ng_point(state.cursor.pos.x, state.cursor.pos.y), // pos
@@ -260,7 +258,7 @@ static void app_event(const sapp_event* event) {
                 if(state.hover_button && state.hover_button->is_pressed) {
                     dink_func_closure_t* closure = ng_func(state.hover_button->code);
                         vm_run_with_args(closure,
-                            state_vm.vm->root_table,
+                            closure->table,
                             state.hover_button->id, // button id
                             ng_integer(BUTTON_EVENT_UP), // event
                             ng_point(state.cursor.pos.x, state.cursor.pos.y), // pos
@@ -304,8 +302,8 @@ static void app_event(const sapp_event* event) {
         case SAPP_EVENTTYPE_RESIZED: {
             ng_room* room = scene_get_room();
             vm_run_with_args2("receiveAppLayoutDidChange", room ? room->table : state.thread->vm->root_table, 0);
-        }
             break;
+        }
         default:
             break;
     }
