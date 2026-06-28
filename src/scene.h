@@ -284,3 +284,18 @@ ng_button* scene_find_button_at(ng_point_t pos) {
     }
     return hover_button;
 }
+
+ng_game_image* scene_find_image_at(ng_point_t pos) {
+    int zsort = INT_MIN;
+    ng_game_image* hover_image = 0;
+    for (uint32_t i = 0; i < gfx_state.images.count; i++) {
+        ng_game_image* img = gfx_state.images.data[i];
+        if(img->deleted) continue;
+        uint8_t is_hover = is_hover_image(img, pos);
+        if(is_hover && img->sort >= zsort) {
+            hover_image = img;
+            zsort = img->sort;
+        }
+    }
+    return hover_image;
+}

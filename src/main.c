@@ -166,7 +166,7 @@ static void app_event(const sapp_event* event) {
                 state.pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
             state.cursor.pos = window_to_screen((ng_point_t){event->mouse_x, event->mouse_y});
-
+            state.hover_image = scene_find_image_at(state.cursor.pos);
             if(game_state.input_state & INPUT_BUTTONS) {
                 ng_button* hover_button = scene_find_button_at(state.cursor.pos);
                 if(state.hover_button != hover_button) {
@@ -240,13 +240,13 @@ static void app_event(const sapp_event* event) {
             if(game_state.input_state & INPUT_BUTTONS) {
                 if(state.hover_button && !state.hover_button->is_pressed) {
                     dink_func_closure_t* closure = ng_func(state.hover_button->code);
-                        vm_run_with_args(closure,
-                            closure->table,
-                            state.hover_button->id, // button id
-                            ng_integer(BUTTON_EVENT_DOWN), // event
-                            ng_point(state.cursor.pos.x, state.cursor.pos.y), // pos
-                            ng_integer(BUTTON_MOUSE_LEFT), // flags
-                            0);
+                    vm_run_with_args(closure,
+                        closure->table,
+                        state.hover_button->id, // button id
+                        ng_integer(BUTTON_EVENT_DOWN), // event
+                        ng_point(state.cursor.pos.x, state.cursor.pos.y), // pos
+                        ng_integer(BUTTON_MOUSE_LEFT), // flags
+                        0);
                     state.hover_button->is_pressed = 1;
                 }
             }
@@ -257,14 +257,14 @@ static void app_event(const sapp_event* event) {
             if(game_state.input_state & INPUT_BUTTONS) {
                 if(state.hover_button && state.hover_button->is_pressed) {
                     dink_func_closure_t* closure = ng_func(state.hover_button->code);
-                        vm_run_with_args(closure,
-                            closure->table,
-                            state.hover_button->id, // button id
-                            ng_integer(BUTTON_EVENT_UP), // event
-                            ng_point(state.cursor.pos.x, state.cursor.pos.y), // pos
-                            ng_integer(BUTTON_MOUSE_LEFT), // flags
-                            0);
-                        state.hover_button->is_pressed = 0;
+                    vm_run_with_args(closure,
+                        closure->table,
+                        state.hover_button->id, // button id
+                        ng_integer(BUTTON_EVENT_UP), // event
+                        ng_point(state.cursor.pos.x, state.cursor.pos.y), // pos
+                        ng_integer(BUTTON_MOUSE_LEFT), // flags
+                        0);
+                    state.hover_button->is_pressed = 0;
                 }
             }
             // _receiveClickedUpAt

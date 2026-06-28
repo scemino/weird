@@ -51,30 +51,56 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
     }
 }
 
+static void _img_bounds(ng_game_image* img, float* bounds) {
+    if(!img) {
+        bounds[0] = 0.0f;
+        bounds[1] = 0.0f;
+        bounds[2] = 0.0f;
+        bounds[3] = 0.0f;
+        return;
+    }
+    img_bounds(img, bounds);
+    ng_point_t pos = img_pos(img);
+    bounds[0] += pos.x;
+    bounds[1] += pos.y;
+    bounds[2] += pos.x;
+    bounds[3] += pos.y;
+}
+
 static void btn_bounds(ng_button* button, float* bounds) {
-    img_bounds(button->img, bounds);
+    // for each image where button->img is the parent, get the bounds and union them
+    _img_bounds(button->img, bounds);
+    for (uint32_t i = 0; i < gfx_state.images.count; i++) {
+        if(gfx_state.images.data[i]->parent == button->img && !gfx_state.images.data[i]->deleted) {
+            float img_bnds[4] = {0.f};
+            _img_bounds(gfx_state.images.data[i], img_bnds);
+            if(img_bnds[0] < bounds[0]) bounds[0] = img_bnds[0];
+            if(img_bnds[1] < bounds[1]) bounds[1] = img_bnds[1];
+            if(img_bnds[2] > bounds[2]) bounds[2] = img_bnds[2];
+            if(img_bnds[3] > bounds[3]) bounds[3] = img_bnds[3];
+        }
+    }
 }
 
 static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
     cursor_pos.y = SCREEN_HEIGHT - cursor_pos.y;
     if(!button->img) return 0;
-    ng_point_t pos = img_pos(button->img);
     float bounds[4] = {0.f};
     btn_bounds(button, bounds);
-    if(cursor_pos.x >= (pos.x + bounds[0]) && cursor_pos.x <= (pos.x + bounds[2]) &&
-       cursor_pos.y >= (pos.y + bounds[1]) && cursor_pos.y <= (pos.y + bounds[3])) {
+    if(cursor_pos.x >= (bounds[0]) && cursor_pos.x <= (bounds[2]) &&
+       cursor_pos.y >= (bounds[1]) && cursor_pos.y <= (bounds[3])) {
         return 1;
     }
     return 0;
 }
 
 static uint8_t is_hover_image(ng_game_image* image, ng_point_t cursor_pos) {
+  cursor_pos.y = SCREEN_HEIGHT - cursor_pos.y;
     if(!image || !image->image.image) return 0;
-    ng_point_t pos = img_pos(image);
     float bounds[4] = {0.f};
-    img_bounds(image, bounds);
-    if(cursor_pos.x >= (pos.x + bounds[0]) && cursor_pos.x <= (pos.x + bounds[2]) &&
-       cursor_pos.y >= (pos.y + bounds[1]) && cursor_pos.y <= (pos.y + bounds[3])) {
+    _img_bounds(image, bounds);
+    if(cursor_pos.x >= (bounds[0]) && cursor_pos.x <= (bounds[2]) &&
+       cursor_pos.y >= (bounds[1]) && cursor_pos.y <= (bounds[3])) {
         return 1;
     }
     return 0;

@@ -10,6 +10,7 @@ static struct{
       ng_value_t value;
     } data[256];
     uint32_t count;
+    ImGuiTextFilter filter;
   } vars;
   struct {
     char ** items;
@@ -366,7 +367,7 @@ static void dbg_objects(void) {
   igEnd();
 }
 
-static void _dbg_var_value(ng_value_t value) {
+static void _dbg_var_value(ng_value_t value, bool filter) {
   switch (value.type) {
   case NGNull:
     igText("null");
@@ -387,12 +388,12 @@ static void _dbg_var_value(ng_value_t value) {
       if(val.type == NGDictionary || val.type == NGArray) {
         igPushIDPtr(val.type == NGDictionary ? (void*)ng_dict(val) : (void*)ng_arr(val));
         if(igTreeNode(val.type == NGDictionary ? "{}" : "[]")) {
-          _dbg_var_value(val);
+          _dbg_var_value(val, false);
           igTreePop();
         }
         igPopID();
       } else {
-        _dbg_var_value(val);
+        _dbg_var_value(val, false);
       }
     }
     break;
@@ -402,23 +403,32 @@ static void _dbg_var_value(ng_value_t value) {
     ng_dict_iter_t iter = ng_dict_iter(dict);
     char *key = 0;
     while ((key = ng_dict_next(&iter))) {
+      if(filter && !ImGuiTextFilter_PassFilter(&_dbg_state.vars.filter, key, 0))
+        continue;
       ng_value_t val = ng_dict_get(dict, key);
-      if(val.type == NGDictionary || val.type == NGArray) {
-        if(igTreeNode(cstr_format("%s = %s", key, val.type == NGDictionary ? "{}" : "[]"))) {
-          _dbg_var_value(val);
+      if(val.type == NGDictionary || val.type == NGArray || val.type == NGClosure) {
+        if(igTreeNode(cstr_format("%s = %s", key, val.type == NGDictionary ? "{}" : val.type == NGArray ? "[]" : "(closure)"))) {
+          _dbg_var_value(val, false);
           igTreePop();
         }
       } else {
         igText("%s = ", key);
         igSameLine();
-        _dbg_var_value(val);
+        _dbg_var_value(val, false);
       }
     }
     break;
   }
-  case NGClosure:
-    igText("(closure)");
+  case NGClosure: {
+    dink_func_closure_t* closure = ng_func(value);
+    igPushIDPtr(closure);
+    if(igTreeNode("(this)")) {
+      _dbg_var_value(closure->table, false);
+      igTreePop();
+    }
+    igPopID();
     break;
+  }
   case NGPoint: {
     ng_point_t point = ng_pt(value);
     igText("POINT(%.1f, %.1f)", point.x, point.y);
@@ -461,7 +471,8 @@ static void _dbg_remove_var(ng_string_t name) {
 static void dbg_var(ng_string_t name, ng_value_t value) {
   bool var_open = true;
   if(igBegin(cstr_format("Watch %.*s", (int)name.size, name.data), &var_open, 0)) {
-    _dbg_var_value(value);
+    ImGuiTextFilter_Draw(&_dbg_state.vars.filter, "Filter (\"incl,-excl\") (\"error\")", 180);
+    _dbg_var_value(value, true);
   }
   if(!var_open) {
     _dbg_remove_var(name);
@@ -471,11 +482,12 @@ static void dbg_var(ng_string_t name, ng_value_t value) {
 
 static void dbg_vars(void) {
   for (uint32_t i = 0; i < _dbg_state.vars.count; i++) {
-    dbg_var(_dbg_state.vars.data[i].name, _dbg_state.vars.data[i].value);
+    ng_string_t name = _dbg_state.vars.data[i].name;
+    dbg_var(name, _dbg_state.vars.data[i].value);
   }
 }
 
-static const char* _dbg_img_name(ng_game_image_type type) {
+static const char* _dbg_img_type_name(ng_game_image_type type) {
   switch(type) {
     case IMG_IMAGE: return "Image";
     case IMG_TEXT: return "Text";
@@ -484,6 +496,16 @@ static const char* _dbg_img_name(ng_game_image_type type) {
     case IMG_LINE: return "Line";
     default: return "Unknown";
   }
+}
+
+static ng_string_t _dbg_img_name(ng_game_image* image) {
+  ng_string_t s = {0,0};
+  if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
+    s = image->image.image->ss_img->name;
+  } else if(image->type == IMG_TEXT) {
+    s = image->text.text;
+  }
+  return s;
 }
 
 static void _dbg_img_node(ng_game_image* image) {
@@ -498,7 +520,7 @@ static void _dbg_img_node(ng_game_image* image) {
 
     igPushIDPtr(image);
     if(igTreeNode(cstr_format("Image %p (%.*s)", image, (int)s.size, s.data))) {
-      igText("Type: %s", _dbg_img_name(image->type));
+      igText("Type: %s", _dbg_img_type_name(image->type));
       igDragFloat2("Position", &image->pos.x);
       igDragFloat2("Origin", &image->origin.x);
       igDragFloat2Ex("Scale", &image->scale.x, 0.1f, 0.01f, 10.f, "%.2f", ImGuiSliderFlags_None);
@@ -535,7 +557,9 @@ static void dbg_images(void) {
     for (uint32_t i = 0; i < scene_state.buttons.count; i++) {
       ng_button* button = scene_state.buttons.data[i];
       if(button->deleted || !button->img || button->img->deleted || !button->parent || button->parent->deleted) continue;
-      igText("Button %p for image %p parent %p zsort %d", button, button->img, button->parent, button->zsort);
+      ng_string_t s = _dbg_img_name(button->img);
+      ng_string_t ps = _dbg_img_name(button->parent);
+      igText("Button %p for image %p (%.*s) parent %p (%.*s) zsort %d", button, button->img, (int)s.size, s.data, button->parent, (int)ps.size, ps.data, button->zsort);
     }
   }
   igEnd();
@@ -557,6 +581,12 @@ static void dbg_room(void) {
       igText("Entity hover: (none)");  
     } else {
       igText("Entity hover: %.*s", (int)state.hover_entity->key.size, state.hover_entity->key.data);
+    }
+    if(!state.hover_image) {
+      igText("Image hover: (none)");  
+    } else {
+      ng_string_t s = _dbg_img_name(state.hover_image);
+      igText("Image hover: %.*s", (int)s.size, s.data);
     }
     if(state.hover_button) {
       ng_string_t s = {0,0};
