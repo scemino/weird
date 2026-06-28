@@ -461,7 +461,6 @@ dink_func_closure_t* clone_closure(arena_t* arena, dink_func_closure_t* original
   for (uint32_t i = 0; i < clone->func->local_count; i++) {
     clone->locals.data[i] = ng_null();
   }
-  clone->locals.data[0] = original_func->locals.data[0];
   return clone;
 }
 
@@ -977,7 +976,6 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
               var_value = ng_dict_get_ref(delegate, slot_key);
               if(var_value) {
                   ng_value_t v = *var_value;
-                  if(v.type == NGClosure) ng_func(v)->table = this_val;
                   vm_push(thread, v);
                   break;
               }
