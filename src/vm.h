@@ -461,6 +461,7 @@ dink_func_closure_t* clone_closure(arena_t* arena, dink_func_closure_t* original
   for (uint32_t i = 0; i < clone->func->local_count; i++) {
     clone->locals.data[i] = ng_null();
   }
+  clone->locals.data[0] = original_func->locals.data[0];
   return clone;
 }
 
@@ -948,14 +949,18 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
       if(var_value) { vm_push(thread, *var_value); break; }
 
       ng_value_t this_val = thread->closure->locals.data[0];
-      if(this_val.type == NGDictionary) {
-          var_value = ng_dict_get_ref(ng_dict(this_val), slot_key);
-          if(var_value) {
-              ng_value_t v = *var_value;
-              if(v.type == NGClosure) ng_func(v)->table = this_val;
-              vm_push(thread, v);
-              break;
+      if (this_val.type == NGDictionary) {
+        var_value = ng_dict_get_ref(ng_dict(this_val), slot_key);
+        if (var_value) {
+          ng_value_t v = *var_value;
+          if (v.type == NGClosure && (ng_func(v)->table.type == NGNull || ng_func(v)->table.value.dictionary == thread->vm->root_table.value.dictionary)) {
+            dink_func_closure_t* bound = clone_closure(thread->vm->arena, ng_func(v));
+            bound->table = this_val;
+            v = ng_function(bound);
           }
+          vm_push(thread, v);
+          break;
+        }
       }
 
       var_value = ng_dict_get_ref(ng_dict(thread->vm->root_table), slot_key);
@@ -1141,9 +1146,6 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
       ng_value_t table_value = _vm_pop(thread);
       NG_ASSERT(table_value.type == NGDictionary);
       ng_string_t key = ng_str(_vm_get_const(thread->closure->func, NG_PARAM3(inst)));
-      if(str_cequals(key, "hardCheck")) {
-        int tmp=42;
-      }
       const char* slot_key = to_cstr(key);
       vm_set(arena, table_value, slot_key, slot_value);
       break;
@@ -1310,7 +1312,6 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
       uint32_t flags   = NG_PARAM1(inst) & 0xFFFF;
       uint8_t immKey   = (flags >> 1) & 1;
       uint8_t nullSafe = (flags >> 0) & 1;
-      uint8_t isMethod = (flags >> 2) & 1;
       ng_value_t index = immKey ? thread->closure->func->consts.data[NG_PARAM3(inst)] : _vm_pop(thread);
       ng_value_t value = _vm_pop(thread);
 
@@ -1335,15 +1336,19 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
           }
           dump(*val, 1);
 
-          if (isMethod && val->type == NGClosure && ng_func(*val)) {
+          if (val->type == NGClosure && ng_func(*val)) {
               dink_func_closure_t* fetched = ng_func(*val);
-              if (fetched->table.type == NGNull ||
-                  fetched->table.value.dictionary == thread->vm->root_table.value.dictionary) {
-                  fetched->table = value;
+              bool already_bound = (fetched->table.type == NGDictionary);  // a n'importe quelle table, même root
+              if ((fetched->table.type == NGNull ||
+                  fetched->table.value.dictionary == thread->vm->root_table.value.dictionary)) {
+                  dink_func_closure_t* bound = clone_closure(thread->vm->arena, fetched);
+                  bound->table = value;  // value = obj popé = StartScreen ici
+                  vm_push(thread, ng_function(bound));
+                  break;
               }
           }
-
           vm_push(thread, *val);
+          break;
 
       } else if (value.type == NGDictionary && index.type == NGNull) {
           vm_push_null(thread);
@@ -1553,7 +1558,13 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
       ng_string_t slot_str_key = ng_str(_vm_get_const(thread->closure->func, NG_PARAM3(inst)));
       char* slot_key = to_cstr(slot_str_key);
       dink_func_t *func2 = dink_get_func(thread->vm->dink, thread->closure->func->script_name, 0, slot_key);
-      dink_func_closure_t* closure2 = vm_closure(thread->vm->arena, func2, closure, root_table1);
+      
+      ng_value_t cur_this = thread->closure->locals.data[0];
+      ng_value_t inherited = (cur_this.type == NGDictionary &&
+                              cur_this.value.dictionary != thread->vm->root_table.value.dictionary)
+                            ? cur_this
+                            : thread->closure->table;
+      dink_func_closure_t* closure2 = vm_closure(thread->vm->arena, func2, closure, inherited);
       vm_push(thread, ng_function(closure2));
       break;
     }
