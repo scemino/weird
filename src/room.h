@@ -313,7 +313,7 @@ static int _sort_objects(const void* a, const void* b) {
 
   if(e1->e->layer == e2->e->layer) {
     if(e1->e->zsort == e2->e->zsort) {
-      return e1->index - e2->index;
+      return e2->index - e1->index;
     }
     return (e2->e->zsort - e1->e->zsort);
   }
