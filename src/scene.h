@@ -247,7 +247,11 @@ static entity_t* find_object_at(ng_point_t room_pos) {
         for (uint32_t i = 0; i < room->layer_entities.count; i++) {
             entity_t* e = room->layer_entities.data[i];
             if(e->layer != layer || e->deleted || e->hidden || e->untouchable) continue;
-            uint8_t is_hover = is_hover_image(e->sprite, (ng_point_t){room_pos.x - e->pos.x, room_pos.y - e->pos.y});
+            float bounds[4] = {0.f};
+            _img_bounds(e->sprite, bounds);
+            float w = bounds[2] - bounds[0];
+            float h = bounds[3] - bounds[1];
+            uint8_t is_hover = is_hover_image(e->sprite, (ng_point_t){room_pos.x - (e->pos.x - w * 0.5f), SCREEN_HEIGHT - (room_pos.y - (e->pos.y - h * 0.5f))});
             if(is_hover) {
                 if(e->zsort > zsort) {
                     result = e;
