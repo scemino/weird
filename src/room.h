@@ -458,21 +458,6 @@ void ng_room_enter(arena_t *arena, ng_room* room) {
 
   scene_set_room(room);
 
-  // sets delegate for each object in the room table if not already defined
-  ng_dictionary_t* room_table = ng_dict(room->table);
-  ng_dict_iter_t iter = ng_dict_iter(room_table);
-  const char* key;
-  while ((key = ng_dict_next(&iter))) {
-      ng_value_t val = ng_dict_get(room_table, key);
-      if(val.type == NGDictionary) {
-        ng_dictionary_t* obj_table = ng_dict(val);
-        ng_value_t delegate = obj_table->delegate_table;
-        if(delegate.type == NGNull) {
-          obj_table->delegate_table = room->table;
-        }
-      }
-  }
-
   // TODO: remove all triggers
   ng_room_create_images(arena, room);
   // TODO: build walkboxgraph
