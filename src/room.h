@@ -12,6 +12,12 @@ static struct {
   ng_image_entry* images;
 } state_cache;
 
+static void room_cache_init_images_map(void) {
+  if (!state_cache.images) {
+    stbds_sh_new_strdup(state_cache.images);
+  }
+}
+
 char* to_cstr(ng_string_t str);
 ng_room* scene_get_room(void);
 void ng_room_exit(arena_t *arena, ng_room* room);
@@ -170,6 +176,7 @@ static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
 }
 
 ng_image *room_image(arena_t *arena, ng_string_t name) {
+  room_cache_init_images_map();
   char* ss_image_name = cstr_format("%.*s-hd.ktxbz", (int)name.size, name.data);
   ng_image_entry* entry = stbds_shgetp_null(state_cache.images, ss_image_name);
   sg_view view = sg_alloc_view();
@@ -197,6 +204,7 @@ ng_image *room_image(arena_t *arena, ng_string_t name) {
 }
 
 ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
+  room_cache_init_images_map();
   if(name.size == 0)
     return 0;
 

@@ -71,7 +71,7 @@ static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
   for (uint32_t i = 0; i < num_params; i++) {
     dumpf(stdout, vm_get(thread, i), 0);
   }
-  printf("\n");
+  ng_log("\n");
   return 0;
 }
 
@@ -80,7 +80,7 @@ static int32_t cmdError(dink_thread_t *thread, uint32_t num_params) {
   for (uint32_t i = 0; i < num_params; i++) {
     dump(vm_get(thread, i), 0);
   }
-  fprintf(stderr, "Error!\n");
+  ng_log("Error!\n");
   exit(-1);
   return 0;
 }

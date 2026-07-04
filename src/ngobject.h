@@ -350,6 +350,7 @@ ng_value_t ng_dictionary(arena_t *arena) {
   new_value.type = NGDictionary;
   new_value.value.dictionary = ARENA_ALLOC(arena, ng_dictionary_t);
   memset(new_value.value.dictionary, 0, sizeof(ng_dictionary_t));
+  stbds_sh_new_strdup(new_value.value.dictionary->map);
   return new_value;
 }
 
@@ -417,13 +418,10 @@ void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t va
   (void)arena;
   NG_ASSERT(key);
   NG_ASSERT(dict);
-  ng_value_t* v = ng_dict_get_ref(dict, key);
-  if(v) {
-    v->type = value.type;
-    v->value = value.value;
-  } else {
-    stbds_shput(dict->map, key, value);
+  if (!dict->map) {
+    stbds_sh_new_strdup(dict->map);
   }
+  stbds_shput(dict->map, key, value);
 }
 
 void ng_dict_rm(arena_t *arena, ng_dictionary_t *dict, char *key) {

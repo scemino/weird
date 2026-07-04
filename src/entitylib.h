@@ -360,6 +360,7 @@ static int32_t cmdObjectRenderOffset(dink_thread_t *thread, uint32_t num_params)
 static int32_t cmdObjectProp(dink_thread_t *thread, uint32_t num_params) {
   NG_ASSERT(num_params == 3);
   entity_t* e = vm_get_entity(thread, 0);
+  NG_ASSERT(e && "objectProp target entity not found");
   ng_string_t name = ng_str(vm_get(thread, 1));
   ng_value_t value = vm_get(thread, 2);
 
