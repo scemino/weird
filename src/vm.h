@@ -132,10 +132,10 @@ static ng_point_t to_point(ng_value_t value) {
 void dbg_add_logv(const char *fmt, va_list args);
 
 static void ng_log(const char *format, ...) {
-  // va_list args;
-  // va_start(args, format);
-  // vfprintf(stdout, format, args);
-  // va_end(args);
+  va_list args;
+  va_start(args, format);
+  vfprintf(stdout, format, args);
+  va_end(args);
 }
 
 static void ng_logf(FILE* f, const char *format, ...) {
@@ -219,7 +219,7 @@ void dumpf(FILE* f, ng_value_t value, int type) {
 }
 
 void dump(ng_value_t value, int type) {
-  // dumpf(stdout, value, type);
+  dumpf(stdout, value, type);
 }
 
 static ng_value_type _vm_get_type(dink_thread_t *thread, int32_t idx) {
@@ -950,6 +950,7 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
 
   closure->enclosing_table = ng_null();
   thread->closure = closure;
+  uint32_t frame_base = thread->stack.count;
   
   while (thread->state == RUNNING && thread->closure->pc < thread->closure->func->insts.count) {
     uint32_t inst = thread->closure->func->insts.data[thread->closure->pc++];
@@ -1292,17 +1293,16 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
       break;
     }
     case OP_RETURN: {
-      int32_t num_returns = thread->closure->expect_return - NG_PARAM3(inst);
-      if(num_returns < 0) {
-        _vm_pop_n(thread, -num_returns);
+      ng_value_t retval = ng_null();
+      if (closure->expect_return && thread->stack.count > frame_base) {
+          retval = _vm_pop(thread);
       }
-      else if(num_returns > 0) {
-        for(int32_t i = 0; i<num_returns; i++) {
-          vm_push(thread, ng_null());
-        }
+      thread->stack.count = frame_base;
+      if (closure->expect_return) {
+          vm_push(thread, retval);
       }
       if(thread->state==RUNNING && thread->callstack.count==0) {
-        thread->state = DEAD;
+          thread->state = DEAD;
       }
       return 0;
     }
