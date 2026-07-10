@@ -132,10 +132,10 @@ static ng_point_t to_point(ng_value_t value) {
 void dbg_add_logv(const char *fmt, va_list args);
 
 static void ng_log(const char *format, ...) {
-  va_list args;
-  va_start(args, format);
-  vfprintf(stdout, format, args);
-  va_end(args);
+  // va_list args;
+  // va_start(args, format);
+  // vfprintf(stdout, format, args);
+  // va_end(args);
 }
 
 static void ng_logf(FILE* f, const char *format, ...) {
@@ -1174,6 +1174,8 @@ int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure
       ng_string_t key = ng_str(_vm_get_const(thread->closure->func, NG_PARAM3(inst)));
       const char* slot_key = to_cstr(key);
       vm_set(arena, table_value, slot_key, slot_value);
+      root_table1 = table_value;
+      root_table2 = table_value;
       break;
     }
     case OP_NEW_THIS_SLOT: {

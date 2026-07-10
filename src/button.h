@@ -96,7 +96,7 @@ static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
 
 static uint8_t is_hover_image(ng_game_image* image, ng_point_t cursor_pos) {
   cursor_pos.y = SCREEN_HEIGHT - cursor_pos.y;
-    if(!image || !image->image.image) return 0;
+    if(!image || !image->image.image || (image->type != IMG_IMAGE && image->type != IMG_TEXT)) return 0;
     float bounds[4] = {0.f};
     _img_bounds(image, bounds);
     if(cursor_pos.x >= (bounds[0]) && cursor_pos.x <= (bounds[2]) &&
