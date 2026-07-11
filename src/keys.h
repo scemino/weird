@@ -5631,7 +5631,7 @@ static const uint8_t ng_private_prefskey2[] = {0xd9, 0x9a, 0xab, 0x7a, 0x29, 0x5
 
 static void bt_decrypt(uint32_t *v, int n, const uint32_t *key);
 
-void ng_pack_xor(uint8_t* data, size_t length) {
+static void ng_pack_xor(uint8_t* data, size_t length) {
     uint16_t var = (uint16_t)length + (uint16_t)0x78;
     for (size_t i = 0; i < length; i++) {
         data[i] = (uint8_t)(data[i] ^ (ng_xor_key1[(uint8_t)((uint8_t)var + (uint8_t)0x78)]) ^ ng_xor_key2[var]);
@@ -5639,7 +5639,7 @@ void ng_pack_xor(uint8_t* data, size_t length) {
     }
 }
 
-void ng_pack_xor_yack(uint8_t* data, size_t length, const char* filename) {
+static void ng_pack_xor_yack(uint8_t* data, size_t length, const char* filename) {
     ng_pack_xor(data, length);
     size_t offset = strlen(filename) - 5;
     for (size_t i = 0; i < length; i++) {
@@ -5647,7 +5647,7 @@ void ng_pack_xor_yack(uint8_t* data, size_t length, const char* filename) {
     }
 }
 
-void ng_decrypt_savefile_data(uint8_t* buffer, uint32_t length) { 
+static void ng_decrypt_savefile_data(uint8_t* buffer, uint32_t length) { 
 	uint32_t idx = (uint32_t)length + 0x6c53a24a;
 	for(int i = 0; i < 16;)
 		idx ^= ng_savefile_key[i++] + (idx << 5) + (idx >> 2);
@@ -5658,7 +5658,7 @@ void ng_decrypt_savefile_data(uint8_t* buffer, uint32_t length) {
 	}
 }
 
-uint32_t ng_decrypt_privatedata(uint8_t* buffer, uint32_t length) {
+static uint32_t ng_decrypt_privatedata(uint8_t* buffer, uint32_t length) {
 	bt_decrypt((uint32_t*)buffer, length/4, (uint32_t*)ng_private_prefskey);
 	uint32_t padding = buffer[length-1] + 1;
 	// TODO: check hash

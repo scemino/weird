@@ -1,36 +1,18 @@
-typedef enum ng_motor_type {
-  NG_MOTOR_TYPE_FLOAT,
-  NG_MOTOR_TYPE_POINT,
-} ng_motor_type;
+/// @brief Linearly interpolate between two floats.
+/// @param a The start value.
+/// @param b The end value.
+/// @param s The interpolation factor between 0 and 1.
+/// @return The interpolated value.
+static float lerp_float(float a, float b, float s) { return a + (b - a) * s; }
 
-typedef enum ng_motor_easing {
-  NG_MOTOR_EASING_LINEAR = 1,
-  NG_MOTOR_EASING_SHAKE = 4,
-  NG_MOTOR_EASING_OUT = 5,
-  NG_MOTOR_EASING_IN = 6,
-  NG_MOTOR_EASING_INOUT = 7,
-  NG_MOTOR_EASING_SLOWOUT = 8,
-  NG_MOTOR_EASING_SLOWIN = 9,
-  NG_MOTOR_EASING_BOUNCE = 16,
-  NG_MOTOR_EASING_HALF_SIN = 17,
-  NG_MOTOR_EASING_FULL_SIN = 18,
-} ng_motor_easing;
+static ng_point_t lerp_point(ng_point_t a, ng_point_t b, float s) {
+  ng_point_t result;
+  result.x = lerp_float(a.x, b.x, s);
+  result.y = lerp_float(a.y, b.y, s);
+  return result;
+}
 
-typedef struct ng_motor {
-  float from_float;
-  float to_float;
-  float float_value;
-  ng_point_t from_point;
-  ng_point_t to_point;
-  ng_point_t point_value;
-  float duration;
-  float elapsed;
-  uint8_t enabled;
-  ng_motor_type type;
-  ng_motor_easing easing;
-} ng_motor;
-
-void ng_motor_from_to_float(ng_motor* motor, float from, float to, float duration, ng_motor_easing easing) {
+static void ng_motor_from_to_float(ng_motor* motor, float from, float to, float duration, ng_motor_easing easing) {
   motor->type = NG_MOTOR_TYPE_FLOAT;
   motor->from_float = from;
   motor->to_float = to;
@@ -41,7 +23,7 @@ void ng_motor_from_to_float(ng_motor* motor, float from, float to, float duratio
   motor->enabled = 1;
 }
 
-void ng_motor_from_to_point(ng_motor* motor, ng_point_t from, ng_point_t to, float duration, ng_motor_easing easing) {
+static void ng_motor_from_to_point(ng_motor* motor, ng_point_t from, ng_point_t to, float duration, ng_motor_easing easing) {
   motor->type = NG_MOTOR_TYPE_POINT;
   motor->from_point = from;
   motor->to_point = to;
@@ -107,7 +89,7 @@ static float slowOut(float t) {
 typedef float (*easing_func)(float);
 static void ng_log(const char *format, ...);
 
-easing_func to_easing(ng_motor_easing easing) {
+static easing_func to_easing(ng_motor_easing easing) {
   switch(easing) {
     case NG_MOTOR_EASING_LINEAR: return linear;
     case NG_MOTOR_EASING_IN: return easeIn;
@@ -125,7 +107,7 @@ easing_func to_easing(ng_motor_easing easing) {
   }
 }
 
-void ng_motor_update(ng_motor* motor, float elapsed) {
+static void ng_motor_update(ng_motor* motor, float elapsed) {
   if(!motor->enabled) return;
   motor->elapsed+=elapsed;
   if(motor->elapsed>motor->duration) {

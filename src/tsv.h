@@ -1,10 +1,5 @@
-typedef struct translation_entry_t {
-  int key;
-  ng_string_t value;
-} translation_entry_t;
-
 static translation_entry_t* _translations = 0;
-void dumpf(FILE* f, ng_value_t value, int type);
+static void dumpf(FILE* f, ng_value_t value, int type);
 
 static char* _to_cstr(arena_t* arena, ng_string_t str) {
   char* slot_key = ARENA_ALLOC_ARRAY(arena, char, str.size + 1);

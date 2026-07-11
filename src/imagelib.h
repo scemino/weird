@@ -340,7 +340,7 @@ static int32_t cmdImageName(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-void imagelib_init(void) {
+static void imagelib_init(void) {
     vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
     vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
     vm_add_native_func("createImage", 0, 4, cmdCreateImage);

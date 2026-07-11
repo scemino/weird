@@ -68,7 +68,7 @@ static int32_t cmdPlayTalkieAt(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-void soundlib_init(void) {
+static void soundlib_init(void) {
     vm_add_native_func("defineSound", 1, 1, cmdDefineSound);
     vm_add_native_func("playSound", 1, 3, cmdPlaySound);
     vm_add_native_func("soundParam", 3, 4, cmdSoundParam);

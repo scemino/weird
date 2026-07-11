@@ -1,39 +1,6 @@
 enum {
   NG_MAX_STRINGS = 20000,
-  NG_MAX_PACKS = 12,
 };
-
-typedef struct ng_range {
-    const void* ptr;
-    size_t size;
-} ng_range;
-
-typedef struct ng_pack_data {
-    uint8_t* data;
-    uint32_t size;
-} ng_pack_data;
-
-typedef struct ng_pack_file_info {
-    uint32_t offset;
-    uint32_t len;
-} ng_pack_file_info;
-
-typedef struct map_ng_pack_file_info_t {
-    char* key;
-    ng_pack_file_info value;
-} map_ng_pack_file_info_t;
-
-typedef struct ng_pack {
-    arena_t* arena;
-    FILE* file;
-    map_ng_pack_file_info_t* files;
-} ng_pack;
-
-static struct ng_packs {
-    ng_pack packs[NG_MAX_PACKS];
-    int num_packs;
-    arena_t *arena;
-} ng_packs;
 
 typedef struct _ng_pack {
   arena_t *arena;
@@ -58,18 +25,18 @@ enum _ng_pack_value {
 };
 
 // initialize packs from a given directory.
-void ng_packs_init(arena_t *arena, const char* pack_dir);
-void ng_packs_uninit(void);
-ng_pack_file_info ng_packs_entry(const char* entry);
+static void ng_packs_init(arena_t *arena, const char* pack_dir);
+static void ng_packs_uninit(void);
+static ng_pack_file_info ng_packs_entry(const char* entry);
 // read data from the given entry of a set of packs.
-ng_pack_data ng_packs_read(const char* entry);
-ng_pack_data ng_packs_read_buf(const char* entry, ng_pack_data buffer);
-ng_pack_data ng_packs_read_raw(const char* entry, ng_pack_data buffer);
-ng_pack_data ng_packs_read_yack(const char* entry);
-ng_pack_data ng_packs_read_yack_buf(const char* entry, ng_pack_data buffer);
+static ng_pack_data ng_packs_read(const char* entry);
+static ng_pack_data ng_packs_read_buf(const char* entry, ng_pack_data buffer);
+static ng_pack_data ng_packs_read_raw(const char* entry, ng_pack_data buffer);
+static ng_pack_data ng_packs_read_yack(const char* entry);
+static ng_pack_data ng_packs_read_yack_buf(const char* entry, ng_pack_data buffer);
 // read data as a json value from the given entry from a set of packs.
-ng_value_t ng_packs_read_dict(const char* entry);
-ng_value_t ng_packs_read_dict_buf(const char* entry, ng_pack_data buffer);
+static ng_value_t ng_packs_read_dict(const char* entry);
+static ng_value_t ng_packs_read_dict_buf(const char* entry, ng_pack_data buffer);
 
 static _ng_pack ng_pack_intern_init(arena_t *arena, void *data, size_t length) {
   uint32_t signature = *(uint32_t *)data;
@@ -236,7 +203,7 @@ static void _ng_packs_add(arena_t *arena, const char *path) {
 }
 
 // PUBLIC implementations
-ng_pack_data ng_pack_read(ng_pack *pack, const char *entry, ng_pack_data buf) {
+static ng_pack_data ng_pack_read(ng_pack *pack, const char *entry, ng_pack_data buf) {
   ptrdiff_t index = stbds_shgeti(pack->files, entry);
   if(index == -1)
     return (ng_pack_data){0, 0};
@@ -248,7 +215,7 @@ ng_pack_data ng_pack_read(ng_pack *pack, const char *entry, ng_pack_data buf) {
   return (ng_pack_data){buf.data, info.len};
 }
 
-ng_pack_data ng_pack_read_raw(ng_pack *pack, const char *entry,
+static ng_pack_data ng_pack_read_raw(ng_pack *pack, const char *entry,
                               ng_pack_data buf) {
   ng_pack_file_info info = stbds_shget(pack->files, entry);
   if (info.offset == 0 && info.len == 0)
@@ -260,7 +227,7 @@ ng_pack_data ng_pack_read_raw(ng_pack *pack, const char *entry,
   return (ng_pack_data){buf.data, info.len};
 }
 
-ng_pack_data ng_pack_read_yack(ng_pack *pack, const char *entry, ng_pack_data buf) {
+static ng_pack_data ng_pack_read_yack(ng_pack *pack, const char *entry, ng_pack_data buf) {
   ng_pack_file_info info = stbds_shget(pack->files, entry);
   if (info.offset == 0 && info.len == 0)
     return (ng_pack_data){0, 0};
@@ -272,7 +239,7 @@ ng_pack_data ng_pack_read_yack(ng_pack *pack, const char *entry, ng_pack_data bu
   return (ng_pack_data){buf.data, info.len};
 }
 
-ng_value_t ng_pack_read_dict(ng_pack *pack, const char *entry, ng_pack_data buf) {
+static ng_value_t ng_pack_read_dict(ng_pack *pack, const char *entry, ng_pack_data buf) {
   ng_pack_file_info info = stbds_shget(pack->files, entry);
   if (info.offset == 0 && info.len == 0)
     return ng_null();
@@ -288,7 +255,7 @@ ng_value_t ng_pack_read_dict(ng_pack *pack, const char *entry, ng_pack_data buf)
   return jPack;
 }
 
-void ng_packs_init(arena_t *arena, const char *pack_path) {
+static void ng_packs_init(arena_t *arena, const char *pack_path) {
   ng_packs.num_packs = 0;
   ng_packs.arena = arena;
   dir_t *dir = dir_open(pack_path);
@@ -305,14 +272,14 @@ void ng_packs_init(arena_t *arena, const char *pack_path) {
   dir_close(dir);
 }
 
-void ng_packs_uninit(void) {
+static void ng_packs_uninit(void) {
   for (int i = 0; i < ng_packs.num_packs; i++) {
     ng_pack *pack = &ng_packs.packs[i];
     _ng_pack_uninit(pack);
   }
 }
 
-ng_pack_file_info ng_packs_entry(const char *entry) {
+static ng_pack_file_info ng_packs_entry(const char *entry) {
   for (int i = 0; i < ng_packs.num_packs; i++) {
     ng_pack *pack = &ng_packs.packs[i];
     ptrdiff_t index = stbds_shgeti(pack->files, entry);
@@ -324,13 +291,13 @@ ng_pack_file_info ng_packs_entry(const char *entry) {
   return (ng_pack_file_info){0};
 }
 
-ng_pack_data ng_packs_read(const char* entry) {
+static ng_pack_data ng_packs_read(const char* entry) {
   ng_pack_file_info info = ng_packs_entry(entry);
   ng_pack_data data = (ng_pack_data){.data = ARENA_ALLOC_ARRAY(ng_packs.arena, uint8_t, info.len), .size = info.len};
   return ng_packs_read_buf(entry, data);
 }
 
-ng_pack_data ng_packs_read_buf(const char *entry, ng_pack_data buf) {
+static ng_pack_data ng_packs_read_buf(const char *entry, ng_pack_data buf) {
   for (int i = 0; i < ng_packs.num_packs; i++) {
     ng_pack *pack = &ng_packs.packs[i];
     ng_pack_data data = ng_pack_read(pack, entry, buf);
@@ -340,7 +307,7 @@ ng_pack_data ng_packs_read_buf(const char *entry, ng_pack_data buf) {
   return (ng_pack_data){.data = 0, .size = 0};
 }
 
-ng_pack_data ng_packs_read_raw(const char *entry, ng_pack_data buf) {
+static ng_pack_data ng_packs_read_raw(const char *entry, ng_pack_data buf) {
   for (int i = 0; i < ng_packs.num_packs; i++) {
     ng_pack *pack = &ng_packs.packs[i];
     ng_pack_data data = ng_pack_read_raw(pack, entry, buf);
@@ -350,13 +317,13 @@ ng_pack_data ng_packs_read_raw(const char *entry, ng_pack_data buf) {
   return (ng_pack_data){.data = 0, .size = 0};
 }
 
-ng_pack_data ng_packs_read_yack(const char* entry) {
+static ng_pack_data ng_packs_read_yack(const char* entry) {
     ng_pack_file_info info = ng_packs_entry(entry);
     ng_pack_data data = (ng_pack_data){.data = ARENA_ALLOC_ARRAY(ng_packs.arena, uint8_t, info.len), .size = info.len};
     return ng_packs_read_yack_buf(entry, data);
 }
 
-ng_pack_data ng_packs_read_yack_buf(const char *entry, ng_pack_data buf) {
+static ng_pack_data ng_packs_read_yack_buf(const char *entry, ng_pack_data buf) {
   for (int i = 0; i < ng_packs.num_packs; i++) {
     ng_pack *pack = &ng_packs.packs[i];
     ng_pack_data data = ng_pack_read_yack(pack, entry, buf);
@@ -366,13 +333,13 @@ ng_pack_data ng_packs_read_yack_buf(const char *entry, ng_pack_data buf) {
   return (ng_pack_data){.data = 0, .size = 0};
 }
 
-ng_value_t ng_packs_read_dict(const char *entry) {
+static ng_value_t ng_packs_read_dict(const char *entry) {
   ng_pack_file_info info = ng_packs_entry(entry);
   ng_pack_data data = (ng_pack_data){.data = ARENA_ALLOC_ARRAY(ng_packs.arena, uint8_t, info.len), .size = info.len};
   return ng_packs_read_dict_buf(entry, data);
 }
 
-ng_value_t ng_packs_read_dict_buf(const char *entry, ng_pack_data buf) {
+static ng_value_t ng_packs_read_dict_buf(const char *entry, ng_pack_data buf) {
   for (int i = 0; i < ng_packs.num_packs; i++) {
     ng_pack *pack = &ng_packs.packs[i];
     ng_value_t value = ng_pack_read_dict(pack, entry, buf);
@@ -382,7 +349,7 @@ ng_value_t ng_packs_read_dict_buf(const char *entry, ng_pack_data buf) {
   return ng_null();
 }
 
-ng_value_t ng_read_savedata(arena_t* arena, ng_pack_data data) {
+static ng_value_t ng_read_savedata(arena_t* arena, ng_pack_data data) {
   ng_decrypt_savefile_data(data.data, data.size);
   _ng_pack pack_intern = ng_pack_intern_init(arena, (void *)data.data, data.size);
   ng_value_t jPack = ng_pack_read_value(&pack_intern);

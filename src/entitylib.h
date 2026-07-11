@@ -295,9 +295,9 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
   entity_t *e = ntt_new_with_anim(key, anim, 0);
   e->table = table;
   e->type = ENTITY_TYPE_ACTOR;
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(e->id));
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_key", ng_string(state_vm.vm->arena, key.data, key.size));
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_type", ng_integer((int)e->type));
+  ng_dict_set(state.vm.vm->arena, ng_dict(e->table), "_id", ng_integer(e->id));
+  ng_dict_set(state.vm.vm->arena, ng_dict(e->table), "_key", ng_string(state.vm.vm->arena, key.data, key.size));
+  ng_dict_set(state.vm.vm->arena, ng_dict(e->table), "_type", ng_integer((int)e->type));
   ng_room* room = scene_get_room();
   if(room) {
     e->room = room;
@@ -332,9 +332,9 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
   entity_t *e = ntt_new_with_anim(key, anim, 1);
   e->table = table;
   e->type = ENTITY_TYPE_ACTOR;
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_id", ng_integer(e->id));
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_key", ng_string(state_vm.vm->arena, key.data, key.size));
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_type", ng_integer((int)e->type));
+  ng_dict_set(state.vm.vm->arena, ng_dict(e->table), "_id", ng_integer(e->id));
+  ng_dict_set(state.vm.vm->arena, ng_dict(e->table), "_key", ng_string(state.vm.vm->arena, key.data, key.size));
+  ng_dict_set(state.vm.vm->arena, ng_dict(e->table), "_type", ng_integer((int)e->type));
   ng_room* room = scene_get_room();
   if(room) {
     e->room = room;
@@ -428,7 +428,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t text_value = vm_get(thread, 1);
   ng_string_t text = text_value.type == NGString ? ng_str(text_value) : (ng_string_t){0};
   uint32_t flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
-  entity_t* e = ntt_new_with_text(state_vm.vm->arena, font, text, flags);
+  entity_t* e = ntt_new_with_text(state.vm.vm->arena, font, text, flags);
   e->temporary = 1;
   ng_room* current_room = scene_get_room();
   NG_ASSERT(current_room);
@@ -437,7 +437,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   e->layer = 5;
   e->room = current_room;
   e->room_id = current_room->id;
-  ng_dict_set(state_vm.vm->arena, ng_dict(e->table), "_room_id", ng_integer(e->room_id));
+  ng_dict_set(state.vm.vm->arena, ng_dict(e->table), "_room_id", ng_integer(e->room_id));
   
   vm_push(thread, e->table);
   return 1;
@@ -546,7 +546,7 @@ static int32_t cmdActorTurnTo(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-void entitylib_init(void) {
+static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
     vm_add_native_func("objectAlphaFromTo", 5, 5, cmdObjectAlphaFromTo);

@@ -1,150 +1,42 @@
-#define MAX_ENTITIES            (1024*10)
-#define MAX_LAYERS              (11)
-#define MAX_OBJECTS_BY_LAYER    (200)
+static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
+static ng_room* scene_get_room(void);
+static void ng_load_ktx(arena_t* arena, const char *entry, sg_view view);
 
-typedef struct ng_room ng_room;
-
-static void ng_log(const char *format, ...);
-ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
-void dump(ng_value_t value, int type);
-ng_room* scene_get_room(void);
-void ng_load_ktx(arena_t* arena, const char *entry, sg_view view);
-char* to_cstr(ng_string_t str);
-
-typedef enum entity_type_t {
-    ENTITY_TYPE_ACTOR = 1,
-    ENTITY_TYPE_OBJECT = 2,
-    ENTITY_TYPE_PROP = 3,
-    ENTITY_TYPE_SPOT = 4,
-    ENTITY_TYPE_TRIGGER = 5,
-    ENTITY_TYPE_CODE = 6,
-    ENTITY_TYPE_EMITTER = 7,
-} entity_type_t;
-
-typedef enum fit_type_t {
-    FIT_NONE = 0,
-    FIT_X = 1,
-} fit_type_t;
-
-typedef struct entity_t {
-    ng_value_t table;
-    entity_type_t type;
-    ng_value_t j_dict;
-    uint32_t id;
-    ng_string_t key;
-    ng_string_t sheet;
-    uint32_t room_id;
-    ng_room *room;
-    int32_t layer;
-    ng_game_image* sprite;
-    ng_point_t pos;
-    ng_point_t use_pos;
-    ng_point_t origin;
-    ng_point_t offset;
-    ng_point_t render_offset;
-    uint8_t use_walkbox_set;
-    uint8_t hidden;
-    uint8_t untouchable;
-    uint8_t temporary; // 1: temporary object (deleted when exit room)
-    uint8_t deleted;
-    uint8_t is_animated_sprite;
-    uint8_t spine;
-    uint8_t screen_space;
-    ng_string_t spine_skin;
-    ng_string_t costume_name;
-    ng_string_t costume_sheet;
-    int zsort;
-    uint8_t zsort_fixed;
-    uint32_t state;
-    ng_point_t scale;
-    ng_motor offset_motor;
-    ng_motor scale_motor;
-    ng_motor alpha_motor;
-    ng_motor rotate_motor;
-    float controller_dist;
-    float turn_time;
-    float rotation;
-    ng_point_t talk_dist;
-    ng_point_t give_dist;
-    ng_point_t walk_speed;
-    ng_point_t master_scale;
-    ng_rect hotspot;
-} entity_t;
-
-typedef struct ng_entities_t {
-    entity_t* data[MAX_OBJECTS_BY_LAYER];
-    uint32_t count;
-} ng_entities_t;
-
-typedef struct ng_room {
-    uint32_t id;
-    ng_string_t key;
-    ng_string_t name;
-    ng_string_t sheet;
-    ng_string_t background1;
-    ng_string_t background2;
-    ng_point_t room_size;
-    ng_point_t room_source_size;
-    ng_rect room_bounds;
-    uint8_t layer_hidden[MAX_LAYERS];
-    ng_point_t layer_parallax[MAX_LAYERS];
-    ng_point_t layer_offset[MAX_LAYERS];
-    ng_image* layer_images[MAX_LAYERS];
-    fit_type_t layer_fit[MAX_LAYERS];
-    ng_entities_t layer_entities;
-    ng_value_t table;
-    ng_value_t j_room;
-    ng_image *render_list;
-} ng_room;
-
-typedef struct ng_id {
-    uint32_t start;
-    uint32_t end;
-    uint32_t next_id;
-} ng_id;
-
-static struct {
-    entity_t data[MAX_ENTITIES];
-    uint32_t count;
-    ng_id object_id;
-    ng_id actor_id;
-} entities = {{0}, 0, (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80}, (ng_id){0x4c4b40, 0x7fffffff, 0x4c4b40}};
-
-entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
-    NG_ASSERT(entities.count < MAX_ENTITIES);
-    entity_t *entity = &entities.data[entities.count++];
+static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
+    NG_ASSERT(state.entities.count < MAX_ENTITIES);
+    entity_t *entity = &state.entities.data[state.entities.count++];
     memset(entity, 0, sizeof(entity_t));
-    NG_ASSERT(entities.object_id.next_id < entities.object_id.end);
-    entity->id = entities.object_id.next_id;
+    NG_ASSERT(state.entities.object_id.next_id < state.entities.object_id.end);
+    entity->id = state.entities.object_id.next_id;
     entity->table = table;
     entity->key = key;
     entity->layer = ng_dict_int(ng_dict(table), "layer");
     entity->sheet = sheet;
-    entities.object_id.next_id++;
+    state.entities.object_id.next_id++;
     return entity;
 }
 
-void ntt_create_sprite(entity_t* entity) {
+static void ntt_create_sprite(entity_t* entity) {
     // TODO:
 }
 
-void ntt_play_stand(entity_t* entity, uint32_t dir, uint8_t force) {
+static void ntt_play_stand(entity_t* entity, uint32_t dir, uint8_t force) {
     // TODO:
 }
 
-void ntt_stop_all_motors(entity_t* entity) {
+static void ntt_stop_all_motors(entity_t* entity) {
     entity->alpha_motor.enabled = 0;
     entity->rotate_motor.enabled = 0;
     entity->scale_motor.enabled = 0;
     entity->offset_motor.enabled = 0;
 }
 
-uint8_t ntt_is_in_current_room(entity_t* entity) {
+static uint8_t ntt_is_in_current_room(entity_t* entity) {
     ng_room* current_room = scene_get_room();
     return entity->room == current_room;
 }
 
-void ntt_set_costume(entity_t* entity, ng_string_t filename, uint8_t spine) {
+static void ntt_set_costume(entity_t* entity, ng_string_t filename, uint8_t spine) {
     if(filename.size > 0) {
         ntt_stop_all_motors(entity);
         entity->offset = (ng_point_t){0, 0};
@@ -186,24 +78,24 @@ void ntt_set_costume(entity_t* entity, ng_string_t filename, uint8_t spine) {
     }
 }
 
-entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename, uint8_t spine) {
-    NG_ASSERT(entities.count < MAX_ENTITIES);
-    entity_t *entity = &entities.data[entities.count++];
+static entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename, uint8_t spine) {
+    NG_ASSERT(state.entities.count < MAX_ENTITIES);
+    entity_t *entity = &state.entities.data[state.entities.count++];
     memset(entity, 0, sizeof(entity_t));
-    NG_ASSERT(entities.actor_id.next_id < entities.actor_id.end);
-    entity->id = entities.actor_id.next_id;
+    NG_ASSERT(state.entities.actor_id.next_id < state.entities.actor_id.end);
+    entity->id = state.entities.actor_id.next_id;
     entity->key = key;
-    entities.actor_id.next_id++;
+    state.entities.actor_id.next_id++;
     ntt_set_costume(entity, filename, spine);
     return entity;
 }
 
-entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uint32_t flags) {
-    NG_ASSERT(entities.count < MAX_ENTITIES);
-    entity_t *entity = &entities.data[entities.count++];
+static entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uint32_t flags) {
+    NG_ASSERT(state.entities.count < MAX_ENTITIES);
+    entity_t *entity = &state.entities.data[state.entities.count++];
     memset(entity, 0, sizeof(entity_t));
-    NG_ASSERT(entities.actor_id.next_id < entities.actor_id.end);
-    entity->id = entities.actor_id.next_id;
+    NG_ASSERT(state.entities.actor_id.next_id < state.entities.actor_id.end);
+    entity->id = state.entities.actor_id.next_id;
     uint8_t* buf = ARENA_ALLOC_ARRAY(arena, uint8_t, 64);
     snprintf((char*)buf, 64, "text-%u", entity->id);
     entity->key = NG_STRING((char*)buf);
@@ -216,7 +108,7 @@ entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uin
     game_image->origin = (ng_point_t){0, 0};
     entity->sprite = game_image;
     entity->type = ENTITY_TYPE_OBJECT;
-    entities.actor_id.next_id++;
+    state.entities.actor_id.next_id++;
     entity->table = ng_dictionary(arena);
     ng_dict_set(arena, ng_dict(entity->table), "_id", ng_integer(entity->id));
     ng_dict_set(arena, ng_dict(entity->table), "_key", ng_string(arena, entity->key.data, entity->key.size));
@@ -224,7 +116,7 @@ entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uin
     return entity;
 }
 
-void ntt_set_room(entity_t* entity, ng_room* room) {
+static void ntt_set_room(entity_t* entity, ng_room* room) {
     if(entity->room == room) 
         return;
     if(room) {
@@ -236,11 +128,11 @@ void ntt_set_room(entity_t* entity, ng_room* room) {
     }
 }
 
-entity_t* ntt_from_id(uint32_t id) {
-    if((id >= entities.object_id.start && id < entities.object_id.next_id) || (id >= entities.actor_id.start && id < entities.actor_id.next_id)) {
-        for (uint32_t i = 0; i < entities.count; i++) {
-            if(entities.data[i].id == id) {
-                return &entities.data[i];
+static entity_t* ntt_from_id(uint32_t id) {
+    if((id >= state.entities.object_id.start && id < state.entities.object_id.next_id) || (id >= state.entities.actor_id.start && id < state.entities.actor_id.next_id)) {
+        for (uint32_t i = 0; i < state.entities.count; i++) {
+            if(state.entities.data[i].id == id) {
+                return &state.entities.data[i];
             }
         }
     }
@@ -248,7 +140,7 @@ entity_t* ntt_from_id(uint32_t id) {
     return 0;
 }
 
-static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity) {
+static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity) {
   entity->spine = 1;
   str_find_result_t res = str_find(spine_file, ':');
   ng_string_t skin_name = {0};
@@ -318,7 +210,7 @@ static void load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity)
     }
 }
 
-void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
+static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
     if(!entity->sprite || entity->spine)
         return;
     if(anim.size == 0) {
@@ -344,7 +236,7 @@ void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
     entity->sprite->image.image = 0;
 }
 
-void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
+static void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
     if(!entity->sprite || entity->spine)
         return;
     ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
@@ -370,12 +262,12 @@ void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
     entity->sprite->image.image = 0;
 }
 
-ng_rect obj_hotspot(entity_t* entity) {
+static ng_rect obj_hotspot(entity_t* entity) {
     // TODO: apply transformation: pos, scale, offset
     return entity->hotspot;
 }
 
-ng_point_t obj_target_pos(entity_t* entity) {
+static ng_point_t obj_target_pos(entity_t* entity) {
     if(entity->type == ENTITY_TYPE_ACTOR) {
         ng_rect rect = obj_hotspot(entity);
         return (ng_point_t){(rect.pos.x + rect.pos.x + rect.size.x) * 0.5f, (rect.pos.y + rect.pos.y + rect.size.y) * 0.5f};

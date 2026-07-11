@@ -1,24 +1,6 @@
 #define SCREEN_WIDTH (1280.f)
 #define SCREEN_HEIGHT (960.f)
 
-typedef struct ng_image {
-    sg_view view;
-    ng_spritesheet_image* ss_img;
-    struct ng_image* next;
-} ng_image;
-
-typedef struct ng_game_images {
-    ng_game_image* data[1024];
-    uint32_t count;
-} ng_game_images;
-
-static struct {
-  sg_sampler smp;
-  ng_game_images images;
-  ng_point_t camera_pos;
-  ng_motor zoom_motor;
-} gfx_state;
-
 static void _draw_rect(float x, float y, float w, float h){
     sgl_v2f(x, y);
     sgl_v2f(x, y);
@@ -75,16 +57,16 @@ static void _draw_rect_radius(float x, float y, float w, float h, float r){
     _draw_rect(x + w - r, y + r, r, h - two_r);
 }
 
-void gfx_init(void) {
-    gfx_state.smp = sg_make_sampler(&(sg_sampler_desc){
+static void gfx_init(void) {
+    state.gfx.smp = sg_make_sampler(&(sg_sampler_desc){
         .min_filter = SG_FILTER_NEAREST,
         .mag_filter = SG_FILTER_NEAREST,
     });
 }
 
-void gfx_draw_sprite(ng_image* sprite, color_t color) {
+static void gfx_draw_sprite(ng_image* sprite, color_t color) {
   sgl_enable_texture();
-  sgl_texture(sprite->view, gfx_state.smp);
+  sgl_texture(sprite->view, state.gfx.smp);
 
   sg_image img = sg_query_view_image(sprite->view);
   sg_image_desc desc = sg_query_image_desc(img);
@@ -108,7 +90,7 @@ void gfx_draw_sprite(ng_image* sprite, color_t color) {
   sgl_end();
 }
 
-void gfx_draw_image(ng_game_image* img, int layer) {
+static void gfx_draw_image(ng_game_image* img, int layer) {
     if(img->deleted || img->hidden)
         return;
 
@@ -133,7 +115,6 @@ void gfx_draw_image(ng_game_image* img, int layer) {
         sgl_end();
         sgl_enable_texture();
     } else if(img->type == IMG_LINE) {
-        // TODO:
         sgl_c4f(color.r, color.g, color.b, color.a);
         sgl_point_size(img->line.width);
         sgl_disable_texture();
@@ -156,8 +137,8 @@ void gfx_draw_image(ng_game_image* img, int layer) {
         NG_ASSERT(0 && "Invalid image type");
     }
 
-    for(uint32_t i = 0; i < gfx_state.images.count; i++) {
-        ng_game_image* child = gfx_state.images.data[i];
+    for(uint32_t i = 0; i < state.gfx.images.count; i++) {
+        ng_game_image* child = state.gfx.images.data[i];
         if(child->parent == img && !child->deleted) {
             sgl_push_matrix();
             gfx_draw_image(child, layer);
@@ -166,7 +147,7 @@ void gfx_draw_image(ng_game_image* img, int layer) {
     }
 }
 
-void ntt_create_images(arena_t* arena, entity_t* entity) {
+static void ntt_create_images(arena_t* arena, entity_t* entity) {
     // type: 3: prop, 4: spot, trigger: 5, emitter: 7
     int is_prop = ng_dict_int(ng_dict(entity->j_dict), "prop");
     ng_point_t pos = str_parse_point(ng_dict_str(ng_dict(entity->j_dict), "pos"));
@@ -175,7 +156,7 @@ void ntt_create_images(arena_t* arena, entity_t* entity) {
     int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
     if (is_spine) {
         ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), "spinefile");
-        load_spine(arena, spine_file, entity);
+        ntt_load_spine(arena, spine_file, entity);
     } else if(!is_emitter) {
         ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
         if(!ng_arr_count(j_animations)) {

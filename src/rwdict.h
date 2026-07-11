@@ -1,35 +1,3 @@
-typedef struct dict_reader_t {
-    ng_pack_data data;
-    uint32_t pos;
-} dict_reader_t;
-
-typedef struct dict_writer_t {
-    arena_t* arena;
-    ng_value_t dict;
-    uint32_t level;
-    uint8_t new_line;
-    FILE* file;
-} dict_writer_t;
-
-typedef enum rwd_token_type_t {
-    RWD_TOKEN_STRING,
-    RWD_TOKEN_SPACE,
-    RWD_TOKEN_NUMBER,
-    RWD_TOKEN_COLON,
-    RWD_TOKEN_COMMA,
-    RWD_TOKEN_LBRACE,
-    RWD_TOKEN_RBRACE,
-    RWD_TOKEN_LBRACKET,
-    RWD_TOKEN_RBRACKET,
-    RWD_TOKEN_EOF
-} rwd_token_type_t;
-
-typedef struct rwd_token_t {
-    rwd_token_type_t type;
-    uint32_t start;
-    uint32_t len;
-} rwd_token_t;
-
 static rwd_token_t rwd_read_tk(dict_reader_t* reader) {
     if(reader->pos>=reader->data.size) {
         return (rwd_token_t){ .type = RWD_TOKEN_EOF, .start = reader->pos, .len = 0 };

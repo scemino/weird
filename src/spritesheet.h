@@ -1,33 +1,7 @@
-#define MAX_SPRITESHEETS        (120)
-#define MAX_SPRITESHEET_IMAGES  (512)
-
 static uint8_t ng_str_eq(ng_string_t a, ng_string_t b) {
   if(a.size != b.size) return 0;
   return memcmp(a.data, b.data, a.size) == 0;
 }
-
-typedef struct ng_spritesheet_image {
-    ng_string_t name;
-    struct ng_rect frame;
-    struct ng_rect spriteSourceSize;
-    struct ng_point_t sourceSize;
-} ng_spritesheet_image;
-
-typedef struct ng_spritesheet_images {
-    ng_spritesheet_image data[MAX_SPRITESHEET_IMAGES];
-    uint16_t count;
-} ng_spritesheet_images;
-
-typedef struct ng_spritesheet {
-    ng_spritesheet_images images;
-    const char* name;
-    sg_view view;
-} ng_spritesheet;
-
-static struct ng_spritesheets {
-    ng_spritesheet data[MAX_SPRITESHEETS];
-    uint8_t count;
-} ng_spritesheets;
 
 static void _ng_read_spritesheet_size(ng_dictionary_t *j_frame, ng_point_t *vec) {
   vec->x = ng_dict_int(j_frame, "w");
@@ -50,10 +24,10 @@ static void _ng_spritesheet_read_image(ng_spritesheet_image *spritesheet, ng_dic
   _ng_read_spritesheet_size(j_sourceSize, &spritesheet->sourceSize);
 }
 
-ng_spritesheet * ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
+static ng_spritesheet * ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
     NG_ASSERT(ng_spritesheets.count<MAX_SPRITESHEETS);
     ng_spritesheet *spritesheet = &ng_spritesheets.data[ng_spritesheets.count++];
-    // spritesheet->name = NG_STRING(state_vm.vm->arena, sheet);
+    // spritesheet->name = NG_STRING(state.vm.vm->arena, sheet);
     spritesheet->view = sg_alloc_view();
     spritesheet->images.count = 0;
     ng_dictionary_t *j_frames = ng_dict_dict(j_spritesheet, "frames");
@@ -70,7 +44,7 @@ ng_spritesheet * ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
     return spritesheet;
 }
 
-ng_spritesheet_image *ng_ss_get(ng_spritesheet* spritesheet, ng_string_t name) {
+static ng_spritesheet_image *ng_ss_get(ng_spritesheet* spritesheet, ng_string_t name) {
   for (uint16_t i = 0; i < spritesheet->images.count; i++) {
     if(ng_str_eq(spritesheet->images.data[i].name, name)) return &spritesheet->images.data[i];
   }

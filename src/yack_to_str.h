@@ -143,7 +143,7 @@ static void unknown_to_str(yack_t* yack, yack_statement_t* s, void* data) {
     ctx->data = cstr_cat(ctx->data, "]\n");
 }
 
-const char* yack_to_str(yack_t* yack) {
+static const char* yack_to_str(yack_t* yack) {
     (void)yack;
     yack_visitor_t visitor = {
         .label = label_to_str,

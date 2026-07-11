@@ -57,12 +57,12 @@ static int32_t cmdIsFunction(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGametime(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_float(game_state.game_time));
+  vm_push(thread, ng_float(state.game.game_time));
   return 1;
 }
 
 static int32_t cmdFrametime(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_float(game_state.frame_time));
+  vm_push(thread, ng_float(state.game.frame_time));
   return 1;
 }
 
@@ -195,14 +195,14 @@ static int ng_arr_sort_func_ex(void* v1, void* v2) {
   ng_value_t* b = (ng_value_t*)v2;
   dink_thread_t* t = vm_new_thread();
   dink_func_closure_t* func = ng_func(_default_func);
-  func->locals.data[0] = state_vm.vm->root_table;
+  func->locals.data[0] = state.vm.vm->root_table;
   func->locals.data[1] = *a;
-  vm_run_function(state_vm.vm->arena, t, func);
+  vm_run_function(state.vm.vm->arena, t, func);
   ng_value_t a_field = t->stack.data[t->stack.count - 1];
-  func->locals.data[0] = state_vm.vm->root_table;
+  func->locals.data[0] = state.vm.vm->root_table;
   func->locals.data[1] = *b;
   t->state = RUNNING;
-  vm_run_function(state_vm.vm->arena, t, func);
+  vm_run_function(state.vm.vm->arena, t, func);
   ng_value_t b_field = t->stack.data[t->stack.count - 1];
 
   return ng_compare(a_field, b_field);
@@ -543,7 +543,7 @@ static int32_t cmdClamp(dink_thread_t *thread, uint32_t num_params) {
   float a = to_float(vm_get(thread, 0));
   float b = to_float(vm_get(thread, 1));
   float c = to_float(vm_get(thread, 2));
-  vm_push(thread, ng_float(CLAMP(a,b,c)));
+  vm_push(thread, ng_float(NG_CLAMP(a,b,c)));
   return 1;
 }
 
@@ -887,7 +887,7 @@ static int32_t cmdSyncPrefs(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-void stdlib_init(void) {
+static void stdlib_init(void) {
     vm_add_native_func("abs", 1, 1, cmdAbs);
     vm_add_native_func("min", 2, 2, cmdMin);
     vm_add_native_func("max", 2, 2, cmdMax);

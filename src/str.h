@@ -1,12 +1,26 @@
 /// @file str.h
 /// @brief String parsing utilities.
 
-char* to_cstr(ng_string_t str);
-
+static char* to_cstr(ng_string_t str);
 typedef struct str_parse_i32_result_t {
   uint8_t success;
   int32_t value;
 } str_parse_i32_result_t;
+
+typedef struct str_parse_u32_result_t {
+  uint8_t success;
+  uint32_t value;
+} str_parse_u32_result_t;
+
+typedef struct str_find_result_t {
+  uint8_t found;
+  uint32_t index;
+} str_find_result_t;
+
+typedef struct str_parse_f32_result_t {
+  uint8_t success;
+  float value;
+} str_parse_f32_result_t;
 
 static str_parse_i32_result_t str_parse_i32(ng_string_t s) {
   int32_t v = 0;
@@ -29,11 +43,6 @@ static str_parse_i32_result_t str_parse_i32(ng_string_t s) {
   return result;
 }
 
-typedef struct str_parse_u32_result_t {
-  uint8_t success;
-  uint32_t value;
-} str_parse_u32_result_t;
-
 static str_parse_u32_result_t str_parse_u32(ng_string_t s) {
   uint32_t v = 0;
   uint32_t pos = 0;
@@ -49,11 +58,6 @@ static str_parse_u32_result_t str_parse_u32(ng_string_t s) {
   result.success = 1;
   return result;
 }
-
-typedef struct str_find_result_t {
-  uint8_t found;
-  uint32_t index;
-} str_find_result_t;
 
 static str_find_result_t str_find(ng_string_t s, char c) {
   str_find_result_t result={0};
@@ -92,11 +96,6 @@ static uint8_t str_contains(ng_string_t s, ng_string_t sub) {
 static uint8_t str_contains_cstr(ng_string_t s, const char* cstr) {
   return str_find_str(s, NG_STRING(cstr)).found;
 }
-
-typedef struct str_parse_f32_result_t {
-  uint8_t success;
-  float value;
-} str_parse_f32_result_t;
 
 static str_parse_f32_result_t str_parse_f32(ng_string_t s) {
   float v = 0;
@@ -237,7 +236,7 @@ static int32_t str_hash(ng_string_t s) {
   return v;
 }
 
-ng_point_t str_parse_point(ng_string_t str) {
+static ng_point_t str_parse_point(ng_string_t str) {
   if (!str.size)
     return (ng_point_t){0, 0};
   float x, y;

@@ -190,7 +190,7 @@ static uint8_t read_uint8(stream_t *s) {
   return result;
 }
 
-const char *yack_get_str(const yack_t *yack, int index) {
+static const char *yack_get_str(const yack_t *yack, int index) {
   assert((index < yack->num_strings) && (index >= 0));
   return yack->strings[index];
 }
@@ -388,7 +388,7 @@ static yack_waitfortalking_t yack_to_waitfortalking(const yack_t *yack, const ya
   return w;
 }
 
-void yack_parse(ng_pack_data data, yack_t *yack) {
+static void yack_parse(ng_pack_data data, yack_t *yack) {
   stream_t s = stream_init(data);
   if (read_uint32(&s) != 0xDCE67800)
     return;
@@ -423,7 +423,7 @@ void yack_parse(ng_pack_data data, yack_t *yack) {
   }
 }
 
-void yack_visit(yack_t *yack, yack_visitor_t *visitor, void *data) {
+static void yack_visit(yack_t *yack, yack_visitor_t *visitor, void *data) {
   for (size_t i = 0; i < yack->num_staments; i++) {
     yack_statement_t *s = &yack->statements[i];
     switch (s->opcode) {

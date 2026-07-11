@@ -105,7 +105,7 @@ static int32_t cmdDumpStack(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-void corelib_init(void) {
+static void corelib_init(void) {
   vm_add_native_func("dumpvar", 1, 1, cmdDump);
   vm_add_native_func("roottable", 0, 0, cmdRootTable);
   vm_add_native_func("point", 2, 2, cmdPoint);

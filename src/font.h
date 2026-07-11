@@ -1,15 +1,3 @@
-typedef struct ng_font {
-    const char* name;
-    int font;
-    float size;
-} ng_font;
-
-static struct {
-    FONScontext* fons;
-    float dpi_scale;
-    sfons_mode mode;
-} font_state = {0, 0.0f, SFONS_ZERO_TOPLEFT};
-
 // round to next power of 2 (see bit-twiddling-hacks)
 static int round_pow2(float v) {
     uint32_t vi = ((uint32_t) v) - 1;
@@ -19,8 +7,8 @@ static int round_pow2(float v) {
     return (int) (vi + 1);
 }
 
-void font_init(float dpi_scale) {
-    font_state.dpi_scale = dpi_scale;
+static void font_init(float dpi_scale) {
+    state.font.dpi_scale = dpi_scale;
     // make sure the fontstash atlas width/height is pow-2
     const int atlas_dim = round_pow2(512.0f * dpi_scale);
     FONScontext* fons_context = sfons_create(&(sfons_desc_t){
@@ -28,14 +16,14 @@ void font_init(float dpi_scale) {
         .height = atlas_dim,
         .mode = SFONS_ZERO_BOTTOMLEFT,
     });
-    font_state.fons = fons_context;
+    state.font.fons = fons_context;
 }
 
-ng_font* font_create(arena_t* arena, const char* name, float size) {
+static ng_font* font_create(arena_t* arena, const char* name, float size) {
     NG_ASSERT(strlen(name)<64);
     ng_pack_data font_data = ng_packs_read(name);
     // int font_normal = fonsAddFontSdfMem(font_state.fons, name, (void*)font_data.data, (int)font_data.size, 0, (FONSsdfSettings){1, 180, 5.0f, 36.0f});
-    int font_normal = fonsAddFontMem(font_state.fons, name, (void*)font_data.data, (int)font_data.size, 0);
+    int font_normal = fonsAddFontMem(state.font.fons, name, (void*)font_data.data, (int)font_data.size, 0);
     ng_font* font = ARENA_ALLOC(arena, ng_font);
     font->font = font_normal;
     font->size = size;
@@ -43,12 +31,12 @@ ng_font* font_create(arena_t* arena, const char* name, float size) {
     return font;
 }
 
-void font_clear_state() {
-    fonsClearState(font_state.fons);
+static void font_clear_state() {
+    fonsClearState(state.font.fons);
 }
 
-void font_flush() {
-    sfons_flush(font_state.fons);
+static void font_flush() {
+    sfons_flush(state.font.fons);
 }
 
 static int _font_to_align(uint32_t flags) {
@@ -84,7 +72,7 @@ static int _font_to_align(uint32_t flags) {
     return align;
 }
 
-void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* bounds) {
+static void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* bounds) {
     if(text.size == 0 || font->font == FONS_INVALID) {
         bounds[0] = 0.0f;
         bounds[1] = 0.0f;
@@ -92,9 +80,9 @@ void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* boun
         bounds[3] = 0.0f;
         return;
     }
-    FONScontext* fs = font_state.fons;
+    FONScontext* fs = state.font.fons;
     int align = _font_to_align(flags);
-    const float dpis = font_state.dpi_scale;
+    const float dpis = state.font.dpi_scale;
     fonsPushState(fs);
     fonsSetAlign(fs, align);
     fonsSetFont(fs, font->font);
@@ -103,14 +91,14 @@ void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* boun
     fonsPopState(fs);
 }
 
-void font_render(ng_font* font, ng_string_t text, color_t color, uint32_t flags) {
+static void font_render(ng_font* font, ng_string_t text, color_t color, uint32_t flags) {
     int max_width = flags & 0xFFFFFF;
     // TODO: use max_width
     
     if (font->font != FONS_INVALID && text.size) {
         int align = _font_to_align(flags);
-        const float dpis = font_state.dpi_scale;
-        FONScontext* fs = font_state.fons;
+        const float dpis = state.font.dpi_scale;
+        FONScontext* fs = state.font.fons;
         fonsSetAlign(fs, align);
         fonsSetFont(fs, font->font);
         fonsSetSize(fs, font->size*dpis);

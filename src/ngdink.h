@@ -1,151 +1,7 @@
-#define MAX_FUNCS 8192
-#define MAX_STRINGS 512
-#define MAX_INST_SEGMENTS 4096
-#define MAX_CONSTS 512
-#define MAX_INSTS 4096
-#define MAX_PARAM_DEFAULTS 8
-
 #define NG_PARAM1(inst)  (inst>>7)
 #define NG_PARAM2(inst) ((inst>>0x0F) & 0xFF)
 #define NG_PARAM3(inst) (inst>>0x17)
 #define NG_OP(inst) ((enum dink_opcode_t)(inst & 0x3F))
-
-typedef enum dink_opcode_t {
-	OP_NOP = 0x00,
-	OP_PUSH_CONST = 0x01,
-	OP_PUSH_NULL = 0x02,
-	OP_PUSH_LOCAL = 0x03,
-	OP_PUSH_UPVAR = 0x04,
-	OP_PUSH_GLOBAL = 0x05,
-	OP_PUSH_FUNCTION = 0x06,
-	OP_PUSH_VAR = 0x07,
-	OP_PUSH_GLOBALREF = 0x08,
-	OP_PUSH_LOCALREF = 0x09,
-	OP_PUSH_UPVARREF = 0x0A,
-	OP_PUSH_VARREF = 0x0B,
-	OP_PUSH_INDEXREF = 0x0C,
-	OP_DUP_TOP = 0x0D,
-	OP_UNOT = 0x0E,
-	OP_UMINUS = 0x0F,
-	OP_UONECOMP = 0x10,
-	OP_MATH = 0x11,
-	OP_LAND = 0x12,
-	OP_LOR = 0x13,
-	OP_INDEX = 0x14,
-	OP_ITERATE = 0x15,
-	OP_ITERATEKV = 0x16,
-	OP_CALL = 0x17,
-	OP_FCALL = 0x18,
-	OP_CALLINDEXED = 0x19,
-	OP_CALL_NATIVE = 0x1A,
-	OP_FCALL_NATIVE = 0x1B,
-	OP_POP = 0x1C,
-	OP_STORE_LOCAL = 0x1D,
-	OP_STORE_UPVAR = 0x1E,
-	OP_STORE_ROOT = 0x1F,
-	OP_STORE_VAR = 0x20,
-	OP_STORE_INDEXED = 0x21,
-	OP_SET_LOCAL = 0x22,
-	OP_NULL_LOCAL = 0x23,
-	OP_MATH_REF = 0x24,
-	OP_INC_REF = 0x25,
-	OP_DEC_REF = 0x26,
-	OP_ADD_LOCAL = 0x27,
-	OP_JUMP = 0x28,
-	OP_JUMP_TRUE = 0x29,
-	OP_JUMP_FALSE = 0x2A,
-	OP_JUMP_TOPTRUE = 0x2B,
-	OP_JUMP_TOPFALSE = 0x2C,
-	OP_TERNARY = 0x2D,
-	OP_NEW_TABLE = 0x2E,
-	OP_NEW_ARRAY = 0x2F,
-	OP_NEW_SLOT = 0x30,
-	OP_NEW_THIS_SLOT = 0x31,
-	OP_DELETE_SLOT = 0x32,
-	OP_RETURN = 0x33,
-	OP_CLONE = 0x34,
-	OP_BREAKPOINT = 0x35,
-	OP_REMOVED = 0x36,
-	__OP_LAST__ = 0x37,
-	_OP_LABEL_ = 0x38,
-	UNKNOWN,
-} dink_opcode_t;
-
-typedef struct strings_t {
-	const char* data[MAX_STRINGS];
-	uint32_t count;
-} strings_t;
-
-typedef struct line_info_t {
-    uint32_t line;
-    uint32_t from;
-    uint32_t to;
-} line_info_t;
-
-typedef struct line_infos_t {
-	line_info_t data[MAX_INST_SEGMENTS];
-	uint32_t count;
-} line_infos_t;
-
-typedef struct dink_consts_t {
-	ng_value_t data[MAX_CONSTS];
-	uint32_t count;
-} dink_consts_t;
-
-typedef struct dink_insts_t {
-	uint32_t data[MAX_INSTS];
-	uint32_t count;
-} dink_insts_t;
-
-typedef struct dink_unknown_t {
-	uint32_t unk1;
-	uint32_t unk2;
-	uint32_t unk3;
-} dink_unknown_t;
-
-typedef struct dink_param_defaults_t {
-	uint32_t data[MAX_PARAM_DEFAULTS];
-	uint32_t count;
-} dink_param_defaults_t;
-
-typedef struct dink_func_t {
-	const char* uid;
-	const char* name;
-	const char* script_name;
-	uint8_t param_count;
-	uint8_t local_count;
-	uint8_t uses_upvars;
-	ng_pack_data strings;
-	line_infos_t line_infos;
-	dink_consts_t consts;
-	dink_insts_t insts;
-	dink_unknown_t unknown;
-	dink_param_defaults_t param_defaults;
-} dink_func_t;
-
-typedef struct dink_func_closure_t {
-	dink_consts_t locals;
-	uint32_t expect_return;
-	dink_func_t* func;
-	dink_func_closure_t* parent_closure;
-  	uint32_t pc;
-	ng_value_t table; /// the environment object
-	ng_value_t enclosing_table;
-} dink_func_closure_t;
-
-typedef struct dink_funcs_t {
-	dink_func_t data[MAX_FUNCS];
-	uint32_t count;
-} dink_funcs_t;
-
-typedef struct dink_t {
-	dink_funcs_t funcs;
-} dink_t;
-
-typedef struct stream_t {
-    ng_pack_data data;
-    uint32_t pos;
-} stream_t;
 
 static stream_t stream_init(ng_pack_data data) {
   return (stream_t){.data = data, .pos = 0};
@@ -296,7 +152,7 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_t* dink) {
 	}
 }
 
-dink_t* dink_parse(arena_t* arena, ng_pack_data data) {
+static dink_t* dink_parse(arena_t* arena, ng_pack_data data) {
   stream_t s = stream_init(data);
   dink_t* dink = ARENA_ALLOC(arena, dink_t);
   memset(dink, 0, sizeof(dink_t));
@@ -312,7 +168,7 @@ dink_t* dink_parse(arena_t* arena, ng_pack_data data) {
   return dink;
 }
 
-uint32_t _dink_get_line(dink_func_t* func, uint32_t inst_index) {
+static uint32_t _dink_get_line(dink_func_t* func, uint32_t inst_index) {
 	for(uint32_t i=0; i<func->line_infos.count; i++) {
 		line_info_t* line_info = &func->line_infos.data[i];
 		if(inst_index >= line_info->from && inst_index < line_info->to) {
@@ -322,7 +178,7 @@ uint32_t _dink_get_line(dink_func_t* func, uint32_t inst_index) {
 	return 0xFFFFFFFF;
 }
 
-const char* _dink_type_to_str(ng_value_type type) {
+static const char* _dink_type_to_str(ng_value_type type) {
 	switch(type) {
 		case NGInteger:
 			return "int";
@@ -335,7 +191,7 @@ const char* _dink_type_to_str(ng_value_type type) {
 	}
 }
 
-const char* dink_func_tostr(uint32_t index, dink_t* dink) {
+static const char* dink_func_tostr(uint32_t index, dink_t* dink) {
 	dink_func_t* func = &dink->funcs.data[index];
 	const char* result = cstr("");
 	result = cstr_cat(result, cstr_format("const: %u, locals: %u, param_count: %u, param_def_count: %u, uses_upvars: %s\n", func->consts.count, func->local_count, func->param_count, func->param_defaults.count, func->uses_upvars?"true":"false"));

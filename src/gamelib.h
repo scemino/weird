@@ -11,24 +11,8 @@
 #define INPUT_POP             0x00008000 // Input stack state is popped
 #define INPUT_OPTIONS         0x0000000e
 
-#define MAX_INPUT_STATES   16
-
-static struct {
-   float game_time;
-   float frame_time;
-   float game_speed;
-   int cutscene_id;
-   uint8_t input_state;
-   struct {
-      uint8_t data[MAX_INPUT_STATES];
-      uint32_t count;
-   } input_states;
-   ng_string_t language;
-   ng_string_t language_vo;
-} game_state = {0, 0, 1.0f, 0, INPUT_ON, {0, 0}, NG_STRING("en"), NG_STRING("en")};
-
 static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_integer(game_state.cutscene_id != 0));
+  vm_push(thread, ng_integer(state.game.cutscene_id != 0));
   return 1;
 }
 
@@ -39,14 +23,14 @@ static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGetLanguage(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_string(thread->vm->arena, game_state.language.data, game_state.language.size));
+  vm_push(thread, ng_string(thread->vm->arena, state.game.language.data, state.game.language.size));
   return 1;
 }
 
 static int32_t cmdSetLanguage(dink_thread_t *thread, uint32_t num_params) {
    if(num_params == 1) {
       ng_string_t lang = ng_str(vm_get(thread, 0));
-      game_state.language = lang;
+      state.game.language = lang;
    } else {
       NG_ASSERT(0 && "Invalid number of parameters for setLanguage");
    }
@@ -56,7 +40,7 @@ static int32_t cmdSetLanguage(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdSetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 1) {
       ng_string_t lang = ng_str(vm_get(thread, 0));
-      game_state.language_vo = lang;
+      state.game.language_vo = lang;
    } else {
       NG_ASSERT(0 && "Invalid number of parameters for setLanguageVO");
    }
@@ -64,7 +48,7 @@ static int32_t cmdSetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_string(thread->vm->arena, game_state.language_vo.data, game_state.language_vo.size));
+  vm_push(thread, ng_string(thread->vm->arena, state.game.language_vo.data, state.game.language_vo.size));
   return 1;
 }
 
@@ -72,18 +56,18 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
    if(num_params == 1) {
       int input_state = ng_int(vm_get(thread, 0));
       if((input_state & INPUT_PUSH)) {
-         NG_ASSERT(game_state.input_states.count < MAX_INPUT_STATES);
-         game_state.input_states.data[game_state.input_states.count++] = game_state.input_state;
-         game_state.input_state = input_state & 0xFF;
+         NG_ASSERT(state.game.input_states.count < MAX_INPUT_STATES);
+         state.game.input_states.data[state.game.input_states.count++] = state.game.input_state;
+         state.game.input_state = input_state & 0xFF;
       } else if((input_state & INPUT_POP)) {
-         NG_ASSERT(game_state.input_states.count > 0);
-         game_state.input_state = game_state.input_states.data[--game_state.input_states.count];
+         NG_ASSERT(state.game.input_states.count > 0);
+         state.game.input_state = state.game.input_states.data[--state.game.input_states.count];
       } else {
-         game_state.input_state = input_state & 0xFF;
+         state.game.input_state = input_state & 0xFF;
       }
       return 0;
    } else if(num_params == 0) {
-      vm_push(thread, ng_integer(game_state.input_state));
+      vm_push(thread, ng_integer(state.game.input_state));
       return 1;
    } else {
       NG_ASSERT(0 && "Invalid number of parameters for cmdInputState");
@@ -170,7 +154,7 @@ static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
    ng_string_t s = ng_str(vm_get(thread, 0));
    int key = 0;
 
-   for (size_t i = 0; i < ARRAY_SIZE(_str_to_key); i++) {
+   for (size_t i = 0; i < NG_ARRAY_SIZE(_str_to_key); i++) {
       if(str_contains_cstr(s, _str_to_key[i].str)) {
          key |= _str_to_key[i].key;
          if(_str_to_key[i].method == 1) {
@@ -314,21 +298,21 @@ static int32_t cmdCameraShake(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
   dink_func_closure_t* main = ng_func(vm_get(thread, 0));
   dink_func_closure_t* override = num_params == 2 ? ng_func(vm_get(thread, 1)): 0;
-  vm_run_with_args2("_startCutscene", state_vm.vm->root_table, 0);
+  vm_run_with_args2("_startCutscene", state.vm.vm->root_table, 0);
   
   dink_thread_t *new_thread = vm_new_thread();
   new_thread->vm = thread->vm;
   new_thread->global = 1;
   new_thread->pauseable = 0;
-  game_state.cutscene_id = new_thread->id;
+  state.game.cutscene_id = new_thread->id;
   vm_run_function(thread->vm->arena, new_thread, main);
   new_thread->state = RUNNING;
   if(override) {
    vm_run_function(thread->vm->arena, new_thread, override);
   }
-  vm_run_with_args2("_overrideCutscene", state_vm.vm->root_table, ng_integer(override ? 1 : 0), 0);
-  game_state.cutscene_id = 0;
-  vm_run_with_args2("_endCutscene", state_vm.vm->root_table, 0);
+  vm_run_with_args2("_overrideCutscene", state.vm.vm->root_table, ng_integer(override ? 1 : 0), 0);
+  state.game.cutscene_id = 0;
+  vm_run_with_args2("_endCutscene", state.vm.vm->root_table, 0);
   return 0;
 }
 
@@ -350,7 +334,7 @@ static int32_t cmdIsKeyDown(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-void gamelib_init(void) {
+static void gamelib_init(void) {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
     vm_add_native_func("setLanguage", 1, 1, cmdSetLanguage);
