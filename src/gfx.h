@@ -115,14 +115,20 @@ static void gfx_draw_image(ng_game_image* img, int layer) {
         sgl_end();
         sgl_enable_texture();
     } else if(img->type == IMG_LINE) {
+        const float line_width = NG_MAX(img->line.width, 1.f);
+        ng_point_t p1 = img->line.p1;
+        ng_point_t p2 = img->line.p2;
+        ng_point_t d = (ng_point_t){p2.x - p1.x, p2.y - p1.y}; // distance
+        float len = sqrt(d.x * d.x + d.y * d.y);
+        ng_point_t n = (ng_point_t){-d.y / len * (line_width * 0.5f), d.x / len * (line_width * 0.5f)}; // normal vector
         sgl_c4f(color.r, color.g, color.b, color.a);
-        sgl_point_size(img->line.width);
         sgl_disable_texture();
-        sgl_begin_lines();
-        sgl_v2f(img->line.p1.x, img->line.p1.y);
-        sgl_v2f(img->line.p2.x, img->line.p2.y);
+        sgl_begin_quads();
+        sgl_v2f(p1.x + n.x, p1.y + n.y);
+        sgl_v2f(p2.x + n.x, p2.y + n.y);
+        sgl_v2f(p2.x - n.x, p2.y - n.y);
+        sgl_v2f(p1.x - n.x, p1.y - n.y);
         sgl_end();
-        sgl_enable_texture();
     } else if(img->type == IMG_IMAGE) {
         if(img->image.image && img->image.image->ss_img) {
             gfx_draw_sprite(img->image.image, color);

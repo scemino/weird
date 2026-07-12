@@ -526,8 +526,19 @@ static void _dbg_img_node(ng_game_image* image) {
       igDragFloat2Ex("Scale", &image->scale.x, 0.1f, 0.01f, 10.f, "%.2f", ImGuiSliderFlags_None);
       igDragFloat("Rotation", &image->rotation);
       if(image->type == IMG_TEXT) {
+        igSeparator();
         igText("Font name: %s", image->text.font->name);
         igText("Font size: %.1f", image->text.font->size);
+      } else if(image->type == IMG_SHAPE) {
+        igSeparator();
+        igDragFloat("Radius: %.2f", &image->shape.radius);
+        igDragFloat2("Pos", &image->shape.rect.pos.x);
+        igDragFloat2("Size", &image->shape.rect.size.x);
+      } else if(image->type == IMG_LINE) {
+        igSeparator();
+        igDragFloat("Line width", &image->line.width);
+        igDragFloat2("P1", &image->line.p1.x);
+        igDragFloat2("P2", &image->line.p2.x);
       }
       igColorEdit4("Color picker", (float*)&image->color.r, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
       igCheckbox("hidden", &image->hidden); igSameLine(); igCheckbox("untouchable", &image->untouchable); 
