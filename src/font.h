@@ -152,7 +152,14 @@ static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t st
 	static float tcoords_buf[FONS_VERTEX_COUNT*2];
 	static uint32_t colors_buf[FONS_VERTEX_COUNT];
 
-	// split text into runs based on color and max witdth
+	typedef struct {
+		ng_string_t text;
+		uint32_t color;
+		float width;
+	} word_t;
+	word_t words[256];
+	uint16_t word_count = 0;
+
 	FONScontext* fs = state.font.fons;
 	FONSstate* fons_state = fons__getState(fs);
 	fonsSetFont(fs, font->font);
@@ -164,8 +171,7 @@ static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t st
 	uint32_t colors[10];
 	int num_col = 0;
 	colors[num_col] = 0xFFFFFFFF; // default color
-	uint8_t mode = 0; // 0: normal, 1: escaped
-	float bounds_w = 0;
+	uint8_t escaped = 0; // 0: normal, 1: escaped
 	unsigned int codepoint;
 	unsigned int utf8state = 0;
 	int prev_glyph_index = -1;
@@ -174,117 +180,185 @@ static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t st
 	short iblur = (short)fons_state->blur;
 	float scale = fons__tt_getPixelHeightScale(fons_font, (float)isize/10.0f);
 
-	float* v = verts_buf;
-	float* t = tcoords_buf;
-	uint32_t* c = colors_buf;
-	int char_count = 0;
 	float x = 0;
-	float y = -lineh;
-	uint32_t last_word_count = 0;
+	float y = 0;
 	uint32_t last_word_index = 0;
-	uint32_t last_word_index_saved = 0;
 	uint32_t last_num_col = 0;
-	float last_x = 0;
-	float last_word_width = 0;
+	uint32_t char_count = 0;
 
+	// parse the text and split into words, while also handling color codes
 	for (uint32_t i = 0; i < str.size; i++) {
 		if(str.data[i]=='#') {
 			// enter escaped mode
-			mode = 1;
+			escaped = 1;
 			continue;
-		} else if(mode == 1 && str.data[i]=='{') {
+		} else if(escaped == 1 && str.data[i]=='{') {
 			// exit escaped mode: parse color
-			mode = 0;
+			escaped = 0;
 			if((i+1) < str.size && str.data[i+1] == '}') {
+				uint32_t word_size = i - last_word_index - 1; // exclude the '#{}'
+				if(word_size) {
+					words[word_count].text.data = &str.data[last_word_index];
+					words[word_count].text.size = word_size;
+					words[word_count].color = colors[num_col];
+					words[word_count].width = x;
+					word_count++;
+				}
+				x = 0;
+				prev_glyph_index = -1;
+				last_word_index = i + 2; // start of the next word
+				// revert to previous color
 				NG_ASSERT(num_col > 0);
 				num_col--;
 				i++;
 			} else if((i + 7) < str.size) {
+				// save the current word before changing color
+				last_word_index = i + 8; // start of the next word
+				
+				// parse hex color code
 				NG_ASSERT(num_col < 9);
 				num_col++;
 				char* end = (char*)&str.data[i+7];
+				// TODO: create a function to parse hex color from string
 				colors[num_col] = (uint32_t)strtoul((char*)&str.data[i+1], &end, 16);
 				i += 7;
 				continue;
 			}
-			mode = 0;
-		} else if(mode == 0) {
+			escaped = 0;
+		} else if(escaped == 0) {
 			// normal mode: get codepoint
 			while (fons__decutf8(&utf8state, &codepoint, str.data[i])) {
 				i++;
 			}
+			// get glyph for codepoint
 			glyph = fons__getGlyph(fs, fons_font, codepoint, isize, iblur);
 			if (glyph != NULL) {
-				float y_saved = y;
 				fons__getQuad(fs, fons_font, prev_glyph_index, glyph, scale, fons_state->spacing, &x, &y, &q);
 				
-				if(max_width > 0 && x > max_width && last_word_index_saved != last_word_index) {
-					// wrap to next line
-					x = 0;
-					y = y_saved - lineh;
-					prev_glyph_index = -1;
-					// reset to last word break
-					char_count = last_word_count;
-					num_col = last_num_col;
-					i = last_word_index;
-					last_word_index_saved = last_word_index;
-					last_word_width = 0;
-					continue;
-				}
-
 				if(codepoint == ' ' || codepoint == '\t' || codepoint == '\n') {
-					last_num_col = num_col;
-					last_word_count = char_count;
-					last_word_index = i;
-					bounds_w = MAX(bounds_w, x);
-					last_word_width = 0;
-					if(codepoint == '\n') {
-						x = 0;
-						y -= lineh;
-						prev_glyph_index = -1;
-						continue;
+					// save the current word
+					uint32_t word_size = i - last_word_index;
+					if(word_size) {
+						words[word_count].text.data = &str.data[last_word_index];
+						words[word_count].text.size = i - last_word_index;
+						words[word_count].color = colors[num_col];
+						words[word_count].width = x;
+						word_count++;
 					}
-				} else {
-					last_word_width = x;
+					x = 0;
+					glyph = NULL;
+					last_num_col = num_col;
+					last_word_index = i + 1; // start of the next word
 				}
-
-				// add vertices for the glyph quad
-				uint32_t color = colors[num_col];
-				uint32_t j = char_count*12;
-				v[j+0] = q.x0;
-				v[j+1] = q.y0;
-				v[j+2] = q.x1;
-				v[j+3] = q.y0;
-				v[j+4] = q.x1;
-				v[j+5] = q.y1;
-				v[j+6] = q.x0;
-				v[j+7] = q.y0;
-				v[j+8] = q.x1;
-				v[j+9] = q.y1;
-				v[j+10] = q.x0;
-				v[j+11] = q.y1;
-
-				t[j+0] = q.s0;
-				t[j+1] = q.t0;
-				t[j+2] = q.s1;
-				t[j+3] = q.t0;
-				t[j+4] = q.s1;
-				t[j+5] = q.t1;
-				t[j+6] = q.s0;
-				t[j+7] = q.t0;
-				t[j+8] = q.s1;
-				t[j+9] = q.t1;
-				t[j+10] = q.s0;
-				t[j+11] = q.t1;
-
-				c[char_count] = color | 0xFF000000;
-
 				char_count++;
 			}
 			prev_glyph_index = glyph != NULL ? glyph->index : -1;
 		}
 	}
-	bounds_w = MAX(bounds_w, x);
+	
+	// save the last word
+	words[word_count].text.data = &str.data[last_word_index];
+	words[word_count].text.size = str.size - last_word_index;
+	words[word_count].color = colors[num_col];
+	words[word_count].width = x;
+	word_count++;
+
+	typedef struct line_t {
+		uint32_t index;
+		float width;
+	} line_t;
+	
+	line_t lines[32];
+	uint16_t line_count = 0;
+	uint16_t last_word_count = 0;
+	x = 0;
+
+	for (size_t i = 0; i < word_count; i++) {
+		if((max_width > 0) && ((x + words[i].width) > max_width) && (last_word_count != i)) {
+			NG_ASSERT(line_count < 32);
+			// wrap to next line
+			lines[line_count].index = i - 1;
+			lines[line_count].width = x;
+			last_word_count = i;
+			line_count++;
+			x = 0;
+		}
+		x += words[i].width;
+	}
+	NG_ASSERT(line_count < 32);
+	lines[line_count].index = word_count - 1;
+	lines[line_count++].width = x;
+
+	// render the words into the vertex buffers
+	float bounds_w = 0;
+	float* v = verts_buf;
+	float* t = tcoords_buf;
+	uint32_t* c = colors_buf;
+	y = -lineh;
+	last_word_index = 0;
+	utf8state = 0;
+	codepoint = 0;
+	char_count = 0;
+
+	for (size_t i = 0; i < line_count; i++) {
+		// add a space for the next line
+		x = (max_width - lines[i].width) * 0.5f; // center align
+
+		for (size_t j = last_word_index; j <= lines[i].index; j++) {
+			word_t* w = &words[j];
+			prev_glyph_index = -1;
+			for(uint32_t k = 0; k <= w->text.size; k++) {
+				if(k >= w->text.size) {
+					// end of word, add space
+					codepoint = ' ';
+				} else {
+					while (fons__decutf8(&utf8state, &codepoint, w->text.data[k])) {
+						k++;
+					}
+				}
+				glyph = fons__getGlyph(fs, fons_font, codepoint, isize, iblur);
+				if (glyph != NULL) {
+					fons__getQuad(fs, fons_font, prev_glyph_index, glyph, scale, fons_state->spacing, &x, &y, &q);
+					prev_glyph_index = glyph->index;
+				}
+				
+				uint32_t k = char_count*12;
+				NG_ASSERT(k + 12 <= FONS_VERTEX_COUNT*2);
+				v[k+0] = q.x0;
+				v[k+1] = q.y0;
+				v[k+2] = q.x1;
+				v[k+3] = q.y0;
+				v[k+4] = q.x1;
+				v[k+5] = q.y1;
+				v[k+6] = q.x0;
+				v[k+7] = q.y0;
+				v[k+8] = q.x1;
+				v[k+9] = q.y1;
+				v[k+10] = q.x0;
+				v[k+11] = q.y1;
+
+				t[k+0] = q.s0;
+				t[k+1] = q.t0;
+				t[k+2] = q.s1;
+				t[k+3] = q.t0;
+				t[k+4] = q.s1;
+				t[k+5] = q.t1;
+				t[k+6] = q.s0;
+				t[k+7] = q.t0;
+				t[k+8] = q.s1;
+				t[k+9] = q.t1;
+				t[k+10] = q.s0;
+				t[k+11] = q.t1;
+
+				c[char_count] = w->color | 0xFF000000;
+				char_count++;
+			}
+		}
+
+		last_word_index = lines[i].index + 1;
+		y -= lineh;
+		bounds_w = NG_MAX(bounds_w, lines[i].width);
+	}
 
 	_sfons_t* sfons = (_sfons_t*) state.font.fons->params.userPtr;
 	sfons->img_dirty = true;

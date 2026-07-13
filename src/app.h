@@ -156,7 +156,7 @@ static void app_init(void) {
     state.debug.test_font = font_create(thread->vm->arena, "BalsamiqSans-Regular-wc.ttf", 72.f);
     font_add_image(thread->vm->arena, state.debug.test_font, NG_STRING("Ⓐ"), NG_STRING("FontImages:xbox_button_a"), (ng_point_t){-15, -5}, 4);
 
-    state.debug.text = NG_STRING("Making up #{FF00FF}“trials”#{}\nfor each other and writing #{000080}memoirs#{} that no one will read.");
+    state.debug.text = NG_STRING("Making up #{FF00FF}“trials”#{} for each other and writing #{000080}memoirs#{} that no one will read.");
     state.debug.test_render_text = font_text(thread->vm->arena, state.debug.test_font, state.debug.text, state.debug.max_width); //Ⓐ
 }
 
