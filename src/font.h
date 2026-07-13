@@ -88,7 +88,7 @@ static int _font_to_align(uint32_t flags) {
 	return align;
 }
 
-static void font_render_text(ng_render_text_t* render_text, color_t color) {
+static void font_render_text(ng_text_t* render_text, color_t color) {
 	if(render_text && render_text->char_count) {
         sgl_translate(0, render_text->bounds_h, 0);
         sgl_enable_texture();
@@ -108,17 +108,28 @@ static void font_render_text(ng_render_text_t* render_text, color_t color) {
         }
         sgl_end();
         sgl_pop_pipeline();
+		for(int i = 0; i < render_text->icon_count; i++) {
+			ng_text_icon_t*	icon = &render_text->icons[i];
+			sgl_push_matrix();
+			sgl_translate(icon->pos.x, icon->image->ss_img->frame.size.y + icon->pos.y, 0);
+			sgl_scale(1, -1, 1);
+			ng_image* img = icon->image;
+			gfx_draw_sprite(img, to_color(icon->color));
+			sgl_pop_matrix();
+		}
         sgl_disable_texture();
     }
 }
 
-static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint32_t flags) {
+static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint32_t flags) {
 	uint32_t max_width = flags & 0x000FFFFF;
 	int align = _font_to_align(flags);
 
 	static float verts_buf[FONS_VERTEX_COUNT*2];
 	static float tcoords_buf[FONS_VERTEX_COUNT*2];
 	static uint32_t colors_buf[FONS_VERTEX_COUNT];
+	static ng_text_icon_t icons_buf[128];
+	uint32_t icon_count = 0;
 
 	typedef struct {
 		ng_string_t text;
@@ -199,6 +210,24 @@ static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t st
 			while (fons__decutf8(&utf8state, &codepoint, str.data[i])) {
 				i++;
 			}
+			// check if the codepoint is an icon
+			ng_font_image_entry_t* entry = stbds_hmgetp_null(font->images, codepoint);
+			if(entry) {
+				// save the current word before adding icon
+				x += entry->value.image->ss_img->frame.size.x;
+				uint32_t word_size = i - last_word_index;
+				if(word_size) {
+					words[word_count].text.data = &str.data[last_word_index];
+					words[word_count].text.size = word_size;
+					words[word_count].color = colors[num_col];
+					words[word_count].width = x;
+					word_count++;
+				}
+				x += entry->value.advance;
+				last_word_index = i + 1; // start of the next word
+				prev_glyph_index = -1;
+				continue;
+			}
 			// get glyph for codepoint
 			glyph = fons__getGlyph(fs, fons_font, codepoint, isize, iblur);
 			if (glyph != NULL) {
@@ -231,6 +260,15 @@ static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t st
 	words[word_count].color = colors[num_col];
 	words[word_count].width = x;
 	word_count++;
+
+	// dump the words for debugging
+	for (size_t i = 0; i < word_count; i++) {
+		ng_string_t word_str = words[i].text;
+		char* word_cstr = ARENA_ALLOC_ARRAY(arena, char, word_str.size + 1);
+		memcpy(word_cstr, word_str.data, word_str.size);
+		word_cstr[word_str.size] = '\0';
+		printf("word[%zu]: '%s' color: 0x%08X width: %f\n", i, word_cstr, words[i].color, words[i].width);
+	}
 
 	// split the words into lines based on max_width
 	typedef struct line_t {
@@ -293,6 +331,28 @@ static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t st
 					}
 				}
 				glyph = fons__getGlyph(fs, fons_font, codepoint, isize, iblur);
+				ng_font_image_entry_t* entry = stbds_hmgetp_null(font->images, codepoint);
+				if(entry) {
+					// save the current word before adding icon
+					uint32_t word_size = i - last_word_index;
+					if(word_size) {
+						words[word_count].text.data = &str.data[last_word_index];
+						words[word_count].text.size = word_size;
+						words[word_count].color = colors[num_col];
+						words[word_count].width = x;
+						word_count++;
+					}
+					x += entry->value.image->ss_img->frame.size.x;
+					last_word_index = i + 1; // start of the next word
+					icons_buf[icon_count++] = (ng_text_icon_t){
+						.pos = (ng_point_t){x + entry->value.offset.x, y - entry->value.image->ss_img->frame.size.y * 0.5f + entry->value.offset.y},
+						.image = entry->value.image,
+						.color = colors[num_col]
+					};
+					x += entry->value.advance;
+					prev_glyph_index = -1;
+					continue;
+				}
 				if (glyph != NULL) {
 					fons__getQuad(fs, fons_font, prev_glyph_index, glyph, scale, fons_state->spacing, &x, &y, &q);
 					prev_glyph_index = glyph->index;
@@ -339,17 +399,21 @@ static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t st
 	_sfons_t* sfons = (_sfons_t*) state.font.fons->params.userPtr;
 	sfons->img_dirty = true;
 
-	ng_render_text_t* result = ARENA_ALLOC(arena, ng_render_text_t);
+	ng_text_t* result = ARENA_ALLOC(arena, ng_text_t);
 	result->arena = arena;
+	result->text = str;
 	result->font = font;
 	result->char_count = char_count;
+	result->icon_count = icon_count;
 	result->bounds_w = bounds_w;
 	result->bounds_h = - y;
 	result->verts = ARENA_ALLOC_ARRAY(arena, float, char_count*6*2);
 	result->tcoords = ARENA_ALLOC_ARRAY(arena, float, char_count*6*2);
 	result->colors = ARENA_ALLOC_ARRAY(arena, uint32_t, char_count*6);
+	result->icons = ARENA_ALLOC_ARRAY(arena, ng_text_icon_t, icon_count);
 	memcpy(result->verts, verts_buf, char_count*6*2*sizeof(float));
 	memcpy(result->tcoords, tcoords_buf, char_count*6*2*sizeof(float));
 	memcpy(result->colors, colors_buf, char_count*6*sizeof(uint32_t));
+	memcpy(result->icons, icons_buf, icon_count*sizeof(ng_text_icon_t));
 	return result;
 }

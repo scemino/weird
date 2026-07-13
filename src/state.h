@@ -441,23 +441,31 @@ typedef enum ng_game_flip_type {
   FLIP_Y,
 } ng_game_flip_type;
 
-typedef struct ng_render_text_t {
+typedef struct ng_text_icon_t {
+  ng_point_t pos;
+  ng_image* image;
+  uint32_t color;
+} ng_text_icon_t;
+
+typedef struct ng_text_t {
 	arena_t* arena;
   ng_font* font;
   ng_string_t text;
 	float* verts;
 	float* tcoords;
+  ng_text_icon_t* icons;
+  uint32_t icon_count;
 	uint32_t* colors;
 	uint32_t char_count;
 	float bounds_w;
 	float bounds_h;
-} ng_render_text_t;
+} ng_text_t;
 
 typedef struct ng_game_image {
   ng_game_image_type type;
   ng_game_flip_type flip;
   union {
-    ng_render_text_t* text;
+    ng_text_t* text;
     struct {
       ng_rect rect;
       float radius;
@@ -767,7 +775,7 @@ static struct {
     struct {
       ng_font* test_font;
       ng_string_t text;
-      ng_render_text_t* test_render_text;
+      ng_text_t* test_render_text;
       float x;
       float y;
       int align;
