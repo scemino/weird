@@ -2,6 +2,7 @@ static void _dbg_add_var(ng_string_t name, ng_value_t value);
 static void _dbg_remove_var(ng_string_t name);
 static void _dbg_img_node(ng_game_image* image);
 void dbg_add_log(const char *fmt, ...);
+static int app_flags(void);
 
 static struct{
   struct {
@@ -606,8 +607,11 @@ static void dbg_room(void) {
   if(igBegin("Room info", &room_open, 0)) {
     igText("Bounds: %.1f, %.1f", state.debug.test_render_text->bounds_w, state.debug.test_render_text->bounds_h);
     igDragFloat2("Debug Pos", &state.debug.x);
-    if(igDragFloatEx("Debug Max width", &state.debug.max_width, 1.f, 50.0f, 1000.0f, "%.0f", ImGuiSliderFlags_None)) {
-      state.debug.test_render_text = font_text(state.arena, state.debug.test_font, state.debug.text, state.debug.max_width); //Ⓐ
+    if(igDragIntEx("Debug Max width", &state.debug.max_width, 1, 0, 1000, "%d", ImGuiSliderFlags_None)) {
+      state.debug.test_render_text = font_text(state.arena, state.debug.test_font, state.debug.text, app_flags()); //Ⓐ
+    }
+    if(igCombo("Debug Alignment", &state.debug.align, "LEFT\0CENTER\0RIGHT\0\0")) {
+      state.debug.test_render_text = font_text(state.arena, state.debug.test_font, state.debug.text, app_flags()); //Ⓐ
     }
     if(state.scene.room) {
       igText("Room: %.*s(%u)", (int)state.scene.room->name.size, state.scene.room->name.data, state.scene.room->id);

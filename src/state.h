@@ -770,7 +770,8 @@ static struct {
       ng_render_text_t* test_render_text;
       float x;
       float y;
-      float max_width;
+      int align;
+      int max_width;
     } debug;
 
 } state = {0};

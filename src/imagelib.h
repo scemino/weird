@@ -177,7 +177,7 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
   game_image->type = IMG_TEXT;
   game_image->flip = FLIP_Y;
   game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
-  game_image->text = font_text(thread->vm->arena, font, translate_text(thread->vm->arena, text), flags & 0x000FFFFF);
+  game_image->text = font_text(thread->vm->arena, font, translate_text(thread->vm->arena, text), flags);
   scene_add(game_image);
   vm_push(thread, ng_pointer(game_image));
   return 1;

@@ -88,41 +88,6 @@ static int _font_to_align(uint32_t flags) {
 	return align;
 }
 
-static void font_text_size(ng_font* font, ng_string_t text, uint32_t flags, float* bounds) {
-	if(text.size == 0 || font->font == FONS_INVALID) {
-		bounds[0] = 0.0f;
-		bounds[1] = 0.0f;
-		bounds[2] = 0.0f;
-		bounds[3] = 0.0f;
-		return;
-	}
-	FONScontext* fs = state.font.fons;
-	int align = _font_to_align(flags);
-	const float dpis = state.font.dpi_scale;
-	fonsPushState(fs);
-	fonsSetAlign(fs, align);
-	fonsSetFont(fs, font->font);
-	fonsSetSize(fs, font->size*dpis);
-	fonsTextBounds(fs, 0, 0, (char*)text.data, (char*)text.data + text.size, bounds);
-	fonsPopState(fs);
-}
-
-static void font_render(ng_font* font, ng_string_t text, color_t color, uint32_t flags) {
-	int max_width = flags & 0xFFFFFF;
-	// TODO: use max_width
-	
-	if (font->font != FONS_INVALID && text.size) {
-		int align = _font_to_align(flags);
-		const float dpis = state.font.dpi_scale;
-		FONScontext* fs = state.font.fons;
-		fonsSetAlign(fs, align);
-		fonsSetFont(fs, font->font);
-		fonsSetSize(fs, font->size*dpis);
-		fonsSetColor(fs, sfons_rgba(color.r*255, color.g*255, color.b*255, color.a*255));
-		fonsDrawText(fs, 0, 0, (char*)text.data, (char*)text.data + text.size);
-	}
-}
-
 static void font_render_text(ng_render_text_t* render_text, color_t color) {
 	if(render_text && render_text->char_count) {
         sgl_translate(0, render_text->bounds_h, 0);
@@ -147,7 +112,10 @@ static void font_render_text(ng_render_text_t* render_text, color_t color) {
     }
 }
 
-static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, float max_width) {
+static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint32_t flags) {
+	uint32_t max_width = flags & 0x000FFFFF;
+	int align = _font_to_align(flags);
+
 	static float verts_buf[FONS_VERTEX_COUNT*2];
 	static float tcoords_buf[FONS_VERTEX_COUNT*2];
 	static uint32_t colors_buf[FONS_VERTEX_COUNT];
@@ -162,8 +130,9 @@ static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t st
 
 	FONScontext* fs = state.font.fons;
 	FONSstate* fons_state = fons__getState(fs);
+	fonsSetAlign(fs, align);
 	fonsSetFont(fs, font->font);
-	fons_state->size = font->size * state.font.dpi_scale;
+	fonsSetSize(fs, font->size * state.font.dpi_scale);
 	FONSglyph* glyph = 0;
 	FONSquad q;
 	FONSfont* fons_font = fs->fonts[font->font];
@@ -263,6 +232,7 @@ static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t st
 	words[word_count].width = x;
 	word_count++;
 
+	// split the words into lines based on max_width
 	typedef struct line_t {
 		uint32_t index;
 		float width;
@@ -302,7 +272,13 @@ static ng_render_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t st
 
 	for (size_t i = 0; i < line_count; i++) {
 		// add a space for the next line
-		x = (max_width - lines[i].width) * 0.5f; // center align
+		if(align & FONS_ALIGN_CENTER) {
+			x = (max_width - lines[i].width) * 0.5f;
+		} else if(align & FONS_ALIGN_RIGHT) {
+			x = (max_width - lines[i].width);
+		} else {
+			x = 0;
+		}
 
 		for (size_t j = last_word_index; j <= lines[i].index; j++) {
 			word_t* w = &words[j];

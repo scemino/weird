@@ -34,6 +34,16 @@ static void app_state_init(void) {
     state.debug.max_width = 600.0f;
 }
 
+static uint32_t app_alignments[]={
+    ALIGN_LEFT,
+    ALIGN_CENTER,
+    ALIGN_RIGHT,
+};
+
+static int app_flags(void) {
+    return app_alignments[NG_CLAMP(state.debug.align, 0, 2)] | state.debug.max_width;
+}
+
 static void app_init(void) {
     app_state_init();
     arena_t *arena = arena_init(MB(6));
@@ -157,7 +167,7 @@ static void app_init(void) {
     font_add_image(thread->vm->arena, state.debug.test_font, NG_STRING("Ⓐ"), NG_STRING("FontImages:xbox_button_a"), (ng_point_t){-15, -5}, 4);
 
     state.debug.text = NG_STRING("Making up #{FF00FF}“trials”#{} for each other and writing #{000080}memoirs#{} that no one will read.");
-    state.debug.test_render_text = font_text(thread->vm->arena, state.debug.test_font, state.debug.text, state.debug.max_width); //Ⓐ
+    state.debug.test_render_text = font_text(thread->vm->arena, state.debug.test_font, state.debug.text, app_flags()); //Ⓐ
 }
 
 static void app_event(const sapp_event* event) {

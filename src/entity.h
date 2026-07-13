@@ -102,7 +102,7 @@ static entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t te
     ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
     game_image->type = IMG_TEXT;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
-    game_image->text = font_text(arena, font, translate_text(arena, text), flags & 0x000FFFFF);
+    game_image->text = font_text(arena, font, translate_text(arena, text), flags);
     game_image->origin = (ng_point_t){0, 0};
     entity->sprite = game_image;
     entity->type = ENTITY_TYPE_OBJECT;
