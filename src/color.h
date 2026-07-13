@@ -12,3 +12,7 @@ static color_t to_color_v(ng_value_t value) {
 static color_t color_a(color_t color, float alpha) {
   return (color_t){color.r, color.g, color.b, alpha};
 }
+
+static color_t color_mix(color_t c1, color_t c2) {
+  return (color_t){(c1.r * c2.r), (c1.g * c2.g), (c1.b * c2.b), (c1.a * c2.a)};
+}

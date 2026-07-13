@@ -37,7 +37,7 @@ static ng_string_t scene_image_name(ng_game_image* image) {
     if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
      s = image->image.image->ss_img->name;
     } else if(image->type == IMG_TEXT) {
-      s = image->text.text;
+      s = image->text->text;
     }
     return s;
 }

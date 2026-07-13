@@ -18,6 +18,7 @@
 #define MAX_ANIMS               (254)
 #define MAX_ANIMS_BY_OBJ        (32)
 #define MAX_ROOMS               (300)
+#define MAX_FONTS               (32)
 
 typedef struct ng_value_t ng_value_t;
 typedef struct ng_dictionary_t ng_dictionary_t;
@@ -254,10 +255,22 @@ typedef struct ng_id {
     uint32_t next_id;
 } ng_id;
 
+typedef struct ng_font_image_t {
+  ng_image* image;
+  ng_point_t offset;
+  int advance;
+} ng_font_image_t;
+
+typedef struct ng_font_image_entry_t {
+  uint32_t key;
+  ng_font_image_t value;
+} ng_font_image_entry_t;
+
 typedef struct ng_font {
     const char* name;
     int font;
     float size;
+    ng_font_image_entry_t* images;
 } ng_font;
 
 typedef struct ng_image {
@@ -428,15 +441,23 @@ typedef enum ng_game_flip_type {
   FLIP_Y,
 } ng_game_flip_type;
 
+typedef struct ng_render_text_t {
+	arena_t* arena;
+  ng_font* font;
+  ng_string_t text;
+	float* verts;
+	float* tcoords;
+	uint32_t* colors;
+	uint32_t char_count;
+	float bounds_w;
+	float bounds_h;
+} ng_render_text_t;
+
 typedef struct ng_game_image {
   ng_game_image_type type;
   ng_game_flip_type flip;
   union {
-    struct {
-      ng_font* font;
-      ng_string_t text;
-      uint32_t flags;
-    } text;
+    ng_render_text_t* text;
     struct {
       ng_rect rect;
       float radius;
@@ -666,6 +687,10 @@ static struct {
     ng_room* room;
     ng_id next_room_id;
     ng_rooms rooms;
+    struct {
+      ng_font data[MAX_FONTS];
+      uint8_t count;
+    } fonts;
 
     struct {
       ng_dictionary_t spritesheets;
@@ -738,5 +763,14 @@ static struct {
         ng_string_t language;
         ng_string_t language_vo;
     } game;
+
+    struct {
+      ng_font* test_font;
+      ng_string_t text;
+      ng_render_text_t* test_render_text;
+      float x;
+      float y;
+      float max_width;
+    } debug;
 
 } state = {0};

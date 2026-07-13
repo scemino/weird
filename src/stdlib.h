@@ -184,15 +184,15 @@ static int32_t cmdArrayPrepend(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-static int ng_arr_sort_func(void* v1, void* v2) {
-  ng_value_t* a = (ng_value_t*)v1;
-  ng_value_t* b = (ng_value_t*)v2;
+static int ng_arr_sort_func(const void* v1, const void* v2) {
+  const ng_value_t* a = (const ng_value_t*)v1;
+  const ng_value_t* b = (const ng_value_t*)v2;
   return ng_compare(*a, *b);
 }
 
-static int ng_arr_sort_func_ex(void* v1, void* v2) {
-  ng_value_t* a = (ng_value_t*)v1;
-  ng_value_t* b = (ng_value_t*)v2;
+static int ng_arr_sort_func_ex(const void* v1, const void* v2) {
+  const ng_value_t* a = (const ng_value_t*)v1;
+  const ng_value_t* b = (const ng_value_t*)v2;
   dink_thread_t* t = vm_new_thread();
   dink_func_closure_t* func = ng_func(_default_func);
   func->locals.data[0] = state.vm.vm->root_table;

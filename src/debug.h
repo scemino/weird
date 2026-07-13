@@ -503,7 +503,7 @@ static ng_string_t _dbg_img_name(ng_game_image* image) {
   if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
     s = image->image.image->ss_img->name;
   } else if(image->type == IMG_TEXT) {
-    s = image->text.text;
+    s = image->text->text;
   }
   return s;
 }
@@ -515,7 +515,7 @@ static void _dbg_img_node(ng_game_image* image) {
     if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
      s = image->image.image->ss_img->name;
     } else if(image->type == IMG_TEXT) {
-      s = image->text.text;
+      s = image->text->text;
     }
 
     igPushIDPtr(image);
@@ -527,8 +527,8 @@ static void _dbg_img_node(ng_game_image* image) {
       igDragFloat("Rotation", &image->rotation);
       if(image->type == IMG_TEXT) {
         igSeparator();
-        igText("Font name: %s", image->text.font->name);
-        igText("Font size: %.1f", image->text.font->size);
+        igText("Font name: %s", image->text->font->name);
+        igText("Font size: %.1f", image->text->font->size);
       } else if(image->type == IMG_SHAPE) {
         igSeparator();
         igDragFloat("Radius: %.2f", &image->shape.radius);
@@ -551,6 +551,29 @@ static void _dbg_img_node(ng_game_image* image) {
       igTreePop();
     }
     igPopID();
+}
+
+static void dbg_fonts(void) {
+  static bool fonts_open = true;
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
+  if(igBegin("Fonts", &fonts_open, 0)) {
+    igText("Num fonts: %d", state.fonts.count);
+    if (igBeginTable("Fonts", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg)) {
+      igTableSetupColumnEx("Name", 0, 200, 0);
+      igTableSetupColumnEx("Size", 0, 40, 0);
+      igTableHeadersRow();
+      for (uint32_t i = 0; i < state.fonts.count; i++) {
+        ng_font* font = &state.fonts.data[i];
+        igTableNextRow();
+        igTableNextColumn();
+        igText("%s", font->name);
+        igTableNextColumn();
+        igText("%.1f", font->size);
+      }
+      igEndTable();
+    }
+  }
+  igEnd();
 }
 
 static void dbg_images(void) {
@@ -581,6 +604,11 @@ static void dbg_room(void) {
 
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Room info", &room_open, 0)) {
+    igText("Bounds: %.1f, %.1f", state.debug.test_render_text->bounds_w, state.debug.test_render_text->bounds_h);
+    igDragFloat2("Debug Pos", &state.debug.x);
+    if(igDragFloatEx("Debug Max width", &state.debug.max_width, 1.f, 50.0f, 1000.0f, "%.0f", ImGuiSliderFlags_None)) {
+      state.debug.test_render_text = font_text(state.arena, state.debug.test_font, state.debug.text, state.debug.max_width); //Ⓐ
+    }
     if(state.scene.room) {
       igText("Room: %.*s(%u)", (int)state.scene.room->name.size, state.scene.room->name.data, state.scene.room->id);
       igSameLine();
@@ -606,7 +634,7 @@ static void dbg_room(void) {
         if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
           s = image->image.image->ss_img->name;
         } else if(image->type == IMG_TEXT) {
-          s = image->text.text;
+          s = image->text->text;
         }
         igText("Button hover: %p (%.*s)", image, (int)s.size, s.data);
       } else {
@@ -700,11 +728,12 @@ static void dbg_sokol_gfx(void) {
       igEndMainMenuBar();
   }
   sgimgui_draw();
-  }
+}
 
 static void dbg_draw(void) {
   dbg_console();
   dbg_images();
+  dbg_fonts();
   dbg_objects();
   dbg_vars();
   dbg_room();

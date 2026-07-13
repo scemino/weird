@@ -38,14 +38,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
   } else if(num_params == 1) {
     ng_string_t sheet_name = ng_str(vm_get(thread, 0));
     str_find_result_t res = str_find(sheet_name, ':');
-    ng_image *img;
-    if(res.found) {
-      ng_string_t sheet = {sheet_name.data, res.index};
-      ng_string_t name = {sheet_name.data + res.index + 1, sheet_name.size - res.index - 1};
-      img = room_get_image(thread->vm->arena, sheet, name);
-    } else {
-      img = room_image(thread->vm->arena, sheet_name);
-    }
+    ng_image *img = room_image_from_id(thread->vm->arena, sheet_name);
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
@@ -184,9 +177,7 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
   game_image->type = IMG_TEXT;
   game_image->flip = FLIP_Y;
   game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
-  game_image->text.font = font;
-  game_image->text.text = translate_text(thread->vm->arena, text);
-  game_image->text.flags = flags;
+  game_image->text = font_text(thread->vm->arena, font, translate_text(thread->vm->arena, text), flags & 0x000FFFFF);
   scene_add(game_image);
   vm_push(thread, ng_pointer(game_image));
   return 1;
@@ -331,7 +322,7 @@ static int32_t cmdButtonAdjust(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdImageReplaceText(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image = to_image(vm_get(thread, 0));
   ng_string_t text = ng_str(vm_get(thread, 1));
-  game_image->text.text = text;
+  game_image->text->text = text;
   return 0;
 }
 

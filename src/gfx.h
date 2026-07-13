@@ -44,15 +44,6 @@ static void _draw_rect_radius(float x, float y, float w, float h, float r){
     _draw_rect(x + r, y + h - r, w - two_r, r);
     
     _draw_rect(x, y + r, r, h - two_r);
-    _draw_rect(x + r, y + r, 0, h - two_r);
-    
-    _draw_rect(x, y + r, r, h - two_r);
-    _draw_rect(x + r, y + r, 0, h - two_r);
-    _draw_rect(x + w - r, y + r, -two_r, h - two_r);
-    _draw_rect(x + w, y, 0, h - two_r);
-
-    _draw_rect(x + w - two_r, y, -two_r, h - two_r);
-    _draw_rect(x + w - two_r, y, 0, h - two_r);
     _draw_rect(x + r, y + r, w - two_r, h - two_r);
     _draw_rect(x + w - r, y + r, r, h - two_r);
 }
@@ -106,7 +97,7 @@ static void gfx_draw_image(ng_game_image* img, int layer) {
     color_t color = img->color;
 
     if(img->type == IMG_TEXT) {
-        font_render(img->text.font, img->text.text, color, img->text.flags);
+        font_render_text(img->text, color);
     } else if(img->type == IMG_SHAPE) {
         sgl_c4f(color.r, color.g, color.b, color.a);
         sgl_disable_texture();

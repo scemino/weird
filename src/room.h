@@ -1,9 +1,3 @@
-static void room_cache_init_images_map(void) {
-  if (!state.cache.images) {
-    stbds_sh_new_strdup(state.cache.images);
-  }
-}
-
 static char* to_cstr(ng_string_t str);
 static ng_room* scene_get_room(void);
 static void ng_room_exit(arena_t *arena, ng_room* room);
@@ -151,8 +145,7 @@ static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
 }
 
 static ng_image *room_image(arena_t *arena, ng_string_t name) {
-  room_cache_init_images_map();
-  char* ss_image_name = cstr_format("%.*s-hd.ktxbz", (int)name.size, name.data);
+  const char* ss_image_name = cstr_format("%.*s-hd.ktxbz", (int)name.size, name.data);
   ng_image_entry* entry = stbds_shgetp_null(state.cache.images, ss_image_name);
   sg_view view = sg_alloc_view();
   if(!entry) {
@@ -179,7 +172,6 @@ static ng_image *room_image(arena_t *arena, ng_string_t name) {
 }
 
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
-  room_cache_init_images_map();
   if(name.size == 0)
     return 0;
 
@@ -198,17 +190,18 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
     }
     
     // TODO: check settings to use the correct quality: sd, hd, 4k
-    char* ss_image_name = cstr_format("%.*s%d-hd.ktxbz", (int)sheet.size, sheet.data, n);
+    char* ss_image_name = cstr_format("%.*s%d-hd", (int)sheet.size, sheet.data, n);
     ng_image_entry* entry = stbds_shgetp_null(state.cache.images, ss_image_name);
     if(!entry) {
-      ng_pack_data data = ng_packs_read(ss_image_name);
+      char* image_ktx = cstr_format("%s.ktxbz", ss_image_name);
+      ng_pack_data data = ng_packs_read(image_ktx);
       if(data.size) {
         ng_load_ktx_data(data, ss_image_name, spritesheet->view);
       } else {
-        ss_image_name = cstr_format("%.*s%d-hd.png", (int)sheet.size, sheet.data, n);
-        ng_pack_data data = ng_packs_read(ss_image_name);
+        char* image_png = cstr_format("%s.png", ss_image_name);
+        data = ng_packs_read(image_png);
         if(data.size) {
-          ng_load_png_data(data, ss_image_name, spritesheet->view);
+          ng_load_png_data(data, image_png, spritesheet->view);
         }
       }
       stbds_shput(state.cache.images, ss_image_name, spritesheet->view);
@@ -227,6 +220,17 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
     }
   }
   return 0;
+}
+
+static ng_image* room_image_from_id(arena_t *arena, ng_string_t id) {
+  str_find_result_t res = str_find(id, ':');
+  ng_image *img;
+  if(res.found) {
+    ng_string_t sheet = {id.data, res.index};
+    ng_string_t name = {id.data + res.index + 1, id.size - res.index - 1};
+    return room_get_image(arena, sheet, name);
+  }
+  return room_image(arena, id);
 }
 
 static void _ng_image_add(ng_image **image1, ng_image *image2) {

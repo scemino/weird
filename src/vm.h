@@ -1088,7 +1088,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
       ng_value_t table_value = _vm_pop(thread);
       NG_ASSERT(table_value.type == NGDictionary);
       ng_string_t key = ng_str(_vm_get_const(thread->closure->func, NG_PARAM3(inst)));
-      const char* slot_key = to_cstr(key);
+      char* slot_key = to_cstr(key);
       vm_set(arena, table_value, slot_key, slot_value);
       root_table1 = table_value;
       root_table2 = table_value;
@@ -1574,7 +1574,7 @@ static void vm_run_with_args(dink_func_closure_t *closure, ...) {
   vm_run_function(state.vm.vm->arena, vm_new_thread(), cloned_closure);
 }
 
-static void vm_run_with_args2(const char* name, ...) {
+static void vm_run_with_args2(char* name, ...) {
   dink_thread_t* t = vm_new_thread();
   va_list args;
   va_start(args, name);

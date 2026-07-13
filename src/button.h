@@ -14,9 +14,10 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
         bounds[2] = 0.0f;
         bounds[3] = 0.0f;
     } else if(img->type == IMG_TEXT) {
-        ng_font* font = img->text.font;
-        ng_string_t text = img->text.text;
-        font_text_size(font, text, img->text.flags, bounds);
+        bounds[0] = 0.0f;
+        bounds[1] = 0.0f;
+        bounds[2] = img->text->bounds_w;
+        bounds[3] = img->text->bounds_h;
     } else if(img->type == IMG_SHAPE) {
         bounds[0] = img->shape.rect.pos.x;
         bounds[1] = img->shape.rect.pos.y;
