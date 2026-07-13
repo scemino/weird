@@ -261,15 +261,6 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	words[word_count].width = x;
 	word_count++;
 
-	// dump the words for debugging
-	for (size_t i = 0; i < word_count; i++) {
-		ng_string_t word_str = words[i].text;
-		char* word_cstr = ARENA_ALLOC_ARRAY(arena, char, word_str.size + 1);
-		memcpy(word_cstr, word_str.data, word_str.size);
-		word_cstr[word_str.size] = '\0';
-		printf("word[%zu]: '%s' color: 0x%08X width: %f\n", i, word_cstr, words[i].color, words[i].width);
-	}
-
 	// split the words into lines based on max_width
 	typedef struct line_t {
 		uint32_t index;

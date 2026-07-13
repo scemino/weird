@@ -772,14 +772,4 @@ static struct {
         ng_string_t language_vo;
     } game;
 
-    struct {
-      ng_font* test_font;
-      ng_string_t text;
-      ng_text_t* test_render_text;
-      float x;
-      float y;
-      int align;
-      int max_width;
-    } debug;
-
 } state = {0};

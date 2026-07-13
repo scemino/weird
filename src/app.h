@@ -31,7 +31,6 @@ static void app_state_init(void) {
     state.next_room_id = (ng_id){0x3d0900, 0x7fffffff, 0x3d0900};
     state.entities.actor_id = (ng_id){0x4c4b40, 0x7fffffff, 0x4c4b40};
     state.entities.object_id = (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80};
-    state.debug.max_width = 600.0f;
 }
 
 static uint32_t app_alignments[]={
@@ -39,10 +38,6 @@ static uint32_t app_alignments[]={
     ALIGN_CENTER,
     ALIGN_RIGHT,
 };
-
-static int app_flags(void) {
-    return app_alignments[NG_CLAMP(state.debug.align, 0, 2)] | state.debug.max_width;
-}
 
 static void app_init(void) {
     app_state_init();
@@ -162,12 +157,6 @@ static void app_init(void) {
     printf("Game booted!\n");
 
     _dbg_add_var(NG_STRING("Root table"), state.vm.vm->root_table);
-
-    state.debug.test_font = font_create(thread->vm->arena, "BalsamiqSans-Regular-wc.ttf", 72.f);
-    font_add_image(thread->vm->arena, state.debug.test_font, NG_STRING("Ⓐ"), NG_STRING("FontImages:xbox_button_a"), (ng_point_t){-15, -5}, 4);
-
-    state.debug.text = NG_STRING("Ⓐ Making up #{FF00FF}“trials”#{} for each other Ⓐ and writing #{000080}memoirs#{}Ⓐ that no one will read.");
-    state.debug.test_render_text = font_text(thread->vm->arena, state.debug.test_font, state.debug.text, app_flags());
 }
 
 static void app_event(const sapp_event* event) {
@@ -373,19 +362,6 @@ static void app_frame(void) {
     }
 
     font_flush();
-
-    if(state.debug.test_render_text && state.debug.test_render_text->char_count) {
-        sgl_matrix_mode_modelview();
-        sgl_load_identity();
-        sgl_translate(120+state.debug.x, 120+state.debug.y, 0);
-        sgl_c4f(0.8f, 0.2f, 0.2f, 0.8f);
-        sgl_disable_texture();
-        sgl_begin_triangle_strip();
-        _draw_rect_radius(0, 0, state.debug.max_width, state.debug.test_render_text->bounds_h, 12.f);
-        sgl_end();
-
-        font_render_text(state.debug.test_render_text, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-    }
 
     const sspine_layer_transform tform = {
         .size = { .x = SCREEN_WIDTH, .y = SCREEN_HEIGHT },
