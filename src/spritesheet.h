@@ -1,8 +1,3 @@
-static uint8_t ng_str_eq(ng_string_t a, ng_string_t b) {
-  if(a.size != b.size) return 0;
-  return memcmp(a.data, b.data, a.size) == 0;
-}
-
 static void _ng_read_spritesheet_size(ng_dictionary_t *j_frame, ng_point_t *vec) {
   vec->x = ng_dict_int(j_frame, "w");
   vec->y = ng_dict_int(j_frame, "h");

@@ -330,6 +330,17 @@ static void dbg_objects(void) {
   static bool objects_open = true;
   static int hidden = 2;
 
+  // sort objects
+  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*state.scene.room->layer_entities.count);
+  NG_ASSERT(nodes);
+  for (uint32_t i = 0; i < state.scene.room->layer_entities.count; i++) {
+    entity_t* e = state.scene.room->layer_entities.data[i];
+    nodes[i].e = e;
+    nodes[i].index = i;
+    nodes[i].zsort_id = e->zsort_id;
+  }
+  qsort(nodes, state.scene.room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
+
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Objects", &objects_open, 0)) {
     if(igSmallButton("hidden")) {
@@ -337,10 +348,10 @@ static void dbg_objects(void) {
     }
     if(state.scene.room) {
       for (uint32_t i = 0; i < state.scene.room->layer_entities.count; i++) {
-        entity_t* ent = state.scene.room->layer_entities.data[i];
+        entity_t* ent = nodes[i].e;
         if(ent->deleted || ent->hidden == hidden) continue;
         ng_string_t key = ng_dict_str(ng_dict(ent->table), "_key");
-        if(igTreeNode(cstr_format("Object %p: %.*s (%u)", ent, (int)ent->key.size, ent->key.data, ent->id))) {
+        if(igTreeNode(cstr_format("Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id))) {
           if(igSmallButton("Table...")) {
             char* obj_key = cstr_format("%.*s.%.*s", (int)state.scene.room->name.size, state.scene.room->name.data, (int)key.size, key.data);
             uint32_t len = strlen(obj_key);

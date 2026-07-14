@@ -157,6 +157,9 @@ static void app_init(void) {
     printf("Game booted!\n");
 
     _dbg_add_var(NG_STRING("Root table"), state.vm.vm->root_table);
+
+    state.thread->state = RUNNING;
+    vm_run_with_args2("_main", state.thread->vm->root_table, 0);
 }
 
 static void app_event(const sapp_event* event) {
@@ -301,13 +304,6 @@ static void app_event(const sapp_event* event) {
             switch(event->key_code) {
                 case SAPP_KEYCODE_SPACE:
                     state.pan_enabled = event->type == SAPP_EVENTTYPE_KEY_DOWN;
-                break;
-                case SAPP_KEYCODE_R:
-                    if(event->type == SAPP_EVENTTYPE_KEY_DOWN && !state.start) {
-                        state.thread->state = RUNNING;
-                        vm_run_with_args2("_main", state.thread->vm->root_table, 0);
-                        state.start = true;
-                    }
                 break;
             case SAPP_KEYCODE_ESCAPE:
                 sapp_request_quit();

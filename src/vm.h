@@ -58,14 +58,14 @@ static void ng_log(const char *format, ...) {
 }
 
 static void ng_logf(FILE* f, const char *format, ...) {
-  // va_list args;
-  // va_start(args, format);
-  // if(f) {
-  //   vfprintf(f, format, args);
-  // } else {
-  //   dbg_add_logv(format, args);
-  // }
-  // va_end(args);
+  va_list args;
+  va_start(args, format);
+  if(f) {
+    vfprintf(f, format, args);
+  } else {
+    dbg_add_logv(format, args);
+  }
+  va_end(args);
 }
 
 static void dumpf(FILE* f, ng_value_t value, int type) {
@@ -138,7 +138,7 @@ static void dumpf(FILE* f, ng_value_t value, int type) {
 }
 
 static void dump(ng_value_t value, int type) {
-  dumpf(stdout, value, type);
+  // dumpf(stdout, value, type);
 }
 
 static ng_value_type _vm_get_type(dink_thread_t *thread, int32_t idx) {

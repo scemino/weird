@@ -68,23 +68,27 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
     vm_push(thread, ng_integer(2));
     return 1;  
   }
-  // if(ng_str_eq(v1, NG_STRING("is_controller_active"))) {
-  //   vm_push(thread, ng_integer(1));
-  //   return 1;  
-  // }
-  if(str_cequals(key, "is_mouse_active")) {
+  if(ng_str_eq(key, NG_STRING("is_controller_active"))) {
+    vm_push(thread, ng_integer(0));
+    return 1;  
+  }
+  if(ng_str_eq(key, NG_STRING("is_touch_active"))) {
+    vm_push(thread, ng_integer(0));
+    return 1;  
+  }
+  if(ng_str_eq(key, NG_STRING("is_mouse_active"))) {
     vm_push(thread, ng_integer(1));
     return 1;  
   }
-  if(str_cequals(key, "is_controllerui_active")) {
+  if(ng_str_eq(key, NG_STRING("is_controllerui_active"))) {
     vm_push(thread, ng_integer(1));
     return 1;  
   }
-  if(str_cequals(key, "savegame_info")) {
+  if(ng_str_eq(key, NG_STRING("savegame_info"))) {
     vm_push_null(thread);
     return 1;
   }
-  if(str_cequals(key, "savegame_exists")) {
+  if(ng_str_eq(key, NG_STRING("savegame_exists"))) {
     vm_push_null(thread);
     return 1;  
   }

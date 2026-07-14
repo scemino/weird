@@ -59,17 +59,19 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
     vm_push(thread, ng_integer(e->state));
     return 1;
   } else {
-    ng_value_t state = vm_get(thread, 1);
-    if(state.type == NGInteger || state.type == NGFloat) {
-      int state_i = to_int(state);
+    ng_value_t state_value = vm_get(thread, 1);
+    if(state_value.type == NGInteger || state_value.type == NGFloat) {
+      int state_i = to_int(state_value);
       set_anim_index(thread->vm->arena, e, state_i);
+      e->zsort_id = ++state.game.zsort_id;
       printf("%s:%d Set anim %d for entity %.*s\n", thread->closure->func->name, thread->closure->pc, state_i, (int)e->key.size, e->key.data);
       // TODO:
-    } else if(state.type == NGString) {
+    } else if(state_value.type == NGString) {
       // TODO:
-      vm_set(thread->vm->arena, e->table, "state", state);
-      set_anim(thread->vm->arena, e, ng_str(state));
-      printf("%s:%d Set anim %.*s for entity %.*s\n", thread->closure->func->name, thread->closure->pc, (int)ng_str(state).size, ng_str(state).data, (int)e->key.size, e->key.data);
+      vm_set(thread->vm->arena, e->table, "state", state_value);
+      e->zsort_id = ++state.game.zsort_id;
+      set_anim(thread->vm->arena, e, ng_str(state_value));
+      printf("%s:%d Set anim %.*s for entity %.*s\n", thread->closure->func->name, thread->closure->pc, (int)ng_str(state_value).size, ng_str(state_value).data, (int)e->key.size, e->key.data);
     }
     if(num_params == 3) {
       int flags = ng_int(vm_get(thread, 2));
@@ -116,6 +118,7 @@ static int32_t cmdObjectHidden(dink_thread_t *thread, uint32_t num_params) {
       int hidden = ng_int(vm_get(thread, 1));
       printf("%s:%d %s entity %.*s\n", thread->closure->func->name, thread->closure->pc, hidden ? "Hide" : "Show", (int)e->key.size, e->key.data);
       e->hidden = hidden;
+      e->zsort_id = ++state.game.zsort_id;
     }
   } else {
     NG_ASSERT(0 && "Invalid number parameters");
@@ -480,6 +483,7 @@ static int32_t cmdEntityZSort(dink_thread_t *thread, uint32_t num_params) {
   int sort = ng_int(vm_get(thread, 1));
   e->zsort = sort;
   e->zsort_fixed = num_params == 3 && ng_int(vm_get(thread, 2));
+  e->zsort_id = ++state.game.zsort_id;
   return 0;
 }
 

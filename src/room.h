@@ -1,5 +1,3 @@
-static char* to_cstr(ng_string_t str);
-static ng_room* scene_get_room(void);
 static void ng_room_exit(arena_t *arena, ng_room* room);
 static void scene_set_room(ng_room* room);
 static entity_t* scene_get_actor();
@@ -295,7 +293,10 @@ static int _sort_objects(const void* a, const void* b) {
 
   if(e1->e->layer == e2->e->layer) {
     if(e1->e->zsort == e2->e->zsort) {
-      return e2->index - e1->index;
+      if(e1->zsort_id == e2->zsort_id) {
+        return e1->index - e2->index;
+      }
+      return e1->zsort_id - e2->zsort_id;
     }
     return (e2->e->zsort - e1->e->zsort);
   }
@@ -652,6 +653,7 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
     entity_t* e = room->layer_entities.data[i];
     nodes[i].e = e;
     nodes[i].index = i;
+    nodes[i].zsort_id = e->zsort_id;
   }
   qsort(nodes, room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
 

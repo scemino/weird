@@ -244,3 +244,8 @@ static ng_point_t str_parse_point(ng_string_t str) {
   sscanf(to_cstr(str), "(%f,%f)", &x, &y);
   return (ng_point_t){x, y};
 }
+
+static uint8_t ng_str_eq(ng_string_t a, ng_string_t b) {
+  if(a.size != b.size) return 0;
+  return memcmp(a.data, b.data, a.size) == 0;
+}

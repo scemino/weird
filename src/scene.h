@@ -62,7 +62,7 @@ static void scene_delete_image(ng_game_image* image) {
         if(state.gfx.images.data[i] == image) {
             state.gfx.images.data[i]->deleted = 1;
             ng_string_t s = scene_image_name(state.gfx.images.data[i]);
-            printf("Deleted image %p (%.*s)\n", state.gfx.images.data[i], (int)s.size, s.data);
+            // printf("Deleted image %p (%.*s)\n", state.gfx.images.data[i], (int)s.size, s.data);
         }
     }
     for(uint32_t i = 0; i < state.gfx.images.count; i++) {
@@ -215,20 +215,20 @@ static ng_point_t room_to_screen(ng_point_t pos) {
 
 static entity_t* find_object_at(ng_point_t room_pos) {
     ng_room* room = scene_get_room();
-    int zsort = INT_MIN;
+    int zsort = INT_MAX;
     entity_t* result = 0;
     if(!room) return 0;
     for (int layer = MAX_LAYERS; layer >= 0; layer--) {
         for (uint32_t i = 0; i < room->layer_entities.count; i++) {
             entity_t* e = room->layer_entities.data[i];
-            if(e->layer != layer || e->deleted || e->hidden || e->untouchable) continue;
+            if(e->layer != layer || e->deleted || e->hidden || e->untouchable || e->type != ENTITY_TYPE_OBJECT) continue;
             float bounds[4] = {0.f};
             _img_bounds(e->sprite, bounds);
             float w = bounds[2] - bounds[0];
             float h = bounds[3] - bounds[1];
             uint8_t is_hover = is_hover_image(e->sprite, (ng_point_t){room_pos.x - (e->pos.x - w * 0.5f), SCREEN_HEIGHT - (room_pos.y - (e->pos.y - h * 0.5f))});
             if(is_hover) {
-                if(e->zsort > zsort) {
+                if(e->zsort < zsort) {
                     result = e;
                     zsort = e->zsort;
                 }

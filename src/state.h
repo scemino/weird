@@ -207,6 +207,7 @@ typedef struct entity_t {
     ng_string_t costume_sheet;
     int zsort;
     uint8_t zsort_fixed;
+    uint32_t zsort_id;
     uint32_t state;
     ng_point_t scale;
     ng_motor offset_motor;
@@ -635,6 +636,7 @@ typedef struct ng_rooms {
 typedef struct sort_entity_t {
   entity_t* e;
   uint32_t index;
+  float zsort_id;
 } sort_entity_t;
 
 typedef struct translation_entry_t {
@@ -680,7 +682,6 @@ typedef struct rwd_token_t {
 } rwd_token_t;
 
 static struct {
-    bool start;
     uint64_t last_time;
     arena_t* arena;
     dink_thread_t* thread;
@@ -763,6 +764,7 @@ static struct {
         float frame_time;
         float game_speed;
         int cutscene_id;
+        uint32_t zsort_id;
         uint8_t input_state;
         struct {
             uint8_t data[MAX_INPUT_STATES];
