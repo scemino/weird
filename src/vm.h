@@ -157,7 +157,11 @@ static ng_value_t vm_get(dink_thread_t *thread, int32_t idx) {
 }
 
 static ng_room *vm_get_room(dink_thread_t *thread, int32_t idx) {
-  ng_dictionary_t* table = ng_dict(vm_get(thread, idx));
+  ng_value_t value = vm_get(thread, idx);
+  if(value.type != NGDictionary) {
+    return 0;
+  }
+  ng_dictionary_t* table = ng_dict(value);
   if(!table) {
     return 0;
   }
