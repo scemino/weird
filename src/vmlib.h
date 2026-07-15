@@ -16,6 +16,7 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
     start_args = 1;
   }
   
+  func = clone_closure(thread->vm->arena, func);
   func->locals.data[0] = this_table;
   for (uint32_t i = 0; i < num_params - start_args; i++) {
     func->locals.data[i + 1] = vm_get(thread, i + start_args);
