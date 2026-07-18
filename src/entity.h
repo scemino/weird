@@ -1,6 +1,7 @@
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static ng_room* scene_get_room(void);
 static void ng_load_ktx(arena_t* arena, const char *entry, sg_view view);
+static ng_point_t rect_center(ng_rect rect);
 
 static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state.entities.count < MAX_ENTITIES);
@@ -103,7 +104,7 @@ static entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t te
     game_image->type = IMG_TEXT;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     game_image->text = font_text(arena, font, translate_text(arena, text), flags);
-    game_image->origin = (ng_point_t){0, 0};
+    game_image->origin = (ng_point_t){ game_image->text->bounds_w * 0.5f, game_image->text->bounds_h * 0.5f };
     entity->sprite = game_image;
     entity->type = ENTITY_TYPE_OBJECT;
     state.entities.actor_id.next_id++;
@@ -266,11 +267,10 @@ static ng_rect obj_hotspot(entity_t* entity) {
 }
 
 static ng_point_t obj_target_pos(entity_t* entity) {
-    if(entity->type == ENTITY_TYPE_ACTOR) {
+    if(entity->type == ENTITY_TYPE_ACTOR || entity->type == ENTITY_TYPE_SPOT) {
         ng_rect rect = obj_hotspot(entity);
-        return (ng_point_t){(rect.pos.x + rect.pos.x + rect.size.x) * 0.5f, (rect.pos.y + rect.pos.y + rect.size.y) * 0.5f};
-    } else {
-        // TODO:
-        return (ng_point_t){entity->pos.x + entity->offset.x, entity->pos.y + entity->offset.y};
+        return rect_center(rect);
     }
+    // TODO:
+    return (ng_point_t){entity->pos.x + entity->offset.x, entity->pos.y + entity->offset.y};
 }

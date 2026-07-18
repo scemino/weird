@@ -437,18 +437,18 @@ static int32_t cmdRandomSeed(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdRandom(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t min = vm_get(thread, 0);
-  ng_value_t max = vm_get(thread, 1);
-  if(min.type == NGInteger && max.type == NGInteger) {
-    int i_min = ng_int(min);
-    int i_max = ng_int(max);
-    int val = rnd_random_rng(i_min, i_max);
+  ng_value_t a = vm_get(thread, 0);
+  ng_value_t b = vm_get(thread, 1);
+  if(a.type == NGInteger && b.type == NGInteger) {
+    int ia = ng_int(a);
+    int ib = ng_int(b);
+    int val = rnd_random_rng(NG_MIN(ia,ib), NG_MAX(ia,ib));
     // ng_log("rnd(%d,%d)=%d\n", i_min, i_max, val);
     vm_push(thread, ng_integer(val));
-  } else if(min.type == NGFloat && max.type == NGFloat) {
-    int f_min = ng_flt(min);
-    int f_max = ng_flt(max);
-    vm_push(thread, ng_float(rnd_random_rngf(f_min, f_max)));
+  } else if(a.type == NGFloat && b.type == NGFloat) {
+    float fa = ng_flt(a);
+    float fb = ng_flt(b);
+    vm_push(thread, ng_float(rnd_random_rngf(NG_MIN(fa,fb), NG_MAX(fa,fb))));
   } else {
     NG_ASSERT(0 && "Invalid types for random");
   }
@@ -563,9 +563,9 @@ static int32_t cmdMin(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t a = vm_get(thread, 0);
   ng_value_t b = vm_get(thread, 1);
   if(a.type == NGFloat || b.type == NGFloat) {
-    vm_push(thread, ng_float(MIN(to_float(a), to_float(b))));
+    vm_push(thread, ng_float(NG_MIN(to_float(a), to_float(b))));
   } else if(a.type == NGInteger && b.type == NGInteger) {
-    vm_push(thread, ng_float(MIN(ng_int(a), ng_int(b))));
+    vm_push(thread, ng_float(NG_MIN(ng_int(a), ng_int(b))));
   } else {
     NG_ASSERT(0 && "Invalid type for min");
   }
@@ -576,9 +576,9 @@ static int32_t cmdMax(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t a = vm_get(thread, 0);
   ng_value_t b = vm_get(thread, 1);
   if(a.type == NGFloat || b.type == NGFloat) {
-    vm_push(thread, ng_float(MAX(to_float(a), to_float(b))));
+    vm_push(thread, ng_float(NG_MAX(to_float(a), to_float(b))));
   } else if(a.type == NGInteger && b.type == NGInteger) {
-    vm_push(thread, ng_integer(MAX(ng_int(a), ng_int(b))));
+    vm_push(thread, ng_integer(NG_MAX(ng_int(a), ng_int(b))));
   } else {
     NG_ASSERT(0 && "Invalid type for max");
   }
@@ -734,7 +734,7 @@ static int32_t cmdArrayCount(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdNormalize(dink_thread_t *thread, uint32_t num_params) {
   ng_point_t pnt = ng_pt(vm_get(thread, 0));
   float d = sqrt(pnt.x*pnt.x+pnt.y*pnt.y);
-  ng_point_t pnt2 = (ng_point_t){pnt.x/d, pnt.y/d};
+  ng_point_t pnt2 = (d > 0.0001f) ? (ng_point_t){pnt.x/d, pnt.y/d} : (ng_point_t){0.f, 0.f};
   vm_push(thread, ng_point(pnt2.x, pnt2.y));
   return 1;
 }

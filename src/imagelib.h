@@ -30,7 +30,6 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
     game_image->image.image = image;
-    game_image->flip = FLIP_Y;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
     vm_push(thread, ng_pointer(game_image));
@@ -43,7 +42,6 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
     game_image->image.image = img;
-    game_image->flip = FLIP_Y;
     game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, img->ss_img->spriteSourceSize.size.y * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
@@ -58,7 +56,6 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
     game_image->image.image = img;
-    game_image->flip = FLIP_Y;
     game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, img->ss_img->spriteSourceSize.size.y * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
@@ -74,7 +71,6 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
     game_image->image.image = img;
-    game_image->flip = FLIP_Y;
     game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, img->ss_img->spriteSourceSize.size.y * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     game_image->pos = pos;
@@ -103,7 +99,7 @@ static int32_t cmdCreateLineImage(dink_thread_t *thread, uint32_t num_params) {
   vm_push(thread, ng_pointer(game_image));
   return 1;
 }
-
+static ng_string_t _dbg_img_name(ng_game_image* image);
 static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
   if(num_params == 1) {
@@ -175,9 +171,9 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
   }
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
   game_image->type = IMG_TEXT;
-  game_image->flip = FLIP_Y;
   game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
   game_image->text = font_text(thread->vm->arena, font, translate_text(thread->vm->arena, text), flags);
+  game_image->origin = (ng_point_t){ game_image->text->bounds_w * 0.5f, game_image->text->bounds_h * 0.5f };
   scene_add(game_image);
   vm_push(thread, ng_pointer(game_image));
   return 1;
@@ -257,9 +253,8 @@ static int32_t cmdImagePushPopFrozen(dink_thread_t *thread, uint32_t num_params)
 
 static int32_t cmdImageSize(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
-  float bounds[4];
-  img_bounds(img, bounds);
-  vm_push(thread, ng_point(bounds[2]-bounds[0], bounds[3]-bounds[1]));
+  ng_point_t size = img_size(img);
+  vm_push(thread, ng_point(size.x, size.y));
   return 1;
 }
 

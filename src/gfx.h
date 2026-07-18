@@ -85,12 +85,14 @@ static void gfx_draw_image(ng_game_image* img, int layer) {
     if(img->deleted || img->hidden)
         return;
 
+    sgl_push_matrix();
+
     float x = img->pos.x;
     float y = img->pos.y;
+    sgl_translate(x, y, 0);
     sgl_translate(img->origin.x, img->origin.y, 0);
     sgl_rotate(sgl_rad(img->rotation), 0, 0, 1);
     sgl_translate(-img->origin.x, -img->origin.y, 0);
-    sgl_translate(x, y, 0);
     float sx = img->scale.x ? img->scale.x : 1.f;
     float sy = img->scale.y ? img->scale.y : 1.f;
     sgl_scale(sx, sy, 1.f);
@@ -137,11 +139,12 @@ static void gfx_draw_image(ng_game_image* img, int layer) {
     for(uint32_t i = 0; i < state.gfx.images.count; i++) {
         ng_game_image* child = state.gfx.images.data[i];
         if(child->parent == img && !child->deleted) {
-            sgl_push_matrix();
             gfx_draw_image(child, layer);
-            sgl_pop_matrix();
         }
     }
+
+    sgl_pop_matrix();
+
 }
 
 static void ntt_create_images(arena_t* arena, entity_t* entity) {
@@ -174,4 +177,11 @@ static void ntt_create_images(arena_t* arena, entity_t* entity) {
             entity->sprite = game_image;
         }
     }
+}
+
+static ng_point_t rect_center(ng_rect rect) {
+    return (ng_point_t){
+        rect.pos.x + rect.size.x * 0.5f,
+        rect.pos.y + rect.size.y * 0.5f
+    };
 }

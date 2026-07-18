@@ -18,7 +18,7 @@
 #define MAX_ANIMS               (254)
 #define MAX_ANIMS_BY_OBJ        (32)
 #define MAX_ROOMS               (300)
-#define MAX_FONTS               (32)
+#define MAX_FONTS               (64)
 
 typedef struct ng_value_t ng_value_t;
 typedef struct ng_dictionary_t ng_dictionary_t;
@@ -437,11 +437,6 @@ typedef struct color_t {
     float a;
 } color_t;
 
-typedef enum ng_game_flip_type {
-  FLIP_NONE,
-  FLIP_Y,
-} ng_game_flip_type;
-
 typedef struct ng_text_icon_t {
   ng_point_t pos;
   ng_image* image;
@@ -460,11 +455,11 @@ typedef struct ng_text_t {
 	uint32_t char_count;
 	float bounds_w;
 	float bounds_h;
+  uint32_t flags;
 } ng_text_t;
 
 typedef struct ng_game_image {
   ng_game_image_type type;
-  ng_game_flip_type flip;
   union {
     ng_text_t* text;
     struct {

@@ -96,8 +96,8 @@ static void scene_update_screen(void) {
 
     state.scene.screen_left = 0;
     state.scene.screen_right = SCREEN_WIDTH * sapp_dpi_scale();
-    state.scene.screen_top = 0;
-    state.scene.screen_bottom = SCREEN_HEIGHT * sapp_dpi_scale();
+    state.scene.screen_top = SCREEN_HEIGHT * sapp_dpi_scale();
+    state.scene.screen_bottom = 0;
     state.scene.screen_width = SCREEN_WIDTH * sapp_dpi_scale();
     state.scene.screen_height = SCREEN_HEIGHT * sapp_dpi_scale();
 
@@ -203,12 +203,9 @@ static ng_point_t room_to_screen(ng_point_t pos) {
 
     // Design (Y-up) → art (Y-down).
     float art_x = pos.x * hd_scale;
-    float art_y = ah - pos.y * hd_scale;
-
-    // Art → screen (Y-UP), then flip back to match the ortho.
-    float flipped_y = (art_y - cam_tl_y) * zoom * screen_h / ah;
-    float screen_x  = (art_x - cam_tl_x) * zoom * screen_w / aw;
-    float screen_y  = screen_h - flipped_y;
+    float art_y = pos.y * hd_scale;
+    float screen_x = (art_x - cam_tl_x) * zoom * screen_w / aw;
+    float screen_y = screen_h - (art_y - cam_tl_y) * zoom * screen_h / ah;
 
     return (ng_point_t){screen_x, screen_y};
 }
@@ -222,11 +219,8 @@ static entity_t* find_object_at(ng_point_t room_pos) {
         for (uint32_t i = 0; i < room->layer_entities.count; i++) {
             entity_t* e = room->layer_entities.data[i];
             if(e->layer != layer || e->deleted || e->hidden || e->untouchable || e->type != ENTITY_TYPE_OBJECT) continue;
-            float bounds[4] = {0.f};
-            _img_bounds(e->sprite, bounds);
-            float w = bounds[2] - bounds[0];
-            float h = bounds[3] - bounds[1];
-            uint8_t is_hover = is_hover_image(e->sprite, (ng_point_t){room_pos.x - (e->pos.x - w * 0.5f), SCREEN_HEIGHT - (room_pos.y - (e->pos.y - h * 0.5f))});
+            ng_point_t size = img_size(e->sprite);
+            uint8_t is_hover = is_hover_image(e->sprite, (ng_point_t){room_pos.x - (e->pos.x - size.x * 0.5f), SCREEN_HEIGHT - (room_pos.y - (e->pos.y - size.y * 0.5f))});
             if(is_hover) {
                 if(e->zsort < zsort) {
                     result = e;

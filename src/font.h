@@ -90,7 +90,6 @@ static int _font_to_align(uint32_t flags) {
 
 static void font_render_text(ng_text_t* render_text, color_t color) {
 	if(render_text && render_text->char_count) {
-        sgl_translate(0, render_text->bounds_h, 0);
         sgl_enable_texture();
         _sfons_t* sfons = (_sfons_t*) state.font.fons->params.userPtr;
         sgl_texture(sfons->tex_view, sfons->smp);
@@ -121,8 +120,12 @@ static void font_render_text(ng_text_t* render_text, color_t color) {
     }
 }
 
+static uint32_t font_max_width(uint32_t flags) {
+	return flags & 0x000FFFFF;
+}
+
 static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint32_t flags) {
-	uint32_t max_width = flags & 0x000FFFFF;
+	uint32_t max_width = font_max_width(flags);
 	int align = _font_to_align(flags);
 
 	static float verts_buf[FONS_VERTEX_COUNT*2];
@@ -302,9 +305,9 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	for (size_t i = 0; i < line_count; i++) {
 		// add a space for the next line
 		if(align & FONS_ALIGN_CENTER) {
-			x = (max_width - lines[i].width) * 0.5f;
+			x = -lines[i].width * 0.5f;
 		} else if(align & FONS_ALIGN_RIGHT) {
-			x = (max_width - lines[i].width);
+			x = -lines[i].width;
 		} else {
 			x = 0;
 		}
@@ -393,11 +396,12 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	ng_text_t* result = ARENA_ALLOC(arena, ng_text_t);
 	result->arena = arena;
 	result->text = str;
+	result->flags = flags;
 	result->font = font;
 	result->char_count = char_count;
 	result->icon_count = icon_count;
 	result->bounds_w = bounds_w;
-	result->bounds_h = - y;
+	result->bounds_h = -(y+lineh);
 	result->verts = ARENA_ALLOC_ARRAY(arena, float, char_count*6*2);
 	result->tcoords = ARENA_ALLOC_ARRAY(arena, float, char_count*6*2);
 	result->colors = ARENA_ALLOC_ARRAY(arena, uint32_t, char_count*6);

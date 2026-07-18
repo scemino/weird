@@ -9,20 +9,26 @@ static ng_point_t img_pos(ng_game_image* img) {
 
 static void img_bounds(ng_game_image* img, float bounds[4]) {
     if(!img || img->type == IMG_SPINE) {
+        // TODO: implement bounds for spine images
         bounds[0] = 0.0f;
         bounds[1] = 0.0f;
         bounds[2] = 0.0f;
         bounds[3] = 0.0f;
     } else if(img->type == IMG_TEXT) {
         bounds[0] = -img->text->bounds_w * 0.5f;
-        bounds[1] = 0.0f;
-        bounds[2] = img->text->bounds_w;
-        bounds[3] = img->text->bounds_h;
-    } else if(img->type == IMG_SHAPE) {
+        bounds[1] = -img->text->bounds_h;
+        bounds[2] = img->text->bounds_w * 0.5f;
+        bounds[3] = 0;
+    } else if(img->type == IMG_LINE) {
+        bounds[0] = img->line.p1.x;
+        bounds[1] = img->line.p1.y;
+        bounds[2] = img->line.p2.x;
+        bounds[3] = img->line.p2.y;
+    }else if(img->type == IMG_SHAPE) {
         bounds[0] = img->shape.rect.pos.x;
         bounds[1] = img->shape.rect.pos.y;
-        bounds[2] = (float)img->shape.rect.pos.x+img->shape.rect.size.x;
-        bounds[3] = (float)img->shape.rect.pos.y+img->shape.rect.size.y;
+        bounds[2] = img->shape.rect.pos.x + img->shape.rect.size.x;
+        bounds[3] = img->shape.rect.pos.y + img->shape.rect.size.y;
     } else if(img->type == IMG_IMAGE) {
         if(img->image.image && img->image.image->ss_img) {
             ng_point_t size = img->image.image->ss_img->frame.size;
@@ -55,6 +61,12 @@ static void _img_bounds(ng_game_image* img, float* bounds) {
     bounds[1] += pos.y;
     bounds[2] += pos.x;
     bounds[3] += pos.y;
+}
+
+static ng_point_t img_size(ng_game_image* img) {
+  float bounds[4];
+  img_bounds(img, bounds);
+  return (ng_point_t){fabs(bounds[2]-bounds[0]), fabs(bounds[3]-bounds[1])};
 }
 
 static void btn_bounds(ng_button* button, float* bounds) {

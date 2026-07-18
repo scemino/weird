@@ -28,7 +28,7 @@ static ng_value_t ng_float(float value);
 static ng_value_t ng_array(arena_t *arena);
 static ng_value_t ng_array_with_size(arena_t *arena, uint32_t size, ng_value_t v);
 static ng_value_t ng_dictionary(arena_t *arena);
-static ng_value_t ng_point(int x, int y);
+static ng_value_t ng_point(float x, float y);
 static ng_value_t ng_function(dink_func_closure_t* func);
 static ng_value_t ng_nat_function(int nat_func);
 static ng_value_t ng_pointer(void *ptr);
@@ -209,7 +209,7 @@ static ng_value_t ng_dictionary(arena_t *arena) {
   return new_value;
 }
 
-static ng_value_t ng_point(int x, int y) {
+static ng_value_t ng_point(float x, float y) {
   ng_value_t new_value;
   new_value.type = NGPoint;
   new_value.value.point.x = x;
@@ -479,7 +479,7 @@ static int ng_compare(ng_value_t a, ng_value_t b) {
       return a.value.integer < b.value.integer ? -1 : 1;
     case NGFloat:
     if(a.value.fvalue == b.value.fvalue) return 0;
-      return b.value.fvalue < a.value.fvalue ? -1 : 1;
+      return a.value.fvalue < b.value.fvalue ? -1 : 1;
     case NGString:
       if (b.value.string->size == a.value.string->size) {
         return memcmp(a.value.string->data, b.value.string->data, a.value.string->size);

@@ -456,8 +456,12 @@ static int32_t cmdObjectPosition(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdObjectPosition
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    // TODO: room position
-    vm_push(thread, ng_point(e->pos.x, e->pos.y));
+    if (e->type == ENTITY_TYPE_SPOT) {
+      ng_point_t center = rect_center(e->hotspot);
+      vm_push(thread, ng_point(center.x, center.y));
+    } else {
+      vm_push(thread, ng_point(e->pos.x, e->pos.y));
+    }
     return 1;
   } else if(num_params == 2) {
     ng_value_t p = vm_get(thread, 1);
