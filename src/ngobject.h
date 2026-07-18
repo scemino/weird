@@ -161,6 +161,11 @@ static ng_value_t ng_arr_v(ng_array_t *arr, uint32_t index) {
   return arr->data[index];
 }
 
+static ng_value_t* ng_arr_v_ref(ng_array_t *arr, uint32_t index) {
+  NG_ASSERT(index < arr->size && "Array index out of bounds");
+  return &arr->data[index];
+}
+
 static void ng_arr_set_v(ng_array_t *arr, uint32_t index, ng_value_t value) {
   NG_ASSERT(index < arr->size && "Array index out of bounds");
   arr->data[index].type = value.type;

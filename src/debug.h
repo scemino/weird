@@ -379,27 +379,31 @@ static void dbg_objects(void) {
   igEnd();
 }
 
-static void _dbg_var_value(ng_value_t value, bool filter) {
-  switch (value.type) {
+static void _dbg_var_value(ng_value_t* value, bool filter) {
+  switch (value->type) {
   case NGNull:
     igText("null");
     break;
   case NGInteger:
-    igText("%d", value.value.integer);
+    igPushIDPtr(value);
+    igDragInt("##integer", &value->value.integer);
+    igPopID();
     break;
   case NGString:
-    igText("\"%.*s\"", (int)value.value.string->size, value.value.string->data);
+    igText("\"%.*s\"", (int)value->value.string->size, value->value.string->data);
     break;
   case NGFloat:
-    igText("%f", value.value.fvalue);
+    igPushIDPtr(value);
+    igDragFloat("##float", &value->value.fvalue);
+    igPopID();
     break;
   case NGArray: {
-    ng_array_t *arr = ng_arr(value);
+    ng_array_t *arr = ng_arr(*value);
     for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
-      ng_value_t val = ng_arr_v(arr, i);
-      if(val.type == NGDictionary || val.type == NGArray) {
-        igPushIDPtr(val.type == NGDictionary ? (void*)ng_dict(val) : (void*)ng_arr(val));
-        if(igTreeNode(val.type == NGDictionary ? "{}" : "[]")) {
+      ng_value_t* val = ng_arr_v_ref(arr, i);
+      if(val->type == NGDictionary || val->type == NGArray) {
+        igPushIDPtr(val->type == NGDictionary ? (void*)ng_dict(*val) : (void*)ng_arr(*val));
+        if(igTreeNode(val->type == NGDictionary ? "{}" : "[]")) {
           _dbg_var_value(val, false);
           igTreePop();
         }
@@ -411,15 +415,15 @@ static void _dbg_var_value(ng_value_t value, bool filter) {
     break;
   }
   case NGDictionary: {
-    ng_dictionary_t *dict = ng_dict(value);
+    ng_dictionary_t *dict = ng_dict(*value);
     ng_dict_iter_t iter = ng_dict_iter(dict);
     char *key = 0;
     while ((key = ng_dict_next(&iter))) {
       if(filter && !ImGuiTextFilter_PassFilter(&_dbg_state.vars.filter, key, 0))
         continue;
-      ng_value_t val = ng_dict_get(dict, key);
-      if(val.type == NGDictionary || val.type == NGArray || val.type == NGClosure) {
-        if(igTreeNode(cstr_format("%s = %s", key, val.type == NGDictionary ? "{}" : val.type == NGArray ? "[]" : "(closure)"))) {
+      ng_value_t* val = ng_dict_get_ref(dict, key);
+      if(val->type == NGDictionary || val->type == NGArray || val->type == NGClosure) {
+        if(igTreeNode(cstr_format("%s = %s", key, val->type == NGDictionary ? "{}" : val->type == NGArray ? "[]" : "(closure)"))) {
           _dbg_var_value(val, false);
           igTreePop();
         }
@@ -432,25 +436,25 @@ static void _dbg_var_value(ng_value_t value, bool filter) {
     break;
   }
   case NGClosure: {
-    dink_func_closure_t* closure = ng_func(value);
+    dink_func_closure_t* closure = ng_func(*value);
     igPushIDPtr(closure);
     if(igTreeNode("(this)")) {
-      _dbg_var_value(closure->table, false);
+      _dbg_var_value(&closure->table, false);
       igTreePop();
     }
     igPopID();
     break;
   }
   case NGPoint: {
-    ng_point_t point = ng_pt(value);
+    ng_point_t point = ng_pt(*value);
     igText("POINT(%.1f, %.1f)", point.x, point.y);
     break;
   }
   case NGNatFunction: 
-    igText("(native function: %.*s)", state.vm.vm->nat_funcs.data[value.value.integer].name.size, state.vm.vm->nat_funcs.data[value.value.integer].name.data);
+    igText("(native function: %.*s)", state.vm.vm->nat_funcs.data[value->value.integer].name.size, state.vm.vm->nat_funcs.data[value->value.integer].name.data);
     break;
   case NGNatPtr: 
-    igText("(native pointer: 0x%p)", value.value.nat_ptr);
+    igText("(native pointer: 0x%p)", value->value.nat_ptr);
     break;
   default:
     igText("(unknown type)");
@@ -484,7 +488,7 @@ static void dbg_var(ng_string_t name, ng_value_t value) {
   bool var_open = true;
   if(igBegin(cstr_format("Watch %.*s", (int)name.size, name.data), &var_open, 0)) {
     ImGuiTextFilter_Draw(&_dbg_state.vars.filter, "Filter (\"incl,-excl\") (\"error\")", 180);
-    _dbg_var_value(value, true);
+    _dbg_var_value(&value, true);
   }
   if(!var_open) {
     _dbg_remove_var(name);

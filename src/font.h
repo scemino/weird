@@ -110,8 +110,8 @@ static void font_render_text(ng_text_t* render_text, color_t color) {
 		for(int i = 0; i < render_text->icon_count; i++) {
 			ng_text_icon_t*	icon = &render_text->icons[i];
 			sgl_push_matrix();
-			sgl_translate(icon->pos.x, icon->image->ss_img->frame.size.y + icon->pos.y, 0);
-			sgl_scale(1, -1, 1);
+			sgl_translate(icon->pos.x, icon->image->ss_img->frame.size.y * 0.5f + icon->pos.y, 0);
+			sgl_scale(1, 1, 1);
 			ng_image* img = icon->image;
 			gfx_draw_sprite(img, to_color(icon->color));
 			sgl_pop_matrix();
@@ -296,7 +296,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	float* v = verts_buf;
 	float* t = tcoords_buf;
 	uint32_t* c = colors_buf;
-	y = -lineh;
+	y = 0;
 	last_word_index = 0;
 	utf8state = 0;
 	codepoint = 0;
@@ -401,7 +401,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	result->char_count = char_count;
 	result->icon_count = icon_count;
 	result->bounds_w = bounds_w;
-	result->bounds_h = -(y+lineh);
+	result->bounds_h = (line_count * lineh);
 	result->verts = ARENA_ALLOC_ARRAY(arena, float, char_count*6*2);
 	result->tcoords = ARENA_ALLOC_ARRAY(arena, float, char_count*6*2);
 	result->colors = ARENA_ALLOC_ARRAY(arena, uint32_t, char_count*6);
