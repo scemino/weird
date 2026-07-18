@@ -510,14 +510,14 @@ static void ng_room_exit(arena_t *arena, ng_room* room) {
 
   // call receiveExitRoom(1)
   dink_thread_t* thread = vm_new_thread();
-  dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveExitRoom");
+  dink_func_closure_t * closure = clone_closure(state.vm.vm->arena, _vm_find_table_func(thread, "_receiveExitRoom"));
   thread->state = RUNNING;
-  func->pc = 0;
-  func->table = room->table;
+  closure->pc = 0;
+  closure->table = room->table;
   ng_log("Exiting room stage 1\n");
-  func->locals.data[1] = room->table;
-  func->locals.data[2] = ng_integer(1);
-  vm_run_function(arena, thread, func);
+  closure->locals.data[1] = room->table;
+  closure->locals.data[2] = ng_integer(1);
+  vm_run_function(arena, thread, closure);
 
   // for all objects:
   // - stop emitter if any
@@ -527,12 +527,12 @@ static void ng_room_exit(arena_t *arena, ng_room* room) {
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* e = room->layer_entities.data[i];
     if (e->type == ENTITY_TYPE_ACTOR) continue;
-    dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveExitObject");
+    dink_func_closure_t * closure = clone_closure(state.vm.vm->arena, _vm_find_table_func(thread, "_receiveExitObject"));
     thread->state = RUNNING;
-    func->pc = 0;
-    func->table = room->table;
-    func->locals.data[1] = e->table;
-    vm_run_function(arena, thread, func);
+    closure->pc = 0;
+    closure->table = room->table;
+    closure->locals.data[1] = e->table;
+    vm_run_function(arena, thread, closure);
 
     if(e->temporary) {
       e->deleted = 1;
@@ -547,12 +547,12 @@ static void ng_room_exit(arena_t *arena, ng_room* room) {
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* e = room->layer_entities.data[i];
     if (e->type != ENTITY_TYPE_ACTOR) continue;
-    dink_func_closure_t * func =_vm_find_table_func(thread, "_receiveExitActor");
+    dink_func_closure_t * closure = clone_closure(state.vm.vm->arena, _vm_find_table_func(thread, "_receiveExitActor"));
     thread->state = RUNNING;
-    func->pc = 0;
-    func->table = room->table;
-    func->locals.data[1] = e->table;
-    vm_run_function(arena, thread, func);
+    closure->pc = 0;
+    closure->table = room->table;
+    closure->locals.data[1] = e->table;
+    vm_run_function(arena, thread, closure);
 
     if(e->temporary) {
       e->deleted = 1;
@@ -560,14 +560,14 @@ static void ng_room_exit(arena_t *arena, ng_room* room) {
   }
 
   // call receiveExitRoom(2)
-  func =_vm_find_table_func(thread, "_receiveExitRoom");
+  closure = clone_closure(state.vm.vm->arena, _vm_find_table_func(thread, "_receiveExitRoom"));
   thread->state = RUNNING;
-  func->pc = 0;
-  func->table = room->table;
+  closure->pc = 0;
+  closure->table = room->table;
   ng_log("Exiting room stage 2\n");
-  func->locals.data[1] = room->table;
-  func->locals.data[2] = ng_integer(2);
-  vm_run_function(arena, thread, func);
+  closure->locals.data[1] = room->table;
+  closure->locals.data[2] = ng_integer(2);
+  vm_run_function(arena, thread, closure);
 
   // clean rendering list
   // etc.

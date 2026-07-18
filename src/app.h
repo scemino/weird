@@ -39,6 +39,61 @@ static uint32_t app_alignments[]={
     ALIGN_RIGHT,
 };
 
+static void app_update_hover(void) {
+    state.hover_image = scene_find_image_at(state.cursor.pos);
+    if(state.game.input_state & INPUT_BUTTONS) {
+        ng_button* hover_button = scene_find_button_at(state.cursor.pos);
+        if(state.hover_button != hover_button) {
+            // mouse leave
+            if(state.hover_button) {
+                dink_func_closure_t* closure = ng_func(state.hover_button->code);
+                vm_run_with_args(closure, state.vm.vm->root_table, state.hover_button->id, ng_integer(BUTTON_EVENT_LEAVE), 0);
+            }
+
+            // mouse enter
+            if(hover_button) {
+                dink_func_closure_t* closure = ng_func(hover_button->code);
+                vm_run_with_args(closure, state.vm.vm->root_table, hover_button->id, ng_integer(BUTTON_EVENT_ENTER), 0);
+            }
+            state.hover_button = hover_button;
+        } else if(hover_button) {
+            dink_func_closure_t* closure = ng_func(hover_button->code);
+            vm_run_with_args(closure, state.vm.vm->root_table, hover_button->id, ng_integer(BUTTON_EVENT_LOITER), 0);
+        }
+    }
+
+    ng_room* room = scene_get_room();
+    if(room) {
+        ng_point_t room_pos = screen_to_room(state.cursor.pos);
+        entity_t* e = find_object_at(room_pos);
+        if(state.hover_entity != e) {
+            if(state.hover_entity) {
+                // mouse leave
+                vm_run_with_args2("_hoverObject", 
+                    state.vm.vm->root_table,
+                    ng_integer(HOVER_LEAVE),
+                    state.hover_entity->table,
+                    ng_point(room_pos.x, room_pos.y), 0);
+            }
+            if(e) {
+                // mouse enter  
+                vm_run_with_args2("_hoverObject", 
+                    state.vm.vm->root_table,
+                    ng_integer(HOVER_ENTER),
+                    e->table,
+                    ng_point(room_pos.x, room_pos.y), 0);
+            }
+        } else if(e) {
+            vm_run_with_args2("_hoverObject", 
+                state.vm.vm->root_table,
+                ng_integer(HOVER_LOITER),
+                e->table,
+                ng_point(room_pos.x, room_pos.y), 0);
+        }
+        state.hover_entity = e;
+    }
+}
+
 static void app_init(void) {
     app_state_init();
     arena_t *arena = arena_init(MB(6));
@@ -185,57 +240,7 @@ static void app_event(const sapp_event* event) {
                 state.pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
             state.cursor.pos = window_to_screen((ng_point_t){event->mouse_x, event->mouse_y});
-            state.hover_image = scene_find_image_at(state.cursor.pos);
-            if(state.game.input_state & INPUT_BUTTONS) {
-                ng_button* hover_button = scene_find_button_at(state.cursor.pos);
-                if(state.hover_button != hover_button) {
-                    // mouse leave
-                    if(state.hover_button) {
-                        dink_func_closure_t* closure = ng_func(state.hover_button->code);
-                        vm_run_with_args(closure, state.vm.vm->root_table, state.hover_button->id, ng_integer(BUTTON_EVENT_LEAVE), 0);
-                    }
-
-                    // mouse enter
-                    if(hover_button) {
-                        dink_func_closure_t* closure = ng_func(hover_button->code);
-                        vm_run_with_args(closure, state.vm.vm->root_table, hover_button->id, ng_integer(BUTTON_EVENT_ENTER), 0);
-                    }
-                    state.hover_button = hover_button;
-                } else if(hover_button) {
-                    dink_func_closure_t* closure = ng_func(hover_button->code);
-                    vm_run_with_args(closure, state.vm.vm->root_table, hover_button->id, ng_integer(BUTTON_EVENT_LOITER), 0);
-                }
-            }
-            ng_room* room = scene_get_room();
-            if(room) {
-                ng_point_t room_pos = screen_to_room(state.cursor.pos);
-                entity_t* e = find_object_at(room_pos);
-                if(state.hover_entity != e) {
-                    if(state.hover_entity) {
-                        // mouse leave
-                        vm_run_with_args2("_hoverObject", 
-                            state.vm.vm->root_table,
-                            ng_integer(HOVER_LEAVE),
-                            state.hover_entity->table,
-                            ng_point(room_pos.x, room_pos.y), 0);
-                    }
-                    if(e) {
-                        // mouse enter  
-                        vm_run_with_args2("_hoverObject", 
-                            state.vm.vm->root_table,
-                            ng_integer(HOVER_ENTER),
-                            e->table,
-                            ng_point(room_pos.x, room_pos.y), 0);
-                    }
-                } else if(e) {
-                    vm_run_with_args2("_hoverObject", 
-                        state.vm.vm->root_table,
-                        ng_integer(HOVER_LOITER),
-                        e->table,
-                        ng_point(room_pos.x, room_pos.y), 0);
-                }
-                state.hover_entity = e;
-            }
+            app_update_hover();
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_DOWN: {
@@ -253,6 +258,7 @@ static void app_event(const sapp_event* event) {
                     ng_point(state.cursor.pos.x, state.cursor.pos.y),
                     e->table,
                     ng_integer(BUTTON_MOUSE_LEFT), 0);
+                app_update_hover();
                 
             }
 
@@ -295,7 +301,7 @@ static void app_event(const sapp_event* event) {
                     ng_point(state.cursor.pos.x, state.cursor.pos.y),
                     e->table,
                     ng_integer(BUTTON_MOUSE_LEFT), 0);
-                
+                app_update_hover();
             }
             break;
         }
@@ -382,6 +388,7 @@ static void app_frame(void) {
     ng_room_update(room, frame_time_s);
     scene_update(frame_time_s);
     vm_run_threads(frame_time_s);
+    app_update_hover();
 }
 
 static void app_cleanup(void) {
