@@ -35,8 +35,8 @@ Then build executable
 * [ ] achievements
 * [ ] inputs
 * [ ] be more consistent in naming types, functions
-* [ ] max width in text
-* [ ] parse colors in text
+* [x] max width in text
+* [x] parse colors in text
 * [ ] font with outlining (only used with "Game Paused")
 * [x] add imgui
 * [x] draw rectangle with corner radius
@@ -366,8 +366,8 @@ Then build executable
 * [ ] actorAnimationPlaying
 * [ ] playRandomLoop
 * [ ] actorHasAnimation
-* [ ] sayLine
-* [ ] actorStopTalking
+* [x] sayLine
+* [x] actorStopTalking
 * [x] actorAt
 * [x] objectAt
 * [ ] actorRoom
@@ -422,7 +422,7 @@ Then build executable
 * [ ] objectZSort
 * [ ] isActor
 * [ ] isActorWalking
-* [ ] isActorTalking
+* [x] isActorTalking
 * [ ] isActorInRoom
 * [ ] isActorInTrigger
 * [ ] isSpineAnimationPlaying
@@ -528,8 +528,8 @@ Then build executable
 * [ ] _receiveTouchCanceled
 * [ ] _receiveMouseMoved
 * [ ] _receiveCameraMoved
-* [ ] _startSayline
-* [ ] _doneSayline
+* [x] _startSayline
+* [x] _doneSayline
 * [ ] _receiveActorWalkTo
 * [ ] _receiveActorWalkToAbort
 * [ ] _receivePauseAllSounds

@@ -154,6 +154,11 @@ static int32_t cmdBreakWhileTalking(dink_thread_t *thread, uint32_t num_params) 
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_TALKING;
+    thread->break_frames = 0;
+    thread->break_time = 0;
+    if(num_params == 1) {
+      thread->break_object = vm_get(thread, 0);
+    }
     return -1;
   }
   return 0;

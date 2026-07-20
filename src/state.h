@@ -19,6 +19,7 @@
 #define MAX_ANIMS_BY_OBJ        (32)
 #define MAX_ROOMS               (300)
 #define MAX_FONTS               (64)
+#define MAX_SAY_LINES           (7)
 
 typedef struct ng_value_t ng_value_t;
 typedef struct ng_dictionary_t ng_dictionary_t;
@@ -31,258 +32,262 @@ typedef struct dink_vm_t dink_vm_t;
 typedef struct dink_thread_t dink_thread_t;
 
 typedef struct KTXTextureHeader {
-    uint8_t  identifier[12];
-    uint32_t endianness;
-    uint32_t glType;
-    uint32_t glTypeSize;
-    uint32_t glFormat;
-    uint32_t glInternalFormat;
-    uint32_t glBaseInternalFormat;
-    uint32_t pixelWidth;
-    uint32_t pixelHeight;
-    uint32_t pixelDepth;
-    uint32_t numberOfArrayElements;
-    uint32_t numberOfFaces;
-    uint32_t numberOfMipmapLevels;
-    uint32_t bytesOfKeyValueData;
+		uint8_t  identifier[12];
+		uint32_t endianness;
+		uint32_t glType;
+		uint32_t glTypeSize;
+		uint32_t glFormat;
+		uint32_t glInternalFormat;
+		uint32_t glBaseInternalFormat;
+		uint32_t pixelWidth;
+		uint32_t pixelHeight;
+		uint32_t pixelDepth;
+		uint32_t numberOfArrayElements;
+		uint32_t numberOfFaces;
+		uint32_t numberOfMipmapLevels;
+		uint32_t bytesOfKeyValueData;
 } KTXTextureHeader;
 
 typedef struct ng_image_entry {
-  char* key;
-  sg_view  value;
+	char* key;
+	sg_view  value;
 } ng_image_entry;
 
 typedef struct ng_point_t {
-  float x;
-  float y;
+	float x;
+	float y;
 } ng_point_t;
 
 typedef struct ng_rect {
-    ng_point_t pos;
-    ng_point_t size;
+		ng_point_t pos;
+		ng_point_t size;
 } ng_rect;
 
 // TODO: add capacity to arrays to avoid reallocating on every append/set
 typedef struct ng_array_t {
-  ng_value_t *data;
-  uint32_t size;
+	ng_value_t *data;
+	uint32_t size;
 } ng_array_t;
 
 typedef struct ng_string_t {
-  uint8_t *data;
-  uint32_t size;
+	uint8_t *data;
+	uint32_t size;
 } ng_string_t;
 
 typedef union ng_value_value {
-  float fvalue;
-  int integer;
-  ng_string_t* string;
-  ng_array_t* array;
-  ng_dictionary_t* dictionary;
-  ng_point_t point;
-  dink_func_closure_t* function;
-  ng_game_image* image;
-  void* nat_ptr;
-  struct {
-    ng_value_t* value;
-    ng_string_t name;
-  } ref_value;
+	float fvalue;
+	int integer;
+	ng_string_t* string;
+	ng_array_t* array;
+	ng_dictionary_t* dictionary;
+	ng_point_t point;
+	dink_func_closure_t* function;
+	ng_game_image* image;
+	void* nat_ptr;
+	struct {
+		ng_value_t* value;
+		ng_string_t name;
+	} ref_value;
 } ng_value_value;
 
 typedef enum ng_value_type {
-  NGNull,
-  NGString,
-  NGInteger,
-  NGFloat,
-  NGDictionary,
-  NGArray,
-  NGPoint,
-  NGClosure,
-  NGNatFunction,
-  NGNatPtr,
-  NGImage,
-  NGReference
+	NGNull,
+	NGString,
+	NGInteger,
+	NGFloat,
+	NGDictionary,
+	NGArray,
+	NGPoint,
+	NGClosure,
+	NGNatFunction,
+	NGNatPtr,
+	NGImage,
+	NGReference
 } ng_value_type;
 
 typedef struct ng_value_t {
-  enum ng_value_type type;
-  ng_value_value value;
+	enum ng_value_type type;
+	ng_value_value value;
 } ng_value_t;
 
 typedef struct ng_map_t {
-  char* key;
-  ng_value_t value;
+	char* key;
+	ng_value_t value;
 } ng_map_t;
 
 typedef struct ng_dictionary_t {
-  ng_map_t* map;
-  ng_value_t parent_table;
-  ng_value_t delegate_table;
+	ng_map_t* map;
+	ng_value_t parent_table;
+	ng_value_t delegate_table;
 } ng_dictionary_t;
 
 
 typedef struct ng_button {
-  ng_value_t id;
-  ng_game_image* img;
-  ng_game_image* parent;
-  ng_value_t code;
-  uint8_t is_pressed;
-  uint8_t deleted;
-  int zsort;
+	ng_value_t id;
+	ng_game_image* img;
+	ng_game_image* parent;
+	ng_value_t code;
+	uint8_t is_pressed;
+	uint8_t deleted;
+	int zsort;
 } ng_button;
 
 typedef enum entity_type_t {
-    ENTITY_TYPE_ACTOR = 1,
-    ENTITY_TYPE_OBJECT = 2,
-    ENTITY_TYPE_PROP = 3,
-    ENTITY_TYPE_SPOT = 4,
-    ENTITY_TYPE_TRIGGER = 5,
-    ENTITY_TYPE_CODE = 6,
-    ENTITY_TYPE_EMITTER = 7,
+		ENTITY_TYPE_ACTOR = 1,
+		ENTITY_TYPE_OBJECT = 2,
+		ENTITY_TYPE_PROP = 3,
+		ENTITY_TYPE_SPOT = 4,
+		ENTITY_TYPE_TRIGGER = 5,
+		ENTITY_TYPE_CODE = 6,
+		ENTITY_TYPE_EMITTER = 7,
 } entity_type_t;
 
 typedef enum fit_type_t {
-    FIT_NONE = 0,
-    FIT_X = 1,
+		FIT_NONE = 0,
+		FIT_X = 1,
 } fit_type_t;
 
 typedef enum ng_motor_type {
-  NG_MOTOR_TYPE_FLOAT,
-  NG_MOTOR_TYPE_POINT,
+	NG_MOTOR_TYPE_FLOAT,
+	NG_MOTOR_TYPE_POINT,
 } ng_motor_type;
 
 typedef enum ng_motor_easing {
-  NG_MOTOR_EASING_LINEAR = 1,
-  NG_MOTOR_EASING_SHAKE = 4,
-  NG_MOTOR_EASING_OUT = 5,
-  NG_MOTOR_EASING_IN = 6,
-  NG_MOTOR_EASING_INOUT = 7,
-  NG_MOTOR_EASING_SLOWOUT = 8,
-  NG_MOTOR_EASING_SLOWIN = 9,
-  NG_MOTOR_EASING_BOUNCE = 16,
-  NG_MOTOR_EASING_HALF_SIN = 17,
-  NG_MOTOR_EASING_FULL_SIN = 18,
+	NG_MOTOR_EASING_LINEAR = 1,
+	NG_MOTOR_EASING_SHAKE = 4,
+	NG_MOTOR_EASING_OUT = 5,
+	NG_MOTOR_EASING_IN = 6,
+	NG_MOTOR_EASING_INOUT = 7,
+	NG_MOTOR_EASING_SLOWOUT = 8,
+	NG_MOTOR_EASING_SLOWIN = 9,
+	NG_MOTOR_EASING_BOUNCE = 16,
+	NG_MOTOR_EASING_HALF_SIN = 17,
+	NG_MOTOR_EASING_FULL_SIN = 18,
 } ng_motor_easing;
 
 typedef struct ng_motor {
-  float from_float;
-  float to_float;
-  float float_value;
-  ng_point_t from_point;
-  ng_point_t to_point;
-  ng_point_t point_value;
-  float duration;
-  float elapsed;
-  uint8_t enabled;
-  ng_motor_type type;
-  ng_motor_easing easing;
+	float from_float;
+	float to_float;
+	float float_value;
+	ng_point_t from_point;
+	ng_point_t to_point;
+	ng_point_t point_value;
+	float duration;
+	float elapsed;
+	uint8_t enabled;
+	ng_motor_type type;
+	ng_motor_easing easing;
 } ng_motor;
 
 typedef struct entity_t {
-    ng_value_t table;
-    entity_type_t type;
-    ng_value_t j_dict;
-    uint32_t id;
-    ng_string_t key;
-    ng_string_t sheet;
-    uint32_t room_id;
-    ng_room *room;
-    int32_t layer;
-    ng_game_image* sprite;
-    ng_point_t pos;
-    ng_point_t use_pos;
-    ng_point_t origin;
-    ng_point_t offset;
-    ng_point_t render_offset;
-    uint8_t use_walkbox_set;
-    uint8_t hidden;
-    uint8_t untouchable;
-    uint8_t temporary; // 1: temporary object (deleted when exit room)
-    uint8_t deleted;
-    uint8_t is_animated_sprite;
-    uint8_t spine;
-    uint8_t screen_space;
-    ng_string_t spine_skin;
-    ng_string_t costume_name;
-    ng_string_t costume_sheet;
-    int zsort;
-    uint8_t zsort_fixed;
-    uint32_t zsort_id;
-    uint32_t state;
-    ng_point_t scale;
-    ng_motor offset_motor;
-    ng_motor scale_motor;
-    ng_motor alpha_motor;
-    ng_motor rotate_motor;
-    float controller_dist;
-    float turn_time;
-    float rotation;
-    ng_point_t talk_dist;
-    ng_point_t give_dist;
-    ng_point_t walk_speed;
-    ng_point_t master_scale;
-    ng_rect hotspot;
+	ng_value_t table;
+	entity_type_t type;
+	ng_value_t j_dict;
+	uint32_t id;
+	ng_string_t key;
+	ng_string_t sheet;
+	uint32_t room_id;
+	ng_room *room;
+	int32_t layer;
+	ng_game_image* sprite;
+	ng_point_t pos;
+	ng_point_t use_pos;
+	ng_point_t origin;
+	ng_point_t offset;
+	ng_point_t render_offset;
+	uint8_t use_walkbox_set;
+	uint8_t hidden;
+	uint8_t untouchable;
+	uint8_t temporary; // 1: temporary object (deleted when exit room)
+	uint8_t deleted;
+	uint8_t is_animated_sprite;
+	uint8_t spine;
+	uint8_t screen_space;
+	ng_string_t spine_skin;
+	ng_string_t costume_name;
+	ng_string_t costume_sheet;
+	int zsort;
+	uint8_t zsort_fixed;
+	uint32_t zsort_id;
+	uint32_t state;
+	ng_point_t scale;
+	ng_motor offset_motor;
+	ng_motor scale_motor;
+	ng_motor alpha_motor;
+	ng_motor rotate_motor;
+	float controller_dist;
+	float turn_time;
+	float rotation;
+	ng_point_t talk_dist;
+	ng_point_t give_dist;
+	ng_point_t walk_speed;
+	ng_point_t master_scale;
+	ng_rect hotspot;
+	uint32_t talking_flag;
+	ng_string_t* sayline_queue;
+	uint8_t in_stop_talking;
+	uint32_t talkie_id;
 } entity_t;
 
 typedef struct ng_entities_t {
-    entity_t* data[MAX_OBJECTS_BY_LAYER];
-    uint32_t count;
+		entity_t* data[MAX_OBJECTS_BY_LAYER];
+		uint32_t count;
 } ng_entities_t;
 
 typedef struct ng_room {
-    uint32_t id;
-    ng_string_t key;
-    ng_string_t name;
-    ng_string_t sheet;
-    ng_string_t background1;
-    ng_string_t background2;
-    ng_point_t room_size;
-    ng_point_t room_source_size;
-    ng_rect room_bounds;
-    uint8_t layer_hidden[MAX_LAYERS];
-    ng_point_t layer_parallax[MAX_LAYERS];
-    ng_point_t layer_offset[MAX_LAYERS];
-    ng_image* layer_images[MAX_LAYERS];
-    fit_type_t layer_fit[MAX_LAYERS];
-    ng_entities_t layer_entities;
-    ng_value_t table;
-    ng_value_t j_room;
-    ng_image *render_list;
+		uint32_t id;
+		ng_string_t key;
+		ng_string_t name;
+		ng_string_t sheet;
+		ng_string_t background1;
+		ng_string_t background2;
+		ng_point_t room_size;
+		ng_point_t room_source_size;
+		ng_rect room_bounds;
+		uint8_t layer_hidden[MAX_LAYERS];
+		ng_point_t layer_parallax[MAX_LAYERS];
+		ng_point_t layer_offset[MAX_LAYERS];
+		ng_image* layer_images[MAX_LAYERS];
+		fit_type_t layer_fit[MAX_LAYERS];
+		ng_entities_t layer_entities;
+		ng_value_t table;
+		ng_value_t j_room;
+		ng_image *render_list;
 } ng_room;
 
 typedef struct ng_id {
-    uint32_t start;
-    uint32_t end;
-    uint32_t next_id;
+		uint32_t start;
+		uint32_t end;
+		uint32_t next_id;
 } ng_id;
 
 typedef struct ng_font_image_t {
-  ng_image* image;
-  ng_point_t offset;
-  int advance;
+	ng_image* image;
+	ng_point_t offset;
+	int advance;
 } ng_font_image_t;
 
 typedef struct ng_font_image_entry_t {
-  uint32_t key;
-  ng_font_image_t value;
+	uint32_t key;
+	ng_font_image_t value;
 } ng_font_image_entry_t;
 
 typedef struct ng_font {
-    const char* name;
-    int font;
-    float size;
-    ng_font_image_entry_t* images;
+		const char* name;
+		int font;
+		float size;
+		ng_font_image_entry_t* images;
 } ng_font;
 
 typedef struct ng_image {
-    sg_view view;
-    ng_spritesheet_image* ss_img;
-    struct ng_image* next;
+		sg_view view;
+		ng_spritesheet_image* ss_img;
+		struct ng_image* next;
 } ng_image;
 
 typedef struct ng_game_images {
-    ng_game_image* data[1024];
-    uint32_t count;
+		ng_game_image* data[1024];
+		uint32_t count;
 } ng_game_images;
 
 typedef enum dink_opcode_t {
@@ -352,9 +357,9 @@ typedef struct strings_t {
 } strings_t;
 
 typedef struct line_info_t {
-    uint32_t line;
-    uint32_t from;
-    uint32_t to;
+		uint32_t line;
+		uint32_t from;
+		uint32_t to;
 } line_info_t;
 
 typedef struct line_infos_t {
@@ -384,8 +389,8 @@ typedef struct dink_param_defaults_t {
 } dink_param_defaults_t;
 
 typedef struct ng_pack_data {
-    uint8_t* data;
-    uint32_t size;
+		uint8_t* data;
+		uint32_t size;
 } ng_pack_data;
 
 typedef struct dink_func_t {
@@ -408,7 +413,7 @@ typedef struct dink_func_closure_t {
 	uint32_t expect_return;
 	dink_func_t* func;
 	dink_func_closure_t* parent_closure;
-  	uint32_t pc;
+	uint32_t pc;
 	ng_value_t table; /// the environment object
 	ng_value_t enclosing_table;
 } dink_func_closure_t;
@@ -423,350 +428,385 @@ typedef struct dink_t {
 } dink_t;
 
 typedef enum ng_game_image_type {
-  IMG_IMAGE,
-  IMG_TEXT,
-  IMG_SHAPE,
-  IMG_LINE,
-  IMG_SPINE
+	IMG_IMAGE,
+	IMG_TEXT,
+	IMG_SHAPE,
+	IMG_LINE,
+	IMG_SPINE
 } ng_game_image_type;
 
 typedef struct color_t {
-    float r;
-    float g;
-    float b;
-    float a;
+		float r;
+		float g;
+		float b;
+		float a;
 } color_t;
 
 typedef struct ng_text_icon_t {
-  ng_point_t pos;
-  ng_image* image;
-  uint32_t color;
+	ng_point_t pos;
+	ng_image* image;
+	uint32_t color;
 } ng_text_icon_t;
 
 typedef struct ng_text_t {
 	arena_t* arena;
-  ng_font* font;
-  ng_string_t text;
+	ng_font* font;
+	ng_string_t text;
 	float* verts;
 	float* tcoords;
-  ng_text_icon_t* icons;
-  uint32_t icon_count;
+	ng_text_icon_t* icons;
+	uint32_t icon_count;
 	uint32_t* colors;
 	uint32_t char_count;
 	float bounds_w;
 	float bounds_h;
-  uint32_t flags;
+	uint32_t flags;
 } ng_text_t;
 
 typedef struct ng_game_image {
-  ng_game_image_type type;
-  union {
-    ng_text_t* text;
-    struct {
-      ng_rect rect;
-      float radius;
-    } shape;
-    struct {
-      ng_point_t p1;
-      ng_point_t p2;
-      float width;
-    } line;
-    struct {
-      sspine_atlas atlas;
-      sspine_skeleton skeleton;
-      sspine_instance instance;
-    } spine;
-    struct {
-      ng_image* image;
-    } image;
-  };
+	ng_game_image_type type;
+	union {
+		ng_text_t* text;
+		struct {
+			ng_rect rect;
+			float radius;
+		} shape;
+		struct {
+			ng_point_t p1;
+			ng_point_t p2;
+			float width;
+		} line;
+		struct {
+			sspine_atlas atlas;
+			sspine_skeleton skeleton;
+			sspine_instance instance;
+		} spine;
+		struct {
+			ng_image* image;
+		} image;
+	};
 
-  color_t color;
-  int sort;
-  ng_point_t pos;
-  ng_point_t origin;
-  float rotation;
-  ng_game_image* parent;
-  ng_motor alpha_motor;
-  ng_motor pos_motor;
-  ng_motor scale_motor;
-  uint32_t frozen;
-  ng_point_t scale;
-  uint8_t deleted;
-  uint8_t hidden;
-  uint8_t untouchable;
+	color_t color;
+	int sort;
+	ng_point_t pos;
+	ng_point_t origin;
+	float rotation;
+	ng_game_image* parent;
+	ng_motor alpha_motor;
+	ng_motor pos_motor;
+	ng_motor scale_motor;
+	uint32_t frozen;
+	ng_point_t scale;
+	uint8_t deleted;
+	uint8_t hidden;
+	uint8_t untouchable;
+	uint8_t clamp_to_screen;
 } ng_game_image;
 
 typedef struct ng_dict_iter_t {
-    ng_dictionary_t* dictionary;
-    size_t index;
+		ng_dictionary_t* dictionary;
+		size_t index;
 } ng_dict_iter_t;
 
 typedef struct ng_pack_file_info {
-    uint32_t offset;
-    uint32_t len;
+		uint32_t offset;
+		uint32_t len;
 } ng_pack_file_info;
 
 typedef struct map_ng_pack_file_info_t {
-    char* key;
-    ng_pack_file_info value;
+		char* key;
+		ng_pack_file_info value;
 } map_ng_pack_file_info_t;
 
 typedef struct ng_pack {
-    arena_t* arena;
-    FILE* file;
-    map_ng_pack_file_info_t* files;
+		arena_t* arena;
+		FILE* file;
+		map_ng_pack_file_info_t* files;
 } ng_pack;
 
 static struct ng_packs {
-    ng_pack packs[NG_MAX_PACKS];
-    int num_packs;
-    arena_t *arena;
+		ng_pack packs[NG_MAX_PACKS];
+		int num_packs;
+		arena_t *arena;
 } ng_packs;
 
 typedef struct ng_game_buttons {
-    ng_button* data[1024];
-    uint32_t count;
+		ng_button* data[1024];
+		uint32_t count;
 } ng_game_buttons;
 
 typedef struct ng_spritesheet_image {
-    ng_string_t name;
-    struct ng_rect frame;
-    struct ng_rect spriteSourceSize;
-    struct ng_point_t sourceSize;
+		ng_string_t name;
+		struct ng_rect frame;
+		struct ng_rect spriteSourceSize;
+		struct ng_point_t sourceSize;
 } ng_spritesheet_image;
 
 typedef struct ng_spritesheet_images {
-    ng_spritesheet_image data[MAX_SPRITESHEET_IMAGES];
-    uint16_t count;
+		ng_spritesheet_image data[MAX_SPRITESHEET_IMAGES];
+		uint16_t count;
 } ng_spritesheet_images;
 
 typedef struct ng_spritesheet {
-    ng_spritesheet_images images;
-    const char* name;
-    sg_view view;
+		ng_spritesheet_images images;
+		const char* name;
+		sg_view view;
 } ng_spritesheet;
 
 static struct ng_spritesheets {
-    ng_spritesheet data[MAX_SPRITESHEETS];
-    uint8_t count;
+		ng_spritesheet data[MAX_SPRITESHEETS];
+		uint8_t count;
 } ng_spritesheets;
 
 typedef int32_t (*cmdNativeFunc)(struct dink_thread_t *thread, uint32_t num_params);
 
 typedef struct dink_nat_func_t {
-  cmdNativeFunc func;
-  ng_string_t name;
-  int32_t min_params;
-  int32_t max_params;
+	cmdNativeFunc func;
+	ng_string_t name;
+	int32_t min_params;
+	int32_t max_params;
 } dink_nat_func_t;
 
 typedef enum dink_thread_state_t {
-  DEAD,
-  RUNNING,
-  PAUSED
+	DEAD,
+	RUNNING,
+	PAUSED
 } dink_thread_state_t;
 
 typedef enum break_kind_t {
-  BK_TIME,
-  BK_FRAMES,
-  BK_RUNNING,
-  BK_ANIMATING,
-  BK_YACKING,
-  BK_TALKING,
+	BK_NONE,
+	BK_TIME,
+	BK_FRAMES,
+	BK_RUNNING,
+	BK_ANIMATING,
+	BK_YACKING,
+	BK_TALKING,
 } break_kind_t;
 
-typedef struct dink_thread_t {
+typedef struct translate_t {
   uint32_t id;
-  dink_vm_t* vm;
-  dink_func_closure_t* closure;
-  struct 
-  {
-    ng_value_t data[MAX_STACK];
-    uint32_t count;
-  } stack;
-  struct {
-    dink_func_closure_t* data[MAX_CALLSTACK];
-    uint32_t count;
-  } callstack;
-  dink_thread_state_t state;
+  ng_string_t text;
+} translate_t;
 
-  float break_time;
-  int break_frames;
-  break_kind_t break_kind;
-  int break_id;
-  uint32_t paused;
-  uint8_t dying;
-  uint8_t global;
-  uint8_t pauseable;
+typedef struct dink_thread_t {
+	uint32_t id;
+	dink_vm_t* vm;
+	dink_func_closure_t* closure;
+	struct 
+	{
+		ng_value_t data[MAX_STACK];
+		uint32_t count;
+	} stack;
+	struct {
+		dink_func_closure_t* data[MAX_CALLSTACK];
+		uint32_t count;
+	} callstack;
+	dink_thread_state_t state;
+
+	float break_time;
+	int break_frames;
+	break_kind_t break_kind;
+	ng_value_t break_object;
+	int break_id;
+	uint32_t paused;
+	uint8_t dying;
+	uint8_t global;
+	uint8_t pauseable;
 } dink_thread_t;
 
 typedef struct dink_threads_t {
-  dink_thread_t data[MAX_THREADS];
-  uint32_t count;
+	dink_thread_t data[MAX_THREADS];
+	uint32_t count;
 } dink_threads_t;
 
 typedef struct dink_vm_t {
-  arena_t* arena;
-  ng_value_t root_table;
-  dink_t *dink;
-  struct 
-  {
-    dink_nat_func_t data[MAX_NAT_FUNCS];
-    uint32_t count;
-  } nat_funcs;
-  dink_threads_t threads;
+	arena_t* arena;
+	ng_value_t root_table;
+	dink_t *dink;
+	struct 
+	{
+		dink_nat_func_t data[MAX_NAT_FUNCS];
+		uint32_t count;
+	} nat_funcs;
+	dink_threads_t threads;
 } dink_vm_t;
 
 typedef struct stream_t {
-    ng_pack_data data;
-    uint32_t pos;
+		ng_pack_data data;
+		uint32_t pos;
 } stream_t;
 
 typedef struct ng_rooms {
-  ng_room data[MAX_ROOMS];
-  uint32_t count;
+	ng_room data[MAX_ROOMS];
+	uint32_t count;
 } ng_rooms;
 
 typedef struct sort_entity_t {
-  entity_t* e;
-  uint32_t index;
-  float zsort_id;
+	entity_t* e;
+	uint32_t index;
+	float zsort_id;
 } sort_entity_t;
 
 typedef struct translation_entry_t {
-  int key;
-  ng_string_t value;
+	int key;
+	ng_string_t value;
 } translation_entry_t;
 
 typedef struct func_params {
-  ng_value_t data[10];
-  uint8_t count;
+	ng_value_t data[10];
+	uint8_t count;
 } func_params;
 
 typedef struct dict_reader_t {
-    ng_pack_data data;
-    uint32_t pos;
+		ng_pack_data data;
+		uint32_t pos;
 } dict_reader_t;
 
 typedef struct dict_writer_t {
-    arena_t* arena;
-    ng_value_t dict;
-    uint32_t level;
-    uint8_t new_line;
-    FILE* file;
+		arena_t* arena;
+		ng_value_t dict;
+		uint32_t level;
+		uint8_t new_line;
+		FILE* file;
 } dict_writer_t;
 
 typedef enum rwd_token_type_t {
-    RWD_TOKEN_STRING,
-    RWD_TOKEN_SPACE,
-    RWD_TOKEN_NUMBER,
-    RWD_TOKEN_COLON,
-    RWD_TOKEN_COMMA,
-    RWD_TOKEN_LBRACE,
-    RWD_TOKEN_RBRACE,
-    RWD_TOKEN_LBRACKET,
-    RWD_TOKEN_RBRACKET,
-    RWD_TOKEN_EOF
+		RWD_TOKEN_STRING,
+		RWD_TOKEN_SPACE,
+		RWD_TOKEN_NUMBER,
+		RWD_TOKEN_COLON,
+		RWD_TOKEN_COMMA,
+		RWD_TOKEN_LBRACE,
+		RWD_TOKEN_RBRACE,
+		RWD_TOKEN_LBRACKET,
+		RWD_TOKEN_RBRACKET,
+		RWD_TOKEN_EOF
 } rwd_token_type_t;
 
 typedef struct rwd_token_t {
-    rwd_token_type_t type;
-    uint32_t start;
-    uint32_t len;
+		rwd_token_type_t type;
+		uint32_t start;
+		uint32_t len;
 } rwd_token_t;
 
+typedef struct sayline_t {
+  ng_string_t text;
+  ng_string_t anim;
+  uint32_t flags;
+  uint32_t id;
+} sayline_t;
+
+typedef enum dispatch_result_t {
+  DISPATCH_RESULT_OK,
+  DISPATCH_RESULT_QUEUED,
+  DISPATCH_RESULT_FAILED
+} dispatch_result_t;
+
+typedef struct sayline_slot_t {
+	entity_t* actor;
+	uint32_t flags;
+	uint32_t sid;
+	float time_left;
+	uint8_t is_talking;
+} sayline_slot_t;
+
 static struct {
-    uint64_t last_time;
-    arena_t* arena;
-    dink_thread_t* thread;
-    const char* pack_path;
-    uint8_t pan_enabled;
-    uint8_t pan_button_enabled;
-    ng_point_t pan_pos;
-    entity_t* hover_entity;
-    ng_button* hover_button;
-    ng_game_image* hover_image;
-    uint32_t rand_seed;
-    ng_room* room;
-    ng_id next_room_id;
-    ng_rooms rooms;
-    struct {
-      ng_font data[MAX_FONTS];
-      uint8_t count;
-    } fonts;
+		uint64_t last_time;
+		arena_t* arena;
+		dink_thread_t* thread;
+		const char* pack_path;
+		uint8_t pan_enabled;
+		uint8_t pan_button_enabled;
+		ng_point_t pan_pos;
+		entity_t* hover_entity;
+		ng_button* hover_button;
+		ng_game_image* hover_image;
+		uint32_t rand_seed;
+		ng_room* room;
+		ng_id next_room_id;
+		ng_rooms rooms;
+		struct {
+			ng_font data[MAX_FONTS];
+			uint8_t count;
+		} fonts;
 
-    struct {
-      ng_dictionary_t spritesheets;
-      ng_image_entry* images;
-    } cache;
+		struct {
+			ng_dictionary_t spritesheets;
+			ng_image_entry* images;
+		} cache;
 
-    struct {
-        ng_image * image;
-        ng_point_t pos;
-    } cursor;
+		struct {
+				ng_image * image;
+				ng_point_t pos;
+		} cursor;
 
-    struct {
-        sg_pass_action pass_action;
-        sgl_pipeline pip;
-        sg_sampler smp;
-        ng_game_images images;
-        ng_point_t camera_pos;
-        ng_motor zoom_motor;
-    } gfx;
+		struct {
+				sg_pass_action pass_action;
+				sgl_pipeline pip;
+				sg_sampler smp;
+				ng_game_images images;
+				ng_point_t camera_pos;
+				ng_motor zoom_motor;
+		} gfx;
 
-    struct {
-        ng_value_t data;
-    } default_prefs;
+		struct {
+				ng_value_t data;
+		} default_prefs;
 
-    struct {
-        ng_value_t data;
-    } private_prefs;
+		struct {
+				ng_value_t data;
+		} private_prefs;
 
-    struct {
-        FONScontext* fons;
-        float dpi_scale;
-        sfons_mode mode;
-    } font;
+		struct {
+				FONScontext* fons;
+				float dpi_scale;
+				sfons_mode mode;
+		} font;
 
-    struct {
-        ng_room* room;
-        ng_game_buttons buttons;
-        entity_t* actor;
-        float screen_left;
-        float screen_right;
-        float screen_top;
-        float screen_bottom;
-        float screen_width;
-        float screen_height;
-    } scene;
+		struct {
+				ng_room* room;
+				ng_game_buttons buttons;
+				entity_t* actor;
+				float screen_left;
+				float screen_right;
+				float screen_top;
+				float screen_bottom;
+				float screen_width;
+				float screen_height;
+		} scene;
 
-    struct {
-        dink_vm_t* vm;
-        FILE* log_file;
-        ng_id thread_id;
-    } vm;
+		struct {
+				dink_vm_t* vm;
+				FILE* log_file;
+				ng_id thread_id;
+		} vm;
 
-    struct {
-        entity_t data[MAX_ENTITIES];
-        uint32_t count;
-        ng_id object_id;
-        ng_id actor_id;
-    } entities;
+		struct {
+				entity_t data[MAX_ENTITIES];
+				uint32_t count;
+				ng_id object_id;
+				ng_id actor_id;
+		} entities;
 
-    struct {
-        float game_time;
-        float frame_time;
-        float game_speed;
-        int cutscene_id;
-        uint32_t zsort_id;
-        uint8_t input_state;
-        struct {
-            uint8_t data[MAX_INPUT_STATES];
-            uint32_t count;
-        } input_states;
-        ng_string_t language;
-        ng_string_t language_vo;
-    } game;
+		entity_t* actor;
+
+		sayline_slot_t say_lines[MAX_SAY_LINES];
+		uint8_t say_lines_count;
+		float sayline_time;
+
+		struct {
+				float game_time;
+				float frame_time;
+				float game_speed;
+				int cutscene_id;
+				uint32_t zsort_id;
+				uint8_t input_state;
+				struct {
+						uint8_t data[MAX_INPUT_STATES];
+						uint32_t count;
+				} input_states;
+				ng_string_t language;
+				ng_string_t language_vo;
+		} game;
 
 } state = {0};

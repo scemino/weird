@@ -388,6 +388,7 @@ static void app_frame(void) {
     ng_room_update(room, frame_time_s);
     scene_update(frame_time_s);
     vm_run_threads(frame_time_s);
+    sayline_update(frame_time_s);
     app_update_hover();
 }
 

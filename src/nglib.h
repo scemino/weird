@@ -91,6 +91,7 @@
 #include "scene.h"
 #include "corelib.h"
 #include "rnd.h"
+#include "talking.h"
 #include "gamelib.h"
 #include "stdlib.h"
 #include "roomlib.h"

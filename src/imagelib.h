@@ -326,6 +326,15 @@ static int32_t cmdImageName(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdImageClampToScreen(dink_thread_t *thread, uint32_t num_params) {
+  ng_game_image* game_image = to_image(vm_get(thread, 0));
+  uint8_t clamp_to_screen = to_int(vm_get(thread, 1));
+  if(game_image) {
+    game_image->clamp_to_screen = clamp_to_screen;
+  }
+  return 0;
+}
+
 static void imagelib_init(void) {
     vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
     vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
@@ -354,4 +363,5 @@ static void imagelib_init(void) {
     vm_add_native_func("buttonAdjust", 2, 3, cmdButtonAdjust);
     vm_add_native_func("imageReplaceText", 2, 2, cmdImageReplaceText);
     vm_add_native_func("imageName", 2, 2, cmdImageName);
+    vm_add_native_func("imageClampToScreen", 2, 2, cmdImageClampToScreen);
 }

@@ -175,16 +175,41 @@ static ng_string_t translate_id(arena_t* arena, int text_id) {
 }
 
 static ng_string_t translate_text(arena_t* arena, ng_string_t text) {
-  if(text.size > 0 && text.data[0] == '@') {
-    str_find_result_t res = str_find(text, ':');
-    if(res.found) {
-      ng_string_t id = {text.data + 1, (size_t)res.index-1};
-      str_parse_u32_result_t id_result = str_parse_u32(id);
-      if(id_result.success) {
-        int text_id = id_result.value;
-        return translate_id(arena, text_id);
+  if(text.size > 0) {
+    if(text.data[0] == '@') {
+      str_find_result_t res = str_find(text, ':');
+      if(res.found) {
+        ng_string_t id = {text.data + 1, (size_t)res.index-1};
+        str_parse_u32_result_t id_result = str_parse_u32(id);
+        if(id_result.success) {
+          int text_id = id_result.value;
+          return translate_id(arena, text_id);
+        }
       }
+    } else if(text.data[0] == '^') {
+      return (ng_string_t){text.data + 1, text.size - 1};
     }
   }
   return text;
+}
+
+static translate_t translate(arena_t* arena, ng_string_t text) {
+  if(text.size > 0) {
+    if(text.data[0] == '@') {
+      str_find_result_t res = str_find(text, ':');
+      if(res.found) {
+        ng_string_t id = {text.data + 1, (size_t)res.index-1};
+        str_parse_u32_result_t id_result = str_parse_u32(id);
+        if(id_result.success) {
+          int text_id = id_result.value;
+          return (translate_t){text_id, translate_id(arena, text_id)};
+        }
+      }
+    } else if(text.data[0] == '^') {
+      return (translate_t){0, {text.data + 1, text.size - 1}};
+    } else {
+      return (translate_t){0, text};
+    }
+  }
+  return (translate_t){0, text};
 }

@@ -29,12 +29,47 @@ static int32_t cmdObjectAlphaFromTo(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdSayLine(dink_thread_t *thread, uint32_t num_params) {
-  ng_log("say ");
-  for (uint32_t i = 0; i < num_params; i++) {
-    dump(vm_get(thread, i), 0);
-    ng_log(" ");
+  if(num_params == 0) {
+    sayline_stop(NULL);
+    return 0;
   }
-  ng_log("\n");
+
+  entity_t *actor = 0;
+  ng_value_t v = vm_get(thread, 0);
+  uint32_t start_text_index = 0;
+
+  if(v.type == NGDictionary) {
+    actor = vm_get_entity(thread, 0);
+    start_text_index = 1;
+  }
+  if(!actor) {
+    actor = state.actor;
+  }
+  if(!actor || actor->room != state.scene.room)
+      return 0;
+
+  if(start_text_index < num_params) {
+    for (uint32_t i = start_text_index; i < num_params; i++) {
+      ng_value_t arg = vm_get(thread, i);
+      if(arg.type == NGString) {
+        ng_string_t text = ng_str(arg);
+        say_lines(actor, text);
+      } else if(arg.type == NGArray) {
+        ng_array_t* arr = ng_arr(arg);
+        for(uint32_t j = 0; j < arr->size; j++) {
+          ng_value_t elem = arr->data[j];
+          if(elem.type == NGString) {
+            ng_string_t text = ng_str(elem);
+            say_lines(actor, text);
+          } else {
+            fprintf(stderr, "sayLine: invalid array element type %d\n", elem.type);
+          }
+        }
+      } else {
+        fprintf(stderr, "sayLine: invalid argument type %d\n", arg.type);
+      }
+    }
+  }
   
   return 0;
 }
@@ -501,7 +536,12 @@ static int32_t cmdEntityColor(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorStopTalking(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdActorStopTalking
+  if(num_params == 0) {
+    sayline_done(-1);
+  } else {
+    entity_t* e = vm_get_entity(thread, 0);
+    stop_talking(e);
+  }
   return 0;
 }
 
@@ -545,8 +585,18 @@ static int32_t cmdActorSetScreenSpace(dink_thread_t *thread, uint32_t num_params
 }
 
 static int32_t cmdIsActorTalking(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdIsActorTalking
-  return 0;
+  if(num_params == 0) {
+    vm_push(thread, ng_integer(is_talking(0)));
+    return 1;
+  }
+
+  entity_t* e = vm_get_entity(thread, 0);
+  if(!e->talking_flag) {
+    vm_push(thread, ng_integer(0));
+    return 1;
+  }
+  vm_push(thread, ng_integer(e->talkie_id));
+  return 1;
 }
 
 static int32_t cmdActorTurnTo(dink_thread_t *thread, uint32_t num_params) {

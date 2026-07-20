@@ -743,7 +743,23 @@ static void dbg_sokol_gfx(void) {
   sgimgui_draw();
 }
 
+static void dbg_sayline(void) {
+  static bool sayline_open = true;
+
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
+  if(igBegin("Sayline", &sayline_open, 0)) {
+    for (uint8_t i = 0; i < state.say_lines_count; i++) {
+      sayline_slot_t* slot = &state.say_lines[i];
+      if(slot->actor) {
+        igText("#%u Actor %.*s %s: %.2f", i, (int)slot->actor->key.size, slot->actor->key.data, slot->is_talking ? "talking" : "silent", slot->time_left);
+      }
+    }
+  }
+  igEnd();
+}
+
 static void dbg_draw(void) {
+  dbg_sayline();
   dbg_console();
   dbg_images();
   dbg_fonts();

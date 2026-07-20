@@ -1,6 +1,7 @@
 static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t *fun);
 static ng_room* ng_room_by_id(uint32_t id);
 static ng_value_t* find_value(ng_value_t table, char* ckey);
+static uint8_t is_talking(entity_t* actor);
 
 static float to_float(ng_value_t value) {
   switch(value.type) {
@@ -169,8 +170,7 @@ static ng_room *vm_get_room(dink_thread_t *thread, int32_t idx) {
   return ng_room_by_id(id);
 }
 
-static entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx) {
-  ng_value_t value = vm_get(thread, idx);
+static entity_t *vm_entity_from_value(ng_value_t value) {
   if(value.type == NGNull) {
     return 0;
   }
@@ -190,6 +190,11 @@ static entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx) {
   ng_value_t* id_value = find_value(value, "_id");
   uint32_t id = (id_value && id_value->type == NGInteger) ? ng_int(*id_value) : 0;
   return id ? ntt_from_id(id) : 0;
+}
+
+static entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx) {
+  ng_value_t value = vm_get(thread, idx);
+  return vm_entity_from_value(value);
 }
 
 static ng_point_t vm_get_point(dink_thread_t *thread, int32_t idx) {
@@ -788,6 +793,20 @@ static void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t* a, ng
         vm_push(thread, *a);
       } else {
         NG_ASSERT(0 && "Invalid types for ADD");
+      }
+    break;
+    case '|': // or
+      if(a->type == NGInteger && b->type == NGInteger) {
+        vm_push(thread, ng_integer(a->value.integer |= b->value.integer));
+      } else {
+        NG_ASSERT(0 && "Invalid types for OR");
+      }
+    break;
+    case '&': // and
+      if(a->type == NGInteger && b->type == NGInteger) {
+        vm_push(thread, ng_integer(a->value.integer &= b->value.integer));
+      } else {
+        NG_ASSERT(0 && "Invalid types for AND");
       }
     break;
     default:
@@ -1607,6 +1626,36 @@ static void vm_run_with_args2(char* name, ...) {
   vm_run_function(state.vm.vm->arena, t, cloned_closure);
 }
 
+static ng_value_t vm_run_func_with_args(char* name, ...) {
+  dink_thread_t* t = vm_new_thread();
+  va_list args;
+  va_start(args, name);
+  ng_value_t* table = va_arg(args, ng_value_t*);
+  ng_value_t v_closure = ng_dict_get(ng_dict(*table), name);
+  ng_value_t* v = &v_closure;
+  dink_func_closure_t* closure;
+  if(v->type != NGNull) {
+    closure = ng_func(*v);
+  } else {
+    closure = _vm_find_table_func(t, name);
+  }
+  va_end(args);
+  if(!closure) {
+    t->state = DEAD;
+    return ng_null();
+  }
+  va_start(args, name);
+  int i = 0;
+  dink_func_closure_t* cloned_closure = clone_closure(state.vm.vm->arena, closure);
+  while((v = va_arg(args, ng_value_t*))) {
+    cloned_closure->locals.data[i] = *v;
+    i++;
+  }
+  va_end(args);
+  vm_run_function(state.vm.vm->arena, t, cloned_closure);
+  return vm_get(t, 0);
+}
+
 static dink_thread_t* vm_get_thread(uint32_t id) {
   if(id >= state.vm.thread_id.start && id < state.vm.thread_id.next_id) {
     for (uint32_t i = 0; i < state.vm.vm->threads.count; i++) {
@@ -1656,7 +1705,9 @@ static void vm_run_threads(float frame_time_s) {
           thread->state = RUNNING;
         } else if(thread->break_kind == BK_TALKING) {
           thread->break_frames = 0;
-          thread->state = RUNNING;
+          if(!is_talking(vm_entity_from_value(thread->break_object))) {
+            thread->state = RUNNING;
+          }
         } else if(!thread->paused){
           thread->state = RUNNING;
         }
