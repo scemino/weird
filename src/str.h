@@ -245,7 +245,16 @@ static ng_point_t str_parse_point(ng_string_t str) {
   return (ng_point_t){x, y};
 }
 
-static uint8_t ng_str_eq(ng_string_t a, ng_string_t b) {
-  if(a.size != b.size) return 0;
+static int str_cequals(ng_string_t a, const char* b) {
+  if (a.size != strlen(b)) {
+    return 0;
+  }
+  return memcmp(a.data, b, a.size) == 0;
+}
+
+static int str_equals(ng_string_t a, ng_string_t b) {
+  if (a.size != b.size) {
+    return 0;
+  }
   return memcmp(a.data, b.data, a.size) == 0;
 }

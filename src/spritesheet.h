@@ -41,7 +41,7 @@ static ng_spritesheet * ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
 
 static ng_spritesheet_image *ng_ss_get(ng_spritesheet* spritesheet, ng_string_t name) {
   for (uint16_t i = 0; i < spritesheet->images.count; i++) {
-    if(ng_str_eq(spritesheet->images.data[i].name, name)) return &spritesheet->images.data[i];
+    if(str_equals(spritesheet->images.data[i].name, name)) return &spritesheet->images.data[i];
   }
   return 0;
 } 

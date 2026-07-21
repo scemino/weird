@@ -327,20 +327,6 @@ static void vm_add_native_func(const char* name, int32_t min_params, int32_t max
   state.vm.vm->nat_funcs.data[state.vm.vm->nat_funcs.count++] = (dink_nat_func_t){func, ng_str(NG_STR(state.vm.vm->arena, name)), min_params, max_params};
 }
 
-static int str_cequals(ng_string_t a, const char* b) {
-  if (a.size != strlen(b)) {
-    return 0;
-  }
-  return memcmp(a.data, b, a.size) == 0;
-}
-
-static int str_equals(ng_string_t a, ng_string_t b) {
-  if (a.size != b.size) {
-    return 0;
-  }
-  return memcmp(a.data, b.data, a.size) == 0;
-}
-
 static int _vm_find_nat_func(ng_string_t name) {
   for (uint32_t i = 0; i < state.vm.vm->nat_funcs.count; i++) {
     if(str_equals(state.vm.vm->nat_funcs.data[i].name, name)) {

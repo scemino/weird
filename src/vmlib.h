@@ -65,31 +65,31 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t v2 = num_params >= 2 ? vm_get(thread, 1) : ng_null();
   ng_value_t v3 = num_params == 3 ? vm_get(thread, 2) : ng_null();
   // printf("gameprop(%.*s, %u, %u)\n", (int)key.size, key.data, v2.type, v3.type);
-  if(ng_str_eq(key, NG_STRING("sayline_mode"))) {
+  if(str_equals(key, NG_STRING("sayline_mode"))) {
     vm_push(thread, ng_integer(2));
     return 1;  
   }
-  if(ng_str_eq(key, NG_STRING("is_controller_active"))) {
+  if(str_equals(key, NG_STRING("is_controller_active"))) {
     vm_push(thread, ng_integer(0));
     return 1;  
   }
-  if(ng_str_eq(key, NG_STRING("is_touch_active"))) {
+  if(str_equals(key, NG_STRING("is_touch_active"))) {
     vm_push(thread, ng_integer(0));
     return 1;  
   }
-  if(ng_str_eq(key, NG_STRING("is_mouse_active"))) {
+  if(str_equals(key, NG_STRING("is_mouse_active"))) {
     vm_push(thread, ng_integer(1));
     return 1;  
   }
-  if(ng_str_eq(key, NG_STRING("is_controllerui_active"))) {
+  if(str_equals(key, NG_STRING("is_controllerui_active"))) {
     vm_push(thread, ng_integer(1));
     return 1;  
   }
-  if(ng_str_eq(key, NG_STRING("savegame_info"))) {
+  if(str_equals(key, NG_STRING("savegame_info"))) {
     vm_push_null(thread);
     return 1;
   }
-  if(ng_str_eq(key, NG_STRING("savegame_exists"))) {
+  if(str_equals(key, NG_STRING("savegame_exists"))) {
     vm_push_null(thread);
     return 1;  
   }

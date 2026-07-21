@@ -464,7 +464,7 @@ static void _dbg_var_value(ng_value_t* value, bool filter) {
 
 static void _dbg_add_var(ng_string_t name, ng_value_t value) {
   for (uint32_t i = 0; i < _dbg_state.vars.count; i++) {
-    if(ng_str_eq(_dbg_state.vars.data[i].name, name)) {
+    if(str_equals(_dbg_state.vars.data[i].name, name)) {
       return;
     }
   }
@@ -474,7 +474,7 @@ static void _dbg_add_var(ng_string_t name, ng_value_t value) {
 
 static void _dbg_remove_var(ng_string_t name) {
   for (uint32_t i = 0; i < _dbg_state.vars.count; i++) {
-    if(ng_str_eq(_dbg_state.vars.data[i].name, name)) {
+    if(str_equals(_dbg_state.vars.data[i].name, name)) {
       if(i != 0) {
         _dbg_state.vars.data[i] = _dbg_state.vars.data[_dbg_state.vars.count-1];
       }

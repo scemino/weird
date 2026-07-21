@@ -208,7 +208,7 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
     }
 
     for (uint16_t i = 0; i < spritesheet->images.count; i++) {
-      if (ng_str_eq(spritesheet->images.data[i].name, name)) {
+      if (str_equals(spritesheet->images.data[i].name, name)) {
         ng_spritesheet_image* img = &spritesheet->images.data[i];
         ng_image* image = ARENA_ALLOC(arena, ng_image);
         image->ss_img = img;

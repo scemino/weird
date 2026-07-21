@@ -99,7 +99,6 @@ static int32_t cmdCreateLineImage(dink_thread_t *thread, uint32_t num_params) {
   vm_push(thread, ng_pointer(game_image));
   return 1;
 }
-static ng_string_t _dbg_img_name(ng_game_image* image);
 static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
   if(num_params == 1) {

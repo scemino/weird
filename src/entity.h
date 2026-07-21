@@ -225,7 +225,7 @@ static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
     for (uint32_t i = 0; i < ng_arr_count(j_animations); i++) {
         ng_dictionary_t *j_animation = ng_arr_dict(j_animations, i);
         ng_string_t name = ng_dict_str(j_animation, "name");
-        if(ng_str_eq(name, anim)) {
+        if(str_equals(name, anim)) {
             ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
             if(ng_arr_count(j_frames)) {
                 ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));

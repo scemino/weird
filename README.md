@@ -341,7 +341,7 @@ Then build executable
 * [x] imageSort
 * [x] imageHide
 * [x] imageTouchable
-* [ ] imageClampToScreen
+* [x] imageClampToScreen
 * [x] imageParentChild
 * [x] imagePushPopFrozen
 * [x] isImageValid
