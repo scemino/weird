@@ -28,6 +28,7 @@ static int to_int(ng_value_t value) {
     case NGNatPtr:
       return (int)(intptr_t)ng_ptr(value);
     default:
+      fprintf(stderr, "Invalid type for to_int: %d\n", value.type);
       NG_ASSERT(0 && "Invalid type for to_int");
       return 0;
   }

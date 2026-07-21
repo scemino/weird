@@ -1,3 +1,5 @@
+static ng_game_image* to_image(ng_value_t value);
+
 static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 2) {
     entity_t *entity = vm_get_entity(thread, 0);
@@ -604,6 +606,17 @@ static int32_t cmdActorTurnTo(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdActorAttachImage(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  ng_game_image* img = to_image(vm_get(thread, 1));
+  if(img) {
+      ng_point_t offset = to_point(vm_get(thread, 2));
+      uint32_t flags = to_int(vm_get(thread, 3));
+      obj_attach_image(e, img, flags, offset);
+  }
+  return 0;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -672,4 +685,5 @@ static void entitylib_init(void) {
     vm_add_native_func("setSelectedActor", 1, 1, cmdSetSelectedActor);
 
     vm_add_native_func("createTextObject", 2, 3, cmdCreateTextObject);
+    vm_add_native_func("actorAttachImage", 4, 4, cmdActorAttachImage);
 }

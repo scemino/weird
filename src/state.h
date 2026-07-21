@@ -20,6 +20,7 @@
 #define MAX_ROOMS               (300)
 #define MAX_FONTS               (64)
 #define MAX_SAY_LINES           (7)
+#define MAX_ATTACHED_IMAGES     (5)
 
 typedef struct ng_value_t ng_value_t;
 typedef struct ng_dictionary_t ng_dictionary_t;
@@ -179,6 +180,13 @@ typedef struct ng_motor {
 	ng_motor_easing easing;
 } ng_motor;
 
+typedef struct attached_image_t {
+	ng_game_image* image;
+	ng_point_t image_size;
+	ng_point_t offset;
+	uint32_t flags;
+} attached_image_t;
+
 typedef struct entity_t {
 	ng_value_t table;
 	entity_type_t type;
@@ -227,6 +235,8 @@ typedef struct entity_t {
 	ng_string_t* sayline_queue;
 	uint8_t in_stop_talking;
 	uint32_t talkie_id;
+	attached_image_t attached_images[MAX_ATTACHED_IMAGES];
+	uint32_t attachment_types;
 } entity_t;
 
 typedef struct ng_entities_t {

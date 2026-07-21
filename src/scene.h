@@ -23,6 +23,15 @@ static void scene_add(ng_game_image* image) {
     state.gfx.images.data[i] = image;
 }
 
+static void scene_detach_image(ng_game_image* image) {
+    for(uint32_t i = 0; i < state.gfx.images.count; i++) {
+        if(state.gfx.images.data[i] == image) {
+            state.gfx.images.data[i]->parent = 0;
+            return;
+        }
+    }
+}
+
 static uint8_t scene_is_image_valid(ng_game_image* image) {
     for(uint32_t i = 0; i < state.gfx.images.count; i++) {
         if(state.gfx.images.data[i] == image && state.gfx.images.data[i]->deleted == 0) {

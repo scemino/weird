@@ -2,6 +2,8 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
 static ng_room* scene_get_room(void);
 static void ng_load_ktx(arena_t* arena, const char *entry, sg_view view);
 static ng_point_t rect_center(ng_rect rect);
+static ng_point_t img_size(ng_game_image* img);
+static void scene_detach_image(ng_game_image* image);
 
 static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state.entities.count < MAX_ENTITIES);
@@ -273,4 +275,19 @@ static ng_point_t obj_target_pos(entity_t* entity) {
     }
     // TODO:
     return (ng_point_t){entity->pos.x + entity->offset.x, entity->pos.y + entity->offset.y};
+}
+
+static void obj_attach_image(entity_t* entity, ng_game_image* image, uint32_t flags, ng_point_t offset) {
+    for (int i = 0; i < MAX_ATTACHED_IMAGES; i++) {
+        if(entity->attached_images[i].image == 0) {
+            entity->attached_images[i].image = image;
+            entity->attached_images[i].image_size = img_size(image);
+            entity->attached_images[i].offset = offset;
+            entity->attached_images[i].flags = flags;
+            entity->attachment_types |= flags;
+            scene_detach_image(image);
+            return;
+        }
+    }
+    fprintf(stderr, "No free slot for attached image\n");
 }
