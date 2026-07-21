@@ -201,6 +201,15 @@ static int32_t cmdQuitGame(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdThreadPauseable(dink_thread_t *thread, uint32_t num_params) {
+  int tid = ng_int(vm_get(thread, 0));
+  dink_thread_t* t = vm_get_thread(tid);
+  if(t) {
+    t->pauseable = ng_int(vm_get(thread, 1));
+  }
+  return 0;
+}
+
 static void vmlib_init(void) {
     vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
     vm_add_native_func("startglobalthread", 1, 0x63, cmdStartGlobalThread);
@@ -217,4 +226,5 @@ static void vmlib_init(void) {
     vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadpauseglobal);
     vm_add_native_func("threadid", 0, 0, cmdThreadId);
     vm_add_native_func("quitgame", 0, 0, cmdQuitGame);
+    vm_add_native_func("threadpauseable", 2, 2, cmdThreadPauseable);
 }
