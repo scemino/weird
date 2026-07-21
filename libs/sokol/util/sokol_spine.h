@@ -6123,6 +6123,14 @@ SOKOL_API_IMPL void sspine_set_animation(sspine_instance instance_id, sspine_ani
     }
 }
 
+SOKOL_API_IMPL const char* sspine_get_track(sspine_instance instance_id, int track_index) {
+    SOKOL_ASSERT(_SSPINE_INIT_COOKIE == _sspine.init_cookie);
+    _sspine_instance_t* instance = _sspine_lookup_instance(instance_id.id);
+    SOKOL_ASSERT(instance);
+    spTrackEntry* sp_track_entry = spAnimationState_getCurrent(instance->sp_anim_state, track_index);
+    return sp_track_entry->animation->name;
+}
+
 SOKOL_API_IMPL void sspine_add_animation(sspine_instance instance_id, sspine_anim anim, int track_index, bool loop, float delay) {
     SOKOL_ASSERT(_SSPINE_INIT_COOKIE == _sspine.init_cookie);
     spAnimation* sp_anim = _sspine_lookup_instance_anim(instance_id.id, anim.skeleton_id, anim.index);

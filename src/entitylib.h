@@ -617,6 +617,26 @@ static int32_t cmdActorAttachImage(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdActorHasAnimation(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  ng_string_t anim = ng_str(vm_get(thread, 1));
+  vm_push(thread, ng_integer(obj_has_animation(e, anim)));
+  return 1;
+}
+
+static int32_t cmdActorAnimationPlaying(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  if(!e->sprite || e->sprite->type != IMG_SPINE) {
+    vm_push(thread, ng_integer(0));
+    return 1;
+  }
+
+  int track_index = (num_params==2) ? to_int(vm_get(thread, 1)) : 0;
+  const char* track_name = sspine_get_track(e->sprite->spine.instance, track_index);
+  vm_push(thread, NG_STR(thread->vm->arena, track_name));
+  return 1;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -686,4 +706,6 @@ static void entitylib_init(void) {
 
     vm_add_native_func("createTextObject", 2, 3, cmdCreateTextObject);
     vm_add_native_func("actorAttachImage", 4, 4, cmdActorAttachImage);
+    vm_add_native_func("actorHasAnimation", 2, 2, cmdActorHasAnimation);
+    vm_add_native_func("actorAnimationPlaying", 2, 2, cmdActorAnimationPlaying);
 }

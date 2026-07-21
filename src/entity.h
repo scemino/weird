@@ -4,6 +4,7 @@ static void ng_load_ktx(arena_t* arena, const char *entry, sg_view view);
 static ng_point_t rect_center(ng_rect rect);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
+static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
 
 static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state.entities.count < MAX_ENTITIES);
@@ -20,6 +21,11 @@ static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string
 }
 
 static void ntt_create_sprite(entity_t* entity) {
+    if(entity->spine) {
+        if(entity->costume_name.size > 0) {
+            ntt_load_spine(state.arena, entity->costume_name, entity);
+        }
+    }
     // TODO:
 }
 
@@ -36,7 +42,7 @@ static void ntt_stop_all_motors(entity_t* entity) {
 
 static uint8_t ntt_is_in_current_room(entity_t* entity) {
     ng_room* current_room = scene_get_room();
-    return entity->room == current_room;
+    return entity->room && entity->room == current_room;
 }
 
 static void ntt_set_costume(entity_t* entity, ng_string_t filename, uint8_t spine) {
@@ -149,8 +155,7 @@ static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
     skin_name = (ng_string_t){spine_file.data+res.index, spine_file.size - res.index};
     spine_file = (ng_string_t){spine_file.data, res.index - 1};
   }
-  char* spine_file_c = to_cstr(spine_file);
-  const char *atlas = cstr_format("%s-hd.atlas", spine_file_c);
+  const char *atlas = cstr_format("%.*s-hd.atlas", spine_file.size, spine_file.data);
   ng_pack_data atlas_data = ng_packs_read(atlas);
 
   // create atlas from file data
@@ -162,7 +167,7 @@ static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   entity->sprite->color = (color_t){1.f, 1.f, 1.f, 1.f};
   NG_ASSERT(sspine_atlas_valid(entity->sprite->spine.atlas));
   // create a skeleton object, the skeleton data might be either JSON or binary
-  const char *skel_json = cstr_format("%s.anim", spine_file_c);
+  const char *skel_json = cstr_format("%.*s.anim", spine_file.size, spine_file.data);
   ng_pack_data skel_json_data = ng_packs_read(skel_json);
   entity->sprite->spine.skeleton = sspine_make_skeleton(&(sspine_skeleton_desc){
       .atlas = entity->sprite->spine.atlas,
@@ -290,4 +295,35 @@ static void obj_attach_image(entity_t* entity, ng_game_image* image, uint32_t fl
         }
     }
     fprintf(stderr, "No free slot for attached image\n");
+}
+
+static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim) {
+    if(entity->sprite == 0)
+        return 0;
+
+    if(entity->sprite->type == IMG_SPINE) {
+        sspine_anim info = sspine_anim_by_name(entity->sprite->spine.skeleton, to_cstr(anim));
+        return sspine_anim_valid(info);
+    }
+    if(entity->j_dict.type != NGDictionary)
+        return 0;
+    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
+    if(!ng_arr_count(j_animations)) {
+        return 0;
+    }
+    for (uint32_t i = 0; i < ng_arr_count(j_animations); i++) {
+        ng_dictionary_t *j_animation = ng_arr_dict(j_animations, i);
+        ng_string_t name = ng_dict_str(j_animation, "name");
+        if(str_equals(name, anim)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static uint8_t obj_animation_playing(entity_t* entity, ng_string_t anim) {
+    if(entity->j_dict.type != NGDictionary)
+        return 0;
+    ng_string_t current_anim = ng_str(ng_dict_get(ng_dict(entity->table), "state"));
+    return str_equals(current_anim, anim);
 }
