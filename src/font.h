@@ -155,7 +155,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	int num_col = 0;
 	colors[num_col] = 0xFFFFFFFF; // default color
 	uint8_t escaped = 0; // 0: normal, 1: escaped
-	unsigned int codepoint;
+	unsigned int codepoint = 0;
 	unsigned int utf8state = 0;
 	int prev_glyph_index = -1;
 	short isize = (short)(fons_state->size*10.0f);
@@ -210,7 +210,9 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 			escaped = 0;
 		} else if(escaped == 0) {
 			// normal mode: get codepoint
-			while (fons__decutf8(&utf8state, &codepoint, str.data[i])) {
+			codepoint = 0;
+			utf8state = 0;
+			while (i < str.size && fons__decutf8(&utf8state, &codepoint, str.data[i])) {
 				i++;
 			}
 			// check if the codepoint is an icon
@@ -299,7 +301,6 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	y = 0;
 	last_word_index = 0;
 	utf8state = 0;
-	codepoint = 0;
 	char_count = 0;
 
 	for (size_t i = 0; i < line_count; i++) {
@@ -320,7 +321,9 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 					// end of word, add space
 					codepoint = ' ';
 				} else {
-					while (fons__decutf8(&utf8state, &codepoint, w->text.data[k])) {
+					codepoint = 0;
+					utf8state = 0;
+					while (k <= w->text.size && fons__decutf8(&utf8state, &codepoint, w->text.data[k])) {
 						k++;
 					}
 				}
