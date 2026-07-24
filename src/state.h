@@ -362,6 +362,7 @@ typedef enum dink_opcode_t {
 	OP_REMOVED = 0x36,
 	__OP_LAST__ = 0x37,
 	_OP_LABEL_ = 0x38,
+	_OP_COMMENT_ = 0x48,
 	UNKNOWN,
 } dink_opcode_t;
 

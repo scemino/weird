@@ -40,16 +40,6 @@ static ng_string_t dlg_expand_string(ng_string_t text) {
     return translate(state->vm.vm->arena, text).text;
 }
 
-static ng_string_t str_format(const char* fmt, ...) {
-    va_list args;
-    va_start(args, fmt);
-    char buffer[1024];
-    vsnprintf(buffer, sizeof(buffer), fmt, args);
-    va_end(args);
-    ng_string_t result = {(uint8_t*)strdup(buffer), strlen(buffer)};
-    return result;
-}
-
 static void yack_override_label(dialog_t* self, const char* label) {
     // TODO: check this code
     for (size_t i = 0; i < self->yack.num_statements; i++) {
@@ -263,7 +253,7 @@ static uint8_t _dlg_exec(void) {
                     break;
                 }
                 default: {
-                    return _dlg_yack_error(s, str_format("Unknown opcode %d", opcode));
+                    return _dlg_yack_error(s, str_format(state->arena, "Unknown opcode %d", opcode));
                 }
             } 
         }

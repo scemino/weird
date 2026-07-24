@@ -19,15 +19,23 @@ enum _ng_pack_value {
   NG_PACK_INTEGER = 5,
   NG_PACK_FLOAT = 6,
   NG_PACK_OFFSETS = 7,
+  NG_PACK_DATA_MARKER = 8,
   NG_PACK_VECTOR2D = 9,
   NG_PACK_VECTOR2DPAIR = 10,
   NG_PACK_VECTOR2DTRIPLET = 11,
 };
 
+typedef struct ng_pack_iter {
+    int pack_index;
+    int file_index;
+} ng_pack_iter;
+
 // initialize packs from a given directory.
 static void ng_packs_init(arena_t *arena, const char* pack_dir);
 static void ng_packs_uninit(void);
 static ng_pack_file_info ng_packs_entry(const char* entry);
+static ng_pack_iter ng_packs_iter(void);
+static char* ng_packs_next(ng_pack_iter* iter);
 // read data from the given entry of a set of packs.
 static ng_pack_data ng_packs_read(const char* entry);
 static ng_pack_data ng_packs_read_buf(const char* entry, ng_pack_data buffer);
@@ -38,27 +46,30 @@ static ng_pack_data ng_packs_read_yack_buf(const char* entry, ng_pack_data buffe
 static ng_value_t ng_packs_read_dict(const char* entry);
 static ng_value_t ng_packs_read_dict_buf(const char* entry, ng_pack_data buffer);
 
-static _ng_pack ng_pack_intern_init(arena_t *arena, void *data, size_t length) {
+static _ng_pack ng_pack_intern_init(arena_t *arena, uint8_t *data, size_t length) {
   uint32_t signature = *(uint32_t *)data;
+  NG_ASSERT(signature == 0x04030201);
   _ng_pack pack = (_ng_pack){.data = (uint8_t *)data,
                              .length = length,
                              .arena = arena,
                              .current = (uint8_t *)data + 12};
-  NG_ASSERT(signature == 0x04030201);
 
-  char *beg = (char *)pack.data;
-  data = beg + sizeof(uint32_t) + sizeof(uint32_t); // skip stringlist marker
-  uint32_t strListOff = *(uint32_t *)data;
-  data = beg + strListOff + 1;
-  uint32_t strAddr;
+  uint8_t *beg = (uint8_t *)pack.data;
+  data += sizeof(uint32_t);  // skip signature
+  uint32_t strings_marker = *(uint32_t *)data; // read stringlist marker
+  NG_ASSERT(strings_marker == 1);
+  data += sizeof(uint32_t);
+  uint32_t string_list_offset = *(uint32_t *)data;
+  data = beg + string_list_offset;
+  uint32_t str_addr;
 
   // read string list
-  while ((strAddr = *(uint32_t *)data) != 0xFFFFFFFF) {
-    void *old = (char *)data + sizeof(uint32_t);
-    data = beg + strAddr;
+  NG_ASSERT(data[0] == NG_PACK_OFFSETS);
+  data++;
+  uint32_t* ptr_offset = (uint32_t *)data;
+  while ((str_addr = *ptr_offset++) != 0xFFFFFFFF) {
     NG_ASSERT(pack.num_strings < NG_MAX_STRINGS);
-    pack.string_list[pack.num_strings++] = (char *)data;
-    data = old;
+    pack.string_list[pack.num_strings++] = (char *)(beg + str_addr);
   }
   return pack;
 }
@@ -289,6 +300,24 @@ static ng_pack_file_info ng_packs_entry(const char *entry) {
     }
   }
   return (ng_pack_file_info){0};
+}
+
+static ng_pack_iter ng_packs_iter() {
+  return (ng_pack_iter){0};
+}
+
+static char* ng_packs_next(ng_pack_iter* iter) {
+  if(iter->pack_index >= ng_packs.num_packs)
+    return 0;
+
+  ng_pack *pack = &ng_packs.packs[iter->pack_index];
+  if(iter->file_index == stbds_hmlenu(pack->files)) {
+    iter->pack_index++;
+    iter->file_index = 0;
+    return ng_packs_next(iter);
+  }
+
+  return pack->files[iter->file_index++].key;
 }
 
 static ng_pack_data ng_packs_read(const char* entry) {

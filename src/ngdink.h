@@ -61,9 +61,9 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_t* dink) {
 		switch (tag) {
 			case 0x7F46a125: {
 				// 0 1 401
-				func->unknown.unk1 = read_uint32(&s);
-				func->unknown.unk2 = read_uint32(&s);
-				func->unknown.unk3 = read_uint16(&s);
+				uint32_t unk1 = read_uint32(&s);
+				uint32_t unk2 = read_uint32(&s);
+				uint16_t unk3 = read_uint16(&s);
 				break;
 			}
 			case 0x16F94B62: { // functions
@@ -84,6 +84,9 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_t* dink) {
 						func->param_defaults.data[i] = read_uint32(&s);						
 					}
 				}
+				uint8_t marker = s.data.data[s.pos++];
+				NG_ASSERT(marker==0xFF);
+				NG_ASSERT(s.pos == end);
 				s.pos = end;
 				break;
 			}
@@ -107,6 +110,7 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_t* dink) {
 						.to = read_uint32(&s),
 					};
 				}
+				NG_ASSERT(s.pos == end);
 				break;
 			}
 			case 0xfd4bc33a: { // consts
@@ -131,6 +135,7 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_t* dink) {
 						break;
 					}
 				}
+				NG_ASSERT(s.pos == end);
 				break;
 			}
 			case 0x55ed4d1d: { // instructions
@@ -140,11 +145,17 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_t* dink) {
 					NG_ASSERT(func->insts.count<MAX_INSTS);
 					func->insts.data[func->insts.count++] = read_uint32(&s);
 				}
+				NG_ASSERT(s.pos == end);
 				break;
+			}
+			case 0x470DA31C: { // end marker
+				uint32_t len = read_uint32(&s);
+				NG_ASSERT(len==0);
+				return;
 			}
 			default: {
 				uint32_t len = read_uint32(&s);
-				assert(len==0);
+				NG_ASSERT(len==0);
 				s.pos += len;
 				break;
 			}
@@ -160,10 +171,10 @@ static dink_t* dink_parse(arena_t* arena, ng_pack_data data) {
   while(s.pos < s.data.size) {
 	if (read_uint32(&s) != 0x3441789C)
 		return 0;
-	uint32_t dataLength = read_uint32(&s);
-	ng_pack_data func_data = {.data = s.data.data + s.pos, .size = dataLength};
+	uint32_t data_length = read_uint32(&s);
+	ng_pack_data func_data = {.data = s.data.data + s.pos, .size = data_length};
 	_dink_parse_func(arena, func_data, dink);
-	s.pos += dataLength;
+	s.pos += data_length;
   }
   return dink;
 }

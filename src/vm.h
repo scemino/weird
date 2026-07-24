@@ -2,6 +2,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
 static ng_room* ng_room_by_id(uint32_t id);
 static ng_value_t* find_value(ng_value_t table, char* ckey);
 static uint8_t is_talking(entity_t* actor);
+static ng_pack_data compile_script_to_bytecode(arena_t* arena, ng_string_t filename, ng_pack_data script);
 
 static float to_float(ng_value_t value) {
   switch(value.type) {
@@ -1737,7 +1738,25 @@ static entity_t* vm_get_entity_by_key(ng_string_t key) {
   return 0;
 }
 
+static ng_pack_data str_to_packdata(ng_string_t str) {
+    ng_pack_data data;
+    data.data = (uint8_t*)str.data;
+    data.size = str.size;
+    return data;
+}
+
 static uint32_t vm_exec_string_in_thread(ng_string_t code) {
   NG_ASSERT(0 && "vm_exec_string_in_thread not implemented");
-  return 0;
+
+  // TODO:
+  ng_pack_data bytecode = compile_script_to_bytecode(state->arena, NG_STRING("temp.dinky"), str_to_packdata(code));
+  dink_t *dink = dink_parse(state->arena, bytecode);
+  dink_vm_t *vm = vm_init(state->arena, dink);
+
+  dink_thread_t *thread = vm_new_thread();
+  thread->state = RUNNING;
+  dink_func_t* f =  &dink->funcs.data[0];
+  vm_run_function(state->arena, thread, vm_closure(state->arena, f, 0, thread->vm->root_table));
+
+  return thread->id;
 }
