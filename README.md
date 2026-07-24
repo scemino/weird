@@ -363,9 +363,9 @@ Then build executable
 * [ ] objectState
 * [ ] playAnimation
 * [ ] isAnimationPlaying
-* [ ] actorAnimationPlaying
+* [x] actorAnimationPlaying
 * [ ] playRandomLoop
-* [ ] actorHasAnimation
+* [x] actorHasAnimation
 * [x] sayLine
 * [x] actorStopTalking
 * [x] actorAt

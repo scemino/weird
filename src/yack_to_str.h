@@ -65,7 +65,7 @@ static void ifgoto_to_str(yack_t* yack, yack_if_t* i, void* data) {
 static void choice_to_str(yack_t* yack, yack_choice_t* c, void* data) {
     (void)yack;
     to_str_context_t* ctx = (to_str_context_t*)data;
-    ctx->data = cstr_format("%s%d: SAY(\"%s\") -> %s [%s]\n", ctx->data, (c->opcode - DIALOG_CHOICE_1)+1, c->text, c->label, c->condition);
+    ctx->data = cstr_format("%s%d: SAY(\"%s\") -> %s [%s]\n", ctx->data, (c->opcode - YACK_DIALOG_CHOICE_FIRST)+1, c->text, c->label, c->condition);
 }
 
 static void pause_to_str(yack_t* yack, yack_pause_t* pause, void* data) {
@@ -113,15 +113,6 @@ static void limit_to_str(yack_t* yack, yack_limit_t* limit, void* data) {
     	ctx->data = cstr_format("%slimit %d\n", ctx->data, limit->limit);
 }
 
-static void exit_to_str(yack_t* yack, yack_exit_t* exit, void* data) {
-    (void)yack;
-    to_str_context_t* ctx = (to_str_context_t*)data;
-	if(exit->condition)
-    	ctx->data = cstr_format("%sif %s\nexit %s\n", ctx->data, exit->condition, exit->label);
-	else
-    	ctx->data = cstr_format("%sexit %s\n", ctx->data, exit->label);
-}
-
 static void override_to_str(yack_t* yack, yack_override_t* override, void* data) {
     (void)yack;
     to_str_context_t* ctx = (to_str_context_t*)data;
@@ -158,7 +149,6 @@ static const char* yack_to_str(yack_t* yack) {
         .shutup = shutup_to_str,
         .parrot = parrot_to_str,
         .limit = limit_to_str,
-		.exit = exit_to_str,
 		.override = override_to_str,
 		.waitfortalking = waitfortalking_to_str,
         .unknown = unknown_to_str
@@ -167,5 +157,30 @@ static const char* yack_to_str(yack_t* yack) {
         .data = cstr("")
     };
     yack_visit(yack, &visitor, &ctx);
+    return ctx.data;
+}
+
+static const char* yack_command_to_str(yack_t *yack, yack_statement_t *s) {
+  yack_visitor_t visitor = {
+        .label = label_to_str,
+        .assign = assign_to_str,
+        .code = code_to_str,
+        .say = say_to_str,
+        .goto_ = goto_to_str,
+        .waitfor = waitfor_to_str,
+        .if_goto = ifgoto_to_str,
+        .choice = choice_to_str,
+        .pause = pause_to_str,
+        .shutup = shutup_to_str,
+        .parrot = parrot_to_str,
+        .limit = limit_to_str,
+		.override = override_to_str,
+		.waitfortalking = waitfortalking_to_str,
+        .unknown = unknown_to_str
+    };
+    to_str_context_t ctx = {
+        .data = cstr("")
+    };
+    _yack_command_to_str(yack, s, &visitor, &ctx);
     return ctx.data;
 }

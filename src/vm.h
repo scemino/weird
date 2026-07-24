@@ -1721,3 +1721,23 @@ static void vm_dump_callstack(dink_thread_t* t) {
     printf("  %s @ %s(%d) pc: %d\n", closure->func->name, closure->func->script_name, line->line, closure->pc);
   }
 }
+
+static uint8_t vm_thread_is_running(uint32_t id) {
+  dink_thread_t* t = vm_get_thread(id);
+  return t && t->state == RUNNING;
+}
+
+static entity_t* vm_get_entity_by_key(ng_string_t key) {
+  for (size_t i = 0; i < state->entities.count; i++) {
+    entity_t* e = &state->entities.data[i];
+    if(str_equals(e->key, key)) {
+      return e;
+    }
+  }
+  return 0;
+}
+
+static uint32_t vm_exec_string_in_thread(ng_string_t code) {
+  NG_ASSERT(0 && "vm_exec_string_in_thread not implemented");
+  return 0;
+}

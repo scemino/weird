@@ -214,22 +214,29 @@ static int32_t cmdEntityUsePos(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
   // TODO: check this method
   entity_t* e = vm_get_entity(thread, 0);
+  ng_room *room = 0;
   if(num_params == 2) {
-    ng_room *room = vm_get_room(thread, 1);
-    if(room) {
-      e->room = room;
-      e->room_id = room->id;
-    } else {
+    room = vm_get_room(thread, 1);
+    if(!room) {
       e->pos = vm_get_point(thread, 1);
+      return 0;
     }
   } else if(num_params == 3) {
-    ng_room *room = vm_get_room(thread, 1);
-    e->room = room;
-    e->room_id = room->id;
+    room = vm_get_room(thread, 1);
     e->pos = vm_get_point(thread, 2);
   } else {
     NG_ASSERT(0 && "Invalid number parameters");
   }
+
+  if(e->type == ENTITY_TYPE_ACTOR && e->room != room && e->room) {
+    vm_run_with_args2("_receiveExitActor", state->vm.vm->root_table, e->table, 0);
+    if(e->room == state->scene.room) {
+      vm_run_with_args2("_receiveEnterActor", state->vm.vm->root_table, e->table, 0);
+    }
+  }
+  e->room = room;
+  e->room_id = room->id;
+
   return 0;
 }
 

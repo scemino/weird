@@ -21,6 +21,9 @@
 #define MAX_FONTS               (64)
 #define MAX_SAY_LINES           (7)
 #define MAX_ATTACHED_IMAGES     (5)
+#define NG_YACK_MAX_STRINGS     (1200)
+#define NG_YACK_MAX_STATEMENTS  (2048)
+
 
 typedef struct ng_value_t ng_value_t;
 typedef struct ng_dictionary_t ng_dictionary_t;
@@ -232,6 +235,7 @@ typedef struct entity_t {
 	ng_point_t master_scale;
 	ng_rect hotspot;
 	uint32_t talking_flag;
+	uint32_t walking_flag;
 	ng_string_t* sayline_queue;
 	uint8_t in_stop_talking;
 	uint32_t talkie_id;
@@ -646,6 +650,147 @@ typedef struct stream_t {
 		uint32_t pos;
 } stream_t;
 
+enum yack_opcode_t {
+	YACK_NONE = 0,
+	YACK_ACTOR_SAY = 1,
+	YACK_ASSIGN = 2,
+	YACK_WAITFOR_TALKING = 3,
+	YACK_NO_OP = 4,
+	YACK_PAUSE = 5,
+	YACK_REDIRECT = 6,
+	YACK_WAIT_FOR = 7,
+	YACK_EMIT_CODE = 8,
+	YACK_LABEL = 9,
+	YACK_GOTO = 10,
+	YACK_END_CHOICES = 11,
+	YACK_START_CHOICES = 12,
+	YACK_SHUTUP = 14,
+	YACK_PARROT = 15,
+	YACK_LIMIT = 16,
+	YACK_OVERRIDE = 17,
+	YACK_IF_GOTO = 19,
+	YACK_DIALOG_CHOICE_FIRST = 100,
+	YACK_CHOICE_OVERRIDE = 108,
+	YACK_DIALOG_CHOICE_LAST = 150,
+};
+
+typedef struct yack_statement_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    uint32_t unk;
+    uint32_t cond_flag;
+    int num_parameters;
+    int32_t params[16];
+} yack_statement_t;
+
+typedef struct yack_t {
+    stream_t stream;
+    const char* strings[NG_YACK_MAX_STRINGS];
+    size_t num_strings;
+    yack_statement_t statements[NG_YACK_MAX_STATEMENTS];
+    size_t num_statements;
+} yack_t;
+
+typedef struct yack_label_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* label;
+    const char* condition;
+} yack_label_t;
+
+typedef struct yack_code_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* code;
+    const char* condition;
+} yack_code_t;
+
+typedef struct yack_goto_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* label;
+    const char* condition;
+} yack_goto_t;
+
+typedef struct yack_say_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* actor;
+    const char* text;
+    const char* condition;
+} yack_say_t;
+
+typedef struct yack_waitfor_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* actor;
+    const char* condition;
+} yack_waitfor_t;
+
+typedef struct yack_if_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* label;
+    const char* condition;
+} yack_if_t;
+
+typedef struct yack_choice_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* label;
+    const char* text;
+    const char* condition;
+} yack_choice_t;
+
+typedef struct yack_pause_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* condition;
+    double time;
+} yack_pause_t;
+
+typedef struct yack_assign_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* left;
+    const char* right;
+    const char* condition;
+} yack_assign_t;
+
+typedef struct yack_parrot_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* enabled;
+    const char* condition;
+} yack_parrot_t;
+
+typedef struct yack_waitfortalking_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* condition;
+} yack_waitfortalking_t;
+
+typedef struct yack_limit_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    int limit;
+    const char* condition;
+} yack_limit_t;
+
+typedef struct yack_override_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* label;
+    const char* condition;
+} yack_override_t;
+
+typedef struct yack_shutup_t {
+    enum yack_opcode_t opcode;
+    uint32_t line;
+    const char* actor;
+    const char* condition;
+} yack_shutup_t;
+
 typedef struct ng_rooms {
 	ng_room data[MAX_ROOMS];
 	uint32_t count;
@@ -720,104 +865,128 @@ typedef struct sayline_slot_t {
 	uint8_t is_talking;
 } sayline_slot_t;
 
+typedef struct dialog_t {
+  yack_t yack;
+  entity_t* e1;
+  entity_t* e2;
+  uint32_t pc;
+  uint8_t trace;
+  uint8_t showing_choices;
+  uint8_t wait_for_talking;
+  uint8_t deleted;
+  uint8_t doing_init;
+  uint8_t parrot_choices;
+  uint8_t is_done;
+  float wait_until_gametime;
+  uint32_t wait_for_tid;
+  int32_t choice_limit;
+  int32_t choice_count;
+  uint32_t line_number;
+  yack_statement_t* choice_slots[50];
+  uint32_t choice_redirect[50];
+} dialog_t;
+
 typedef struct app_state_t{
-		uint64_t last_time;
-		arena_t* arena;
-		dink_thread_t* thread;
-		const char* pack_path;
-		uint8_t pan_enabled;
-		uint8_t pan_button_enabled;
-		ng_point_t pan_pos;
-		entity_t* hover_entity;
-		ng_button* hover_button;
-		ng_game_image* hover_image;
-		uint32_t rand_seed;
+	uint64_t last_time;
+	arena_t* arena;
+	dink_thread_t* thread;
+	const char* pack_path;
+	uint8_t pan_enabled;
+	uint8_t pan_button_enabled;
+	ng_point_t pan_pos;
+	entity_t* hover_entity;
+	ng_button* hover_button;
+	ng_game_image* hover_image;
+	uint32_t rand_seed;
+	ng_room* room;
+	ng_id next_room_id;
+	ng_rooms rooms;
+
+	struct {
+		ng_font data[MAX_FONTS];
+		uint8_t count;
+	} fonts;
+
+	struct {
+		ng_dictionary_t spritesheets;
+		ng_image_entry* images;
+	} cache;
+
+	struct {
+		ng_image * image;
+		ng_point_t pos;
+	} cursor;
+
+	struct {
+		sg_pass_action pass_action;
+		sgl_pipeline pip;
+		sg_sampler smp;
+		ng_game_images images;
+		ng_point_t camera_pos;
+		ng_motor zoom_motor;
+	} gfx;
+
+	struct {
+		ng_value_t data;
+	} default_prefs;
+
+	struct {
+		ng_value_t data;
+	} private_prefs;
+
+	struct {
+		FONScontext* fons;
+		float dpi_scale;
+		sfons_mode mode;
+	} font;
+
+	struct {
 		ng_room* room;
-		ng_id next_room_id;
-		ng_rooms rooms;
-		struct {
-			ng_font data[MAX_FONTS];
-			uint8_t count;
-		} fonts;
-
-		struct {
-			ng_dictionary_t spritesheets;
-			ng_image_entry* images;
-		} cache;
-
-		struct {
-				ng_image * image;
-				ng_point_t pos;
-		} cursor;
-
-		struct {
-				sg_pass_action pass_action;
-				sgl_pipeline pip;
-				sg_sampler smp;
-				ng_game_images images;
-				ng_point_t camera_pos;
-				ng_motor zoom_motor;
-		} gfx;
-
-		struct {
-				ng_value_t data;
-		} default_prefs;
-
-		struct {
-				ng_value_t data;
-		} private_prefs;
-
-		struct {
-				FONScontext* fons;
-				float dpi_scale;
-				sfons_mode mode;
-		} font;
-
-		struct {
-				ng_room* room;
-				ng_game_buttons buttons;
-				entity_t* actor;
-				float screen_left;
-				float screen_right;
-				float screen_top;
-				float screen_bottom;
-				float screen_width;
-				float screen_height;
-		} scene;
-
-		struct {
-				dink_vm_t* vm;
-				FILE* log_file;
-				ng_id thread_id;
-		} vm;
-
-		struct {
-				entity_t data[MAX_ENTITIES];
-				uint32_t count;
-				ng_id object_id;
-				ng_id actor_id;
-		} entities;
-
+		ng_game_buttons buttons;
 		entity_t* actor;
+		float screen_left;
+		float screen_right;
+		float screen_top;
+		float screen_bottom;
+		float screen_width;
+		float screen_height;
+	} scene;
 
-		sayline_slot_t say_lines[MAX_SAY_LINES];
-		uint8_t say_lines_count;
-		float sayline_time;
+	struct {
+		dink_vm_t* vm;
+		FILE* log_file;
+		ng_id thread_id;
+	} vm;
 
+	struct {
+		entity_t data[MAX_ENTITIES];
+		uint32_t count;
+		ng_id object_id;
+		ng_id actor_id;
+	} entities;
+
+	entity_t* actor;
+
+	sayline_slot_t say_lines[MAX_SAY_LINES];
+	uint8_t say_lines_count;
+	float sayline_time;
+
+	struct {
+		float game_time;
+		float frame_time;
+		float game_speed;
+		int cutscene_id;
+		uint32_t zsort_id;
+		uint8_t input_state;
 		struct {
-				float game_time;
-				float frame_time;
-				float game_speed;
-				int cutscene_id;
-				uint32_t zsort_id;
-				uint8_t input_state;
-				struct {
-						uint8_t data[MAX_INPUT_STATES];
-						uint32_t count;
-				} input_states;
-				ng_string_t language;
-				ng_string_t language_vo;
-		} game;
+				uint8_t data[MAX_INPUT_STATES];
+				uint32_t count;
+		} input_states;
+		ng_string_t language;
+		ng_string_t language_vo;
+	} game;
+
+	dialog_t dialog;
 
 } app_state_t;
 
