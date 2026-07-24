@@ -316,20 +316,20 @@ static dink_vm_t *vm_init(arena_t *arena, dink_t* dink) {
   vm->arena = arena;
   vm->root_table = ng_dictionary(arena);
   vm->dink = dink;
-  state.vm.vm = vm;
-  //state.vm.log_file = fopen("weird.log", "w");
-  // NG_ASSERT(state.vm.log_file);
+  state->vm.vm = vm;
+  //state->vm.log_file = fopen("weird.log", "w");
+  // NG_ASSERT(state->vm.log_file);
   return vm;
 }
 
 static void vm_add_native_func(const char* name, int32_t min_params, int32_t max_params, cmdNativeFunc func) {
-  NG_ASSERT(state.vm.vm->nat_funcs.count < MAX_NAT_FUNCS && "Native function limit reached");
-  state.vm.vm->nat_funcs.data[state.vm.vm->nat_funcs.count++] = (dink_nat_func_t){func, ng_str(NG_STR(state.vm.vm->arena, name)), min_params, max_params};
+  NG_ASSERT(state->vm.vm->nat_funcs.count < MAX_NAT_FUNCS && "Native function limit reached");
+  state->vm.vm->nat_funcs.data[state->vm.vm->nat_funcs.count++] = (dink_nat_func_t){func, ng_str(NG_STR(state->vm.vm->arena, name)), min_params, max_params};
 }
 
 static int _vm_find_nat_func(ng_string_t name) {
-  for (uint32_t i = 0; i < state.vm.vm->nat_funcs.count; i++) {
-    if(str_equals(state.vm.vm->nat_funcs.data[i].name, name)) {
+  for (uint32_t i = 0; i < state->vm.vm->nat_funcs.count; i++) {
+    if(str_equals(state->vm.vm->nat_funcs.data[i].name, name)) {
       return i;
     }
   }
@@ -342,7 +342,7 @@ static dink_func_closure_t *_vm_find_table_func(dink_thread_t* thread, char* nam
     value = thread->closure->table.type != NGNull ? ng_dict_get(ng_dict(thread->closure->table), name) : (ng_value_t){0};
   }
   if(value.type != NGNull) return ng_func(value);
-  value = ng_dict_get(ng_dict(state.vm.vm->root_table), name);
+  value = ng_dict_get(ng_dict(state->vm.vm->root_table), name);
   return ng_func(value);
 }
 
@@ -362,7 +362,7 @@ static dink_func_t *dink_get_func(dink_t *dink, const char *filename, const char
 }
 
 static char* to_cstr(ng_string_t str) {
-  char* slot_key = ARENA_ALLOC_ARRAY(state.vm.vm->arena, char, str.size + 1);
+  char* slot_key = ARENA_ALLOC_ARRAY(state->vm.vm->arena, char, str.size + 1);
   memcpy(slot_key, str.data, str.size);
   slot_key[str.size] = '\0';
   return slot_key;
@@ -388,7 +388,7 @@ static int32_t call_func(dink_thread_t *thread, ng_value_t table, dink_func_clos
   thread->callstack.data[thread->callstack.count++] = thread->closure;
   table = table.type != NGNull ? table : original_closure->table;
 
-  dink_func_closure_t* closure = clone_closure(state.vm.vm->arena, original_closure);
+  dink_func_closure_t* closure = clone_closure(state->vm.vm->arena, original_closure);
   closure->expect_return = expect_return;
   closure->table = table;
   closure->enclosing_table = enclosing_table;
@@ -426,7 +426,7 @@ static int32_t call_func(dink_thread_t *thread, ng_value_t table, dink_func_clos
 
   thread->closure = closure;
   uint32_t count = thread->stack.count;
-  int32_t result = vm_run_function(state.vm.vm->arena, thread, closure);
+  int32_t result = vm_run_function(state->vm.vm->arena, thread, closure);
   if (result < 0) return result;
   if (thread->state != RUNNING) return result;
 
@@ -1031,7 +1031,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
     case OP_CALL_NATIVE:
     case OP_FCALL_NATIVE: {
       int nat_func_index = NG_PARAM1(inst) & 0xffff;
-      dink_nat_func_t* nat_func = &state.vm.vm->nat_funcs.data[nat_func_index];
+      dink_nat_func_t* nat_func = &state->vm.vm->nat_funcs.data[nat_func_index];
       int num_params = NG_PARAM3(inst) & 0x1ff;
       NG_ASSERT(nat_func->max_params==0x63 || (num_params >= nat_func->min_params && num_params <= nat_func->max_params));
       
@@ -1545,28 +1545,28 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
 }
 
 static uint32_t _vm_thread_slot() {
-  for (uint32_t i = 0; i < state.vm.vm->threads.count; i++) {
-    if(state.vm.vm->threads.data[i].state == DEAD) {
+  for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
+    if(state->vm.vm->threads.data[i].state == DEAD) {
       return i;
     }
   }
-  return state.vm.vm->threads.count;
+  return state->vm.vm->threads.count;
 }
 
 static dink_thread_t* vm_new_thread(void) {
   uint32_t slot = _vm_thread_slot();
   NG_ASSERT(slot < MAX_THREADS && "Thread limit reached");
-  NG_ASSERT(state.vm.thread_id.next_id < state.vm.thread_id.end);
-  dink_thread_t* thread = &state.vm.vm->threads.data[slot];
-  if(slot == state.vm.vm->threads.count) {
-    state.vm.vm->threads.count++;
+  NG_ASSERT(state->vm.thread_id.next_id < state->vm.thread_id.end);
+  dink_thread_t* thread = &state->vm.vm->threads.data[slot];
+  if(slot == state->vm.vm->threads.count) {
+    state->vm.vm->threads.count++;
   }
   memset(thread, 0, sizeof(dink_thread_t));
-  thread->vm = state.vm.vm;
+  thread->vm = state->vm.vm;
   thread->pauseable = 1;
   thread->state = RUNNING;
-  thread->id = state.vm.thread_id.next_id;
-  state.vm.thread_id.next_id++;
+  thread->id = state->vm.thread_id.next_id;
+  state->vm.thread_id.next_id++;
   return thread;
 }
 
@@ -1574,14 +1574,14 @@ static void vm_run_with_args(dink_func_closure_t *closure, ...) {
   va_list args;
   ng_value_t* v;
   va_start(args, closure);
-  dink_func_closure_t* cloned_closure = clone_closure(state.vm.vm->arena, closure);
+  dink_func_closure_t* cloned_closure = clone_closure(state->vm.vm->arena, closure);
   int i = 0;
   while((v = va_arg(args, ng_value_t*))) {
     cloned_closure->locals.data[i] = *v;
     i++;
   }
   va_end(args);
-  vm_run_function(state.vm.vm->arena, vm_new_thread(), cloned_closure);
+  vm_run_function(state->vm.vm->arena, vm_new_thread(), cloned_closure);
 }
 
 static void vm_run_with_args2(char* name, ...) {
@@ -1604,13 +1604,13 @@ static void vm_run_with_args2(char* name, ...) {
   }
   va_start(args, name);
   int i = 0;
-  dink_func_closure_t* cloned_closure = clone_closure(state.vm.vm->arena, closure);
+  dink_func_closure_t* cloned_closure = clone_closure(state->vm.vm->arena, closure);
   while((v = va_arg(args, ng_value_t*))) {
     cloned_closure->locals.data[i] = *v;
     i++;
   }
   va_end(args);
-  vm_run_function(state.vm.vm->arena, t, cloned_closure);
+  vm_run_function(state->vm.vm->arena, t, cloned_closure);
 }
 
 static ng_value_t vm_run_func_with_args(char* name, ...) {
@@ -1633,20 +1633,20 @@ static ng_value_t vm_run_func_with_args(char* name, ...) {
   }
   va_start(args, name);
   int i = 0;
-  dink_func_closure_t* cloned_closure = clone_closure(state.vm.vm->arena, closure);
+  dink_func_closure_t* cloned_closure = clone_closure(state->vm.vm->arena, closure);
   while((v = va_arg(args, ng_value_t*))) {
     cloned_closure->locals.data[i] = *v;
     i++;
   }
   va_end(args);
-  vm_run_function(state.vm.vm->arena, t, cloned_closure);
+  vm_run_function(state->vm.vm->arena, t, cloned_closure);
   return vm_get(t, 0);
 }
 
 static dink_thread_t* vm_get_thread(uint32_t id) {
-  if(id >= state.vm.thread_id.start && id < state.vm.thread_id.next_id) {
-    for (uint32_t i = 0; i < state.vm.vm->threads.count; i++) {
-      dink_thread_t* thread = &state.vm.vm->threads.data[i];
+  if(id >= state->vm.thread_id.start && id < state->vm.thread_id.next_id) {
+    for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
+      dink_thread_t* thread = &state->vm.vm->threads.data[i];
       if(thread->id == id) {
         return thread;
       }
@@ -1656,8 +1656,8 @@ static dink_thread_t* vm_get_thread(uint32_t id) {
 }
 
 static void vm_run_threads(float frame_time_s) {
-  for (size_t i = 0; i < state.vm.vm->threads.count; i++) {
-    dink_thread_t* thread = &state.vm.vm->threads.data[i];
+  for (size_t i = 0; i < state->vm.vm->threads.count; i++) {
+    dink_thread_t* thread = &state->vm.vm->threads.data[i];
     if(thread->dying) {
       thread->state = DEAD;
       continue;
@@ -1699,7 +1699,7 @@ static void vm_run_threads(float frame_time_s) {
           thread->state = RUNNING;
         }
     } else if(thread->state == RUNNING) {
-        vm_run_function(state.vm.vm->arena, thread, thread->closure);
+        vm_run_function(state->vm.vm->arena, thread, thread->closure);
     }
   }
 }

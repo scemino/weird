@@ -135,18 +135,18 @@ static int32_t cmdPreloadRoom(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdCameraZoom(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 1) {
     float zoom = to_float(vm_get(thread, 0));
-    state.gfx.zoom_motor.float_value = zoom;
+    state->gfx.zoom_motor.float_value = zoom;
   } else if(num_params == 3 || num_params == 4) {
     float time = to_float(vm_get(thread, 0));
     float start = to_float(vm_get(thread, 1));
     float end = to_float(vm_get(thread, 2));
-    ng_motor_from_to_float(&state.gfx.zoom_motor, start, end, time, NG_MOTOR_EASING_LINEAR);
+    ng_motor_from_to_float(&state->gfx.zoom_motor, start, end, time, NG_MOTOR_EASING_LINEAR);
   } else if(num_params == 3 || num_params == 4) {
     int easing = ng_int(vm_get(thread, 0));
     float time = to_float(vm_get(thread, 1));
     float start = to_float(vm_get(thread, 2));
     float end = to_float(vm_get(thread, 3));
-    ng_motor_from_to_float(&state.gfx.zoom_motor, start, end, time, easing);
+    ng_motor_from_to_float(&state->gfx.zoom_motor, start, end, time, easing);
   }
   return 0;
 }
@@ -160,7 +160,7 @@ static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
   if(num_params==1) {
     NG_ASSERT(vm_get(thread, 0).type == NGDictionary);
     entity_t* e = vm_get_entity(thread, 0);
-    state.gfx.camera_pos = e->pos; // TODO: check
+    state->gfx.camera_pos = e->pos; // TODO: check
   } else {
     NG_ASSERT(0 && "Invalid number of parameters for cmdCameraAt");
   }

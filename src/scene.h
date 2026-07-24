@@ -1,40 +1,40 @@
 static void scene_set_room(ng_room* room) {
-    state.scene.room = room;
+    state->scene.room = room;
 }
 
 static ng_room* scene_get_room(void) {
-    return state.scene.room;
+    return state->scene.room;
 }
 
 static uint32_t _scene_find_empty_img_slot(void) {
-    if(state.gfx.images.count < 1024)
-        return state.gfx.images.count++;
-    for(uint32_t i = 0; i < state.gfx.images.count; i++) {
-        if(state.gfx.images.data[i]->deleted) {
+    if(state->gfx.images.count < 1024)
+        return state->gfx.images.count++;
+    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+        if(state->gfx.images.data[i]->deleted) {
             return i;
         }
     }
-    return state.gfx.images.count;
+    return state->gfx.images.count;
 }
 
 static void scene_add(ng_game_image* image) {
     uint32_t i = _scene_find_empty_img_slot();
     NG_ASSERT(i < 1024);
-    state.gfx.images.data[i] = image;
+    state->gfx.images.data[i] = image;
 }
 
 static void scene_detach_image(ng_game_image* image) {
-    for(uint32_t i = 0; i < state.gfx.images.count; i++) {
-        if(state.gfx.images.data[i] == image) {
-            state.gfx.images.data[i]->parent = 0;
+    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+        if(state->gfx.images.data[i] == image) {
+            state->gfx.images.data[i]->parent = 0;
             return;
         }
     }
 }
 
 static uint8_t scene_is_image_valid(ng_game_image* image) {
-    for(uint32_t i = 0; i < state.gfx.images.count; i++) {
-        if(state.gfx.images.data[i] == image && state.gfx.images.data[i]->deleted == 0) {
+    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+        if(state->gfx.images.data[i] == image && state->gfx.images.data[i]->deleted == 0) {
             return 1;
         }
     }
@@ -54,48 +54,48 @@ static ng_string_t scene_image_name(ng_game_image* image) {
 static void scene_delete_image(ng_game_image* image) {
     if(image->deleted) return;
     // mark buttons associated with this image as deleted first
-    for(uint32_t i = 0; i < state.scene.buttons.count; i++) {
-        if(state.scene.buttons.data[i]->img == image) {
-            state.scene.buttons.data[i]->deleted = 1;
-            ng_string_t s = scene_image_name(state.scene.buttons.data[i]->img);
-            printf("Deleted button %p for image %.*s\n", state.scene.buttons.data[i], (int)s.size, s.data);
+    for(uint32_t i = 0; i < state->scene.buttons.count; i++) {
+        if(state->scene.buttons.data[i]->img == image) {
+            state->scene.buttons.data[i]->deleted = 1;
+            ng_string_t s = scene_image_name(state->scene.buttons.data[i]->img);
+            printf("Deleted button %p for image %.*s\n", state->scene.buttons.data[i], (int)s.size, s.data);
         }
-        if(state.scene.buttons.data[i]->img == image) {
-            state.scene.buttons.data[i]->deleted = 1;
-            ng_string_t s = scene_image_name(state.scene.buttons.data[i]->img);
-            printf("Deleted button %p for image %.*s\n", state.scene.buttons.data[i], (int)s.size, s.data);
+        if(state->scene.buttons.data[i]->img == image) {
+            state->scene.buttons.data[i]->deleted = 1;
+            ng_string_t s = scene_image_name(state->scene.buttons.data[i]->img);
+            printf("Deleted button %p for image %.*s\n", state->scene.buttons.data[i], (int)s.size, s.data);
         }
     }
     // then mark image as deleted as well as its children
-    for(uint32_t i = 0; i < state.gfx.images.count; i++) {
-        if(state.gfx.images.data[i] == image) {
-            state.gfx.images.data[i]->deleted = 1;
-            ng_string_t s = scene_image_name(state.gfx.images.data[i]);
-            // printf("Deleted image %p (%.*s)\n", state.gfx.images.data[i], (int)s.size, s.data);
+    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+        if(state->gfx.images.data[i] == image) {
+            state->gfx.images.data[i]->deleted = 1;
+            ng_string_t s = scene_image_name(state->gfx.images.data[i]);
+            // printf("Deleted image %p (%.*s)\n", state->gfx.images.data[i], (int)s.size, s.data);
         }
     }
-    for(uint32_t i = 0; i < state.gfx.images.count; i++) {
-        if(state.gfx.images.data[i]->parent == image) {
-            scene_delete_image(state.gfx.images.data[i]);
+    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+        if(state->gfx.images.data[i]->parent == image) {
+            scene_delete_image(state->gfx.images.data[i]);
         }
     }
 }
 
 static uint32_t _scene_find_empty_btn_slot(void) {
-    if(state.scene.buttons.count < 1024)
-        return state.scene.buttons.count++;
-    for(uint32_t i = 0; i < state.scene.buttons.count; i++) {
-        if(state.scene.buttons.data[i]->deleted) {
+    if(state->scene.buttons.count < 1024)
+        return state->scene.buttons.count++;
+    for(uint32_t i = 0; i < state->scene.buttons.count; i++) {
+        if(state->scene.buttons.data[i]->deleted) {
             return i;
         }
     }
-    return state.scene.buttons.count;
+    return state->scene.buttons.count;
 }
 
 static void scene_add_button(ng_button* button) {
     uint32_t i = _scene_find_empty_btn_slot();
     NG_ASSERT(i < 1024);
-    state.scene.buttons.data[i] = button;
+    state->scene.buttons.data[i] = button;
 }
 
 static void scene_update_screen(void) {
@@ -103,23 +103,23 @@ static void scene_update_screen(void) {
     sgl_load_identity();
     sgl_ortho(0.0f, SCREEN_WIDTH * sapp_dpi_scale(), 0.0f, SCREEN_HEIGHT * sapp_dpi_scale(), -1.0f, +1.0f);
 
-    state.scene.screen_left = 0;
-    state.scene.screen_right = SCREEN_WIDTH * sapp_dpi_scale();
-    state.scene.screen_top = SCREEN_HEIGHT * sapp_dpi_scale();
-    state.scene.screen_bottom = 0;
-    state.scene.screen_width = SCREEN_WIDTH * sapp_dpi_scale();
-    state.scene.screen_height = SCREEN_HEIGHT * sapp_dpi_scale();
+    state->scene.screen_left = 0;
+    state->scene.screen_right = SCREEN_WIDTH * sapp_dpi_scale();
+    state->scene.screen_top = SCREEN_HEIGHT * sapp_dpi_scale();
+    state->scene.screen_bottom = 0;
+    state->scene.screen_width = SCREEN_WIDTH * sapp_dpi_scale();
+    state->scene.screen_height = SCREEN_HEIGHT * sapp_dpi_scale();
 
-    ng_dict_set(state.arena, ng_dict(state.vm.vm->root_table), "SCREEN_LEFT", ng_integer(state.scene.screen_left));
-    ng_dict_set(state.arena, ng_dict(state.vm.vm->root_table), "SCREEN_TOP", ng_integer(state.scene.screen_top));
-    ng_dict_set(state.arena, ng_dict(state.vm.vm->root_table), "SCREEN_BOTTOM", ng_integer(state.scene.screen_bottom));
-    ng_dict_set(state.arena, ng_dict(state.vm.vm->root_table), "SCREEN_RIGHT", ng_integer(state.scene.screen_right));
-    ng_dict_set(state.arena, ng_dict(state.vm.vm->root_table), "SCREEN_WIDTH", ng_integer(state.scene.screen_width));
-    ng_dict_set(state.arena, ng_dict(state.vm.vm->root_table), "SCREEN_HEIGHT", ng_integer(state.scene.screen_height));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_LEFT", ng_integer(state->scene.screen_left));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_TOP", ng_integer(state->scene.screen_top));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_BOTTOM", ng_integer(state->scene.screen_bottom));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_RIGHT", ng_integer(state->scene.screen_right));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_WIDTH", ng_integer(state->scene.screen_width));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_HEIGHT", ng_integer(state->scene.screen_height));
     
-    ng_dict_set(state.arena, ng_dict(state.vm.vm->root_table), "SCREEN_CENTER_X", ng_integer(state.scene.screen_width * 0.5f));
-    ng_dict_set(state.arena, ng_dict(state.vm.vm->root_table), "SCREEN_CENTER_Y", ng_integer(state.scene.screen_height * 0.5f));
-    ng_dict_set(state.arena, ng_dict(state.vm.vm->root_table), "SCREEN_CENTER", ng_point(state.scene.screen_width * 0.5f, state.scene.screen_height * 0.5f));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_CENTER_X", ng_integer(state->scene.screen_width * 0.5f));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_CENTER_Y", ng_integer(state->scene.screen_height * 0.5f));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_CENTER", ng_point(state->scene.screen_width * 0.5f, state->scene.screen_height * 0.5f));
 }
 
 static void scene_render(void) {
@@ -128,11 +128,11 @@ static void scene_render(void) {
     sgl_matrix_mode_modelview();
     sgl_load_identity();
 
-    sfons_set_flags(state.font.fons, SFONS_ZERO_BOTTOMLEFT);
+    sfons_set_flags(state->font.fons, SFONS_ZERO_BOTTOMLEFT);
 
     // render images
-    for(uint32_t i = 0; i < state.gfx.images.count; i++) {
-        ng_game_image* img = state.gfx.images.data[i];
+    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+        ng_game_image* img = state->gfx.images.data[i];
         if(!img->parent && !img->deleted && !img->hidden) {
             sgl_push_matrix();
             gfx_draw_image(img, -1);
@@ -142,23 +142,23 @@ static void scene_render(void) {
 }
 
 static void scene_img_push_pop_frozen(int32_t delta) {
-  for(uint32_t i = 0; i < state.gfx.images.count; i++) {
-      ng_game_image* child = state.gfx.images.data[i];
+  for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+      ng_game_image* child = state->gfx.images.data[i];
       child->frozen += delta;
   }
 }
 
 static void scene_update(float elapsed_s) {
-    for(uint32_t i = 0; i < state.gfx.images.count; i++) {
-        if(!state.gfx.images.data[i]->deleted && !state.gfx.images.data[i]->frozen) {
-            ng_game_image* img = state.gfx.images.data[i];
+    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+        if(!state->gfx.images.data[i]->deleted && !state->gfx.images.data[i]->frozen) {
+            ng_game_image* img = state->gfx.images.data[i];
             img_update(img, elapsed_s);
         }
     }
 }
 
 static ng_point_t scene_screen_size(void) {
-    return (ng_point_t){state.scene.screen_width, state.scene.screen_height};
+    return (ng_point_t){state->scene.screen_width, state->scene.screen_height};
 }
 
 static ng_point_t window_to_screen(ng_point_t pos) {
@@ -175,13 +175,13 @@ static ng_point_t screen_to_room(ng_point_t pos) {
     float dh = room->room_size.y > 0.f ? room->room_size.y : 1.f;
     float hd_scale = ah / dh;
 
-    float screen_w = state.scene.screen_width;
-    float screen_h = state.scene.screen_height;
+    float screen_w = state->scene.screen_width;
+    float screen_h = state->scene.screen_height;
 
-    float cam_tl_x = state.gfx.camera_pos.x * hd_scale - aw * 0.5f;
-    float cam_tl_y = (ah - state.gfx.camera_pos.y * hd_scale) - ah * 0.5f;
+    float cam_tl_x = state->gfx.camera_pos.x * hd_scale - aw * 0.5f;
+    float cam_tl_y = (ah - state->gfx.camera_pos.y * hd_scale) - ah * 0.5f;
 
-    float zoom = state.gfx.zoom_motor.float_value <= 0.f ? 1.0f : state.gfx.zoom_motor.float_value;
+    float zoom = state->gfx.zoom_motor.float_value <= 0.f ? 1.0f : state->gfx.zoom_motor.float_value;
     float flipped_y = screen_h - pos.y;
 
     float art_x = (pos.x    / screen_w) * (aw / zoom) + cam_tl_x;
@@ -202,13 +202,13 @@ static ng_point_t room_to_screen(ng_point_t pos) {
     float dh = room->room_size.y > 0.f ? room->room_size.y : 1.f;
     float hd_scale = ah / dh;
 
-    float screen_w = state.scene.screen_width;
-    float screen_h = state.scene.screen_height;
+    float screen_w = state->scene.screen_width;
+    float screen_h = state->scene.screen_height;
 
-    float cam_tl_x = state.gfx.camera_pos.x * hd_scale - aw * 0.5f;
-    float cam_tl_y = (ah - state.gfx.camera_pos.y * hd_scale) - ah * 0.5f;
+    float cam_tl_x = state->gfx.camera_pos.x * hd_scale - aw * 0.5f;
+    float cam_tl_y = (ah - state->gfx.camera_pos.y * hd_scale) - ah * 0.5f;
 
-    float zoom = state.gfx.zoom_motor.float_value <= 0.f ? 1.0f : state.gfx.zoom_motor.float_value;
+    float zoom = state->gfx.zoom_motor.float_value <= 0.f ? 1.0f : state->gfx.zoom_motor.float_value;
 
     // Design (Y-up) → art (Y-down).
     float art_x = pos.x * hd_scale;
@@ -242,21 +242,21 @@ static entity_t* find_object_at(ng_point_t room_pos) {
 }
 
 static entity_t* scene_get_actor(void) {
-    return state.scene.actor;
+    return state->scene.actor;
 }
 
 static void scene_set_actor(entity_t* e) {
-    if(state.scene.actor == e)
+    if(state->scene.actor == e)
         return;
-    state.scene.actor = e;
-    vm_run_with_args2("_selectedActorChanged", state.vm.vm->root_table, e ? e->table : ng_null(), 0);
+    state->scene.actor = e;
+    vm_run_with_args2("_selectedActorChanged", state->vm.vm->root_table, e ? e->table : ng_null(), 0);
 }
 
 static ng_button* scene_find_button_at(ng_point_t pos) {
     int zsort = INT_MIN;
     ng_button* hover_button = 0;
-    for (uint32_t i = 0; i < state.scene.buttons.count; i++) {
-        ng_button* btn = state.scene.buttons.data[i];
+    for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
+        ng_button* btn = state->scene.buttons.data[i];
         if(btn->deleted) continue;
         uint8_t is_hover = is_in_button(btn, pos);
         if(is_hover && btn->zsort >= zsort) {
@@ -270,8 +270,8 @@ static ng_button* scene_find_button_at(ng_point_t pos) {
 static ng_game_image* scene_find_image_at(ng_point_t pos) {
     int zsort = INT_MIN;
     ng_game_image* hover_image = 0;
-    for (uint32_t i = 0; i < state.gfx.images.count; i++) {
-        ng_game_image* img = state.gfx.images.data[i];
+    for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+        ng_game_image* img = state->gfx.images.data[i];
         if(img->deleted) continue;
         uint8_t is_hover = is_hover_image(img, pos);
         if(is_hover && img->sort >= zsort) {

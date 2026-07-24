@@ -49,7 +49,7 @@ static void _draw_rect_radius(float x, float y, float w, float h, float r){
 }
 
 static void gfx_init(void) {
-    state.gfx.smp = sg_make_sampler(&(sg_sampler_desc){
+    state->gfx.smp = sg_make_sampler(&(sg_sampler_desc){
         .min_filter = SG_FILTER_NEAREST,
         .mag_filter = SG_FILTER_NEAREST,
     });
@@ -57,7 +57,7 @@ static void gfx_init(void) {
 
 static void gfx_draw_sprite(ng_image* sprite, color_t color) {
   sgl_enable_texture();
-  sgl_texture(sprite->view, state.gfx.smp);
+  sgl_texture(sprite->view, state->gfx.smp);
 
   sg_image img = sg_query_view_image(sprite->view);
   sg_image_desc desc = sg_query_image_desc(img);
@@ -136,8 +136,8 @@ static void gfx_draw_image(ng_game_image* img, int layer) {
         NG_ASSERT(0 && "Invalid image type");
     }
 
-    for(uint32_t i = 0; i < state.gfx.images.count; i++) {
-        ng_game_image* child = state.gfx.images.data[i];
+    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+        ng_game_image* child = state->gfx.images.data[i];
         if(child->parent == img && !child->deleted) {
             gfx_draw_image(child, layer);
         }

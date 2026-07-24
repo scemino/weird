@@ -268,6 +268,6 @@ static void rwd_write_to_file(arena_t* arena, ng_string_t filename, ng_value_t v
 }
 
 static void rwd_sync_prefs(void) {
-    rwd_write_to_file(state.arena, NG_STRING("Prefs.json"), state.default_prefs.data);
-    rwd_write_to_file(state.arena, NG_STRING("Save.dat"), state.private_prefs.data);
+    rwd_write_to_file(state->arena, NG_STRING("Prefs.json"), state->default_prefs.data);
+    rwd_write_to_file(state->arena, NG_STRING("Save.dat"), state->private_prefs.data);
 }

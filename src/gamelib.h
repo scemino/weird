@@ -12,7 +12,7 @@
 #define INPUT_OPTIONS         0x0000000e
 
 static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_integer(state.game.cutscene_id != 0));
+  vm_push(thread, ng_integer(state->game.cutscene_id != 0));
   return 1;
 }
 
@@ -23,14 +23,14 @@ static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGetLanguage(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_string(thread->vm->arena, state.game.language.data, state.game.language.size));
+  vm_push(thread, ng_string(thread->vm->arena, state->game.language.data, state->game.language.size));
   return 1;
 }
 
 static int32_t cmdSetLanguage(dink_thread_t *thread, uint32_t num_params) {
    if(num_params == 1) {
       ng_string_t lang = ng_str(vm_get(thread, 0));
-      state.game.language = lang;
+      state->game.language = lang;
    } else {
       NG_ASSERT(0 && "Invalid number of parameters for setLanguage");
    }
@@ -40,7 +40,7 @@ static int32_t cmdSetLanguage(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdSetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 1) {
       ng_string_t lang = ng_str(vm_get(thread, 0));
-      state.game.language_vo = lang;
+      state->game.language_vo = lang;
    } else {
       NG_ASSERT(0 && "Invalid number of parameters for setLanguageVO");
    }
@@ -48,7 +48,7 @@ static int32_t cmdSetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_string(thread->vm->arena, state.game.language_vo.data, state.game.language_vo.size));
+  vm_push(thread, ng_string(thread->vm->arena, state->game.language_vo.data, state->game.language_vo.size));
   return 1;
 }
 
@@ -56,18 +56,18 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
    if(num_params == 1) {
       int input_state = ng_int(vm_get(thread, 0));
       if((input_state & INPUT_PUSH)) {
-         NG_ASSERT(state.game.input_states.count < MAX_INPUT_STATES);
-         state.game.input_states.data[state.game.input_states.count++] = state.game.input_state;
-         state.game.input_state = input_state & 0xFF;
+         NG_ASSERT(state->game.input_states.count < MAX_INPUT_STATES);
+         state->game.input_states.data[state->game.input_states.count++] = state->game.input_state;
+         state->game.input_state = input_state & 0xFF;
       } else if((input_state & INPUT_POP)) {
-         NG_ASSERT(state.game.input_states.count > 0);
-         state.game.input_state = state.game.input_states.data[--state.game.input_states.count];
+         NG_ASSERT(state->game.input_states.count > 0);
+         state->game.input_state = state->game.input_states.data[--state->game.input_states.count];
       } else {
-         state.game.input_state = input_state & 0xFF;
+         state->game.input_state = input_state & 0xFF;
       }
       return 0;
    } else if(num_params == 0) {
-      vm_push(thread, ng_integer(state.game.input_state));
+      vm_push(thread, ng_integer(state->game.input_state));
       return 1;
    } else {
       NG_ASSERT(0 && "Invalid number of parameters for cmdInputState");
@@ -297,21 +297,21 @@ static int32_t cmdCameraShake(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
   dink_func_closure_t* main = ng_func(vm_get(thread, 0));
   dink_func_closure_t* override = num_params == 2 ? ng_func(vm_get(thread, 1)): 0;
-  vm_run_with_args2("_startCutscene", state.vm.vm->root_table, 0);
+  vm_run_with_args2("_startCutscene", state->vm.vm->root_table, 0);
   
   dink_thread_t *new_thread = vm_new_thread();
   new_thread->vm = thread->vm;
   new_thread->global = 1;
   new_thread->pauseable = 0;
-  state.game.cutscene_id = new_thread->id;
+  state->game.cutscene_id = new_thread->id;
   vm_run_function(thread->vm->arena, new_thread, main);
   new_thread->state = RUNNING;
   if(override) {
    vm_run_function(thread->vm->arena, new_thread, override);
   }
-  vm_run_with_args2("_overrideCutscene", state.vm.vm->root_table, ng_integer(override ? 1 : 0), 0);
-  state.game.cutscene_id = 0;
-  vm_run_with_args2("_endCutscene", state.vm.vm->root_table, 0);
+  vm_run_with_args2("_overrideCutscene", state->vm.vm->root_table, ng_integer(override ? 1 : 0), 0);
+  state->game.cutscene_id = 0;
+  vm_run_with_args2("_endCutscene", state->vm.vm->root_table, 0);
   return 0;
 }
 

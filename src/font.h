@@ -11,7 +11,7 @@ static int round_pow2(float v) {
 }
 
 static void font_init(float dpi_scale) {
-	state.font.dpi_scale = dpi_scale;
+	state->font.dpi_scale = dpi_scale;
 	// make sure the fontstash atlas width/height is pow-2
 	const int atlas_dim = round_pow2(512.0f * dpi_scale);
 	FONScontext* fons_context = sfons_create(&(sfons_desc_t){
@@ -19,16 +19,16 @@ static void font_init(float dpi_scale) {
 		.height = atlas_dim,
 		.mode = SFONS_ZERO_BOTTOMLEFT,
 	});
-	state.font.fons = fons_context;
+	state->font.fons = fons_context;
 }
 
 static ng_font* font_create(arena_t* arena, const char* name, float size) {
 	NG_ASSERT(strlen(name)<64);
 	ng_pack_data font_data = ng_packs_read(name);
-	// int font_normal = fonsAddFontSdfMem(font_state.fons, name, (void*)font_data.data, (int)font_data.size, 0, (FONSsdfSettings){1, 180, 5.0f, 36.0f});
-	int font_normal = fonsAddFontMem(state.font.fons, name, (void*)font_data.data, (int)font_data.size, 0);
-	NG_ASSERT(state.fonts.count < MAX_FONTS);
-	ng_font* font = &state.fonts.data[state.fonts.count++];
+	// int font_normal = fonsAddFontSdfMem(font_state->fons, name, (void*)font_data.data, (int)font_data.size, 0, (FONSsdfSettings){1, 180, 5.0f, 36.0f});
+	int font_normal = fonsAddFontMem(state->font.fons, name, (void*)font_data.data, (int)font_data.size, 0);
+	NG_ASSERT(state->fonts.count < MAX_FONTS);
+	ng_font* font = &state->fonts.data[state->fonts.count++];
 	font->font = font_normal;
 	font->size = size;
 	font->name = name;
@@ -48,11 +48,11 @@ static void font_add_image(arena_t* arena, ng_font* font, ng_string_t code, ng_s
 }
 
 static void font_clear_state() {
-	fonsClearState(state.font.fons);
+	fonsClearState(state->font.fons);
 }
 
 static void font_flush() {
-	sfons_flush(state.font.fons);
+	sfons_flush(state->font.fons);
 }
 
 static int _font_to_align(uint32_t flags) {
@@ -91,7 +91,7 @@ static int _font_to_align(uint32_t flags) {
 static void font_render_text(ng_text_t* render_text, color_t color) {
 	if(render_text && render_text->char_count) {
         sgl_enable_texture();
-        _sfons_t* sfons = (_sfons_t*) state.font.fons->params.userPtr;
+        _sfons_t* sfons = (_sfons_t*) state->font.fons->params.userPtr;
         sgl_texture(sfons->tex_view, sfons->smp);
         sgl_push_pipeline();
         sgl_load_pipeline(sfons->pip);
@@ -142,11 +142,11 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	word_t words[256];
 	uint16_t word_count = 0;
 
-	FONScontext* fs = state.font.fons;
+	FONScontext* fs = state->font.fons;
 	FONSstate* fons_state = fons__getState(fs);
 	fonsSetAlign(fs, align);
 	fonsSetFont(fs, font->font);
-	fonsSetSize(fs, font->size * state.font.dpi_scale);
+	fonsSetSize(fs, font->size * state->font.dpi_scale);
 	FONSglyph* glyph = 0;
 	FONSquad q;
 	FONSfont* fons_font = fs->fonts[font->font];
@@ -390,7 +390,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 		bounds_w = NG_MAX(bounds_w, lines[i].width);
 	}
 
-	_sfons_t* sfons = (_sfons_t*) state.font.fons->params.userPtr;
+	_sfons_t* sfons = (_sfons_t*) state->font.fons->params.userPtr;
 	sfons->img_dirty = true;
 
 	ng_text_t* result = ARENA_ALLOC(arena, ng_text_t);

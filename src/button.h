@@ -72,10 +72,10 @@ static ng_point_t img_size(ng_game_image* img) {
 static void btn_bounds(ng_button* button, float* bounds) {
     // for each image where button->img is the parent, get the bounds and union them
     _img_bounds(button->img, bounds);
-    for (uint32_t i = 0; i < state.gfx.images.count; i++) {
-        if(state.gfx.images.data[i]->parent == button->img && !state.gfx.images.data[i]->deleted) {
+    for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+        if(state->gfx.images.data[i]->parent == button->img && !state->gfx.images.data[i]->deleted) {
             float img_bnds[4] = {0.f};
-            _img_bounds(state.gfx.images.data[i], img_bnds);
+            _img_bounds(state->gfx.images.data[i], img_bnds);
             if(img_bnds[0] < bounds[0]) bounds[0] = img_bnds[0];
             if(img_bnds[1] < bounds[1]) bounds[1] = img_bnds[1];
             if(img_bnds[2] > bounds[2]) bounds[2] = img_bnds[2];

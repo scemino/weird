@@ -3,16 +3,16 @@
 static void _rnd_scramble_seed(void) {
     //marsaglia's paper says that any of 81 triplets are feasible
 	//(11,21,13) was chosen, with (cba) and (>>,<<,>>)
-	state.rand_seed ^= state.rand_seed >> 13;
-	state.rand_seed ^= state.rand_seed << 21;
-	state.rand_seed ^= state.rand_seed >> 11;
+	state->rand_seed ^= state->rand_seed >> 13;
+	state->rand_seed ^= state->rand_seed << 21;
+	state->rand_seed ^= state->rand_seed >> 11;
 }
 
 static uint32_t rnd_random(uint32_t max) {
 	_rnd_scramble_seed();
 	if (max == RAND_MAX)
-		return (state.rand_seed * 0xDEADBF03);
-	return (state.rand_seed * 0xDEADBF03) % (max + 1);
+		return (state->rand_seed * 0xDEADBF03);
+	return (state->rand_seed * 0xDEADBF03) % (max + 1);
 }
 
 static uint32_t rnd_random_rng(uint32_t min, uint32_t max) {
@@ -30,7 +30,7 @@ static float rnd_random_rngf(float min, float max) {
 static void rnd_set_seed1(uint32_t seed) {
     if (seed == 0)
 		seed++;
-	state.rand_seed = seed;
+	state->rand_seed = seed;
 }
 
 static void rnd_set_seed(void) {
@@ -38,5 +38,5 @@ static void rnd_set_seed(void) {
 }
 
 static uint32_t rnd_get_seed(void) {
-    return state.rand_seed;
+    return state->rand_seed;
 }

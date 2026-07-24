@@ -178,7 +178,7 @@ void ExecCommand(const char* command_line)
     }
     else if (!strncmp(command_line, "watch ", 6))
     {
-      ng_value_t value = ng_dict_get(ng_dict(state.vm.vm->root_table), command_line+6);
+      ng_value_t value = ng_dict_get(ng_dict(state->vm.vm->root_table), command_line+6);
       _dbg_add_var(NG_STRING(command_line+6), value);
     }
     // else if (Stricmp(command_line, "HELP") == 0)
@@ -331,31 +331,31 @@ static void dbg_objects(void) {
   static int hidden = 2;
 
   // sort objects
-  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*state.scene.room->layer_entities.count);
+  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*state->scene.room->layer_entities.count);
   NG_ASSERT(nodes);
-  for (uint32_t i = 0; i < state.scene.room->layer_entities.count; i++) {
-    entity_t* e = state.scene.room->layer_entities.data[i];
+  for (uint32_t i = 0; i < state->scene.room->layer_entities.count; i++) {
+    entity_t* e = state->scene.room->layer_entities.data[i];
     nodes[i].e = e;
     nodes[i].index = i;
     nodes[i].zsort_id = e->zsort_id;
   }
-  qsort(nodes, state.scene.room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
+  qsort(nodes, state->scene.room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
 
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Objects", &objects_open, 0)) {
     if(igSmallButton("hidden")) {
       hidden = (hidden+1)%3;
     }
-    if(state.scene.room) {
-      for (uint32_t i = 0; i < state.scene.room->layer_entities.count; i++) {
+    if(state->scene.room) {
+      for (uint32_t i = 0; i < state->scene.room->layer_entities.count; i++) {
         entity_t* ent = nodes[i].e;
         if(ent->deleted || ent->hidden == hidden) continue;
         ng_string_t key = ng_dict_str(ng_dict(ent->table), "_key");
         if(igTreeNode(cstr_format("Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id))) {
           if(igSmallButton("Table...")) {
-            char* obj_key = cstr_format("%.*s.%.*s", (int)state.scene.room->name.size, state.scene.room->name.data, (int)key.size, key.data);
+            char* obj_key = cstr_format("%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
             uint32_t len = strlen(obj_key);
-            ng_string_t var_key = {ARENA_ALLOC_ARRAY(state.vm.vm->arena, uint8_t, len), len};
+            ng_string_t var_key = {ARENA_ALLOC_ARRAY(state->vm.vm->arena, uint8_t, len), len};
             memcpy(var_key.data, obj_key, len);
             _dbg_add_var(var_key, ent->table);
           }
@@ -451,7 +451,7 @@ static void _dbg_var_value(ng_value_t* value, bool filter) {
     break;
   }
   case NGNatFunction: 
-    igText("(native function: %.*s)", state.vm.vm->nat_funcs.data[value->value.integer].name.size, state.vm.vm->nat_funcs.data[value->value.integer].name.data);
+    igText("(native function: %.*s)", state->vm.vm->nat_funcs.data[value->value.integer].name.size, state->vm.vm->nat_funcs.data[value->value.integer].name.data);
     break;
   case NGNatPtr: 
     igText("(native pointer: 0x%p)", value->value.nat_ptr);
@@ -560,8 +560,8 @@ static void _dbg_img_node(ng_game_image* image) {
       igCheckbox("hidden", &image->hidden); igSameLine(); igCheckbox("untouchable", &image->untouchable); 
       ng_point_t size = img_size(image);
       igText("Image size: %.0fx%.0f", size.x, size.y);
-      for (uint32_t i = 0; i < state.gfx.images.count; i++) {
-        ng_game_image* child = state.gfx.images.data[i];
+      for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+        ng_game_image* child = state->gfx.images.data[i];
         if(child->parent == image) {
           _dbg_img_node(child);
         }
@@ -575,13 +575,13 @@ static void dbg_fonts(void) {
   static bool fonts_open = true;
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Fonts", &fonts_open, 0)) {
-    igText("Num fonts: %d", state.fonts.count);
+    igText("Num fonts: %d", state->fonts.count);
     if (igBeginTable("Fonts", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg)) {
       igTableSetupColumnEx("Name", 0, 200, 0);
       igTableSetupColumnEx("Size", 0, 40, 0);
       igTableHeadersRow();
-      for (uint32_t i = 0; i < state.fonts.count; i++) {
-        ng_font* font = &state.fonts.data[i];
+      for (uint32_t i = 0; i < state->fonts.count; i++) {
+        ng_font* font = &state->fonts.data[i];
         igTableNextRow();
         igTableNextColumn();
         igText("%s", font->name);
@@ -599,15 +599,15 @@ static void dbg_images(void) {
 
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("UI Images", &images_open, 0)) {
-    for (uint32_t i = 0; i < state.gfx.images.count; i++) {
-      ng_game_image* image = state.gfx.images.data[i];
+    for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+      ng_game_image* image = state->gfx.images.data[i];
       if(!image->parent && !image->deleted) {
         _dbg_img_node(image);
       }
     }
     igSeparator();
-    for (uint32_t i = 0; i < state.scene.buttons.count; i++) {
-      ng_button* button = state.scene.buttons.data[i];
+    for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
+      ng_button* button = state->scene.buttons.data[i];
       if(button->deleted || !button->img || button->img->deleted || !button->parent || button->parent->deleted) continue;
       ng_string_t s = _dbg_img_name(button->img);
       ng_string_t ps = _dbg_img_name(button->parent);
@@ -622,27 +622,27 @@ static void dbg_room(void) {
 
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Room info", &room_open, 0)) {
-    if(state.scene.room) {
-      igText("Room: %.*s(%u)", (int)state.scene.room->name.size, state.scene.room->name.data, state.scene.room->id);
+    if(state->scene.room) {
+      igText("Room: %.*s(%u)", (int)state->scene.room->name.size, state->scene.room->name.data, state->scene.room->id);
       igSameLine();
       if(igSmallButton("Table...")) {
-        _dbg_add_var(state.scene.room->name,  state.scene.room->table);
+        _dbg_add_var(state->scene.room->name,  state->scene.room->table);
       }
     }
-    if(!state.hover_entity) {
+    if(!state->hover_entity) {
       igText("Entity hover: (none)");  
     } else {
-      igText("Entity hover: %.*s", (int)state.hover_entity->key.size, state.hover_entity->key.data);
+      igText("Entity hover: %.*s", (int)state->hover_entity->key.size, state->hover_entity->key.data);
     }
-    if(!state.hover_image) {
+    if(!state->hover_image) {
       igText("Image hover: (none)");  
     } else {
-      ng_string_t s = _dbg_img_name(state.hover_image);
+      ng_string_t s = _dbg_img_name(state->hover_image);
       igText("Image hover: %.*s", (int)s.size, s.data);
     }
-    if(state.hover_button) {
+    if(state->hover_button) {
       ng_string_t s = {0,0};
-      ng_game_image* image = state.hover_button->img;
+      ng_game_image* image = state->hover_button->img;
       if(image) {
         if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
           s = image->image.image->ss_img->name;
@@ -651,46 +651,46 @@ static void dbg_room(void) {
         }
         igText("Button hover: %p (%.*s)", image, (int)s.size, s.data);
       } else {
-        igText("Button hover: %p", state.hover_button);
+        igText("Button hover: %p", state->hover_button);
       }
     } else {
       igText("Button hover: (none)");
     }
-    igText("Game time: %.1f", state.game.game_time);
+    igText("Game time: %.1f", state->game.game_time);
     igSameLine();
     if(igSmallButton("x0")) {
-      state.game.game_speed = 0.0f;
+      state->game.game_speed = 0.0f;
     }
     igSameLine();
     if(igSmallButton("x1")) {
-      state.game.game_speed = 1.0f;
+      state->game.game_speed = 1.0f;
     }
     igSameLine();
     if(igSmallButton("x5")) {
-      state.game.game_speed = 5.0f;
+      state->game.game_speed = 5.0f;
     }
     igSameLine();
     if(igSmallButton("x10")) {
-      state.game.game_speed = 10.0f;
+      state->game.game_speed = 10.0f;
     }
-    igDragFloat2("Camera pos", &state.gfx.camera_pos.x);
-    igDragFloatEx("Camera zoom", &state.gfx.zoom_motor.float_value, 0.01f, 0.0f, 10.0f, "%.1f", ImGuiSliderFlags_None);
-    igText("Input state: 0x%08x", state.game.input_state);
-    igText("Screen pos: %.1f, %.1f", state.cursor.pos.x, state.cursor.pos.y);
-    ng_point_t room_pos = screen_to_room(state.cursor.pos);
+    igDragFloat2("Camera pos", &state->gfx.camera_pos.x);
+    igDragFloatEx("Camera zoom", &state->gfx.zoom_motor.float_value, 0.01f, 0.0f, 10.0f, "%.1f", ImGuiSliderFlags_None);
+    igText("Input state: 0x%08x", state->game.input_state);
+    igText("Screen pos: %.1f, %.1f", state->cursor.pos.x, state->cursor.pos.y);
+    ng_point_t room_pos = screen_to_room(state->cursor.pos);
     igText("Room pos: %.1f, %.1f", room_pos.x, room_pos.y);
-    if(state.scene.room) {
-      igText("Room bounds: %d,%d x %d,%d", (int)state.scene.room->room_bounds.pos.x, (int)state.scene.room->room_bounds.pos.y, (int)state.scene.room->room_bounds.size.x, (int)state.scene.room->room_bounds.size.y);
-      igText("Room size: %d,%d", (int)state.scene.room->room_size.x, (int)state.scene.room->room_size.y);
+    if(state->scene.room) {
+      igText("Room bounds: %d,%d x %d,%d", (int)state->scene.room->room_bounds.pos.x, (int)state->scene.room->room_bounds.pos.y, (int)state->scene.room->room_bounds.size.x, (int)state->scene.room->room_bounds.size.y);
+      igText("Room size: %d,%d", (int)state->scene.room->room_size.x, (int)state->scene.room->room_size.y);
       igText("Room layers:");
       for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
-        if(!state.scene.room->layer_images[layer]) continue;
+        if(!state->scene.room->layer_images[layer]) continue;
         const char* name = cstr_format("Hide %s %d", layer >= 5 ? "Background" : "Foreground", layer - 5);
         if(igTreeNode(name)) {
-          igCheckbox("Hide", &state.scene.room->layer_hidden[layer]);
-          igDragFloat2("Parallax", &state.scene.room->layer_parallax[layer].x);
-          igDragFloat2("Offset", &state.scene.room->layer_offset[layer].x);
-          igText("Fit: %s", state.scene.room->layer_fit[layer] == FIT_X ? "X" : "None");
+          igCheckbox("Hide", &state->scene.room->layer_hidden[layer]);
+          igDragFloat2("Parallax", &state->scene.room->layer_parallax[layer].x);
+          igDragFloat2("Offset", &state->scene.room->layer_offset[layer].x);
+          igText("Fit: %s", state->scene.room->layer_fit[layer] == FIT_X ? "X" : "None");
           igTreePop();
         }
       }
@@ -700,27 +700,32 @@ static void dbg_room(void) {
 }
 
 static void dbg_threads(void) {
-  if (igBeginTable("Threads", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg)) {
-    igTableSetupColumnEx("Type", 0, 40, 0);
-    igTableSetupColumnEx("Id", 0, 100, 0);
-    igTableSetupColumnEx("Name", 0, 200, 0);
-    igTableSetupColumnEx("Filename", 0, 200, 0);
-    igTableHeadersRow();
-    for (size_t i = 0; i < state.vm.vm->threads.count; i++) {
-        dink_thread_t* thread = &state.vm.vm->threads.data[i];
-        if(thread->state == DEAD) continue;
-        igTableNextRow();
-        igTableNextColumn();
-        igText("%s", thread->global ? "global" : "local");
-        igTableNextColumn();
-        igText("%5u", thread->id);
-        igTableNextColumn();
-        igText("%s (%s)", thread->closure->func->name, thread->closure->func->uid);
-        igTableNextColumn();
-        igText("%s:%u", thread->closure->func->script_name, thread->closure->pc);
+  static bool threads_open = true;
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
+  if(igBegin("Threads", &threads_open, 0)) {
+    if (igBeginTable("Threads", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg)) {
+      igTableSetupColumnEx("Type", 0, 40, 0);
+      igTableSetupColumnEx("Id", 0, 100, 0);
+      igTableSetupColumnEx("Name", 0, 200, 0);
+      igTableSetupColumnEx("Filename", 0, 200, 0);
+      igTableHeadersRow();
+      for (size_t i = 0; i < state->vm.vm->threads.count; i++) {
+          dink_thread_t* thread = &state->vm.vm->threads.data[i];
+          if(thread->state == DEAD) continue;
+          igTableNextRow();
+          igTableNextColumn();
+          igText("%s", thread->global ? "global" : "local");
+          igTableNextColumn();
+          igText("%5u", thread->id);
+          igTableNextColumn();
+          igText("%s (%s)", thread->closure->func->name, thread->closure->func->uid);
+          igTableNextColumn();
+          igText("%s:%u", thread->closure->func->script_name, thread->closure->pc);
+      }
+      igEndTable();
     }
-    igEndTable();
   }
+  igEnd();
 }
 
 static void dbg_sokol_gfx(void) {
@@ -748,8 +753,8 @@ static void dbg_sayline(void) {
 
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Sayline", &sayline_open, 0)) {
-    for (uint8_t i = 0; i < state.say_lines_count; i++) {
-      sayline_slot_t* slot = &state.say_lines[i];
+    for (uint8_t i = 0; i < state->say_lines_count; i++) {
+      sayline_slot_t* slot = &state->say_lines[i];
       if(slot->actor) {
         igText("#%u Actor %.*s %s: %.2f", i, (int)slot->actor->key.size, slot->actor->key.data, slot->is_talking ? "talking" : "silent", slot->time_left);
       }

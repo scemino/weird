@@ -720,7 +720,7 @@ typedef struct sayline_slot_t {
 	uint8_t is_talking;
 } sayline_slot_t;
 
-static struct {
+typedef struct app_state_t{
 		uint64_t last_time;
 		arena_t* arena;
 		dink_thread_t* thread;
@@ -819,4 +819,6 @@ static struct {
 				ng_string_t language_vo;
 		} game;
 
-} state = {0};
+} app_state_t;
+
+app_state_t* state = 0;

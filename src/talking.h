@@ -29,7 +29,7 @@ static ng_string_t _parse_until(ng_string_t text, uint8_t c) {
 
 static sayline_t parse_sayline(ng_string_t text) {
   uint32_t i = 0;
-  translate_t text_info = translate(state.vm.vm->arena, text);
+  translate_t text_info = translate(state->vm.vm->arena, text);
   ng_string_t t = text_info.text;
   char buffer[256];
   uint32_t buf_len = 0;
@@ -86,14 +86,14 @@ static sayline_t parse_sayline(ng_string_t text) {
       i++;
     }
   }
-  uint8_t* str = ARENA_ALLOC_ARRAY(state.vm.vm->arena, uint8_t, buf_len);
+  uint8_t* str = ARENA_ALLOC_ARRAY(state->vm.vm->arena, uint8_t, buf_len);
   memcpy(str, buffer, buf_len);
   return (sayline_t){(ng_string_t){str, buf_len}, anim, flags, text_info.id};
 }
 
 static void sayline_stop(entity_t* actor) {
   for (uint32_t i = 0; i < MAX_SAY_LINES; i++) {
-    sayline_slot_t* slot = &state.say_lines[i];
+    sayline_slot_t* slot = &state->say_lines[i];
 
     // actor == NULL means "stop all slots" (broadcast)
     if (actor && slot->actor != actor) {
@@ -104,7 +104,7 @@ static void sayline_stop(entity_t* actor) {
 
     if (slot_actor) {
       vm_run_with_args2("_doneSayline",
-          state.vm.vm->root_table,
+          state->vm.vm->root_table,
           slot_actor->table,
           0);
     }
@@ -136,11 +136,11 @@ static void done_talking(entity_t* actor) {
 
 static void _sayline_done(int32_t id) {
   NG_ASSERT(id >= 0 && id < MAX_SAY_LINES);
-  sayline_slot_t* slot = &state.say_lines[id];
+  sayline_slot_t* slot = &state->say_lines[id];
   if(!slot->actor) return;
 
   vm_run_with_args2("_doneSayline",
-      state.vm.vm->root_table,
+      state->vm.vm->root_table,
       slot->actor->table,
       0);
 
@@ -158,7 +158,7 @@ static void _sayline_done(int32_t id) {
 
 static void sayline_done(int32_t id) {
   if(id < 0) {
-    for(uint32_t i = 0; i < state.say_lines_count; i++) {
+    for(uint32_t i = 0; i < state->say_lines_count; i++) {
       _sayline_done(i);
     }
   } else {
@@ -180,10 +180,10 @@ static void stop_talking(entity_t* actor) {
 }
 
 static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_string_t anim, uint32_t flags, uint32_t id) {
-  if (!actor || actor->room != state.scene.room) { return DISPATCH_RESULT_FAILED; }
+  if (!actor || actor->room != state->scene.room) { return DISPATCH_RESULT_FAILED; }
 
-  for(uint32_t i = 0; i < state.say_lines_count; i++) {
-    if(state.say_lines[i].actor == actor) {
+  for(uint32_t i = 0; i < state->say_lines_count; i++) {
+    if(state->say_lines[i].actor == actor) {
       // actor is already talking, queue the sayline
       sayline_stop(actor);
     }
@@ -196,8 +196,8 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
 
   uint32_t index = 0;
   if (flags & SAYLINE_OVERLAP) {
-    for(uint32_t i = 1; i < state.say_lines_count; i++) {
-      if(!state.say_lines[i].actor) {
+    for(uint32_t i = 1; i < state->say_lines_count; i++) {
+      if(!state->say_lines[i].actor) {
         index = i;
         break;
       }
@@ -207,16 +207,16 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
       return DISPATCH_RESULT_FAILED;
     }
     flags |= SAYLINE_OVERLAP;
-  } else if (state.say_lines[0].actor) {
-    sayline_stop(state.say_lines[0].actor);
+  } else if (state->say_lines[0].actor) {
+    sayline_stop(state->say_lines[0].actor);
   }
 
   // Text mode
   lipsync_data(actor, 0); // reset lipsync
   ng_value_t time_v = vm_run_func_with_args("_startSayline", 
-      state.vm.vm->root_table,
+      state->vm.vm->root_table,
       actor->table,
-      ng_string(state.vm.vm->arena, text.data, text.size),
+      ng_string(state->vm.vm->arena, text.data, text.size),
       ng_integer(flags), 
       ng_integer(0), // extraData
       ng_integer(id),
@@ -226,13 +226,13 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
     _sayline_done(index); 
     return DISPATCH_RESULT_FAILED;
   }
-  sayline_slot_t* slot = &state.say_lines[index];
+  sayline_slot_t* slot = &state->say_lines[index];
   slot->flags = flags; 
   slot->is_talking = 1; 
   slot->time_left = time_left;
   slot->actor = actor; 
   slot->sid = 0;
-  state.sayline_time = state.game.game_time;
+  state->sayline_time = state->game.game_time;
 
   // TODO: audio mode
 
@@ -243,7 +243,7 @@ static void _say_line(entity_t* actor, ng_string_t text) {
   if(!actor || !text.size)
     return;
 
-  if(!str_cequals(actor->key, "vo") && !str_cequals(actor->key, "cu") && (actor->room != state.scene.room || actor->hidden)) {
+  if(!str_cequals(actor->key, "vo") && !str_cequals(actor->key, "cu") && (actor->room != state->scene.room || actor->hidden)) {
     return;
   }
 
@@ -273,7 +273,7 @@ static uint8_t is_event_playing(uint32_t event_id) {
 static void sayline_update(float dt) {
   int slot_index = 0;
   do {
-    sayline_slot_t* slot = &state.say_lines[slot_index];
+    sayline_slot_t* slot = &state->say_lines[slot_index];
     if (slot->is_talking) {
       if (slot->sid == 0) {
         slot->time_left -= dt;
@@ -293,8 +293,8 @@ static void sayline_update(float dt) {
 }
 
 static uint8_t is_talking(entity_t* actor) {
-  for(uint32_t i = 0; i < state.say_lines_count; i++) {
-    sayline_slot_t* slot =  &state.say_lines[i];
+  for(uint32_t i = 0; i < state->say_lines_count; i++) {
+    sayline_slot_t* slot =  &state->say_lines[i];
     if(slot->is_talking) {
       if(!actor) {
         return !(slot->flags & SAYLINE_OVERLAP);

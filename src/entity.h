@@ -7,23 +7,23 @@ static void scene_detach_image(ng_game_image* image);
 static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
 
 static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
-    NG_ASSERT(state.entities.count < MAX_ENTITIES);
-    entity_t *entity = &state.entities.data[state.entities.count++];
+    NG_ASSERT(state->entities.count < MAX_ENTITIES);
+    entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
-    NG_ASSERT(state.entities.object_id.next_id < state.entities.object_id.end);
-    entity->id = state.entities.object_id.next_id;
+    NG_ASSERT(state->entities.object_id.next_id < state->entities.object_id.end);
+    entity->id = state->entities.object_id.next_id;
     entity->table = table;
     entity->key = key;
     entity->layer = ng_dict_int(ng_dict(table), "layer");
     entity->sheet = sheet;
-    state.entities.object_id.next_id++;
+    state->entities.object_id.next_id++;
     return entity;
 }
 
 static void ntt_create_sprite(entity_t* entity) {
     if(entity->spine) {
         if(entity->costume_name.size > 0) {
-            ntt_load_spine(state.arena, entity->costume_name, entity);
+            ntt_load_spine(state->arena, entity->costume_name, entity);
         }
     }
     // TODO:
@@ -88,23 +88,23 @@ static void ntt_set_costume(entity_t* entity, ng_string_t filename, uint8_t spin
 }
 
 static entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename, uint8_t spine) {
-    NG_ASSERT(state.entities.count < MAX_ENTITIES);
-    entity_t *entity = &state.entities.data[state.entities.count++];
+    NG_ASSERT(state->entities.count < MAX_ENTITIES);
+    entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
-    NG_ASSERT(state.entities.actor_id.next_id < state.entities.actor_id.end);
-    entity->id = state.entities.actor_id.next_id;
+    NG_ASSERT(state->entities.actor_id.next_id < state->entities.actor_id.end);
+    entity->id = state->entities.actor_id.next_id;
     entity->key = key;
-    state.entities.actor_id.next_id++;
+    state->entities.actor_id.next_id++;
     ntt_set_costume(entity, filename, spine);
     return entity;
 }
 
 static entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uint32_t flags) {
-    NG_ASSERT(state.entities.count < MAX_ENTITIES);
-    entity_t *entity = &state.entities.data[state.entities.count++];
+    NG_ASSERT(state->entities.count < MAX_ENTITIES);
+    entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
-    NG_ASSERT(state.entities.actor_id.next_id < state.entities.actor_id.end);
-    entity->id = state.entities.actor_id.next_id;
+    NG_ASSERT(state->entities.actor_id.next_id < state->entities.actor_id.end);
+    entity->id = state->entities.actor_id.next_id;
     uint8_t* buf = ARENA_ALLOC_ARRAY(arena, uint8_t, 64);
     snprintf((char*)buf, 64, "text-%u", entity->id);
     entity->key = NG_STRING((char*)buf);
@@ -115,7 +115,7 @@ static entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t te
     game_image->origin = (ng_point_t){ game_image->text->bounds_w * 0.5f, game_image->text->bounds_h * 0.5f };
     entity->sprite = game_image;
     entity->type = ENTITY_TYPE_OBJECT;
-    state.entities.actor_id.next_id++;
+    state->entities.actor_id.next_id++;
     entity->table = ng_dictionary(arena);
     ng_dict_set(arena, ng_dict(entity->table), "_id", ng_integer(entity->id));
     ng_dict_set(arena, ng_dict(entity->table), "_key", ng_string(arena, entity->key.data, entity->key.size));
@@ -136,10 +136,10 @@ static void ntt_set_room(entity_t* entity, ng_room* room) {
 }
 
 static entity_t* ntt_from_id(uint32_t id) {
-    if((id >= state.entities.object_id.start && id < state.entities.object_id.next_id) || (id >= state.entities.actor_id.start && id < state.entities.actor_id.next_id)) {
-        for (uint32_t i = 0; i < state.entities.count; i++) {
-            if(state.entities.data[i].id == id) {
-                return &state.entities.data[i];
+    if((id >= state->entities.object_id.start && id < state->entities.object_id.next_id) || (id >= state->entities.actor_id.start && id < state->entities.actor_id.next_id)) {
+        for (uint32_t i = 0; i < state->entities.count; i++) {
+            if(state->entities.data[i].id == id) {
+                return &state->entities.data[i];
             }
         }
     }

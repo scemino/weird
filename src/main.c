@@ -2,7 +2,10 @@
 
 int main(int argc, char **argv) {
   if (argc == 2) {
-    state.pack_path = argv[1];
+    arena_t *arena = arena_init(MB(512));
+    app_state_init(arena);
+    state->arena = arena;
+    state->pack_path = argv[1];
     sokol_main(argc, argv);
     sapp_desc desc = {
         // .high_dpi = true,
