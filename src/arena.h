@@ -18,12 +18,13 @@ struct arena_t {
 /// @param size Size of the memory arena in bytes.
 /// @return Pointer to the initialized arena.
 static arena_t *arena_init(uint32_t size) {
-  uint8_t *memory = malloc(size+ARENA_HEADER_SIZE);
-  // printf("Arena initialized with size %u bytes: [%p-%p]\n", size, memory, memory + size);
-  memset(memory, 0, size);
+  uint32_t total_size = size + ARENA_HEADER_SIZE;
+  uint8_t *memory = (uint8_t *)malloc(total_size);
   NG_ASSERT(memory && "Failed to allocate memory for arena");
+  memset(memory, 0, total_size);
+
   arena_t *arena = (arena_t *)memory;
-  arena->memory = memory + ARENA_HEADER_SIZE;
+  arena->memory = memory;
   arena->offset = ARENA_HEADER_SIZE;
   arena->size = size;
   arena->current = arena;
@@ -72,17 +73,14 @@ static uint64_t arena_pos(arena_t *arena) {
 /// @param arena Pointer to the arena.
 /// @param pos Position to restore to.
 static void arena_restore(arena_t *arena, uint64_t pos) {
+  uint64_t big_pos = NG_MAX(ARENA_HEADER_SIZE, pos);
   arena_t *current = arena->current;
-  while (current) {
-    if (pos >= current->base_offset && pos < (current->base_offset + current->size)) {
-      current->offset = (uint32_t)(pos - current->base_offset);
-      arena->current = current;
-      return;
-    }
-    arena_t *prev = current->prev;
+  for(arena_t *prev = 0; current->base_offset >= big_pos; current = prev) {
+    prev = current->prev;
     free(current);
-    current = prev;
   }
+  arena->current = current;
+  current->offset = (uint32_t)(big_pos - current->base_offset);
 }
 
 /// @brief Reset the arena, making all previously allocated memory available again.
