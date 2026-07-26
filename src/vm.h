@@ -893,6 +893,16 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
     }
     case OP_PUSH_VAR: {
     ng_value_t var_name = thread->closure->func->consts.data[NG_PARAM3(inst)];
+    // HACK: we should include define.dinky and preprocess code
+    if(str_cequals(ng_str(var_name), "NO") || str_cequals(ng_str(var_name), "false")) {
+      vm_push(thread, ng_integer(0));
+      break;
+    }
+    if(str_cequals(ng_str(var_name), "YES") || str_cequals(ng_str(var_name), "true")) {
+      vm_push(thread, ng_integer(1));
+      break;
+    }
+
     char* slot_key = to_cstr(ng_str(var_name));
     ng_value_t* var_value = 0;
 
