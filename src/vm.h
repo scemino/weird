@@ -410,7 +410,7 @@ static int32_t call_func(dink_thread_t *thread, ng_value_t table, dink_func_clos
     if (di < nDefault) {
       int32_t def_idx = (int32_t)original_closure->func->param_defaults.data[di];
       if (def_idx >= 0) {
-        val = original_closure->func->consts.data[def_idx];
+        val = _vm_get_const(original_closure->func, def_idx);
       }
     }
     closure->locals.data[1 + pi] = val;
@@ -887,12 +887,12 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
     case OP_NOP:
       break;
     case OP_PUSH_CONST: {
-      ng_value_t v = thread->closure->func->consts.data[NG_PARAM3(inst)];
+      ng_value_t v = _vm_get_const(thread->closure->func, NG_PARAM3(inst));
       vm_push(thread, v);
       break;
     }
     case OP_PUSH_VAR: {
-    ng_value_t var_name = thread->closure->func->consts.data[NG_PARAM3(inst)];
+    ng_value_t var_name = _vm_get_const(thread->closure->func, NG_PARAM3(inst));
     // HACK: we should include define.dinky and preprocess code
     if(str_cequals(ng_str(var_name), "NO") || str_cequals(ng_str(var_name), "false")) {
       vm_push(thread, ng_integer(0));
@@ -944,7 +944,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
       break;
     }
     case OP_PUSH_GLOBALREF: {
-      ng_value_t global_name_const = thread->closure->func->consts.data[NG_PARAM3(inst)];
+      ng_value_t global_name_const = _vm_get_const(thread->closure->func, NG_PARAM3(inst));
       NG_ASSERT(global_name_const.type == NGString && "Invalid type for global name");
       ng_string_t global_name = ng_str(global_name_const);
       char* slot_key = to_cstr(global_name);
@@ -1194,7 +1194,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
       break;
     }
     case OP_SET_LOCAL: {
-      thread->closure->locals.data[NG_PARAM2(inst)] = thread->closure->func->consts.data[NG_PARAM3(inst)];
+      thread->closure->locals.data[NG_PARAM2(inst)] = _vm_get_const(thread->closure->func, NG_PARAM3(inst));
       ng_log("Setting local: %d = ", NG_PARAM2(inst));
       dump(thread->closure->locals.data[NG_PARAM2(inst)], 1);
       ng_log("\n");
@@ -1216,7 +1216,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
       break;
     }
     case OP_PUSH_GLOBAL: {
-      ng_value_t global_name_const = thread->closure->func->consts.data[NG_PARAM3(inst)];
+      ng_value_t global_name_const = _vm_get_const(thread->closure->func, NG_PARAM3(inst));
       NG_ASSERT(global_name_const.type == NGString && "Invalid type for global name");
       ng_string_t global_name = ng_str(global_name_const);
       char* slot_key = to_cstr(global_name);
@@ -1296,7 +1296,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
     }
     case OP_INDEX: {
       uint32_t flags   = NG_PARAM1(inst) & 0xFFFF;
-      ng_value_t index = ((flags >> 1) & 1) ? thread->closure->func->consts.data[NG_PARAM3(inst)] : _vm_pop(thread);
+      ng_value_t index = ((flags >> 1) & 1) ? _vm_get_const(thread->closure->func, NG_PARAM3(inst)) : _vm_pop(thread);
       ng_value_t value = _vm_pop(thread);
 
       if (value.type == NGDictionary && index.type == NGString) {
@@ -1757,10 +1757,16 @@ static ng_pack_data str_to_packdata(ng_string_t str) {
 
 static uint32_t vm_exec_string_in_thread(ng_string_t code) {
   if(code.size == 0) return 0;
+
   size_t hash = stbds_hash_bytes(code.data, code.size, stbds_hash_seed);
   exec_code_cache_t* cache_entry = stbds_hmgetp_null(state->vm.exec_code, hash);
+  char* uid = 0;
 
-  if(!cache_entry) {
+  if(!cache_entry) 
+  {
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    
     ng_pack_data bytecode = compile_script_to_bytecode(state->arena, NG_STRING("temp.dinky"), str_to_packdata(code));
     dink_t *dink = dink_parse(state->arena, bytecode);
     uint32_t index = state->vm.vm->dink->funcs.count;
@@ -1771,9 +1777,17 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
     }
     stbds_hmput(state->vm.exec_code, hash, state->vm.vm->dink->funcs.data[index].uid);
     cache_entry = stbds_hmgetp_null(state->vm.exec_code, hash);
+    uid = dink->funcs.data[0].uid;
+
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    double ns = timespec_diff_ns(t1, t0);
+
+    printf("Exec code time: %d ms\n", (int)(ns/1000000));
+  } else {
+    uid = cache_entry->value;
   }
   
-  dink_func_t* f = dink_get_func(state->vm.vm->dink, 0, 0, cache_entry->value);
+  dink_func_t* f = dink_get_func(state->vm.vm->dink, 0, 0, uid);
   dink_thread_t *thread = vm_new_thread();
   thread->state = RUNNING;
   

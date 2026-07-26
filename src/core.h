@@ -12,6 +12,13 @@
     #define NG_ASSERT(c) assert(c)
 #endif
 
+#ifndef NG_STATIC_ASSERT
+	#define NG_STATIC_ASSERT3(cond, msg) typedef char static_assertion_##msg[(!!(cond))*2-1]
+	#define NG_STATIC_ASSERT2(cond, line) NG_STATIC_ASSERT3(cond, static_assertion_at_line_##line)
+	#define NG_STATIC_ASSERT1(cond, line) NG_STATIC_ASSERT2(cond, line)
+	#define NG_STATIC_ASSERT(cond)        NG_STATIC_ASSERT1(cond, __LINE__)
+#endif
+
 const float flt_max = 3.40282347e+38F;
 const float flt_min = -3.40282347e+38F;
 
@@ -45,3 +52,17 @@ const float flt_min = -3.40282347e+38F;
 #else
 #error AlignOf not defined for this compiler.
 #endif
+
+NG_STATIC_ASSERT(sizeof(uint8_t)  == sizeof(int8_t));
+NG_STATIC_ASSERT(sizeof(uint16_t) == sizeof(int16_t));
+NG_STATIC_ASSERT(sizeof(uint32_t) == sizeof(int32_t));
+NG_STATIC_ASSERT(sizeof(uint64_t) == sizeof(int64_t));
+
+NG_STATIC_ASSERT(sizeof(uint8_t)  == 1);
+NG_STATIC_ASSERT(sizeof(uint16_t) == 2);
+NG_STATIC_ASSERT(sizeof(uint32_t) == 4);
+NG_STATIC_ASSERT(sizeof(uint64_t) == 8);
+
+#define NS_IN_SEC 1000000000LL
+#define timespec_diff_ns(x, y) \
+    (int64_t)((((x).tv_sec-(y).tv_sec)*NS_IN_SEC)+(x).tv_nsec-(y).tv_nsec)

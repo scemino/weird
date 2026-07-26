@@ -307,6 +307,8 @@ end_frame:
 
 static void dlg_start(ng_string_t name, entity_t* e1, entity_t* e2) {
     printf("dlg_start: %.*s\n", (int)name.size, name.data);
+    return;
+    
     str_find_result_t result = str_find(name, ':');
     NG_ASSERT(result.found && "Invalid dialog format");
 

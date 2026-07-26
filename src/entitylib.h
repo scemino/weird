@@ -600,11 +600,7 @@ static int32_t cmdIsActorTalking(dink_thread_t *thread, uint32_t num_params) {
   }
 
   entity_t* e = vm_get_entity(thread, 0);
-  if(!e->talking_flag) {
-    vm_push(thread, ng_integer(0));
-    return 1;
-  }
-  vm_push(thread, ng_integer(e->talkie_id));
+  vm_push(thread, ng_integer(is_talking(e)));
   return 1;
 }
 

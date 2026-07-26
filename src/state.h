@@ -63,8 +63,8 @@ typedef struct ng_point_t {
 } ng_point_t;
 
 typedef struct ng_rect {
-		ng_point_t pos;
-		ng_point_t size;
+	ng_point_t pos;
+	ng_point_t size;
 } ng_rect;
 
 // TODO: add capacity to arrays to avoid reallocating on every append/set

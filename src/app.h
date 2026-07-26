@@ -103,7 +103,12 @@ static void app_update_hover(void) {
 static void app_init(void) {
     ng_packs_init(state->arena, state->pack_path);
     ng_pack_data data = ng_packs_read("Weird.dink");
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
     dink_t *dink = dink_parse(state->arena, data);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    double ns = timespec_diff_ns(t1, t0);
+    printf("Δt = %f ms\n", ns/1000000.0);
 
     dink_func_t *boot_root = dink_get_func(dink, "Boot.dinky", "$root$", 0);
     dink_vm_t *vm = vm_init(state->arena, dink);
@@ -112,6 +117,7 @@ static void app_init(void) {
     state->private_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Save.dat"));
     load_translations(state->arena);
 
+    stm_setup();
     stdlib_init();
     corelib_init();
     roomlib_init();
