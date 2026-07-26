@@ -185,8 +185,7 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
    } else {
       NG_ASSERT(0 && "Invalid number of parameters for startYack");
    }
-   // TODO: WIP dlg_start
-   // dlg_start(dialog, e1, e2);
+   dlg_start(dialog, e1, e2);
    return 0;
 }
 

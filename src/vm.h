@@ -353,7 +353,7 @@ static int _vm_get_jump_amount(uint32_t inst) {
 
 static dink_func_t *dink_get_func(dink_t *dink, const char *filename, const char *name, const char *uid) {
   for (uint32_t i = 0; i < dink->funcs.count; i++) {
-    if (!strcmp(dink->funcs.data[i].script_name, filename) &&
+    if ((filename == 0 || !strcmp(dink->funcs.data[i].script_name, filename)) &&
         (name == 0 || !strcmp(dink->funcs.data[i].name, name)) &&
         (uid == 0 || !strcmp(dink->funcs.data[i].uid, uid))) {
       return &dink->funcs.data[i];
@@ -917,7 +917,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
     int nat_func = _vm_find_nat_func(ng_str(var_name));
     if(nat_func >= 0) { vm_push(thread, ng_nat_function(nat_func)); break; }
 
-    printf("Variable not found: %s in %s\n", slot_key, thread->closure->func->name);
+    fprintf(stderr, "Variable not found: %s in %s\n", slot_key, thread->closure->func->name);
     vm_push(thread, ng_null());
     break;
 }
@@ -1746,16 +1746,27 @@ static ng_pack_data str_to_packdata(ng_string_t str) {
 }
 
 static uint32_t vm_exec_string_in_thread(ng_string_t code) {
-  NG_ASSERT(0 && "vm_exec_string_in_thread not implemented");
+  if(code.size == 0) return 0;
+  size_t hash = stbds_hash_bytes(code.data, code.size, stbds_hash_seed);
+  exec_code_cache_t* cache_entry = stbds_hmgetp_null(state->vm.exec_code, hash);
 
-  // TODO:
-  ng_pack_data bytecode = compile_script_to_bytecode(state->arena, NG_STRING("temp.dinky"), str_to_packdata(code));
-  dink_t *dink = dink_parse(state->arena, bytecode);
-  dink_vm_t *vm = vm_init(state->arena, dink);
-
+  if(!cache_entry) {
+    ng_pack_data bytecode = compile_script_to_bytecode(state->arena, NG_STRING("temp.dinky"), str_to_packdata(code));
+    dink_t *dink = dink_parse(state->arena, bytecode);
+    uint32_t index = state->vm.vm->dink->funcs.count;
+    for (uint32_t i = 0; i < dink->funcs.count; i++) {
+      NG_ASSERT(state->vm.vm->dink->funcs.count < MAX_FUNCS);
+      state->vm.vm->dink->funcs.data[state->vm.vm->dink->funcs.count] = dink->funcs.data[i];
+      state->vm.vm->dink->funcs.count++;
+    }
+    stbds_hmput(state->vm.exec_code, hash, state->vm.vm->dink->funcs.data[index].uid);
+    cache_entry = stbds_hmgetp_null(state->vm.exec_code, hash);
+  }
+  
+  dink_func_t* f = dink_get_func(state->vm.vm->dink, 0, 0, cache_entry->value);
   dink_thread_t *thread = vm_new_thread();
   thread->state = RUNNING;
-  dink_func_t* f =  &dink->funcs.data[0];
+  
   vm_run_function(state->arena, thread, vm_closure(state->arena, f, 0, thread->vm->root_table));
 
   return thread->id;

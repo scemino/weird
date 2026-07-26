@@ -36,7 +36,7 @@ static void app_state_init(arena_t *arena) {
     state->next_room_id = (ng_id){0x3d0900, 0x7fffffff, 0x3d0900};
     state->entities.actor_id = (ng_id){0x4c4b40, 0x7fffffff, 0x4c4b40};
     state->entities.object_id = (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80};
-    state->dialog.trace = 1;
+    state->dialog.trace = 0;
 }
 
 static uint32_t app_alignments[]={

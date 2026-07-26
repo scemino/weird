@@ -44,7 +44,7 @@ ng_stream_writer ng_file_stream(arena_t* arena, const char* path) {
 
 static void ng_mem_write(ng_stream_writer* stream, const uint8_t* data, size_t size) {
     ng_mem_stream_t* context = (ng_mem_stream_t*)stream->context;
-    NG_ASSERT(context->offset + size <= context->size && "Buffer overflow in memory stream");
+    NG_ASSERT((context->offset + size) <= context->size && "Buffer overflow in memory stream");
     memcpy(context->data + context->offset, data, size);
     context->offset += size;
 }

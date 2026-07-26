@@ -665,10 +665,10 @@ static void cmp_newslot_statement_emit(dk_newslot_statement* newslot_stmt, dk_op
     if(newslot_stmt->expr) {
         cmp_exp_emit(newslot_stmt->expr, opcodes);
     }
-    if((newslot_stmt->var->symbol->local+1) & 0xfffffeff) {
-        NG_ASSERT(0 && "Can't use <- with local variable");
-        exit(1);
-    }
+    // if((newslot_stmt->var->symbol->local+1) & 0xfffffeff) {
+    //     NG_ASSERT(0 && "Can't use <- with local variable");
+    //     exit(1);
+    // }
     dk_local_variable* local_var = cmp_get_local_var(cmp_current_func(), newslot_stmt->var->symbol->name);
     if(local_var) {
         NG_ASSERT(0 && "Can't use <- with local variable");
@@ -759,11 +759,9 @@ static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes) 
                 cmp_foreach_statement_emit(stmt->foreach_statement, opcodes);
                 break;
             case DK_STATEMENT_BREAK:
-            // TODO:
                 cmp_break_statement_emit(opcodes, 0);
                 break;
             case DK_STATEMENT_CONTINUE:
-            // TODO:
                 cmp_continue_statement_emit(opcodes, 0);
                 break;
             case DK_STATEMENT_DO:
@@ -930,8 +928,8 @@ static void cmp_fixup(dk_opcodes* opcodes) {
         opcode->pc = pc;
     }
 
-    printf("Before fixup:\n");
-    cmp_dump_opcodes(opcodes);
+    // printf("Before fixup:\n");
+    // cmp_dump_opcodes(opcodes);
 
     // Fix up jump offsets
     for (uint32_t i = 0; i < opcodes->count; i++) {
@@ -1026,12 +1024,12 @@ static void cmp_optimize_all(void) {
     for (uint32_t i = 0; i < compiler->function_count; i++) {
         dk_func_t* func = compiler->functions[i];
         cmp_set_current_func(func);
-        printf("Before optimization:\n");
-        dump_func(func);
+        // printf("Before optimization:\n");
+        // dump_func(func);
         cmp_optimize(&func->opcodes);
         cmp_fixup(&func->opcodes);
-        printf("After optimization:\n");
-        dump_func(func);
+        // printf("After optimization:\n");
+        // dump_func(func);
     }
 }
 
@@ -1045,6 +1043,10 @@ static void cmp_add_return(dk_statements* statements) {
 }
 
 static void cmp_compile(arena_t* arena, ng_string_t filename, ng_pack_data data) {
+    cmp_state.compiler.break_label_count = 0;
+    cmp_state.compiler.continue_label_count = 0;
+    cmp_state.compiler.import_count = 0;
+    cmp_state.compiler.function_count = 0;
     dk_parser parser = parser_create(arena, data);
     cmp_state.compiler.arena = arena;
     cmp_state.compiler.filename = filename;
@@ -1076,7 +1078,19 @@ static dk_compiler* cmp_current_compiler() {
     return &cmp_state.compiler;
 }
 
+static void write_uint8(ng_stream_writer* writer, uint8_t value) {
+    writer->write(writer, &value, sizeof(value));
+}
+
+static void write_uint16(ng_stream_writer* writer, uint16_t value) {
+    writer->write(writer, (uint8_t*)&value, sizeof(value));
+}
+
 static void write_uint32(ng_stream_writer* writer, uint32_t value) {
+    writer->write(writer, (uint8_t*)&value, sizeof(value));
+}
+
+static void write_f32(ng_stream_writer* writer, float value) {
     writer->write(writer, (uint8_t*)&value, sizeof(value));
 }
 
@@ -1088,21 +1102,16 @@ static void write_string(ng_stream_writer* writer, ng_string_t str) {
 
 static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     // unkwnown section
-    uint32_t unk_marker =  0x7F46a125;
-    writer->write(writer, (uint8_t*)&unk_marker, sizeof(unk_marker));
-    uint32_t unk = 0;
-    writer->write(writer, (uint8_t*)&unk, sizeof(unk));
-    uint32_t unk2 = 1;
-    writer->write(writer, (uint8_t*)&unk2, sizeof(unk2));
-    uint16_t unk3 = 1025;
-    writer->write(writer, (uint8_t*)&unk3, sizeof(unk3));
+    write_uint32(writer, 0x7F46a125);
+    write_uint32(writer, 0);
+    write_uint32(writer, 1);
+    write_uint16(writer, 1025);
 
     // function header section
-    uint32_t func_marker = 0x16F94B62;
     uint32_t func_size = 0; // placeholder, to be updated later
-    writer->write(writer, (uint8_t*)&func_marker, sizeof(func_marker));
+    write_uint32(writer, 0x16F94B62);
     uint64_t pos = writer->get_pos(writer);
-    writer->write(writer, (uint8_t*)&func_size, sizeof(func_size));
+    write_uint32(writer, func_size);
     write_string(writer, func->guid);
     write_string(writer, func->name);
     write_string(writer, func->filename);
@@ -1112,24 +1121,25 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     flags |= (func->arg_count & 0xFF);
     flags |= ((func->param_defaults.count & 0xFF) << 8);
     flags |= ((func->local_count & 0xFF) << 16);
-    writer->write(writer, (uint8_t*)&flags, sizeof(flags));
-    writer->write(writer, (uint8_t*)&func->const_count, sizeof(func->const_count));
+    write_uint32(writer, flags);
+    write_uint32(writer, func->const_count);
+    
     for (uint32_t i = 0; i < func->param_defaults.count; i++) {
-        writer->write(writer, (uint8_t*)&func->param_defaults.data[i], sizeof(uint32_t));
+        write_uint32(writer, func->param_defaults.data[i]);
     }
-    writer->write(writer, (uint8_t*)"\xFF", sizeof(uint8_t)); // marker for end of function header
+    write_uint8(writer, 0xFF); // marker for end of function header
+
     uint64_t end_pos = writer->get_pos(writer);
     writer->set_pos(writer, pos);
     func_size = (uint32_t)(end_pos - pos - 4);
-    writer->write(writer, (uint8_t*)&func_size, sizeof(func_size)); // update size
+    write_uint32(writer, func_size); // update size
     writer->set_pos(writer, end_pos);
 
     // strings section
-    uint32_t str_marker = 0x983f1cfa;
-    writer->write(writer, (uint8_t*)&str_marker, sizeof(str_marker));
+    write_uint32(writer, 0x983f1cfa);
     dk_compiler* compiler = cmp_current_compiler();
     ng_mem_stream_t context;
-    pos = arena_pos(compiler->arena);
+    uint64_t mem_pos = arena_pos(compiler->arena);
     uint8_t* buf = ARENA_ALLOC_ARRAY(compiler->arena, uint8_t, MB(6));
     ng_stream_writer mem_writer = ng_mem_stream(&context, buf, MB(6));
     uint32_t* string_offsets = ARENA_ALLOC_ARRAY(compiler->arena, uint32_t, func->const_count);
@@ -1138,60 +1148,56 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     for (uint32_t i = 0; i < func->const_count; i++) {
         dk_const_expr* expr = &func->consts[i];
         if(expr->type == DK_CONST_STRING) {
-            mem_writer.write(&mem_writer, expr->string.data, expr->string.size);        
-            mem_writer.write(&mem_writer, (uint8_t*)"\0", 1);
+            write_string(&mem_writer, expr->string);
+            NG_ASSERT(j < func->const_count && "String offset index out of bounds");
             string_offsets[j++] = string_offset;
             string_offset += expr->string.size + 1;
         }
     }
     
     uint32_t str_data_size = (uint32_t)mem_writer.get_pos(&mem_writer);
-    writer->write(writer, (uint8_t*)&str_data_size, sizeof(str_data_size));
+    write_uint32(writer, str_data_size);
     writer->write(writer, buf, str_data_size);  
 
     // consts section
-    uint32_t const_marker = 0xfd4bc33a;
-    writer->write(writer, (uint8_t*)&const_marker, sizeof(const_marker));
+    write_uint32(writer, 0xfd4bc33a);
     uint32_t const_data_size = 2 * sizeof(uint32_t) * func->const_count; // type + value for each const, only supporting string consts for now
-    writer->write(writer, (uint8_t*)&const_data_size, sizeof(const_data_size));
+    write_uint32(writer, const_data_size);
     j = 0;
     for (uint32_t i = 0; i < func->const_count; i++) {
         dk_const_expr* expr = &func->consts[i];
         if(expr->type == DK_CONST_STRING) {
-            uint32_t type = 0x204; // string
-            writer->write(writer, (uint8_t*)&type, sizeof(type));
-            writer->write(writer, (uint8_t*)&string_offsets[j++], sizeof(uint32_t)); // offset in strings section
+            write_uint32(writer, 0x204); // string
+            NG_ASSERT(j < func->const_count && "String offset index out of bounds");
+            write_uint32(writer, string_offsets[j++]); // offset in strings section
         } else if(expr->type == DK_CONST_INT) {
-            uint32_t type = 0x102; // int
-            writer->write(writer, (uint8_t*)&type, sizeof(type));
-            writer->write(writer, (uint8_t*)&expr->int_value, sizeof(expr->int_value));
+            write_uint32(writer, 0x102); // int
+            write_uint32(writer, expr->int_value);
         } else if(expr->type == DK_CONST_FLOAT) {
-            uint32_t type = 0x103; // float
-            writer->write(writer, (uint8_t*)&type, sizeof(type));
-            writer->write(writer, (uint8_t*)&expr->float_value, sizeof(expr->float_value));
+            write_uint32(writer, 0x103); // float
+            write_f32(writer, expr->float_value);
         } else {
             NG_ASSERT(0 && "Unsupported constant type");
         }
     }
-    arena_restore(compiler->arena, pos);
+    
+    arena_restore(compiler->arena, mem_pos);
 
     // instructions section
-    uint32_t instr_marker =  0x55ed4d1d;
     uint32_t instr_data_size = func->opcodes.count * sizeof(uint32_t);
-    writer->write(writer, (uint8_t*)&instr_marker, sizeof(instr_marker));
-    writer->write(writer, (uint8_t*)&instr_data_size, sizeof(instr_data_size));
+    write_uint32(writer, 0x55ed4d1d);
+    write_uint32(writer, instr_data_size);
     for (uint32_t i = 0; i < func->opcodes.count; i++) {
         dink_opcode_t* opcode = &func->opcodes.opcodes[i];
         uint32_t opcode_data = cmp_opcode_data(opcode);
-        writer->write(writer, (uint8_t*)&opcode_data, sizeof(opcode_data));
+        write_uint32(writer, opcode_data);
     }
 
     // line infos section
-    uint32_t line_info_marker = 0x62D34042;
-    writer->write(writer, (uint8_t*)&line_info_marker, sizeof(line_info_marker));
+    write_uint32(writer, 0x62D34042);
     uint64_t line_info_pos = writer->get_pos(writer);
     uint32_t line_info_data_size = 0;
-    writer->write(writer, (uint8_t*)&line_info_data_size, sizeof(line_info_data_size));
+    write_uint32(writer, line_info_data_size);
     if(func->opcodes.count) {
         uint32_t line = func->opcodes.opcodes[0].line_number;
         uint32_t from = 0;
@@ -1200,9 +1206,9 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
             if(line != func->opcodes.opcodes[i].line_number) {
                 to = i - 1;
                 // write each line info
-                writer->write(writer, (uint8_t*)&line, sizeof(line));
-                writer->write(writer, (uint8_t*)&from, sizeof(from));
-                writer->write(writer, (uint8_t*)&to, sizeof(to)); 
+                write_uint32(writer, line);
+                write_uint32(writer, from);
+                write_uint32(writer, to); 
                 line = func->opcodes.opcodes[i].line_number;
                 from = i;
             }   
@@ -1210,24 +1216,21 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
 
         // write last line info
         to = func->opcodes.count - 1;
-        writer->write(writer, (uint8_t*)&line, sizeof(line));
-        writer->write(writer, (uint8_t*)&from, sizeof(from));
-        writer->write(writer, (uint8_t*)&to, sizeof(to));
+        write_uint32(writer, line);
+        write_uint32(writer, from);
+        write_uint32(writer, to);
 
         // update line info size
         uint64_t end_line_info_pos = writer->get_pos(writer);
         writer->set_pos(writer, line_info_pos);
         line_info_data_size = (uint32_t)(end_line_info_pos - line_info_pos - 4);
-        writer->write(writer, (uint8_t*)&line_info_data_size, sizeof(line_info_data_size)); // update size
+        write_uint32(writer, line_info_data_size); // update size
         writer->set_pos(writer, end_line_info_pos);
     }
     
     // end marker
-    uint32_t end_marker = 0x470DA31C;
-    uint32_t end_size = 0;
-    writer->write(writer, (uint8_t*)&end_marker, sizeof(end_marker));
-    writer->write(writer, (uint8_t*)&end_size, sizeof(end_size));
-
+    write_uint32(writer, 0x470DA31C);
+    write_uint32(writer, 0);
 }
 
 static ng_pack_data write_bytecode(arena_t* arena, dk_compiler* compiler) {
@@ -1254,7 +1257,6 @@ static ng_pack_data write_bytecode(arena_t* arena, dk_compiler* compiler) {
 }
 
 static void compile_script_data(ng_string_t filename, ng_pack_data script) {
-    cmp_compile(state->arena, filename, script);
     cmp_compile(state->arena, filename, script);
     cmp_optimize_all();
 }

@@ -161,6 +161,9 @@ dk_token_id lex_read_white_space(dk_lexer* lex) {
     do {
         c = lex_read_char(lex);
     } while((c == '\t' || c == '\r' || c == ' ') && c != -1);
+    if (c == -1) {
+        return DK_TOKEN_END;
+    }
     lex->_pos--;
     return DK_TOKEN_WHITESPACE;
 }

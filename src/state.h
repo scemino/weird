@@ -887,6 +887,11 @@ typedef struct dialog_t {
   uint32_t choice_redirect[50];
 } dialog_t;
 
+typedef struct exec_code_cache_t {
+	size_t key;
+	const char* value;
+} exec_code_cache_t;
+
 typedef struct app_state_t{
 	uint64_t last_time;
 	arena_t* arena;
@@ -957,6 +962,7 @@ typedef struct app_state_t{
 		dink_vm_t* vm;
 		FILE* log_file;
 		ng_id thread_id;
+		exec_code_cache_t* exec_code;
 	} vm;
 
 	struct {

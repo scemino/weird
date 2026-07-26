@@ -13,7 +13,7 @@ static void _dlg_jump_to_label(ng_string_t label) {
 
 static uint8_t _dlg_check_conditions(yack_statement_t* statement, uint32_t flags) {
     // TODO:
-    printf("_dlg_check_conditions: Not implemented yet\n");
+    fprintf(stderr, "_dlg_check_conditions: Not implemented yet\n");
     return 1;
 }
 
@@ -187,8 +187,8 @@ static uint8_t _dlg_exec(void) {
                 }
                 case YACK_EMIT_CODE: {
                     yack_code_t emit = yack_to_code(&self->yack, s);
-                    uint32_t tid = vm_exec_string_in_thread(NG_STRING(emit.code));
-                    self->wait_for_tid = tid;
+                    ng_string_t code = NG_STRING(emit.code);
+                    self->wait_for_tid = vm_exec_string_in_thread(code);
 
                     if (self->deleted) goto end_frame;
                     break;
