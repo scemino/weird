@@ -1078,28 +1078,6 @@ static dk_compiler* cmp_current_compiler() {
     return &cmp_state.compiler;
 }
 
-static void write_uint8(ng_stream_writer* writer, uint8_t value) {
-    writer->write(writer, &value, sizeof(value));
-}
-
-static void write_uint16(ng_stream_writer* writer, uint16_t value) {
-    writer->write(writer, (uint8_t*)&value, sizeof(value));
-}
-
-static void write_uint32(ng_stream_writer* writer, uint32_t value) {
-    writer->write(writer, (uint8_t*)&value, sizeof(value));
-}
-
-static void write_f32(ng_stream_writer* writer, float value) {
-    writer->write(writer, (uint8_t*)&value, sizeof(value));
-}
-
-static void write_string(ng_stream_writer* writer, ng_string_t str) {
-    writer->write(writer, str.data, str.size);
-    uint8_t null = 0;
-    writer->write(writer, &null, sizeof(null));
-}
-
 static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     // unkwnown section
     write_uint32(writer, 0x7F46a125);
@@ -1112,9 +1090,9 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     write_uint32(writer, 0x16F94B62);
     uint64_t pos = writer->get_pos(writer);
     write_uint32(writer, func_size);
-    write_string(writer, func->guid);
-    write_string(writer, func->name);
-    write_string(writer, func->filename);
+    write_cstring(writer, func->guid);
+    write_cstring(writer, func->name);
+    write_cstring(writer, func->filename);
     
     uint32_t flags = 0;
     if (func->uses_upvars) flags |= 1;
@@ -1148,7 +1126,7 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     for (uint32_t i = 0; i < func->const_count; i++) {
         dk_const_expr* expr = &func->consts[i];
         if(expr->type == DK_CONST_STRING) {
-            write_string(&mem_writer, expr->string);
+            write_cstring(&mem_writer, expr->string);
             NG_ASSERT(j < func->const_count && "String offset index out of bounds");
             string_offsets[j++] = string_offset;
             string_offset += expr->string.size + 1;

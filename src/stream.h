@@ -76,3 +76,25 @@ ng_stream_writer ng_mem_stream(ng_mem_stream_t* context, uint8_t* buffer, size_t
     stream.set_pos = ng_mem_set_pos;
     return stream;
 }
+
+static void write_uint8(ng_stream_writer* writer, uint8_t value) {
+    writer->write(writer, &value, sizeof(value));
+}
+
+static void write_uint16(ng_stream_writer* writer, uint16_t value) {
+    writer->write(writer, (uint8_t*)&value, sizeof(value));
+}
+
+static void write_uint32(ng_stream_writer* writer, uint32_t value) {
+    writer->write(writer, (uint8_t*)&value, sizeof(value));
+}
+
+static void write_f32(ng_stream_writer* writer, float value) {
+    writer->write(writer, (uint8_t*)&value, sizeof(value));
+}
+
+static void write_cstring(ng_stream_writer* writer, ng_string_t str) {
+    writer->write(writer, str.data, str.size);
+    uint8_t null = 0;
+    writer->write(writer, &null, sizeof(null));
+}
