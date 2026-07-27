@@ -26,6 +26,7 @@ static int32_t cmdObjectAlphaFromTo(dink_thread_t *thread, uint32_t num_params) 
   float time = ng_flt(vm_get(thread, 2));
   float from = ng_flt(vm_get(thread, 3));
   float to = ng_flt(vm_get(thread, 4));
+  entity->sprite->color.a = from;
   ng_motor_from_to_float(&entity->sprite->alpha_motor, from, to, time, easing);
   return 0;
 }
@@ -256,6 +257,7 @@ static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
     float time = ng_flt(vm_get(thread, 2));
     ng_point_t from = ng_pt(vm_get(thread, 3));
     ng_point_t to = ng_pt(vm_get(thread, 4));
+    e->offset = from;
     ng_motor_from_to_point(&e->offset_motor, from, to, time, method);
   } else {
     NG_ASSERT(0 && "Invalid number of parameters");
@@ -286,6 +288,7 @@ static int32_t cmdEntityScale(dink_thread_t *thread, uint32_t num_params) {
     float time = to_float(vm_get(thread, 2));
     float from = to_float(vm_get(thread, 3));
     float to = to_float(vm_get(thread, 4));
+    e->scale = (ng_point_t){from, from};
     ng_motor_from_to_point(&e->scale_motor, (ng_point_t){from, from}, (ng_point_t){to, to}, time, easing);
   } else {
     NG_ASSERT(0 && "Invalid number parameters");

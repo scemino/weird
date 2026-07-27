@@ -109,8 +109,8 @@ static easing_func to_easing(ng_motor_easing easing) {
 
 static void ng_motor_update(ng_motor* motor, float elapsed) {
   if(!motor->enabled) return;
-  motor->elapsed+=elapsed;
-  if(motor->elapsed>motor->duration) {
+  motor->elapsed += elapsed;
+  if(motor->elapsed > motor->duration) {
     motor->elapsed = motor->duration;
     motor->enabled = 0;
   }

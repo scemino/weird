@@ -205,6 +205,7 @@ static int32_t cmdImageAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
   float time = to_float(vm_get(thread, 2));
   float from = to_float(vm_get(thread, 3));
   float to = to_float(vm_get(thread, 4));
+  game_image->color.a = from;
   ng_motor_from_to_float(&game_image->alpha_motor, from, to, time, easing);
   return 0;
 }
@@ -218,6 +219,7 @@ static int32_t cmdImageScale(dink_thread_t *thread, uint32_t num_params) {
     float time = to_float(vm_get(thread, 1));
     ng_point_t from = vm_get_point(thread, 2);
     ng_point_t to = vm_get_point(thread, 3);
+    game_image->scale = from;
     ng_motor_from_to_point(&game_image->scale_motor, from, to, time, NG_MOTOR_EASING_LINEAR);
   }
   return 0;
@@ -285,6 +287,7 @@ static int32_t cmdImageMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
   float time = to_float(vm_get(thread, 2));
   ng_point_t from = vm_get_point(thread, 3);
   ng_point_t to = vm_get_point(thread, 4);
+  game_image->pos = from;
   ng_motor_from_to_point(&game_image->pos_motor, from, to, time, type);
   return 0;
 }
