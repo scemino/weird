@@ -42,7 +42,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
     game_image->image.image = img;
-    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, img->ss_img->spriteSourceSize.size.y * 0.5f};
+    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.w * 0.5f, img->ss_img->spriteSourceSize.h * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
     vm_push(thread, ng_pointer(game_image));
@@ -56,7 +56,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
     game_image->image.image = img;
-    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, img->ss_img->spriteSourceSize.size.y * 0.5f};
+    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.w * 0.5f, img->ss_img->spriteSourceSize.h * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
     vm_push(thread, ng_pointer(game_image));
@@ -71,7 +71,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
     game_image->image.image = img;
-    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.size.x * 0.5f, img->ss_img->spriteSourceSize.size.y * 0.5f};
+    game_image->origin = (ng_point_t){img->ss_img->spriteSourceSize.w * 0.5f, img->ss_img->spriteSourceSize.h * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     game_image->pos = pos;
     scene_add(game_image);
@@ -266,7 +266,7 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
   uint32_t radius = ng_int(vm_get(thread, 3));
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
   game_image->type = IMG_SHAPE;
-  game_image->shape.rect = (ng_rect){p1, (ng_point_t){p2.x-p1.x, p2.y-p1.y}};
+  game_image->shape.rect = (ng_rect){p1.x, p1.y, p2.x-p1.x, p2.y-p1.y};
   game_image->color = color_a(color, 1.f);
   game_image->shape.radius = radius;
   scene_add(game_image);

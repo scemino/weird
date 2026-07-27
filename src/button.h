@@ -25,17 +25,17 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
         bounds[2] = img->line.p2.x;
         bounds[3] = img->line.p2.y;
     }else if(img->type == IMG_SHAPE) {
-        bounds[0] = -img->shape.rect.size.x * 0.5f;
-        bounds[1] = -img->shape.rect.size.y * 0.5f;
-        bounds[2] = img->shape.rect.size.x * 0.5f;
-        bounds[3] = img->shape.rect.size.y * 0.5f;
+        bounds[0] = -img->shape.rect.w * 0.5f;
+        bounds[1] = -img->shape.rect.h * 0.5f;
+        bounds[2] = img->shape.rect.w * 0.5f;
+        bounds[3] = img->shape.rect.h * 0.5f;
     } else if(img->type == IMG_IMAGE) {
         if(img->image.image && img->image.image->ss_img) {
-            ng_point_t size = img->image.image->ss_img->frame.size;
+            ng_rect size = img->image.image->ss_img->frame;
             bounds[0] = 0.f;
             bounds[1] = 0.f;
-            bounds[2] = (float)size.x;
-            bounds[3] = (float)size.y;
+            bounds[2] = size.w;
+            bounds[3] = size.h;
         } else {
             bounds[0] = 0.0f;
             bounds[1] = 0.0f;

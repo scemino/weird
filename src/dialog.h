@@ -13,7 +13,7 @@ static void _dlg_jump_to_label(ng_string_t label) {
 
 static uint8_t _dlg_check_conditions(yack_statement_t* statement, uint32_t flags) {
     // TODO:
-    fprintf(stderr, "_dlg_check_conditions: Not implemented yet\n");
+    // fprintf(stderr, "_dlg_check_conditions: Not implemented yet\n");
     return 1;
 }
 

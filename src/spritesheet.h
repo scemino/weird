@@ -4,10 +4,10 @@ static void _ng_read_spritesheet_size(ng_dictionary_t *j_frame, ng_point_t *vec)
 }
 
 static void _ng_read_spritesheet_rect(ng_dictionary_t *j_frame, ng_rect *rect) {
-  rect->size.x = ng_dict_int(j_frame, "w");
-  rect->size.y = ng_dict_int(j_frame, "h");
-  rect->pos.x = ng_dict_int(j_frame, "x");
-  rect->pos.y = ng_dict_int(j_frame, "y");
+  rect->w = ng_dict_int(j_frame, "w");
+  rect->h = ng_dict_int(j_frame, "h");
+  rect->x = ng_dict_int(j_frame, "x");
+  rect->y = ng_dict_int(j_frame, "y");
 }
 
 static void _ng_spritesheet_read_image(ng_spritesheet_image *spritesheet, ng_dictionary_t *j_spritesheet) {

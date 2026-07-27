@@ -36,6 +36,8 @@ static void app_state_init(arena_t *arena) {
     state->next_room_id = (ng_id){0x3d0900, 0x7fffffff, 0x3d0900};
     state->entities.actor_id = (ng_id){0x4c4b40, 0x7fffffff, 0x4c4b40};
     state->entities.object_id = (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80};
+    state->scene.device_scale = 1;
+    state->scene.effective_max_aspect = MAX_ASPECT_RATIO;
     state->dialog.trace = 0;
 }
 
@@ -142,7 +144,8 @@ static void app_init(void) {
     simgui_setup(&simgui_desc);
     igGetIO()->ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
-    font_init(sapp_dpi_scale());
+    state->scene.device_scale = sapp_dpi_scale();
+    font_init(state->scene.device_scale);
 
     state->gfx.pip = sgl_make_pipeline(&(sg_pipeline_desc){
         .colors[0].blend = {
@@ -165,17 +168,18 @@ static void app_init(void) {
     state->cursor.image = room_get_image(state->arena, NG_STRING("GameSheet"), NG_STRING("cursor")); // or touch_cursor
 
     // init constants
+    ng_point_t screen = scene_aspect_size(sapp_widthf(), sapp_heightf(), SCREEN_WIDTH, SCREEN_HEIGHT, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
     ng_dict_set(state->arena, ng_dict(vm->root_table), "PLATFORM", ng_integer(MAC));
     ng_dict_set(state->arena, ng_dict(vm->root_table), "TEST_BRANCH", ng_integer(0));
     ng_dict_set(state->arena, ng_dict(vm->root_table), "RESTARTING_GAME", ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(SCREEN_WIDTH * 0.5f));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(SCREEN_HEIGHT * 0.5f));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(SCREEN_WIDTH));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(SCREEN_HEIGHT));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(SCREEN_HEIGHT));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_CENTER_X", ng_integer(screen.x * 0.5f));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_CENTER_Y", ng_integer(screen.y * 0.5f));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_WIDTH", ng_integer(screen.x));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_HEIGHT", ng_integer(screen.y));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_TOP", ng_integer(screen.y));
     ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_BOTTOM", ng_integer(0));
     ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_LEFT", ng_integer(0));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(SCREEN_WIDTH));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), "SCREEN_RIGHT", ng_integer(screen.x));
     ng_dict_set(state->arena, ng_dict(vm->root_table), "STEAM", ng_integer(1));
     ng_dict_set(state->arena, ng_dict(vm->root_table), "USING_PACKFILES", ng_integer(1));
     ng_dict_set(state->arena, ng_dict(vm->root_table), "ENGINE_BUILD_NUM", ng_integer(573));
@@ -243,8 +247,8 @@ static void app_event(const sapp_event* event) {
             if (state->pan_button_enabled) {
                 ng_point_t delta = (ng_point_t){state->pan_pos.x - event->mouse_x,
                                             event->mouse_y - state->pan_pos.y};
-                state->gfx.camera_pos = (ng_point_t){state->gfx.camera_pos.x + delta.x,
-                                                state->gfx.camera_pos.y - delta.y};
+                state->scene.camera_position = (ng_point_t){state->scene.camera_position.x + delta.x,
+                                                state->scene.camera_position.y - delta.y};
                 state->pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
             state->cursor.pos = window_to_screen((ng_point_t){event->mouse_x, event->mouse_y});
@@ -340,27 +344,28 @@ static void app_frame(void) {
     float dh = sapp_heightf();
     float dpi = sapp_dpi_scale();
 
-    simgui_new_frame(&(simgui_frame_desc_t){ 
-        .width = dw, 
-        .height = dh, 
-        .delta_time = sapp_frame_duration(), 
-        .dpi_scale = dpi
-    });
-
+    simgui_new_frame(&(simgui_frame_desc_t){ .width = dw, .height = dh, .delta_time = sapp_frame_duration(), .dpi_scale = dpi });
     double frame_time_s = sapp_frame_duration();
 
     dbg_draw();
 
-    // render room
     sgl_defaults();
-    sgl_viewportf(0, 0, dw, dh, true);
+
+    ng_room *room = scene_get_room();
+    state->scene.effective_max_aspect = MAX_ASPECT_RATIO;
+    if (room && room->room_source_size.y > 0.f) {
+        float room_native_aspect = room->room_source_size.x / room->room_source_size.y;
+        state->scene.effective_max_aspect = fminf(MAX_ASPECT_RATIO, room_native_aspect);
+    }
+
+    ng_rect viewport = scene_game_viewport(dw, dh, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
+    sgl_viewportf(viewport.x, viewport.y, viewport.w, viewport.h, true);
+
     sgl_load_pipeline(state->gfx.pip);
     sgl_enable_texture();
     font_clear_state();
-    ng_room *room = scene_get_room();
-    ng_room_render(room, state->gfx.camera_pos);
+    ng_room_render(room, state->scene.camera_position);
 
-    // render scene
     scene_render();
 
     if(state->game.input_state & INPUT_CURSOR) {

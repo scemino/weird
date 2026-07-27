@@ -1,6 +1,10 @@
+#define MIN_ASPECT_RATIO (4.f/3.f)   // à confirmer contre le binaire/original
+#define MAX_ASPECT_RATIO (16.f/9.f)  // à confirmer contre le binaire/original
+
 static void ng_room_exit(arena_t *arena, ng_room* room);
 static void scene_set_room(ng_room* room);
 static entity_t* scene_get_actor();
+static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect);
 
 static ng_id* ng_room_next_id(void) {
     return &state->next_room_id;
@@ -49,7 +53,7 @@ static ng_rect ng_parse_rect(ng_string_t str) {
     return (ng_rect){0, 0, 0, 0};
   int x, y, w, h;
   sscanf(to_cstr(str), "((%d,%d),(%d,%d))", &x, &y, &w, &h);
-  return (ng_rect){.pos = {x, y}, .size = {w, h}};
+  return (ng_rect){.x = x, .y = y, .w = w, .h = h};
 }
 
 static void ng_load_ktx_data(ng_pack_data data, const char *label, sg_view view) {
@@ -155,13 +159,13 @@ static ng_image *room_image(arena_t *arena, ng_string_t name) {
   sg_image view_img =  sg_query_view_image(view);
   sg_image_desc view_img_desc = sg_query_image_desc(view_img);
   
-  ng_rect frame = (ng_rect){.pos = {0,0}, .size = {view_img_desc.width, view_img_desc.height}};
+  ng_rect frame = (ng_rect){.x = 0, .y = 0, .w = view_img_desc.width, .h = view_img_desc.height};
   ng_spritesheet_image* img = ARENA_ALLOC(arena, ng_spritesheet_image);
   *img = (ng_spritesheet_image){
     .name = name,
     .frame = frame,
     .spriteSourceSize = frame,
-    .sourceSize = frame.size
+    .sourceSize = (ng_point_t){frame.w, frame.h}
   };
   ng_image* image = ARENA_ALLOC(arena, ng_image);
   image->ss_img = img;
@@ -451,7 +455,7 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
   ng_log("Entering room stage 1\n");
   vm_run_with_args2("_receiveEnterRoom", room->table, room->table, ng_integer(1), 0);
 
-  state->gfx.camera_pos = (ng_point_t){ room->room_size.x * .5f, room->room_size.y * .5f };
+  state->scene.camera_position = (ng_point_t){ room->room_size.x * .5f, room->room_size.y * .5f };
 
   // create images for all objects
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
@@ -621,8 +625,7 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
 }
 
 static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
-  if(!room)
-    return;
+  if(!room) return;
 
   sfons_set_flags(state->font.fons, SFONS_ZERO_TOPLEFT);
 
@@ -631,19 +634,49 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   float dh = room->room_size.y > 0.f ? room->room_size.y : 1.f;
   float hd_scale = ah / dh;
 
+  ng_point_t screen = scene_aspect_size(sapp_widthf(), sapp_heightf(), SCREEN_WIDTH, SCREEN_HEIGHT,
+                      MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
+  float zoom = state->gfx.zoom_motor.float_value <= 0.f ? 1.0f : state->gfx.zoom_motor.float_value;
+  float view_w = screen.x * hd_scale / zoom;
+  float view_h = screen.y * hd_scale / zoom;
+
   sgl_matrix_mode_projection();
   sgl_load_identity();
-  sgl_ortho(0.0f, aw, ah, 0.0f, -1.0f, +1.0f);
+  sgl_ortho(0.0f, view_w, view_h, 0.0f, -1.0f, +1.0f);
 
   sgl_matrix_mode_modelview();
   sgl_load_identity();
 
-  float cam_tl_x = camera_pos.x * hd_scale - aw * 0.5f;
-  float cam_tl_y = (ah - camera_pos.y * hd_scale) - ah * 0.5f;
+  float cam_tl_x = camera_pos.x * hd_scale - view_w * 0.5f;
+  float cam_tl_y = (ah - camera_pos.y * hd_scale) - view_h * 0.5f;
 
-  float zoom = state->gfx.zoom_motor.float_value <= 0.f ? 1.0f : state->gfx.zoom_motor.float_value;
+  float rb_x0 = room->room_bounds.x * hd_scale;
+  float rb_y0 = room->room_bounds.y * hd_scale;
+  float rb_x1 = rb_x0 + room->room_bounds.w * hd_scale;
+  float rb_y1 = rb_y0 + room->room_bounds.h * hd_scale;
+
+  float lo_x = 0.f, hi_x = aw;
+  float lo_y = 0.f, hi_y = ah;
+  float rb_cx = (rb_x0 + rb_x1) * 0.5f;
+  float rb_cy = (rb_y0 + rb_y1) * 0.5f;
+
+  if (view_w >= (hi_x - lo_x)) {
+    cam_tl_x = lo_x - (view_w - (hi_x - lo_x)) * 0.5f;
+  } else {
+    cam_tl_x = rb_cx - view_w * 0.5f;
+    if (cam_tl_x < lo_x) cam_tl_x = lo_x;
+    if (cam_tl_x > hi_x - view_w) cam_tl_x = hi_x - view_w;
+  }
+
+  if (view_h >= (hi_y - lo_y)) {
+    cam_tl_y = lo_y - (view_h - (hi_y - lo_y)) * 0.5f;
+  } else {
+    cam_tl_y = rb_cy - view_h * 0.5f;
+    if (cam_tl_y < lo_y) cam_tl_y = lo_y;
+    if (cam_tl_y > hi_y - view_h) cam_tl_y = hi_y - view_h;
+  }
+
   sgl_scale(zoom, zoom, 1.0f);
-
   sgl_translate(-cam_tl_x, -cam_tl_y, 0);
 
   // sort objects

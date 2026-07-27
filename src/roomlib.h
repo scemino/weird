@@ -160,7 +160,7 @@ static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
   if(num_params==1) {
     NG_ASSERT(vm_get(thread, 0).type == NGDictionary);
     entity_t* e = vm_get_entity(thread, 0);
-    state->gfx.camera_pos = e->pos; // TODO: check
+    state->scene.camera_position = e->pos; // TODO: check
   } else {
     NG_ASSERT(0 && "Invalid number of parameters for cmdCameraAt");
   }

@@ -60,7 +60,7 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_func_t* fun
 					}
 				}
 				uint8_t marker = s.data.data[s.pos++];
-				NG_ASSERT(marker==0xFF);
+				NG_ASSERT(marker == 0xFF);
 				NG_ASSERT(s.pos == end);
 				s.pos = end;
 				break;
@@ -71,19 +71,20 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_func_t* fun
 					.data = s.data.data + s.pos,
 					.size = len
 				};
-				s.pos+=len;
+				s.pos += len;
 				break;
 			}
 			case 0x62D34042: { // line infos
 				uint32_t len = read_uint32(&s);
+				// skip for now, we don't need line infos
 				s.pos += len;
 				break;
 			}
 			case 0xfd4bc33a: { // consts
 				uint32_t len = read_uint32(&s);
 				uint32_t end = s.pos + len;
-				while(s.pos<end) {
-					NG_ASSERT(func->consts.count<MAX_CONSTS);
+				while(s.pos < end) {
+					NG_ASSERT(func->consts.count < MAX_CONSTS);
 					uint32_t type = read_uint32(&s);
 					uint32_t value = read_uint32(&s);
 					switch(type) {
@@ -107,11 +108,9 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_func_t* fun
 			case 0x55ed4d1d: { // instructions
 				uint32_t len = read_uint32(&s);
 				uint32_t end = s.pos + len;
-				while(s.pos<end) {
-					NG_ASSERT(func->insts.count < MAX_INSTS);
-					func->insts.data[func->insts.count++] = read_uint32(&s);
-				}
-				NG_ASSERT(s.pos == end);
+				memcpy(func->insts.data, s.data.data + s.pos, len);
+				func->insts.count = len / sizeof(uint32_t);
+				s.pos = end;
 				break;
 			}
 			case 0x470DA31C: { // end marker
@@ -132,7 +131,7 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_func_t* fun
 static dink_t* dink_parse(arena_t* arena, ng_pack_data data) {
   stream_t s = stream_init(data);
   dink_t* dink = ARENA_ALLOC(arena, dink_t);
-  memset(dink, 0, sizeof(dink_t));
+  dink->funcs.count = 0;
 
   while(s.pos < s.data.size) {
 	if (read_uint32(&s) != 0x3441789C)

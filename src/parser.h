@@ -662,7 +662,7 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
         expr->symbol->name = parser_identifier(parser);
         expr->symbol->line_number = parser_line_number(parser);
-        expr->symbol->local = 0xffffffff; // mark as global symbol
+        expr->symbol->local = 0xff; // TODO: mark as global symbol
         expr->symbol->global = 1;
     } else if(parser_match(parser, DK_TOKEN_AT, -1)) {
         expr->type = DK_EXPR_FUNC_DEF;

@@ -63,8 +63,10 @@ typedef struct ng_point_t {
 } ng_point_t;
 
 typedef struct ng_rect {
-	ng_point_t pos;
-	ng_point_t size;
+	float x;
+	float y;
+	float w;
+	float h;
 } ng_rect;
 
 // TODO: add capacity to arrays to avoid reallocating on every append/set
@@ -249,24 +251,25 @@ typedef struct ng_entities_t {
 } ng_entities_t;
 
 typedef struct ng_room {
-		uint32_t id;
-		ng_string_t key;
-		ng_string_t name;
-		ng_string_t sheet;
-		ng_string_t background1;
-		ng_string_t background2;
-		ng_point_t room_size;
-		ng_point_t room_source_size;
-		ng_rect room_bounds;
-		uint8_t layer_hidden[MAX_LAYERS];
-		ng_point_t layer_parallax[MAX_LAYERS];
-		ng_point_t layer_offset[MAX_LAYERS];
-		ng_image* layer_images[MAX_LAYERS];
-		fit_type_t layer_fit[MAX_LAYERS];
-		ng_entities_t layer_entities;
-		ng_value_t table;
-		ng_value_t j_room;
-		ng_image *render_list;
+	uint32_t id;
+	ng_string_t key;
+	ng_string_t name;
+	ng_string_t sheet;
+	ng_string_t background1;
+	ng_string_t background2;
+	ng_point_t room_size;
+	ng_point_t room_source_size;
+	ng_rect room_bounds;
+	uint8_t layer_hidden[MAX_LAYERS];
+	ng_point_t layer_parallax[MAX_LAYERS];
+	ng_point_t layer_offset[MAX_LAYERS];
+	ng_image* layer_images[MAX_LAYERS];
+	fit_type_t layer_fit[MAX_LAYERS];
+	ng_entities_t layer_entities;
+	ng_value_t table;
+	ng_value_t j_room;
+	ng_image *render_list;
+	float room_scale;
 } ng_room;
 
 typedef struct ng_id {
@@ -928,7 +931,6 @@ typedef struct app_state_t{
 		sgl_pipeline pip;
 		sg_sampler smp;
 		ng_game_images images;
-		ng_point_t camera_pos;
 		ng_motor zoom_motor;
 	} gfx;
 
@@ -956,6 +958,9 @@ typedef struct app_state_t{
 		float screen_bottom;
 		float screen_width;
 		float screen_height;
+		float device_scale;
+		ng_point_t camera_position;
+		float effective_max_aspect;
 	} scene;
 
 	struct {

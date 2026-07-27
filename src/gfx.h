@@ -62,15 +62,15 @@ static void gfx_draw_sprite(ng_image* sprite, color_t color) {
   sg_image img = sg_query_view_image(sprite->view);
   sg_image_desc desc = sg_query_image_desc(img);
   ng_spritesheet_image* ss_img = sprite->ss_img;
-  float tx0 = (float)(ss_img->frame.pos.x) / desc.width;
-  float ty0 = (float)(ss_img->frame.pos.y) / desc.height;
-  float tx1 = (float)(ss_img->frame.pos.x + ss_img->frame.size.x) / desc.width;
-  float ty1 = (float)(ss_img->frame.pos.y + ss_img->frame.size.y) / desc.height;
+  float tx0 = (float)(ss_img->frame.x) / desc.width;
+  float ty0 = (float)(ss_img->frame.y) / desc.height;
+  float tx1 = (float)(ss_img->frame.x + ss_img->frame.w) / desc.width;
+  float ty1 = (float)(ss_img->frame.y + ss_img->frame.h) / desc.height;
 
-  float px0 = ss_img->spriteSourceSize.pos.x - ss_img->sourceSize.x * 0.5f;
-  float py0 = ss_img->spriteSourceSize.pos.y - ss_img->sourceSize.y * 0.5f;
-  float px1 = px0 + ss_img->spriteSourceSize.size.x;
-  float py1 = py0 + ss_img->spriteSourceSize.size.y;
+  float px0 = ss_img->spriteSourceSize.x - ss_img->sourceSize.x * 0.5f;
+  float py0 = ss_img->spriteSourceSize.y - ss_img->sourceSize.y * 0.5f;
+  float px1 = px0 + ss_img->spriteSourceSize.w;
+  float py1 = py0 + ss_img->spriteSourceSize.h;
   
   sgl_begin_quads();
   sgl_c4f(color.r, color.g, color.b, color.a);
@@ -104,7 +104,7 @@ static void gfx_draw_image(ng_game_image* img, int layer) {
         sgl_c4f(color.r, color.g, color.b, color.a);
         sgl_disable_texture();
         sgl_begin_triangle_strip();
-        _draw_rect_radius(img->shape.rect.pos.x, img->shape.rect.pos.y, img->shape.rect.size.x, img->shape.rect.size.y, img->shape.radius);
+        _draw_rect_radius(img->shape.rect.x, img->shape.rect.y, img->shape.rect.w, img->shape.rect.h, img->shape.radius);
         sgl_end();
         sgl_enable_texture();
     } else if(img->type == IMG_LINE) {
@@ -181,7 +181,7 @@ static void ntt_create_images(arena_t* arena, entity_t* entity) {
 
 static ng_point_t rect_center(ng_rect rect) {
     return (ng_point_t){
-        rect.pos.x + rect.size.x * 0.5f,
-        rect.pos.y + rect.size.y * 0.5f
+        rect.x + rect.w * 0.5f,
+        rect.y + rect.h * 0.5f
     };
 }

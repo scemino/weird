@@ -222,7 +222,7 @@ Then build executable
 * [ ] screenFadeout
 * [ ] roomFadein
 * [x] createFont
-* [ ] fontAddImage
+* [x] fontAddImage
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
 * [ ] roomForID

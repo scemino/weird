@@ -548,8 +548,8 @@ static void _dbg_img_node(ng_game_image* image) {
       } else if(image->type == IMG_SHAPE) {
         igSeparator();
         igDragFloat("Radius: %.2f", &image->shape.radius);
-        igDragFloat2("Pos", &image->shape.rect.pos.x);
-        igDragFloat2("Size", &image->shape.rect.size.x);
+        igDragFloat2("Pos", &image->shape.rect.x);
+        igDragFloat2("Size", &image->shape.rect.w);
       } else if(image->type == IMG_LINE) {
         igSeparator();
         igDragFloat("Line width", &image->line.width);
@@ -673,14 +673,14 @@ static void dbg_room(void) {
     if(igSmallButton("x10")) {
       state->game.game_speed = 10.0f;
     }
-    igDragFloat2("Camera pos", &state->gfx.camera_pos.x);
+    igDragFloat2("Camera pos", &state->scene.camera_position.x);
     igDragFloatEx("Camera zoom", &state->gfx.zoom_motor.float_value, 0.01f, 0.0f, 10.0f, "%.1f", ImGuiSliderFlags_None);
     igText("Input state: 0x%08x", state->game.input_state);
     igText("Screen pos: %.1f, %.1f", state->cursor.pos.x, state->cursor.pos.y);
     ng_point_t room_pos = screen_to_room(state->cursor.pos);
     igText("Room pos: %.1f, %.1f", room_pos.x, room_pos.y);
     if(state->scene.room) {
-      igText("Room bounds: %d,%d x %d,%d", (int)state->scene.room->room_bounds.pos.x, (int)state->scene.room->room_bounds.pos.y, (int)state->scene.room->room_bounds.size.x, (int)state->scene.room->room_bounds.size.y);
+      igText("Room bounds: %d,%d x %d,%d", (int)state->scene.room->room_bounds.x, (int)state->scene.room->room_bounds.y, (int)state->scene.room->room_bounds.w, (int)state->scene.room->room_bounds.h);
       igText("Room size: %d,%d", (int)state->scene.room->room_size.x, (int)state->scene.room->room_size.y);
       igText("Room layers:");
       for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
