@@ -136,6 +136,8 @@ static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_ANIMATING;
+    thread->break_object = vm_get(thread, 0);
+    thread->break_object2 = vm_get(thread, 1); // animation
     return -1;
   }
   return 0;

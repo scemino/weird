@@ -343,15 +343,24 @@ static void app_frame(void) {
     float dw = sapp_widthf();
     float dh = sapp_heightf();
     float dpi = sapp_dpi_scale();
+    ng_room *room = scene_get_room();
 
-    simgui_new_frame(&(simgui_frame_desc_t){ .width = dw, .height = dh, .delta_time = sapp_frame_duration(), .dpi_scale = dpi });
+    // update
     double frame_time_s = sapp_frame_duration();
+    frame_time_s *= state->game.game_speed;
+    state->game.game_time += frame_time_s;
+    ng_motor_update(&state->gfx.zoom_motor, frame_time_s);
+    ng_room_update(room, frame_time_s);
+    scene_update(frame_time_s);
+    vm_run_threads(frame_time_s);
+    sayline_update(frame_time_s);
+    app_update_hover();
 
+    // draw
+    simgui_new_frame(&(simgui_frame_desc_t){ .width = dw, .height = dh, .delta_time = sapp_frame_duration(), .dpi_scale = dpi });
     dbg_draw();
-
     sgl_defaults();
 
-    ng_room *room = scene_get_room();
     state->scene.effective_max_aspect = MAX_ASPECT_RATIO;
     if (room && room->room_source_size.y > 0.f) {
         float room_native_aspect = room->room_source_size.x / room->room_source_size.y;
@@ -384,7 +393,6 @@ static void app_frame(void) {
 
     // render
     sg_begin_pass(&(sg_pass){ .action = state->gfx.pass_action, .swapchain = sglue_swapchain() });
-    sgl_draw();
     for (int32_t layer = MAX_LAYERS-1; layer >= -1; layer--) {
         sgl_draw_layer(layer);
         sspine_draw_layer(layer, &tform);
@@ -393,16 +401,6 @@ static void app_frame(void) {
     simgui_render();
     sg_end_pass();
     sg_commit();
-
-    // update
-    frame_time_s *= state->game.game_speed;
-    state->game.game_time += frame_time_s;
-    ng_motor_update(&state->gfx.zoom_motor, frame_time_s);
-    ng_room_update(room, frame_time_s);
-    scene_update(frame_time_s);
-    vm_run_threads(frame_time_s);
-    sayline_update(frame_time_s);
-    app_update_hover();
 }
 
 static void app_cleanup(void) {

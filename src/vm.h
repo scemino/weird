@@ -1697,7 +1697,9 @@ static void vm_run_threads(float frame_time_s) {
           }
         } else if(thread->break_kind == BK_ANIMATING) {
           thread->break_frames = 0;
-          thread->state = RUNNING;
+          if(!obj_animation_playing(vm_entity_from_value(thread->break_object), ng_str(thread->break_object2))) {
+            thread->state = RUNNING;
+          }
         } else if(thread->break_kind == BK_YACKING) {
           thread->break_frames = 0;
           thread->state = RUNNING;

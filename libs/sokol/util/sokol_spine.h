@@ -1331,6 +1331,8 @@ SOKOL_SPINE_API_DECL void sspine_clear_animation_tracks(sspine_instance instance
 SOKOL_SPINE_API_DECL void sspine_clear_animation_track(sspine_instance instance, int track_index);
 SOKOL_SPINE_API_DECL void sspine_set_animation(sspine_instance instance, sspine_anim anim, int track_index, bool loop);
 SOKOL_SPINE_API_DECL void sspine_add_animation(sspine_instance instance, sspine_anim anim, int track_index, bool loop, float delay);
+SOKOL_SPINE_API_DECL void sspine_set_animation_ex(sspine_instance instance, sspine_anim anim, int track_index, bool loop, float start_time, float end_time, float mix_duration);
+SOKOL_SPINE_API_DECL bool sspine_track_is_complete(sspine_instance instance, int track_index);
 SOKOL_SPINE_API_DECL void sspine_set_empty_animation(sspine_instance instance, int track_index, float mix_duration);
 SOKOL_SPINE_API_DECL void sspine_add_empty_animation(sspine_instance instance, int track_index, float mix_duration, float delay);
 
@@ -4810,7 +4812,6 @@ static sspine_resource_state _sspine_init_instance(_sspine_instance_t* instance,
     spAnimationState_update(instance->sp_anim_state, 0.0f);
     spAnimationState_apply(instance->sp_anim_state, instance->sp_skel);
     spSkeleton_update(instance->sp_skel, 0.0f);
-    // spSkeleton_updateWorldTransform(instance->sp_skel, SP_PHYSICS_UPDATE);
     spSkeleton_updateWorldTransform(instance->sp_skel);
 
     return SSPINE_RESOURCESTATE_VALID;
@@ -5618,7 +5619,6 @@ SOKOL_API_IMPL void sspine_update_instance(sspine_instance instance_id, float de
         spAnimationState_update(instance->sp_anim_state, delta_time);
         spAnimationState_apply(instance->sp_anim_state, instance->sp_skel);
         spSkeleton_update(instance->sp_skel, delta_time);
-        // spSkeleton_updateWorldTransform(instance->sp_skel, SP_PHYSICS_UPDATE);
         spSkeleton_updateWorldTransform(instance->sp_skel);
     }
 }
@@ -6126,9 +6126,13 @@ SOKOL_API_IMPL void sspine_set_animation(sspine_instance instance_id, sspine_ani
 SOKOL_API_IMPL const char* sspine_get_track(sspine_instance instance_id, int track_index) {
     SOKOL_ASSERT(_SSPINE_INIT_COOKIE == _sspine.init_cookie);
     _sspine_instance_t* instance = _sspine_lookup_instance(instance_id.id);
-    SOKOL_ASSERT(instance);
-    spTrackEntry* sp_track_entry = spAnimationState_getCurrent(instance->sp_anim_state, track_index);
-    return sp_track_entry->animation->name;
+    if (_sspine_instance_and_deps_valid(instance)) {
+        spTrackEntry* sp_track_entry = spAnimationState_getCurrent(instance->sp_anim_state, track_index);
+        if (sp_track_entry) {
+            return sp_track_entry->animation->name;
+        }
+    }
+    return 0;
 }
 
 SOKOL_API_IMPL void sspine_add_animation(sspine_instance instance_id, sspine_anim anim, int track_index, bool loop, float delay) {
@@ -6141,6 +6145,38 @@ SOKOL_API_IMPL void sspine_add_animation(sspine_instance instance_id, sspine_ani
         SOKOL_ASSERT(instance->sp_anim_state);
         spAnimationState_addAnimation(instance->sp_anim_state, track_index, sp_anim, loop?1:0, delay);
     }
+}
+
+SOKOL_API_IMPL void sspine_set_animation_ex(sspine_instance instance_id, sspine_anim anim, int track_index, bool loop, float start_time, float end_time, float mix_duration) {
+    SOKOL_ASSERT(_SSPINE_INIT_COOKIE == _sspine.init_cookie);
+    spAnimation* sp_anim = _sspine_lookup_instance_anim(instance_id.id, anim.skeleton_id, anim.index);
+    if (sp_anim) {
+        _sspine_instance_t* instance = _sspine_lookup_instance(instance_id.id);
+        SOKOL_ASSERT(instance);
+        spTrackEntry* entry = spAnimationState_setAnimation(instance->sp_anim_state, track_index, sp_anim, loop ? 1 : 0);
+        if (entry) {
+            entry->animationStart = start_time;
+            if (start_time > 0.0f) {
+                entry->animationLast = start_time - 0.0001f;
+            }
+            entry->animationEnd = end_time;
+            if (mix_duration != 0.0f) {
+                entry->mixDuration = mix_duration;
+            }
+        }
+    }
+}
+
+SOKOL_API_IMPL bool sspine_track_is_complete(sspine_instance instance_id, int track_index) {
+    SOKOL_ASSERT(_SSPINE_INIT_COOKIE == _sspine.init_cookie);
+    _sspine_instance_t* instance = _sspine_lookup_instance(instance_id.id);
+    if (_sspine_instance_and_deps_valid(instance)) {
+        spTrackEntry* entry = spAnimationState_getCurrent(instance->sp_anim_state, track_index);
+        if (entry) {
+            return entry->trackTime >= (entry->animationEnd - entry->animationStart);
+        }
+    }
+    return true;
 }
 
 SOKOL_API_IMPL void sspine_set_empty_animation(sspine_instance instance_id, int track_index, float mix_duration) {

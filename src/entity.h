@@ -321,7 +321,19 @@ static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim) {
     return 0;
 }
 
+static uint8_t obj_is_animation_playing_spine(entity_t* e, ng_string_t anim, int track_index) {
+    if(!e->sprite || e->sprite->type != IMG_SPINE) return 0;
+    if(!sspine_instance_valid(e->sprite->spine.instance)) return 0;
+    const char* current_name = sspine_get_track(e->sprite->spine.instance, track_index);
+    if(!current_name || anim.size == 0) return 0;
+    if(!str_cequals(anim, current_name)) return 0;
+    return !sspine_track_is_complete(e->sprite->spine.instance, track_index);
+}
+
 static uint8_t obj_animation_playing(entity_t* entity, ng_string_t anim) {
+    if(entity->sprite->type == IMG_SPINE) {
+        return obj_is_animation_playing_spine(entity, anim, 0);
+    }
     if(entity->j_dict.type != NGDictionary)
         return 0;
     ng_string_t current_anim = ng_str(ng_dict_get(ng_dict(entity->table), "state"));

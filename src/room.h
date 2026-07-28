@@ -743,12 +743,13 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
         sgl_scale(sx, sy, 1.0f);
         gfx_draw_image(image, layer);
         if(image->type == IMG_SPINE) {
-          if(sspine_instance_valid(image->spine.instance)) {
+          sspine_instance instance = entity->sprite->spine.instance;
+          if(sspine_instance_valid(instance)) {
             color_t color = image->color;
-            sspine_set_color(image->spine.instance, (sg_color){color.r, color.g, color.b, color.a});
-            sspine_set_scale(image->spine.instance, (sspine_vec2){sx, sy});
-            sspine_set_position(image->spine.instance, (sspine_vec2){art_x, art_y});
-            sspine_draw_instance_in_layer(image->spine.instance, layer);
+            sspine_set_color(instance, (sg_color){color.r, color.g, color.b, color.a});
+            sspine_set_scale(instance, (sspine_vec2){sx, sy});
+            sspine_set_position(instance, (sspine_vec2){art_x, SCREEN_HEIGHT - art_y});
+            sspine_draw_instance_in_layer(instance, layer);
           }
         }
         sgl_pop_matrix();

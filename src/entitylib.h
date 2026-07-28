@@ -81,13 +81,25 @@ static int _test_flags(int state, int bit) {
   return state & (1 << bit);
 }
 
-static void set_state(arena_t* arena, entity_t* e, ng_string_t anim) {
-  if(e->sprite) {
-    ng_game_image* img = e->sprite;
-    if(img->type == IMG_IMAGE) {
-      img->image.image = room_get_image(arena, e->room->sheet, anim);
-    }
+static void set_state_ex(arena_t* arena, entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac) {
+  if(!e->sprite) return;
+  ng_game_image* img = e->sprite;
+  if(img->type == IMG_IMAGE) {
+    img->image.image = room_get_image(arena, e->room->sheet, anim_name);
+  } else if(img->type == IMG_SPINE) {
+    sspine_anim a = sspine_anim_by_name(img->spine.skeleton, to_cstr(anim_name));
+    if(!sspine_anim_valid(a)) return;
+    int loop = (flags >> 8) & 1; // bit 8 is loop flag
+    int track_index = 0;
+    float duration = sspine_get_anim_info(a).duration;
+    float start_time = start_frac * duration;
+    float end_time = end_frac * duration;
+    sspine_set_animation_ex(img->spine.instance, a, track_index, loop, start_time, end_time, 0.f);
   }
+}
+
+static void set_state(arena_t* arena, entity_t* e, ng_string_t anim) {
+  set_state_ex(arena, e, anim, 0x100, 0.f, 1.f);
 }
 
 static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
@@ -449,17 +461,16 @@ static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params)
 static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   ng_string_t anim = ng_str(vm_get(thread, 1));
-  int loop = num_params > 2 ? ng_int(vm_get(thread, 2)) : 0;
-  float start = 0;
-  float end = 0;
+  int flags = num_params > 2 ? ng_int(vm_get(thread, 2)) : 0;
+  float start_frac = 0.f;
+  float end_frac = 1.f;
   if(num_params >= 4) {
-    start = ng_flt(vm_get(thread, 3));
+    start_frac = ng_flt(vm_get(thread, 3));
   }
   if(num_params == 5) {
-    end = ng_flt(vm_get(thread, 4));
+    end_frac = ng_flt(vm_get(thread, 4));
   }
-  set_state(thread->vm->arena, e, anim);
-  // TODO: cmdPlayAnimation
+  set_state_ex(thread->vm->arena, e, anim, flags, start_frac, end_frac);
   return 0;
 }
 

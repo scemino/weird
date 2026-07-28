@@ -625,6 +625,7 @@ typedef struct dink_thread_t {
 	int break_frames;
 	break_kind_t break_kind;
 	ng_value_t break_object;
+	ng_value_t break_object2;
 	int break_id;
 	uint32_t paused;
 	uint8_t dying;
