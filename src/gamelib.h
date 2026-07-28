@@ -284,7 +284,7 @@ static int32_t cmdCameraShake(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
   dink_func_closure_t* main = ng_func(vm_get(thread, 0));
-  dink_func_closure_t* override = num_params == 2 ? ng_func(vm_get(thread, 1)): 0;
+  ng_value_t override = num_params == 2 ? vm_get(thread, 1): ng_null();
   vm_run_with_args2("_startCutscene", state->vm.vm->root_table, 0);
   
   dink_thread_t *new_thread = vm_new_thread();
@@ -292,14 +292,11 @@ static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
   new_thread->global = 1;
   new_thread->pauseable = 0;
   state->game.cutscene_id = new_thread->id;
+  state->game.cutscene_override_code = override;
+  state->game.doing_override = 0;
   vm_run_function(thread->vm->arena, new_thread, main);
   new_thread->state = RUNNING;
-  if(override) {
-   vm_run_function(thread->vm->arena, new_thread, override);
-  }
-  vm_run_with_args2("_overrideCutscene", state->vm.vm->root_table, ng_integer(override ? 1 : 0), 0);
-  state->game.cutscene_id = 0;
-  vm_run_with_args2("_endCutscene", state->vm.vm->root_table, 0);
+
   return 0;
 }
 
@@ -319,6 +316,12 @@ static int32_t cmdQuickMessage(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdIsKeyDown(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdIsKeyDown
   return 0;
+}
+
+static int32_t cmdCutsceneDoOverride(dink_thread_t *thread, uint32_t num_params) {
+  scene_skip_cutscene();
+  vm_push(thread, ng_integer(1));
+  return 1;
 }
 
 static void gamelib_init(void) {
@@ -348,4 +351,5 @@ static void gamelib_init(void) {
     vm_add_native_func("isSavegame", 1, 1, cmdIsSavegame);
     vm_add_native_func("quickMessage", 1, 2, cmdQuickMessage);
     vm_add_native_func("iskeydown", 1, 1, cmdIsKeyDown);
+    vm_add_native_func("cutsceneDoOverride", 0, 0, cmdCutsceneDoOverride);
 }

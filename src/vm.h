@@ -1708,6 +1708,11 @@ static void vm_run_threads(float frame_time_s) {
           if(!is_talking(vm_entity_from_value(thread->break_object))) {
             thread->state = RUNNING;
           }
+        } else if(thread->break_kind == BK_CUTSCENE) {
+          thread->break_frames = 0;
+          if(state->game.cutscene_id == 0) {
+            thread->state = RUNNING;
+          }
         } else if(!thread->paused){
           thread->state = RUNNING;
         }

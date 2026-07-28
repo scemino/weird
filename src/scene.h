@@ -319,3 +319,20 @@ static ng_game_image* scene_find_image_at(ng_point_t pos) {
     }
     return hover_image;
 }
+
+static void scene_skip_cutscene(void) {
+    NG_ASSERT(state->game.cutscene_id  && !state->game.doing_override && state->game.cutscene_override_code.type != NGNull);
+    state->game.doing_override = 1;
+    thread_t* t = vm_new_thread();
+    vm_run_with_args2("_overrideCutscene", state->vm.vm->root_table, ng_integer(1), 0);
+    vm_get_thread(state->game.cutscene_id)->state = DEAD;
+
+    // TODO: share this code
+    dink_thread_t *new_thread = vm_new_thread();
+    new_thread->vm = state->vm.vm;
+    new_thread->global = 1;
+    dink_func_closure_t* func = clone_closure(state->vm.vm->arena, ng_func(state->game.cutscene_override_code));
+    func->locals.data[0] = new_thread->vm->root_table;
+    vm_run_function(state->vm.vm->arena, new_thread, func);
+    state->game.cutscene_id = new_thread->id;
+}

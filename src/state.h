@@ -599,6 +599,7 @@ typedef enum break_kind_t {
 	BK_ANIMATING,
 	BK_YACKING,
 	BK_TALKING,
+	BK_CUTSCENE,
 } break_kind_t;
 
 typedef struct translate_t {
@@ -989,6 +990,8 @@ typedef struct app_state_t{
 		float frame_time;
 		float game_speed;
 		int cutscene_id;
+		ng_value_t cutscene_override_code;
+		uint8_t doing_override;
 		uint32_t zsort_id;
 		uint8_t input_state;
 		struct {

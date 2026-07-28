@@ -89,7 +89,7 @@ Then build executable
 * [ ] breakwhilewalking
 * [ ] breakwhileinputoff
 * [ ] breakwhileyacking
-* [ ] breakwhilecutscene
+* [x] breakwhilecutscene
 * [x] breakwhileanimating
 * [ ] breakwhilecamera
 * [ ] breakuntilevent
@@ -235,7 +235,7 @@ Then build executable
 * [x] cutscene
 * [x] inCutscene
 * [ ] inYack
-* [ ] cutsceneDoOverride
+* [x] cutsceneDoOverride
 * [ ] yackDoOverride
 * [ ] freezeGame
 * [ ] pauseGame
