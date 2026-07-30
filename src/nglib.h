@@ -13,6 +13,10 @@
 #endif
 #include "../libs/fontstash/fontstash.h"
 
+#if defined(__APPLE__)
+#define SOKOL_METAL
+#endif
+
 #define SOKOL_NO_ENTRY
 #define SOKOL_IMPL
 #if defined(_WIN32)
