@@ -477,7 +477,7 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
       ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities.data[i]->key.size, room->layer_entities.data[i]->key.data, room->layer_entities.data[i]->id);
       // dump(room->layer_entities.data[i]->table);
       // ng_log("\n");
-      ntt_create_sprite(room->layer_entities.data[i]);
+      obj_create_sprite(room->layer_entities.data[i]);
     }
   }
 
@@ -734,7 +734,7 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
             color_t color = image->color;
             sspine_set_color(instance, (sg_color){color.r, color.g, color.b, color.a});
             sspine_set_scale(instance, (sspine_vec2){sx, sy});
-            sspine_set_position(instance, (sspine_vec2){art_x, SCREEN_HEIGHT - art_y});
+            sspine_set_position(instance, (sspine_vec2){art_x, art_y});
             sspine_draw_instance_in_layer(instance, layer);
           }
         }

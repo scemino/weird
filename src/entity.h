@@ -6,6 +6,8 @@ static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
 static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
 static void vm_run_with_args2(char* name, ...);
+static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac);
+static void obj_play_stand(entity_t* e, uint8_t dir);
 
 static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
@@ -21,18 +23,57 @@ static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string
     return entity;
 }
 
-static void ntt_create_sprite(entity_t* entity) {
+static void obj_create_sprite(entity_t* entity) {
     if(entity->spine) {
         if(entity->costume_name.size > 0) {
             ntt_load_spine(state->arena, entity->costume_name, entity);
             // TODO: vm_run_with_args2("receiveCreatedSpine", entity->table, 0);
+            obj_play_stand(entity, 0);
         }
     }
     // TODO:
 }
 
-static void ntt_play_stand(entity_t* entity, uint32_t dir, uint8_t force) {
+
+static void obj_start_talking_animation(entity_t* e, uint8_t force) {
+    // TODO: obj_start_talking_animation
+    fprintf(stderr, "TODO: obj_start_talking_animation\n");
+    // if(!force && e->talking_flag) return;
+    // if(!e->not_talk_anim && e->sprite && e->sprite->type == IMG_SPINE) {
+    // }
+}
+
+static void obj_stop_talking_animation(entity_t* e, uint8_t force) {
+    // TODO: obj_stop_talking_animation
+    fprintf(stderr, "TODO: obj_stop_talking_animation\n");
+}
+
+static void obj_fast_walk(entity_t* e, uint8_t fast) {
     // TODO:
+    fprintf(stderr, "TODO: obj_fast_walk\n");
+}
+
+static void obj_play_stand(entity_t* e, uint8_t dir) {
+    if (!dir)
+        dir = e->facing_dir;
+
+    obj_fast_walk(e, 0);
+    if(!obj_play_anim(state->arena, e, NG_STRING("stand"), 0x100, 0.f, 1.f) && e->talking_flag) {
+        obj_start_talking_animation(e, 1);
+    }
+}
+
+static void obj_play_walk(entity_t* e, uint8_t dir) {
+    if(e->walking_flag && e->facing_dir == dir)
+        return;
+
+    if(!dir)
+        dir = e->facing_dir;
+
+    e->facing_dir = dir;
+    if(!obj_play_anim(state->arena, e, NG_STRING("walk"), 0x100, 0.f, 1.f) && e->talking_flag) {
+        obj_start_talking_animation(e, 1);
+    }
 }
 
 static void ntt_stop_all_motors(entity_t* entity) {
@@ -77,7 +118,7 @@ static void ntt_set_costume(entity_t* entity, ng_string_t filename, uint8_t spin
         entity->spine_skin = (ng_string_t){0, 0};
 
         if(ntt_is_in_current_room(entity) || entity->screen_space) {
-            ntt_create_sprite(entity);
+            obj_create_sprite(entity);
         }
     } else {
         entity->costume_name = (ng_string_t){0, 0};
@@ -85,7 +126,7 @@ static void ntt_set_costume(entity_t* entity, ng_string_t filename, uint8_t spin
         entity->spine_skin = (ng_string_t){0, 0};
         entity->sprite = 0;
         ntt_stop_all_motors(entity);
-        ntt_play_stand(entity, 0, 1);
+        obj_play_stand(entity, 0);
     }
 }
 
@@ -98,6 +139,7 @@ static entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename, uint8_
     entity->key = key;
     state->entities.actor_id.next_id++;
     ntt_set_costume(entity, filename, spine);
+    obj_play_stand(entity, 0);
     return entity;
 }
 
@@ -352,14 +394,107 @@ static void actor_set_skin(entity_t* e, ng_string_t skin) {
     e->spine_skin = skin;
 }
 
-static void obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac) {
-  if(!e->sprite) return;
+static uint8_t clamp_facing_dir(entity_t* e, uint8_t dir) {
+    if (!e->lock_facing_dir || (dir & e->lock_facing_dir)) {
+        return dir ? dir : 4;
+    }
+
+    if (e->lock_facing_dir & 4) return 4;
+    if (e->lock_facing_dir & 1) return 1;
+    if (e->lock_facing_dir & 2) return 2;
+    if (e->lock_facing_dir & 8) return 8;
+
+    return 4;
+}
+
+static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name) {
+    ng_string_t result = anim_name;
+
+    // 1. Validation de l'état de l'entité et des pointeurs de sprites
+    if ((!e->sprite) || (!e->is_animated_sprite && !e->spine) || anim_name.size == 0) {
+        return (ng_string_t){0, 0};
+    }
+
+    if (e->anim_name_remap.type == NGDictionary) {
+        ng_value_t v = ng_dict_get(ng_dict(e->anim_name_remap), to_cstr(result));
+        if(v.type != NGNull) {
+            result = ng_str(v);
+        }
+    }
+
+    uint8_t has_anim = obj_has_animation(e, result);
+
+    if (e->type == ENTITY_TYPE_ACTOR && !has_anim) {
+        uint8_t direction = clamp_facing_dir(e, e->facing_dir);
+        const char* dir_suffix = 0;
+
+        switch (direction) {
+            case 1: // Right
+                e->entity_flipped_x = 0;
+                dir_suffix = "right";
+                break;
+
+            case 2: // Left
+                e->entity_flipped_x = !e->no_flip;
+                dir_suffix = "left";
+                break;
+
+            case 4: // Front
+                e->entity_flipped_x = 0;
+                dir_suffix = "front";
+                break;
+
+            case 8: // Back
+                e->entity_flipped_x = 0;
+                dir_suffix = "back";
+                break;
+
+            default:
+                fprintf(stderr, "%.*s: dir 0x%08x is illegal.\n", e->key.size, e->key.data, direction);
+                break;
+        }
+
+        if (dir_suffix) {
+            if (e->anim_name_remap.type == NGDictionary) {
+                ng_value_t dir_suffix_v = ng_dict_get(ng_dict(e->anim_name_remap), dir_suffix);
+                if(dir_suffix_v.type != NGNull) {
+                    dir_suffix = to_cstr(ng_str(dir_suffix_v));
+                }
+            }
+
+            if (e->spine) {
+                // Spine : "direction/anim_name" (ex: "right/walk")
+                result = str_format(state->arena, "%s/%.*s", dir_suffix, result.size, result.data);
+            } else {
+                // AnimatedSprite : "anim_name_direction" (ex: "walk_right")
+                result = str_format(state->arena, "%.*s_%s", result.size, result.data, dir_suffix);
+            }
+        }
+    }
+
+    if (e->anim_name_remap.type == NGDictionary && result.size > 0) {
+        ng_value_t remapped = ng_dict_get(ng_dict(e->anim_name_remap), to_cstr(result));
+        if(remapped.type != NGNull) {
+            result = ng_str(remapped);
+        }
+    }
+
+    return result;
+}
+
+static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac) {
+  if(!e->sprite) return 0;
   ng_game_image* img = e->sprite;
   if(img->type == IMG_IMAGE) {
     img->image.image = room_get_image(arena, e->room->sheet, anim_name);
   } else if(img->type == IMG_SPINE) {
-    sspine_anim a = sspine_anim_by_name(img->spine.skeleton, to_cstr(anim_name));
-    if(!sspine_anim_valid(a)) return;
+    ng_string_t real_anim_name = obj_get_animation_real_name(e, anim_name);
+    sspine_anim a = sspine_anim_by_name(img->spine.skeleton, to_cstr(real_anim_name));
+    if(!sspine_anim_valid(a)) {
+        fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", real_anim_name.size, real_anim_name.data, e->key.size, e->key.data);
+        return 0;
+    }
+
     int loop = (flags >> 8) & 1; // bit 8 is loop flag
     int track_index = 0;
     float duration = sspine_get_anim_info(a).duration;
@@ -367,6 +502,7 @@ static void obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name, in
     float end_time = end_frac * duration;
     sspine_set_animation_ex(img->spine.instance, a, track_index, loop, start_time, end_time, 0.f);
   }
+  return 1;
 }
 
 static void obj_play_anims(arena_t* arena, entity_t* e, ng_array_t* anim_names, int flags, float start_frac, float end_frac) {
@@ -380,9 +516,10 @@ static void obj_play_anims(arena_t* arena, entity_t* e, ng_array_t* anim_names, 
         uint32_t count = ng_arr_count(anim_names);
         if(count == 0) return;
 
-        ntt_create_sprite(e);
+        obj_create_sprite(e);
         ng_string_t first_anim_name = ng_str(anim_names->data[0]);
-        sspine_anim first_anim = sspine_anim_by_name(img->spine.skeleton, to_cstr(first_anim_name));
+        ng_string_t real_first_anim_name = obj_get_animation_real_name(e, first_anim_name);
+        sspine_anim first_anim = sspine_anim_by_name(img->spine.skeleton, to_cstr(real_first_anim_name));
         if(!sspine_anim_valid(first_anim)) return;
         
         int loop = (flags >> 8) & 1; // bit 8 is loop flag
@@ -394,13 +531,129 @@ static void obj_play_anims(arena_t* arena, entity_t* e, ng_array_t* anim_names, 
 
         for(uint32_t i = 1; i < count; i++) {
             ng_string_t anim_name = ng_str(anim_names->data[i]);
-            sspine_anim a = sspine_anim_by_name(img->spine.skeleton, to_cstr(anim_name));
+            ng_string_t real_anim_name = obj_get_animation_real_name(e, anim_name);
+            sspine_anim a = sspine_anim_by_name(img->spine.skeleton, to_cstr(real_anim_name));
             if(!sspine_anim_valid(a)) {
-                fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", anim_name.size, anim_name.data, e->key.size, e->key.data);
+                fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", real_anim_name.size, real_anim_name.data, e->key.size, e->key.data);
                 continue;
             }
             uint8_t is_last = i == count - 1;
             sspine_add_animation(img->spine.instance, a, track_index, is_last && loop, 0.f);
         }
+    }
+}
+
+static void obj_remap_animation_name(entity_t* e, ng_value_t remap_table, uint8_t no_stand) {
+    if(!e->spine) return;
+    if(remap_table.type != NGDictionary) {
+        if(e->anim_name_remap.type == NGDictionary) {
+            // reset to default if remap_table is not a dictionary
+            ng_dict_clear(ng_dict(e->anim_name_remap));
+        }
+        return;
+    }
+
+    if(e->anim_name_remap.type == NGNull) {
+        e->anim_name_remap = ng_dictionary(state->arena);
+    }
+
+    ng_dictionary_t* remap_dict = ng_dict(remap_table);
+    ng_dict_iter_t iter = ng_dict_iter(remap_dict);
+    const char* key;
+    while((key = ng_dict_next(&iter))) {
+        ng_value_t value = ng_dict_get(remap_dict, key);
+        ng_dict_set(state->arena, ng_dict(e->anim_name_remap), key, value);
+    }
+
+    if (no_stand) {
+        return;
+    }
+
+    if (e->walking_flag) {
+        obj_play_walk(e, 0);
+    } else {
+        obj_play_stand(e, 0);
+    }
+}
+
+static void obj_face_pos(entity_t* e, ng_point_t pos) {
+    // TODO:
+    fprintf(stderr, "TODO: obj_face_pos\n");
+    if(e->type != ENTITY_TYPE_ACTOR) return;
+    ng_point_t target_pos = obj_target_pos(e);
+    float dx = pos.x - target_pos.x;
+    float dy = pos.y - target_pos.y;
+    if(fabsf(dx) > fabsf(dy)) {
+        if(dx > 0) {
+            e->facing_dir = 1; // right
+        } else {
+            e->facing_dir = 2; // left
+        }
+    } else {
+        if(dy > 0) {
+            e->facing_dir = 8; // back
+        } else {
+            e->facing_dir = 4; // front
+        }
+    }
+}
+
+static void obj_stop_walking(entity_t* e) {
+    // TODO: obj_stop_walking
+    fprintf(stderr, "TODO: obj_stop_walking\n");
+}
+
+static void obj_clear_animation(entity_t* e, uint8_t track_index, uint8_t loop) {
+    // TODO: obj_stop_walking
+    fprintf(stderr, "TODO: obj_clear_animation\n");
+}
+
+static void obj_turn_update(entity_t* e, float dt) {
+    // TODO: obj_turn_update
+    fprintf(stderr, "TODO: obj_turn_update\n");
+}
+
+static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
+    int32_t target_dir = dir;
+
+    if (!dir) {
+        return obj_stop_walking(e);
+    }
+
+    if (target_dir == 0x10) {
+        uint8_t current_dir = e->turn_to_dir ? e->turn_to_dir : e->facing_dir;
+
+        switch (current_dir) {
+            case 1:  target_dir = 2; break; // Ex: Front -> Back
+            case 2:  target_dir = 1; break;
+            case 4:  target_dir = 8; break; // Ex: Right -> Left
+            default: target_dir = 4; break;
+        }
+    }
+
+    if (e->spine) {
+        obj_clear_animation(e, 1, 0);
+        obj_clear_animation(e, 2, 0);
+    }
+
+    if (do_turn == 2 && e->turn_time > 0.0f) {
+        e->turn_to_dir = target_dir;
+        obj_turn_update(e, 0.0f);
+    } else {
+        e->facing_dir = target_dir;
+        e->turn_to_dir = 0;
+        e->turn_timer = 0.0f;
+
+        if (!e->walking_flag) {
+            obj_play_stand(e, target_dir);
+        } else {
+            obj_play_walk(e, target_dir);
+        }
+    }
+
+    if (!e->talking_flag) {
+        obj_stop_talking_animation(e, 0);
+    } else {
+        obj_start_talking_animation(e, 0);
     }
 }

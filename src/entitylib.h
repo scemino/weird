@@ -184,9 +184,16 @@ static int32_t cmdActorMasterScale(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorRemapAnimation(dink_thread_t *thread, uint32_t num_params) {
-  // entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdActorRemapAnimation
-  fprintf(stderr, "TODO: actorRemapAnimation\n");
+  entity_t* e = vm_get_entity(thread, 0);
+  uint8_t no_stand = 0;
+  ng_value_t remap_table = ng_null();
+  if(vm_get_type(thread, 1) == NGDictionary) {
+    remap_table = vm_get(thread, 1);
+  }
+  if (num_params == 3) {
+      no_stand = ng_int(vm_get(thread, 2));
+  }
+  obj_remap_animation_name(e, remap_table, no_stand);
   return 0;
 }
 
@@ -230,7 +237,7 @@ static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
       room_add_entity(room, 5, e);
     }
     if(room == state->scene.room) {
-      ntt_create_sprite(e);
+      obj_create_sprite(e);
       vm_run_with_args2("_receiveEnterActor", state->vm.vm->root_table, e->table, 0);
     }
   }
@@ -463,6 +470,9 @@ static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params)
 
 static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
+  if(str_cequals(e->key, "boybrush")) {
+    int tmp=42;
+  }
   ng_value_t anim_value = vm_get(thread, 1);
   int flags = num_params > 2 ? ng_int(vm_get(thread, 2)) : 0;
   float start_frac = 0.f;
@@ -490,7 +500,18 @@ static int32_t cmdActorStopWalking(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorFace(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdActorFace
+  entity_t* e = vm_get_entity(thread, 0);
+  if(vm_get_type(thread, 1) == NGPoint) {
+    ng_point_t pos = ng_pt(vm_get(thread, 1));
+    obj_face_pos(e, pos);
+  } else if(vm_get_type(thread, 1) == NGInteger) {
+    int dir = ng_int(vm_get(thread, 1));
+    obj_face_dir(e, dir, 1);
+  } else {
+    entity_t* target_entity = vm_get_entity(thread, 1);
+    ng_point_t target_pos = ng_use_pos(target_entity);
+    obj_face_pos(e, target_pos);
+  }
   fprintf(stderr, "TODO: actorFace\n");
   return 0;
 }

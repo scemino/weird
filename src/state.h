@@ -254,11 +254,18 @@ typedef struct entity_t {
 	uint32_t talkie_id;
 	attached_image_t attached_images[MAX_ATTACHED_IMAGES];
 	uint32_t attachment_types;
+	ng_value_t anim_name_remap;
+	uint8_t facing_dir;
+	uint8_t turn_to_dir;
+	float turn_timer;
+	uint8_t lock_facing_dir;
+	uint8_t entity_flipped_x;
+	uint8_t no_flip;
 } entity_t;
 
 typedef struct ng_entities_t {
-		entity_t* data[MAX_OBJECTS_BY_LAYER];
-		uint32_t count;
+	entity_t* data[MAX_OBJECTS_BY_LAYER];
+	uint32_t count;
 } ng_entities_t;
 
 typedef struct ng_room {
@@ -418,8 +425,8 @@ typedef struct dink_param_defaults_t {
 } dink_param_defaults_t;
 
 typedef struct ng_pack_data {
-		uint8_t* data;
-		uint32_t size;
+	uint8_t* data;
+	uint32_t size;
 } ng_pack_data;
 
 typedef struct dink_func_t {

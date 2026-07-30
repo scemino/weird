@@ -455,7 +455,7 @@ Then build executable
 * [ ] actorAlpha
 * [ ] actorAlphaTo
 * [ ] actortAlphaFromTo
-* [ ] actorRemapAnimation
+* [x] actorRemapAnimation
 * [ ] objectAttachToLayer
 * [ ] actorColor
 * [ ] objectColor

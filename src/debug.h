@@ -748,6 +748,21 @@ static void dbg_sokol_gfx(void) {
   sgimgui_draw();
 }
 
+static void dbg_actors(void) {
+  static bool actors_open = true;
+
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
+  if(igBegin("Actors", &actors_open, 0)) {
+    for(uint32_t i = 0; i < state->entities.count; i++) {
+        entity_t* e = &state->entities.data[i];
+        if(e->type != ENTITY_TYPE_ACTOR || !e->spine || !e->sprite) continue;
+        const char* current_name = sspine_get_track(e->sprite->spine.instance, 0);
+        igText("%.*s (%u): %s", (int)e->key.size, e->key.data, e->id, current_name ? current_name : "(none)");
+    }
+  }
+  igEnd();
+}
+
 static void dbg_sayline(void) {
   static bool sayline_open = true;
 
@@ -773,4 +788,5 @@ static void dbg_draw(void) {
   dbg_room();
   dbg_threads();
   dbg_sokol_gfx();
+  dbg_actors();
 }
