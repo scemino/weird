@@ -159,7 +159,7 @@ static void _sayline_done(int32_t id) {
 
 static void sayline_done(int32_t id) {
   if(id < 0) {
-    for(uint32_t i = 0; i < state->say_lines_count; i++) {
+    for(uint32_t i = 0; i < MAX_SAY_LINES; i++) {
       _sayline_done(i);
     }
   } else {
@@ -183,7 +183,7 @@ static void stop_talking(entity_t* actor) {
 static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_string_t anim, uint32_t flags, uint32_t id) {
   if (!actor || actor->room != state->scene.room) { return DISPATCH_RESULT_FAILED; }
 
-  for(uint32_t i = 0; i < state->say_lines_count; i++) {
+  for(uint32_t i = 0; i < MAX_SAY_LINES; i++) {
     if(state->say_lines[i].actor == actor) {
       // actor is already talking, queue the sayline
       sayline_stop(actor);
@@ -295,7 +295,7 @@ static void sayline_update(float dt) {
 }
 
 static uint8_t is_talking(entity_t* actor) {
-  for(uint32_t i = 0; i < state->say_lines_count; i++) {
+  for(uint32_t i = 0; i < MAX_SAY_LINES; i++) {
     sayline_slot_t* slot =  &state->say_lines[i];
     if(slot->is_talking) {
       if(!actor) {

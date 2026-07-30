@@ -220,9 +220,9 @@ Then build executable
 * [ ] overlayLightning
 * [ ] overlayColor
 * [ ] overlayColorTo
-* [ ] roomFadeout
+* [x] roomFadeout
 * [ ] screenFadeout
-* [ ] roomFadein
+* [x] roomFadein
 * [x] createFont
 * [x] fontAddImage
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)

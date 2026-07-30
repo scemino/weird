@@ -887,7 +887,6 @@ typedef struct dialog_t {
   uint8_t deleted;
   uint8_t doing_init;
   uint8_t parrot_choices;
-  uint8_t is_done;
   float wait_until_gametime;
   uint32_t wait_for_tid;
   int32_t choice_limit;
@@ -987,7 +986,6 @@ typedef struct app_state_t{
 	entity_t* actor;
 
 	sayline_slot_t say_lines[MAX_SAY_LINES];
-	uint8_t say_lines_count;
 	float sayline_time;
 
 	struct {

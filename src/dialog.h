@@ -299,8 +299,6 @@ process_choice_block:
         }
     }
 
-    self->is_done = true;
-    
 end_frame:
     return 1;
 }
