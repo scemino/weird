@@ -5,7 +5,6 @@ weird.dSYM/
 .DS_Store
 obj/
 weird.log
-weird
 Prefs.json
 Save.dat
 imgui.ini
