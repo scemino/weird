@@ -358,6 +358,7 @@ static void app_frame(void) {
     frame_time_s *= state->game.game_speed;
     state->game.game_time += frame_time_s;
     
+    scene_check_events();
     ng_motor_update(&state->gfx.zoom_motor, frame_time_s);
     ng_room_update(room, frame_time_s);
     scene_update(frame_time_s);

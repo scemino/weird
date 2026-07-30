@@ -371,3 +371,51 @@ static void scene_render_overlays(void) {
         gfx_draw_fill_rect(fullscreen.x, fullscreen.y, fullscreen.w, fullscreen.h, state->room_fade_color_motor.color_value);
     }
 }
+
+static void scene_event_triggered(entity_t* actor, ng_string_t event_name) {
+    if (event_name.size == 0) {
+        return;
+    }
+
+    ng_string_t clean_event_name = event_name;
+
+    static ng_string_t prefixes[] = {
+        NG_STRING("front/"),
+        NG_STRING("back/"),
+        NG_STRING("right/"),
+        NG_STRING("left/")
+    };
+
+    for (int i = 0; i < NG_ARRAY_SIZE(prefixes); ++i) {
+        uint32_t len = prefixes[i].size;
+        if (event_name.size >= len && str_equals((ng_string_t){event_name.data, len}, prefixes[i])) {
+            clean_event_name = (ng_string_t){event_name.data + len, event_name.size - len};
+            break;
+        }
+    }
+
+    for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
+        dink_thread_t* thread = &state->vm.vm->threads.data[i];
+        if(thread->state == PAUSED && thread->break_kind != BK_UNTIL_EVENT) continue;
+        if(thread->break_object2.type != NGNull || vm_entity_from_value(thread->break_object2) != actor) continue;
+
+        ng_string_t break_event_name = ng_str(thread->break_object);
+        if (str_equals(clean_event_name, break_event_name)) {
+            thread->break_time = 0.0f;
+        }
+    }
+    
+}
+
+static void scene_check_events(void) {
+    for(uint32_t i = 0; i < state->entities.count; i++) {
+        entity_t* e = &state->entities.data[i];
+        if(e->type != ENTITY_TYPE_ACTOR || !e->spine || !e->sprite) continue;
+        sspine_instance spine = e->sprite->spine.instance;
+        for (size_t j = 0; j < sspine_num_triggered_events(spine); j++) {
+            sspine_triggered_event_info event = sspine_get_triggered_event_info(spine, j);
+            ng_string_t event_name = (ng_string_t){(uint8_t*)event.string_value.cstr, event.string_value.len};
+            scene_event_triggered(e, event_name);
+        }
+    }
+}

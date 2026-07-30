@@ -187,6 +187,36 @@ static int32_t cmdBreakWhileWalking(dink_thread_t *thread, uint32_t num_params) 
   return 0;
 }
 
+static int32_t cmdBreakUntilEvent(dink_thread_t *thread, uint32_t num_params) {
+  if(thread->state != DEAD) {
+    float timeout = 10.0f;
+    ng_value_t event_name = {0};
+    ng_value_t entity = ng_null();
+    if(num_params == 1) {
+      event_name = vm_get(thread, 0);
+    } else if(num_params == 2) {
+      if(vm_get_type(thread, 0) == NGString) {
+        event_name = vm_get(thread, 0);
+        timeout = to_float(vm_get(thread, 1));
+      } else {
+        entity = vm_get(thread, 0);
+        event_name = vm_get(thread, 1);
+      }
+    } else if(num_params == 3) {
+      entity = vm_get(thread, 0);
+      event_name = vm_get(thread, 1);
+      timeout = to_float(vm_get(thread, 2));
+    }
+    thread->state = PAUSED;
+    thread->break_kind = BK_UNTIL_EVENT;
+    thread->break_object = event_name;
+    thread->break_object2 = entity;
+    thread->break_time = timeout;
+    return -1;
+  }
+  return 0;
+}
+
 static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
   int tid = ng_int(vm_get(thread, 0));
   int alive = 0;
@@ -247,6 +277,7 @@ static void vmlib_init(void) {
     vm_add_native_func("breakwhiletalking", 0, 1, cmdBreakWhileTalking);
     vm_add_native_func("breakwhilecutscene", 0, 0, cmdBreakWhileCutscene);
     vm_add_native_func("breakwhilewalking", 1, 1, cmdBreakWhileWalking);
+    vm_add_native_func("breakuntilevent", 1, 3, cmdBreakUntilEvent);
     vm_add_native_func("threadrunning", 1, 1, cmdThreadrunning);
     vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadpauseglobal);
     vm_add_native_func("threadid", 0, 0, cmdThreadId);

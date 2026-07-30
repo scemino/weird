@@ -149,6 +149,11 @@ static ng_value_t vm_get(dink_thread_t *thread, int32_t idx) {
   return thread->stack.data[thread->stack.count + idx];
 }
 
+static ng_value_type vm_get_type(dink_thread_t *thread, int32_t idx) {
+  NG_ASSERT(((int)(thread->stack.count) + idx) >= 0);
+  return thread->stack.data[thread->stack.count + idx].type;
+}
+
 static ng_room *vm_get_room(dink_thread_t *thread, int32_t idx) {
   ng_value_t value = vm_get(thread, idx);
   if(value.type != NGDictionary) {
@@ -1610,7 +1615,7 @@ static void vm_run_threads(float frame_time_s) {
     // }
     if(thread->state == PAUSED) {
         if(thread->break_kind == BK_TIME) {
-          thread->break_time -= (float)frame_time_s;
+          thread->break_time -= frame_time_s;
           if(thread->break_time <= 0.0f) {
               thread->break_time = 0.f;
               thread->state = RUNNING;
@@ -1643,6 +1648,13 @@ static void vm_run_threads(float frame_time_s) {
         } else if(thread->break_kind == BK_CUTSCENE) {
           thread->break_frames = 0;
           if(state->game.cutscene_id == 0) {
+            thread->state = RUNNING;
+          }
+        } else if(thread->break_kind == BK_UNTIL_EVENT) {
+          thread->break_time -= frame_time_s;
+          if(thread->break_time <= 0.0f) {
+            // timeout, so we just continue
+            thread->break_time = 0.f;
             thread->state = RUNNING;
           }
         } else if(!thread->paused){

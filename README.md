@@ -94,7 +94,7 @@ Then build executable
 * [x] breakwhilecutscene
 * [x] breakwhileanimating
 * [ ] breakwhilecamera
-* [ ] breakuntilevent
+* [x] breakuntilevent
 * [ ] gameprop
 * [x] quitgame
 * [ ] _restartgame
