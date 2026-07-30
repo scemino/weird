@@ -49,6 +49,7 @@ static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
     ng_room_enter(thread->vm->arena, e->room);
   }
   // TODO:
+  fprintf(stderr, "TODO: cameraFollow\n");
   return 0;
 }
 
@@ -93,6 +94,7 @@ static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdPreloadSheet(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdPreloadSheet
+  fprintf(stderr, "TODO: preloadSheet\n");
   return 0;
 }
 
@@ -100,6 +102,7 @@ static int32_t cmdFindObjectsAround(dink_thread_t *thread, uint32_t num_params) 
   // TODO: cmdFindObjectsAround
   ng_value_t arr = ng_array(thread->vm->arena);
   // ng_arr_append(thread->vm->arena, ng_arr(arr), ng_null(thread->vm->arena));
+  fprintf(stderr, "TODO: findObjectsAround\n");
   vm_push(thread, arr);
   return 1;
 }
@@ -129,6 +132,7 @@ static int32_t cmdScreenToRoom(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdPreloadRoom(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdPreloadRoom
+  fprintf(stderr, "TODO: preloadRoom\n");
   return 0;
 }
 
@@ -153,6 +157,7 @@ static int32_t cmdCameraZoom(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdWalkboxHidden(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdWalkboxHidden
+  fprintf(stderr, "TODO: walkboxHidden\n");
   return 0;
 }
 
@@ -165,11 +170,13 @@ static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
     NG_ASSERT(0 && "Invalid number of parameters for cmdCameraAt");
   }
   // TODO: cmdCameraAt
-     return 0;
+  fprintf(stderr, "TODO: cameraAt\n");
+  return 0;
 }
 
 static int32_t cmdRoomProp(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdRoomProp
+  fprintf(stderr, "TODO: roomProp\n");
   return 0;
 }
 

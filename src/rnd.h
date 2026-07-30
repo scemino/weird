@@ -34,7 +34,7 @@ static void rnd_set_seed1(uint32_t seed) {
 }
 
 static void rnd_set_seed(void) {
-    rnd_set_seed1(time(0));
+    rnd_set_seed1((uint32_t)time(0));
 }
 
 static uint32_t rnd_get_seed(void) {

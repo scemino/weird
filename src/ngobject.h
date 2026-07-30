@@ -9,19 +9,11 @@
 static ng_value_t* ng_dict_get_ref(ng_dictionary_t *dict, char *key);
 static float to_float(ng_value_t value);
 
-static ng_point_t ng_sub(ng_point_t a, ng_point_t b) {
-  return (ng_point_t){a.x - b.x, a.y - b.y};
-}
-
 static ng_point_t ng_add(ng_point_t a, ng_point_t b) {
   return (ng_point_t){a.x + b.x, a.y + b.y};
 }
 
-static ng_point_t ng_mul(ng_point_t a, ng_point_t b) {
-  return (ng_point_t){a.x * b.x, a.y * b.y};
-}
-
-static ng_value_t ng_null();
+static ng_value_t ng_null(void);
 static ng_value_t ng_integer(int value);
 static ng_value_t ng_string(arena_t *arena, const uint8_t *str, uint32_t size);
 static ng_value_t ng_float(float value);
@@ -70,7 +62,7 @@ static ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict);
 static char *ng_dict_next(ng_dict_iter_t *iter);
 uint32_t ng_dict_count(ng_dictionary_t *dict);
 
-#define NG_STRING(str) (ng_string_t){(uint8_t *)str, strlen(str)}
+#define NG_STRING(str) (ng_string_t){(uint8_t *)str, (uint32_t)strlen(str)}
 #define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
 
 static ng_value_t ng_null(void) {
@@ -411,7 +403,7 @@ static char *ng_dict_next(ng_dict_iter_t* iter) {
 
 uint32_t ng_dict_count(ng_dictionary_t *dict) {
   if(!dict) return 0;
-  return stbds_shlenu(dict->map);
+  return (uint32_t)stbds_shlenu(dict->map);
 }
 
 static int ng_equals(ng_value_t a, ng_value_t b) {

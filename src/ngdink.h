@@ -24,7 +24,7 @@ static uint16_t read_uint16(stream_t *s) {
 static const char* read_string(stream_t *s) {
   NG_ASSERT(s->pos < s->data.size);
   uint8_t *ptr = s->data.data + s->pos;
-  uint32_t len = strlen((const char*)ptr);
+  uint32_t len = (uint32_t)strlen((const char*)ptr);
   s->pos +=  len + 1;
   return (const char*)ptr;
 }
@@ -36,9 +36,9 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_func_t* fun
 		switch (tag) {
 			case 0x7F46a125: {
 				// 0 1 401
-				uint32_t unk1 = read_uint32(&s);
-				uint32_t unk2 = read_uint32(&s);
-				uint16_t unk3 = read_uint16(&s);
+                /* uint32_t unk1 = */read_uint32(&s);
+                /* uint32_t unk2 = */read_uint32(&s);
+                /* uint16_t unk3 = */read_uint16(&s);
 				break;
 			}
 			case 0x16F94B62: { // functions
@@ -52,7 +52,7 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_func_t* fun
 				func->param_defaults.count = ((t>>8) & 0xFF);
 				func->local_count = ((t>>16) & 0xFF);
 				func->uses_upvars = ((t>>24) & 0xFF);
-				uint32_t num_const = read_uint32(&s);
+				/* uint32_t num_const = */read_uint32(&s);
 				if(func->param_defaults.count > 0) {
 					NG_ASSERT(func->param_defaults.count < MAX_PARAM_DEFAULTS);
 					for (size_t i = 0; i < func->param_defaults.count; i++) {

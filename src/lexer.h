@@ -145,7 +145,7 @@ bool lex_read_token(dk_lexer* lex, dk_token* token) {
 
 dk_token_id lex_read_string(dk_lexer* lex, char quote) {
     int c;
-    uint8_t escape;
+    uint8_t escape = 0;
     do {
         c = lex_read_char(lex);
         if(c == '\\' && !escape) {

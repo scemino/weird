@@ -5,6 +5,7 @@ static ng_point_t rect_center(ng_rect rect);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
 static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
+static void vm_run_with_args2(char* name, ...);
 
 static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
@@ -24,6 +25,7 @@ static void ntt_create_sprite(entity_t* entity) {
     if(entity->spine) {
         if(entity->costume_name.size > 0) {
             ntt_load_spine(state->arena, entity->costume_name, entity);
+            vm_run_with_args2("receiveCreatedSpine", entity->table, 0);
         }
     }
     // TODO:
@@ -331,6 +333,8 @@ static uint8_t obj_is_animation_playing_spine(entity_t* e, ng_string_t anim, int
 }
 
 static uint8_t obj_animation_playing(entity_t* entity, ng_string_t anim) {
+    if(!entity) return 0;
+    if(!entity->sprite) return 0;
     if(entity->sprite->type == IMG_SPINE) {
         return obj_is_animation_playing_spine(entity, anim, 0);
     }
@@ -338,4 +342,65 @@ static uint8_t obj_animation_playing(entity_t* entity, ng_string_t anim) {
         return 0;
     ng_string_t current_anim = ng_str(ng_dict_get(ng_dict(entity->table), "state"));
     return str_equals(current_anim, anim);
+}
+
+static void actor_set_skin(entity_t* e, ng_string_t skin) {
+    if(!e->sprite || e->sprite->type != IMG_SPINE) return;
+    sspine_skin s = sspine_skin_by_name(e->sprite->spine.skeleton, to_cstr(skin));
+    if(!sspine_skin_valid(s)) return;
+    sspine_set_skin(e->sprite->spine.instance, s);
+    e->spine_skin = skin;
+}
+
+static void obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac) {
+  if(!e->sprite) return;
+  ng_game_image* img = e->sprite;
+  if(img->type == IMG_IMAGE) {
+    img->image.image = room_get_image(arena, e->room->sheet, anim_name);
+  } else if(img->type == IMG_SPINE) {
+    sspine_anim a = sspine_anim_by_name(img->spine.skeleton, to_cstr(anim_name));
+    if(!sspine_anim_valid(a)) return;
+    int loop = (flags >> 8) & 1; // bit 8 is loop flag
+    int track_index = 0;
+    float duration = sspine_get_anim_info(a).duration;
+    float start_time = start_frac * duration;
+    float end_time = end_frac * duration;
+    sspine_set_animation_ex(img->spine.instance, a, track_index, loop, start_time, end_time, 0.f);
+  }
+}
+
+static void obj_play_anims(arena_t* arena, entity_t* e, ng_array_t* anim_names, int flags, float start_frac, float end_frac) {
+    // TODO: check this
+    if(!e->sprite) {
+        fprintf(stderr, "Animation %.*s not a Spine sprite\n", e->key.size, e->key.data);
+        return;
+    }
+    ng_game_image* img = e->sprite;
+    if(img->type == IMG_SPINE) {
+        uint32_t count = ng_arr_count(anim_names);
+        if(count == 0) return;
+
+        ntt_create_sprite(e);
+        ng_string_t first_anim_name = ng_str(anim_names->data[0]);
+        sspine_anim first_anim = sspine_anim_by_name(img->spine.skeleton, to_cstr(first_anim_name));
+        if(!sspine_anim_valid(first_anim)) return;
+        
+        int loop = (flags >> 8) & 1; // bit 8 is loop flag
+        int track_index = 0;
+        float duration = sspine_get_anim_info(first_anim).duration;
+        float start_time = start_frac * duration;
+        float end_time = end_frac * duration;
+        sspine_set_animation_ex(img->spine.instance, first_anim, track_index, 0, start_time, end_time, 0.f);
+
+        for(uint32_t i = 1; i < count; i++) {
+            ng_string_t anim_name = ng_str(anim_names->data[i]);
+            sspine_anim a = sspine_anim_by_name(img->spine.skeleton, to_cstr(anim_name));
+            if(!sspine_anim_valid(a)) {
+                fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", anim_name.size, anim_name.data, e->key.size, e->key.data);
+                continue;
+            }
+            uint8_t is_last = i == count - 1;
+            sspine_add_animation(img->spine.instance, a, track_index, is_last && loop, 0.f);
+        }
+    }
 }

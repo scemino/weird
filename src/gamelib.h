@@ -191,6 +191,7 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdDefineAchievement(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdDefineAchievement
+  fprintf(stderr, "TODO: defineAchievement");
   return 0;
 }
 
@@ -225,6 +226,7 @@ static int32_t cmdFontAddImage(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdRefreshUI(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdRefreshUI
+  fprintf(stderr, "TODO: refreshUI");
   return 0;
 }
 
@@ -249,36 +251,43 @@ static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdFreezeGame(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdFreezeGame
+  fprintf(stderr, "TODO: freezeGame");
   return 0;
 }
 
 static int32_t cmdGameFullscreen(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdGameFullscreen
+  fprintf(stderr, "TODO: gameFullscreen");
   return 0;
 }
 
 static int32_t cmdOverlayColor(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdOverlayColor
+  fprintf(stderr, "TODO: overlayColor");
   return 0;
 }
 
 static int32_t cmdWalkboxSettings(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdWalkboxSettings
+  fprintf(stderr, "TODO: walkboxSettings");
   return 0;
 }
 
 static int32_t cmdRoomFadein(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdRoomFadein
+  fprintf(stderr, "TODO: roomFadein");
   return 0;
 }
 
 static int32_t cmdRoomFadeout(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdRoomFadeout
+  fprintf(stderr, "TODO: roomFadeout");
   return 0;
 }
 
 static int32_t cmdCameraShake(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdCameraShake
+  fprintf(stderr, "TODO: cameraShake");
   return 0;
 }
 
@@ -302,6 +311,7 @@ static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdIsSavegame(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdIsSavegame
+  fprintf(stderr, "TODO: isSavegame");
   return 0;
 }
 
@@ -309,12 +319,14 @@ static int32_t cmdQuickMessage(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdQuickMessage
   if(num_params == 2) {
    ng_string_t s = ng_str(vm_get(thread, 0));
+   fprintf(stderr, "TODO: quickMessage");
   }
   return 0;
 }
 
 static int32_t cmdIsKeyDown(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdIsKeyDown
+  fprintf(stderr, "TODO: isKeyDown");
   return 0;
 }
 

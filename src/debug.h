@@ -2,7 +2,6 @@ static void _dbg_add_var(ng_string_t name, ng_value_t value);
 static void _dbg_remove_var(ng_string_t name);
 static void _dbg_img_node(ng_game_image* image);
 void dbg_add_log(const char *fmt, ...);
-static int app_flags(void);
 
 static struct{
   struct {

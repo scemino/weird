@@ -134,32 +134,6 @@ static void unknown_to_str(yack_t* yack, yack_statement_t* s, void* data) {
     ctx->data = cstr_cat(ctx->data, "]\n");
 }
 
-static const char* yack_to_str(yack_t* yack) {
-    (void)yack;
-    yack_visitor_t visitor = {
-        .label = label_to_str,
-        .assign = assign_to_str,
-        .code = code_to_str,
-        .say = say_to_str,
-        .goto_ = goto_to_str,
-        .waitfor = waitfor_to_str,
-        .if_goto = ifgoto_to_str,
-        .choice = choice_to_str,
-        .pause = pause_to_str,
-        .shutup = shutup_to_str,
-        .parrot = parrot_to_str,
-        .limit = limit_to_str,
-		.override = override_to_str,
-		.waitfortalking = waitfortalking_to_str,
-        .unknown = unknown_to_str
-    };
-    to_str_context_t ctx = {
-        .data = cstr("")
-    };
-    yack_visit(yack, &visitor, &ctx);
-    return ctx.data;
-}
-
 static const char* yack_command_to_str(yack_t *yack, yack_statement_t *s) {
   yack_visitor_t visitor = {
         .label = label_to_str,

@@ -144,16 +144,6 @@ static void dump(ng_value_t value, int type) {
   // dumpf(stdout, value, type);
 }
 
-static ng_value_type _vm_get_type(dink_thread_t *thread, int32_t idx) {
-  if (idx > 0) {
-    NG_ASSERT(idx - 1 < thread->stack.count);
-    return thread->stack.data[idx - 1].type;
-  } else {
-    NG_ASSERT(thread->stack.count - idx >= 0);
-    return thread->stack.data[thread->stack.count - idx].type;
-  }
-}
-
 static ng_value_t vm_get(dink_thread_t *thread, int32_t idx) {
   NG_ASSERT(((int)(thread->stack.count) + idx) >= 0);
   return thread->stack.data[thread->stack.count + idx];
@@ -233,49 +223,6 @@ static void _vm_pop_n(dink_thread_t *thread, int32_t count) {
 static void vm_push(dink_thread_t *thread, ng_value_t value) {
   NG_ASSERT(thread->stack.count < MAX_STACK && "Stack overflow");
   thread->stack.data[thread->stack.count++] = value;
-}
-
-static ng_value_t vm_clone(arena_t *arena, ng_value_t value) {
-  ng_value_t new_value = {0};
-  new_value.type = value.type;
-  switch (value.type)
-  {
-  case NGNull:
-    break;
-  case NGInteger:
-    new_value.value.integer = value.value.integer;
-  break;
-  case NGFloat:
-    new_value.value.fvalue = value.value.fvalue;
-  break;
-  case NGString:
-    new_value.value.string = value.value.string;
-  break;
-  case NGDictionary:
-  new_value.value.dictionary = value.value.dictionary;
-  break;
-  case NGArray:
-  new_value.value.array = value.value.array;
-  break;
-  case NGPoint:
-    new_value.value.point = ng_pt(value);
-  break;
-  case NGClosure:
-  new_value.value.function = value.value.function;
-  break;
-  case NGNatFunction:
-  new_value.value.integer = value.value.integer;
-  break;
-  case NGNatPtr:
-  new_value.value.nat_ptr = value.value.nat_ptr;
-  break;
-  case NGImage:
-  NG_ASSERT(0);
-  break;
-  default:
-    break;
-  }
-  return new_value;
 }
 
 static void vm_push_null(dink_thread_t *thread) {
@@ -474,6 +421,7 @@ static dink_func_closure_t* vm_get_closure(dink_thread_t *thread, uint32_t index
   return closure;
 }
 
+#if 0
 static void dump_stack(dink_thread_t *thread) {
   ng_log("stack:\n");
   int i = thread->stack.count;
@@ -492,6 +440,7 @@ static void dump_callstack(dink_thread_t *thread) {
     }
   }
 }
+#endif
 
 static void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_value_t b) {
   switch (opcode) {
@@ -828,21 +777,6 @@ static uint8_t is_true(ng_value_t exp) {
 
 static void vm_set(arena_t* arena, ng_value_t table, char* key, ng_value_t value) {
     ng_dict_set(arena, ng_dict(table), key, value);
-}
-
-static void update_value(arena_t* arena, ng_value_t table, char* ckey, ng_value_t value, uint8_t new_slot_ok) {
-  ng_value_t table_org = table;
-  NG_ASSERT(table.type == NGDictionary && "Table must be a dictionary");
-  NG_ASSERT(ckey && "Key must not be null");
-  // printf("Updating table %p value for key '%s'\n", table_org.value.dictionary, ckey);
-  ng_value_t* var_value = ng_dict_get_ref(ng_dict(table), ckey);
-  if(var_value) {
-    var_value->type = value.type;
-    var_value->value = value.value;
-  } else {
-    NG_ASSERT(new_slot_ok && "Slot not found for update and new_slot_ok is false");
-    ng_dict_set(arena, ng_dict(table_org), ckey, value);
-  }
 }
 
 static ng_value_t* find_value(ng_value_t table, char* ckey) {
@@ -1513,7 +1447,6 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
 
       NG_ASSERT(c.type == NGReference);
       ng_value_t* a = c.value.ref_value.value;
-      ng_string_t name = c.value.ref_value.name;
       ng_value_t b = ng_integer(NG_PARAM3(inst));
       vm_math_ref(thread, 0x2b, a, &b); // +
       break;
@@ -1523,7 +1456,6 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
 
       NG_ASSERT(c.type == NGReference);
       ng_value_t* a = c.value.ref_value.value;
-      ng_string_t name = c.value.ref_value.name;
       ng_value_t b = ng_integer(NG_PARAM3(inst));
       vm_math_ref(thread, 0x2d, a, &b); // -
       break;
@@ -1555,7 +1487,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
   return 0;
 }
 
-static uint32_t _vm_thread_slot() {
+static uint32_t _vm_thread_slot(void) {
   for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
     if(state->vm.vm->threads.data[i].state == DEAD) {
       return i;

@@ -391,7 +391,7 @@ static int32_t cmdRegexCompile(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t pattern = ng_str(vm_get(thread, 0));
   char* c_pattern = to_cstr(pattern);
   const char* err = 0;
-  size_t compiled_size = pm_expsize(c_pattern, &err);
+  uint32_t compiled_size = (uint32_t)pm_expsize(c_pattern, &err);
   pm_Regex* regex = malloc(compiled_size);  
   if (!pm_compile(regex, compiled_size, c_pattern)) {  
     NG_ASSERT(0 && "Failed to compile");
@@ -791,7 +791,6 @@ static int32_t cmdStrsplit(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t str = ng_str(vm_get(thread, 0));
   ng_string_t marker = ng_str(vm_get(thread, 1));
   ng_value_t arr = ng_array(thread->vm->arena);
-  uint32_t m = 0;
   NG_ASSERT(marker.size == 1);
   str_find_result_t res;
   do {

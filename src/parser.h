@@ -99,8 +99,8 @@ typedef struct dk_compiler {
 
 typedef struct dk_parser dk_parser;
 
-static dk_compiler* cmp_current_compiler();
-static dk_func_t* cmp_current_func();
+static dk_compiler* cmp_current_compiler(void);
+static dk_func_t* cmp_current_func(void);
 static void cmp_set_current_func(dk_func_t* func);
 static dk_local_variable* cmp_func_add_local(dk_func_t* func, ng_string_t var_name);
 dk_def_func_expr* parser_parse_function_expr(dk_parser* parser);
@@ -415,7 +415,6 @@ dk_parser parser_create(arena_t* arena, ng_pack_data data) {
 }
 
 /// @brief Reads the next token from the lexer, skipping comments, whitespace, and newlines.
-/// @param lex The lexer to read from.
 /// @param token The token to populate with the read data.
 /// @return True if a token was successfully read, false otherwise.
 bool parser_read_token(dk_parser* parser, dk_token* token) {
@@ -435,7 +434,6 @@ bool parser_read_token_including_newline(dk_parser* parser, dk_token* token) {
 }
 
 /// @brief Expects the next token from the lexer to match the given token ID.
-/// @param lex The lexer to read from.
 /// @param token_id The expected token ID.
 void parser_expect_token(dk_parser* parser, dk_token_id token_id) {
     dk_token token;
@@ -462,7 +460,6 @@ dk_token_id parser_read_token_id(dk_parser* parser) {
 bool parser_match(dk_parser* parser, ...) {
     va_list args;
     va_start(args, parser);
-    uint32_t pos = parser->lexer._pos;
     dk_lexer_state state = lex_save_state(&parser->lexer);
     int id = parser_read_token_id(parser);
     while(1) {
@@ -706,7 +703,7 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
         expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
         expr->const_expr->line_number = parser_line_number(parser);
         expr->const_expr->type = DK_CONST_INT;
-        expr->const_expr->int_value = strtol((char*)parser->lexer._data.data + tmp.start, 0, 16);
+        expr->const_expr->int_value = (int32_t)strtol((char*)parser->lexer._data.data + tmp.start, 0, 16);
     } else if(parser_match(parser, DK_TOKEN_NULL, -1)) {
         dk_token tmp;
         parser_read_token(parser, &tmp); // consume null token
@@ -1300,7 +1297,7 @@ dk_for_statement* parser_parse_for(dk_parser* parser) {
     parser_read_token(parser, &tmp); // consume 'local' keyword
     if(tmp.id == DK_TOKEN_LOCAL) {
         ng_string_t local_name = parser_identifier(parser); // variable name
-        dk_local_variable* local_var = cmp_func_add_local(cmp_current_func(), local_name);
+        cmp_func_add_local(cmp_current_func(), local_name);
         dk_expr* local_var_expr = ARENA_ALLOC(parser->arena, dk_expr);
         local_var_expr->type = DK_EXPR_SYMBOL;
         local_var_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
@@ -1487,7 +1484,7 @@ dk_do_statement* parser_parse_do(dk_parser* parser) {
 //     return switch_stmt;
 // }
 
-static ng_string_t randomidentifier() {
+static ng_string_t randomidentifier(void) {
     static const char* alphaCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     uint8_t* buffer= ARENA_ALLOC_ARRAY(cmp_current_compiler()->arena, uint8_t, 16);
     for(int i = 0; i < 16; i++) {
@@ -1648,7 +1645,6 @@ dk_newslot_statement* parser_parse_newslot(dk_parser* parser) {
     dk_newslot_statement* newslot = ARENA_ALLOC(parser->arena, dk_newslot_statement);
     newslot->var = parser_parse_expression(parser); // slot name
     newslot->line_number = parser_line_number(parser);
-    dk_token tmp;
     parser_expect_token(parser, DK_TOKEN_SLOTASSIGN); // consume '<-' operator
     newslot->expr = parser_parse_expression(parser);
     if(newslot->expr->type == DK_EXPR_FUNC_DEF && newslot->var->type == DK_EXPR_SYMBOL) {

@@ -600,6 +600,7 @@ typedef enum break_kind_t {
 	BK_YACKING,
 	BK_TALKING,
 	BK_CUTSCENE,
+	BK_WALKING,
 } break_kind_t;
 
 typedef struct translate_t {

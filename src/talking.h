@@ -34,7 +34,7 @@ static sayline_t parse_sayline(ng_string_t text) {
   char buffer[256];
   uint32_t buf_len = 0;
 
-  ng_string_t anim;
+  ng_string_t anim = {0};
   uint32_t flags = 0;
 
   while(i < t.size) {
@@ -119,6 +119,7 @@ static void sayline_stop(entity_t* actor) {
     if (slot_actor) {
       slot_actor->talking_flag = 0;
       // TODO: stopTalking(slot_actor) — arrête l'animation de bouche côté Entity
+      slot->actor = 0;
     }
   }
 }
@@ -196,7 +197,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
 
   uint32_t index = 0;
   if (flags & SAYLINE_OVERLAP) {
-    for(uint32_t i = 1; i < state->say_lines_count; i++) {
+    for(uint32_t i = 1; i < MAX_SAY_LINES; i++) {
       if(!state->say_lines[i].actor) {
         index = i;
         break;
@@ -209,6 +210,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
     flags |= SAYLINE_OVERLAP;
   } else if (state->say_lines[0].actor) {
     sayline_stop(state->say_lines[0].actor);
+    state->say_lines[0].actor = 0;
   }
 
   // Text mode

@@ -22,6 +22,8 @@ Then build executable
 
 * [ ] fix arena usage
 * [ ] fix mem usage
+* [ ] compile with C99
+* [ ] fix warnings
 * [ ] sprite animation
 * [ ] spine animation
 * [ ] clean code

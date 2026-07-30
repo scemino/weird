@@ -89,9 +89,11 @@ static str_find_result_t str_find_str(ng_string_t s, ng_string_t sub) {
   return result;
 }
 
+#if 0
 static uint8_t str_contains(ng_string_t s, ng_string_t sub) {
   return str_find_str(s, sub).found;
 }
+#endif
 
 static uint8_t str_contains_cstr(ng_string_t s, const char* cstr) {
   return str_find_str(s, NG_STRING(cstr)).found;

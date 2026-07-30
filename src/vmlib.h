@@ -63,7 +63,7 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdGameProp
   ng_string_t key = ng_str(vm_get(thread, 0));
   ng_value_t v2 = num_params >= 2 ? vm_get(thread, 1) : ng_null();
-  ng_value_t v3 = num_params == 3 ? vm_get(thread, 2) : ng_null();
+  //ng_value_t v3 = num_params == 3 ? vm_get(thread, 2) : ng_null();
   // printf("gameprop(%.*s, %u, %u)\n", (int)key.size, key.data, v2.type, v3.type);
   if(str_equals(key, NG_STRING("sayline_mode"))) {
     vm_push(thread, ng_integer(2));
@@ -177,6 +177,16 @@ static int32_t cmdBreakWhileCutscene(dink_thread_t *thread, uint32_t num_params)
   return 0;
 }
 
+static int32_t cmdBreakWhileWalking(dink_thread_t *thread, uint32_t num_params) {
+  if(thread->state != DEAD) {
+    thread->state = PAUSED;
+    thread->break_kind = BK_WALKING;
+    thread->break_object = vm_get(thread, 0);
+    return -1;
+  }
+  return 0;
+}
+
 static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
   int tid = ng_int(vm_get(thread, 0));
   int alive = 0;
@@ -235,7 +245,8 @@ static void vmlib_init(void) {
     vm_add_native_func("breakwhileanimating", 2, 2, cmdBreakWhileAnimating);
     vm_add_native_func("breakwhileyacking", 0, 0, cmdBreakWhileYacking);
     vm_add_native_func("breakwhiletalking", 0, 1, cmdBreakWhileTalking);
-    vm_add_native_func("breakwhilecutscene", 0, 1, cmdBreakWhileCutscene);
+    vm_add_native_func("breakwhilecutscene", 0, 0, cmdBreakWhileCutscene);
+    vm_add_native_func("breakwhilewalking", 1, 1, cmdBreakWhileWalking);
     vm_add_native_func("threadrunning", 1, 1, cmdThreadrunning);
     vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadpauseglobal);
     vm_add_native_func("threadid", 0, 0, cmdThreadId);

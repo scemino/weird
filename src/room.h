@@ -3,7 +3,7 @@
 
 static void ng_room_exit(arena_t *arena, ng_room* room);
 static void scene_set_room(ng_room* room);
-static entity_t* scene_get_actor();
+static entity_t* scene_get_actor(void);
 static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect);
 
 static ng_id* ng_room_next_id(void) {
@@ -226,7 +226,6 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
 
 static ng_image* room_image_from_id(arena_t *arena, ng_string_t id) {
   str_find_result_t res = str_find(id, ':');
-  ng_image *img;
   if(res.found) {
     ng_string_t sheet = {id.data, res.index};
     ng_string_t name = {id.data + res.index + 1, id.size - res.index - 1};
@@ -494,7 +493,7 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
   // TODO: ...
 }
 
-static void stop_local_threads() {
+static void stop_local_threads(void) {
   for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
     dink_thread_t* t = &state->vm.vm->threads.data[i];
     if(!t->global) {
@@ -575,19 +574,6 @@ static void ng_room_exit(arena_t *arena, ng_room* room) {
 
   // clean rendering list
   // etc.
-}
-
-static void _ng_room_add_to_render_list(ng_image* image) {
-  ng_image* render_list = state->room->render_list;
-  if(!render_list) {
-    state->room->render_list = image;
-    return;
-  }
-  ng_image* curr = render_list;
-  while(curr->next) {
-    curr = curr->next;
-  }
-  curr->next = image;
 }
 
 static void img_update(ng_game_image* img, float elapsed_s) {
@@ -759,4 +745,22 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
     sgl_pop_matrix();
   }
   free(nodes);
+}
+
+static void room_remove_entity(ng_room* room, int layer, entity_t* e) {
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    if(room->layer_entities.data[i] == e) {
+      room->layer_entities.data[i] = room->layer_entities.data[room->layer_entities.count-1];
+      room->layer_entities.count--;
+      return;
+    }
+  }
+}
+
+static void room_add_entity(ng_room* room, int layer, entity_t* e) {
+  NG_ASSERT(room->layer_entities.count<MAX_OBJECTS_BY_LAYER);
+  e->room = room;
+  e->room_id = room->id;
+  e->layer = layer;
+  room->layer_entities.data[room->layer_entities.count++] = e;
 }

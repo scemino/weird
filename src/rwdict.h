@@ -168,7 +168,7 @@ static ng_value_t rwd_read_from_file(arena_t* arena, ng_string_t filename) {
     ng_pack_data data = {0};
     if(f) {
         fseek(f, 0, SEEK_END);
-        data.size = ftell(f);
+        data.size = (uint32_t)ftell(f);
         fseek(f, 0, SEEK_SET);
         data.data = ARENA_ALLOC_ARRAY(arena, uint8_t, data.size);
         fread(data.data, 1, data.size, f);
@@ -192,7 +192,7 @@ static void rwd_print_indent(dict_writer_t* writer) {
 }
 
 static void rwd_write_value(dict_writer_t* writer, ng_value_t value) {
-    int indent = writer->level*2;
+    // TODO: int indent = writer->level*2;
     switch(value.type) {
         case NGNull:
             rwd_print_indent(writer);

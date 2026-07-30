@@ -149,7 +149,6 @@ static void gfx_draw_image(ng_game_image* img, int layer) {
 
 static void ntt_create_images(arena_t* arena, entity_t* entity) {
     // type: 3: prop, 4: spot, trigger: 5, emitter: 7
-    int is_prop = ng_dict_int(ng_dict(entity->j_dict), "prop");
     ng_point_t pos = str_parse_point(ng_dict_str(ng_dict(entity->j_dict), "pos"));
     entity->pos = pos;
     int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");

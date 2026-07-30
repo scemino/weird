@@ -324,10 +324,3 @@ static void _yack_command_to_str(yack_t *yack, yack_statement_t *s, yack_visitor
     } break;
   }
 }
-
-static void yack_visit(yack_t *yack, yack_visitor_t *visitor, void *data) {
-  for (size_t i = 0; i < yack->num_statements; i++) {
-    yack_statement_t *s = &yack->statements[i];
-    _yack_command_to_str(yack, s, visitor, data);  
-  }
-}

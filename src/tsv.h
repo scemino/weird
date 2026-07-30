@@ -35,13 +35,13 @@ static ng_value_t load_tsv(arena_t* arena, ng_pack_data data) {
     char c = data.data[pos++];
     switch(c) {
       case '\t': {
-        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         ng_arr_append(arena, arr_line, ng_string(arena, s.data, s.size));
         last_pos=pos;
       } break;
       case '\r':
       case '\n': {
-        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         ng_arr_append(arena, arr_line, ng_string(arena, s.data, s.size));
         ng_arr_append(arena, arr, arr_line_v);
         last_pos=pos;
@@ -63,12 +63,12 @@ static ng_value_t load_tsv_array_dict(arena_t* arena, ng_pack_data data) {
     char c = data.data[pos++];
     switch(c) {
       case '\t': {
-        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         fields[num_fields++] = s;
         last_pos=pos;
       } break;
       case '\n': {
-        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         fields[num_fields++] = s;
         last_pos=pos;
         end_field = true;
@@ -84,14 +84,14 @@ static ng_value_t load_tsv_array_dict(arena_t* arena, ng_pack_data data) {
     char c = data.data[pos++];
     switch(c) {
       case '\t': {
-        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         last_pos=pos;
         ng_value_t value = _parse_cell(arena, s);
         ng_dict_set(arena, dict, _to_cstr(arena, fields[field_index]), value);
         field_index++;
       } break;
       case '\n': {
-        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         last_pos=pos;
         ng_value_t value = _parse_cell(arena, s);
         ng_dict_set(arena, dict, _to_cstr(arena, fields[field_index]), value);
@@ -116,12 +116,12 @@ static ng_value_t load_tsv_array_array(arena_t* arena, ng_pack_data data) {
     char c = data.data[pos++];
     switch(c) {
       case '\t': {
-        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         ng_arr_append(arena, arr, _parse_cell(arena, s));
         last_pos=pos;
       } break;
       case '\n': {
-        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         ng_arr_append(arena, arr, _parse_cell(arena, s));
         ng_arr_append(arena, main_arr, arr_value);
         last_pos=pos;
@@ -142,7 +142,7 @@ static ng_value_t load_array(arena_t* arena, ng_pack_data data) {
     char c = data.data[pos++];
     switch(c) {
       case '\n': {
-        ng_string_t s = {data.data + last_pos, (size_t)(pos - last_pos - 1)};
+        ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         if(s.size > 0) {
           ng_arr_append(arena, arr, ng_string(arena, s.data, s.size));
         } else {
@@ -179,7 +179,7 @@ static ng_string_t translate_text(arena_t* arena, ng_string_t text) {
     if(text.data[0] == '@') {
       str_find_result_t res = str_find(text, ':');
       if(res.found) {
-        ng_string_t id = {text.data + 1, (size_t)res.index-1};
+        ng_string_t id = {text.data + 1, (uint32_t)res.index-1};
         str_parse_u32_result_t id_result = str_parse_u32(id);
         if(id_result.success) {
           int text_id = id_result.value;
@@ -198,7 +198,7 @@ static translate_t translate(arena_t* arena, ng_string_t text) {
     if(text.data[0] == '@') {
       str_find_result_t res = str_find(text, ':');
       if(res.found) {
-        ng_string_t id = {text.data + 1, (size_t)res.index-1};
+        ng_string_t id = {text.data + 1, (uint32_t)res.index-1};
         str_parse_u32_result_t id_result = str_parse_u32(id);
         if(id_result.success) {
           int text_id = id_result.value;

@@ -1,5 +1,5 @@
 static void _dlg_jump_to_label(ng_string_t label) {
-    for (size_t i = 0; i < state->dialog.yack.num_statements; i++) {
+    for (uint32_t i = 0; i < state->dialog.yack.num_statements; i++) {
         yack_statement_t *s = &state->dialog.yack.statements[i];
         if (s->opcode ==  YACK_LABEL) {
             yack_label_t lbl = yack_to_label(&state->dialog.yack, s);
@@ -18,7 +18,7 @@ static uint8_t _dlg_check_conditions(yack_statement_t* statement, uint32_t flags
 }
 
 static int32_t _dlg_find_label(ng_string_t label) {
-    for (size_t i = 0; i < state->dialog.yack.num_statements; i++) {
+    for (uint32_t i = 0; i < state->dialog.yack.num_statements; i++) {
         yack_statement_t *s = &state->dialog.yack.statements[i];
         if(s->opcode == YACK_LABEL) {
             yack_label_t lbl = yack_to_label(&state->dialog.yack, s);
@@ -42,7 +42,7 @@ static ng_string_t dlg_expand_string(ng_string_t text) {
 
 static void yack_override_label(dialog_t* self, const char* label) {
     // TODO: check this code
-    for (size_t i = 0; i < self->yack.num_statements; i++) {
+    for (uint32_t i = 0; i < self->yack.num_statements; i++) {
         yack_statement_t *s = &self->yack.statements[i];
         if (s->opcode == YACK_LABEL) {
             yack_label_t lbl = yack_to_label(&self->yack, s);
@@ -170,7 +170,7 @@ static uint8_t _dlg_exec(void) {
                 }
                 case YACK_WAIT_FOR: {
                     yack_waitfor_t waitfor = yack_to_waitfor(&self->yack, s);
-                    ng_string_t actor_key = (ng_string_t){(uint8_t*)waitfor.actor, strlen(waitfor.actor)};
+                    ng_string_t actor_key = NG_STRING(waitfor.actor);
                     entity_t* actor = vm_get_entity_by_key(actor_key);
                     if(!actor) {
                         if (is_talking(0)) {

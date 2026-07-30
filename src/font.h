@@ -47,11 +47,11 @@ static void font_add_image(arena_t* arena, ng_font* font, ng_string_t code, ng_s
   stbds_hmput(font->images, codepoint, entry);
 }
 
-static void font_clear_state() {
+static void font_clear_state(void) {
 	fonsClearState(state->font.fons);
 }
 
-static void font_flush() {
+static void font_flush(void) {
 	sfons_flush(state->font.fons);
 }
 
@@ -277,7 +277,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	uint16_t last_word_count = 0;
 	x = 0;
 
-	for (size_t i = 0; i < word_count; i++) {
+	for (uint32_t i = 0; i < word_count; i++) {
 		if((max_width > 0) && ((x + words[i].width) > max_width) && (last_word_count != i)) {
 			NG_ASSERT(line_count < 32);
 			// wrap to next line
@@ -303,7 +303,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	utf8state = 0;
 	char_count = 0;
 
-	for (size_t i = 0; i < line_count; i++) {
+	for (uint32_t i = 0; i < line_count; i++) {
 		// add a space for the next line
 		if(align & FONS_ALIGN_CENTER) {
 			x = -lines[i].width * 0.5f;
@@ -313,7 +313,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 			x = 0;
 		}
 
-		for (size_t j = last_word_index; j <= lines[i].index; j++) {
+		for (uint32_t j = last_word_index; j <= lines[i].index; j++) {
 			word_t* w = &words[j];
 			prev_glyph_index = -1;
 			for(uint32_t k = 0; k <= w->text.size; k++) {

@@ -36,7 +36,6 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     return 1;
   } else if(num_params == 1) {
     ng_string_t sheet_name = ng_str(vm_get(thread, 0));
-    str_find_result_t res = str_find(sheet_name, ':');
     ng_image *img = room_image_from_id(thread->vm->arena, sheet_name);
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);

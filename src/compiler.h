@@ -31,7 +31,7 @@ static void cmp_return_statement_emit(dk_return_statement* return_statement, dk_
 static void cmp_statements_emit(dk_statements* statements, dk_opcodes* opcodes);
 static void cmp_add_return(dk_statements* statements);
 
-static dk_func_t* cmp_current_func() {
+static dk_func_t* cmp_current_func(void) {
     NG_ASSERT(cmp_state.compiler.current_func && "No current function in compiler state");
     return cmp_state.compiler.current_func;
 }
@@ -81,7 +81,7 @@ static void cmp_add_break_continue_labels(ng_string_t break_label, ng_string_t c
     }
 }
 
-static void cmp_pop_break_continue_labels() {
+static void cmp_pop_break_continue_labels(void) {
     dk_compiler* compiler = cmp_current_compiler();
     if(compiler->break_label_count > 0) {
         compiler->break_label_count--;
@@ -1074,7 +1074,7 @@ uint32_t cmp_opcode_data(dk_opcode* opcode) {
     return opcode_data;
 }
 
-static dk_compiler* cmp_current_compiler() {
+static dk_compiler* cmp_current_compiler(void) {
     return &cmp_state.compiler;
 }
 
@@ -1231,7 +1231,7 @@ static ng_pack_data write_bytecode(arena_t* arena, dk_compiler* compiler) {
         writer.write(&writer, func_buf, func_size);
         arena_restore(arena, func_pos);
     }
-    return (ng_pack_data){ .data = buf, .size = (size_t)writer.get_pos(&writer) };
+    return (ng_pack_data){ .data = buf, .size = (uint32_t)writer.get_pos(&writer) };
 }
 
 static void compile_script_data(ng_string_t filename, ng_pack_data script) {

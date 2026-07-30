@@ -93,7 +93,7 @@ static void scene_delete_image(ng_game_image* image) {
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         if(state->gfx.images.data[i] == image) {
             state->gfx.images.data[i]->deleted = 1;
-            ng_string_t s = scene_image_name(state->gfx.images.data[i]);
+            // ng_string_t s = scene_image_name(state->gfx.images.data[i]);
             // printf("Deleted image %p (%.*s)\n", state->gfx.images.data[i], (int)s.size, s.data);
         }
     }
@@ -323,16 +323,15 @@ static ng_game_image* scene_find_image_at(ng_point_t pos) {
 static void scene_skip_cutscene(void) {
     NG_ASSERT(state->game.cutscene_id  && !state->game.doing_override && state->game.cutscene_override_code.type != NGNull);
     state->game.doing_override = 1;
-    thread_t* t = vm_new_thread();
     vm_run_with_args2("_overrideCutscene", state->vm.vm->root_table, ng_integer(1), 0);
-    vm_get_thread(state->game.cutscene_id)->state = DEAD;
+    vm_get_thread(state->game.cutscene_id)->dying = 1;
 
     // TODO: share this code
-    dink_thread_t *new_thread = vm_new_thread();
-    new_thread->vm = state->vm.vm;
-    new_thread->global = 1;
+    dink_thread_t *t = vm_new_thread();
+    t->vm = state->vm.vm;
+    t->global = 1;
     dink_func_closure_t* func = clone_closure(state->vm.vm->arena, ng_func(state->game.cutscene_override_code));
-    func->locals.data[0] = new_thread->vm->root_table;
-    vm_run_function(state->vm.vm->arena, new_thread, func);
-    state->game.cutscene_id = new_thread->id;
+    func->locals.data[0] = t->vm->root_table;
+    vm_run_function(state->vm.vm->arena, t, func);
+    state->game.cutscene_id = t->id;
 }

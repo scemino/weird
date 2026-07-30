@@ -12,6 +12,6 @@ const char *get_filename(const char *filename) {
 
 ng_string_t get_dir(const char *filename) {
     const char *slash = strrchr(filename, '/');
-    if(!slash) return (ng_string_t){ .data = (uint8_t*)filename, .size = strlen(filename) };
-    return (ng_string_t){ .data = (uint8_t*)filename, .size = (size_t)(slash - filename) };
+    if(!slash) return NG_STRING(filename);
+    return (ng_string_t){ .data = (uint8_t*)filename, .size = (uint32_t)(slash - filename) };
 }

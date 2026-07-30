@@ -133,9 +133,15 @@ static void app_init(void) {
     sg_setup(&(sg_desc){
         .environment = sglue_environment(),
         .logger.func = slog_func,
+        .image_pool_size = 256,
+        .sampler_pool_size = 256,
     });
     sgl_setup(&(sgl_desc_t){ .logger.func = slog_func });
-    sspine_setup(&(sspine_desc){ .logger.func = slog_func });
+    sspine_setup(&(sspine_desc){ 
+        .logger.func = slog_func,
+        .atlas_pool_size = 128,
+        .skeleton_pool_size = 128,
+    });
     
     simgui_desc_t simgui_desc = { 
         .ini_filename = "imgui.ini",
