@@ -5647,7 +5647,8 @@ static void ng_pack_xor_yack(uint8_t* data, size_t length, const char* filename)
     }
 }
 
-static void ng_decrypt_savefile_data(uint8_t* buffer, uint32_t length) { 
+#if 0
+static void ng_decrypt_savefile_data(uint8_t* buffer, uint32_t length) {
 	uint32_t idx = (uint32_t)length + 0x6c53a24a;
 	for(int i = 0; i < 16;)
 		idx ^= ng_savefile_key[i++] + (idx << 5) + (idx >> 2);
@@ -5664,3 +5665,4 @@ static uint32_t ng_decrypt_privatedata(uint8_t* buffer, uint32_t length) {
 	// TODO: check hash
 	return length - padding - 8;
 }
+#endif

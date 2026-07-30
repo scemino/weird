@@ -81,6 +81,15 @@ static void gfx_draw_sprite(ng_image* sprite, color_t color) {
   sgl_end();
 }
 
+static void gfx_draw_fill_rect(float x, float y, float w, float h, color_t color) {
+    sgl_disable_texture();
+    sgl_c4f(color.r, color.g, color.b, color.a);
+    sgl_begin_triangle_strip();
+    _draw_rect(x, y, w, h);
+    sgl_end();
+    sgl_enable_texture();
+}
+
 static void gfx_draw_image(ng_game_image* img, int layer) {
     if(img->deleted || img->hidden)
         return;

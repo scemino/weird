@@ -678,6 +678,7 @@ static void dbg_room(void) {
     igText("Screen pos: %.1f, %.1f", state->cursor.pos.x, state->cursor.pos.y);
     ng_point_t room_pos = screen_to_room(state->cursor.pos);
     igText("Room pos: %.1f, %.1f", room_pos.x, room_pos.y);
+    igColorEdit4("Fade color", &state->room_fade_color_motor.color_value.r, 0);
     if(state->scene.room) {
       igText("Room bounds: %d,%d x %d,%d", (int)state->scene.room->room_bounds.x, (int)state->scene.room->room_bounds.y, (int)state->scene.room->room_bounds.w, (int)state->scene.room->room_bounds.h);
       igText("Room size: %d,%d", (int)state->scene.room->room_size.x, (int)state->scene.room->room_size.y);

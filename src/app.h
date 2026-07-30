@@ -116,7 +116,9 @@ static void app_init(void) {
     dink_vm_t *vm = vm_init(state->arena, dink);
 
     state->default_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Prefs.json"));
-    state->private_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Save.dat"));
+    // TODO: activate private prefs
+    //state->private_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Save.dat"));
+    state->private_prefs.data = ng_dictionary(state->arena);
     load_translations(state->arena);
 
     stm_setup();
@@ -355,6 +357,7 @@ static void app_frame(void) {
     double frame_time_s = sapp_frame_duration();
     frame_time_s *= state->game.game_speed;
     state->game.game_time += frame_time_s;
+    
     ng_motor_update(&state->gfx.zoom_motor, frame_time_s);
     ng_room_update(room, frame_time_s);
     scene_update(frame_time_s);
@@ -380,6 +383,8 @@ static void app_frame(void) {
     sgl_enable_texture();
     font_clear_state();
     ng_room_render(room, state->scene.camera_position);
+
+    scene_render_overlays();
 
     scene_render();
 

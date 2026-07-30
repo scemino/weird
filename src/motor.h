@@ -12,6 +12,15 @@ static ng_point_t lerp_point(ng_point_t a, ng_point_t b, float s) {
   return result;
 }
 
+static color_t lerp_color(color_t a, color_t b, float s) {
+  color_t result;
+  result.r = lerp_float(a.r, b.r, s);
+  result.g = lerp_float(a.g, b.g, s);
+  result.b = lerp_float(a.b, b.b, s);
+  result.a = lerp_float(a.a, b.a, s);
+  return result;
+}
+
 static void ng_motor_from_to_float(ng_motor* motor, float from, float to, float duration, ng_motor_easing easing) {
   motor->type = NG_MOTOR_TYPE_FLOAT;
   motor->from_float = from;
@@ -28,6 +37,17 @@ static void ng_motor_from_to_point(ng_motor* motor, ng_point_t from, ng_point_t 
   motor->from_point = from;
   motor->to_point = to;
   motor->point_value = from;
+  motor->duration = duration;
+  motor->elapsed = 0.0f;
+  motor->easing = easing;
+  motor->enabled = 1;
+}
+
+static void ng_motor_from_to_color(ng_motor* motor, color_t from, color_t to, float duration, ng_motor_easing easing) {
+  motor->type = NG_MOTOR_TYPE_COLOR;
+  motor->from_color = from;
+  motor->to_color = to;
+  motor->color_value = from;
   motor->duration = duration;
   motor->elapsed = 0.0f;
   motor->easing = easing;
@@ -73,9 +93,11 @@ static float shake(float t) {
   return sin(t * M_PI * 4.f);
 }
 
+#if 0
 static float wobble(float t) {
   return -cos(t * M_PI * (9 * t)) / 2 + 0.5f;
 }
+#endif
 
 static float slowIn(float t) {
   return t * t * t * t;
@@ -122,6 +144,9 @@ static void ng_motor_update(ng_motor* motor, float elapsed) {
       break;
     case NG_MOTOR_TYPE_POINT:
       motor->point_value = lerp_point(motor->from_point, motor->to_point, f);
+      break;
+    case NG_MOTOR_TYPE_COLOR:
+      motor->color_value = lerp_color(motor->from_color, motor->to_color, f);
       break;
   }
 }

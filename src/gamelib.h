@@ -19,6 +19,7 @@ static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdInYack
   vm_push(thread, ng_integer(0));
+  fprintf(stderr, "TODO: inYack\n");
   return 1;
 }
 
@@ -191,14 +192,14 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdDefineAchievement(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdDefineAchievement
-  fprintf(stderr, "TODO: defineAchievement");
+  fprintf(stderr, "TODO: defineAchievement\n");
   return 0;
 }
 
 static int32_t cmdCreateFont(dink_thread_t *thread, uint32_t num_params) {
    ng_string_t name = ng_str(vm_get(thread, 0));
    float size = to_float(vm_get(thread, 1));
-   float outline = num_params >= 3 ?to_float(vm_get(thread, 2)): 0.f;
+   // TODO: float outline = num_params >= 3 ?to_float(vm_get(thread, 2)): 0.f;
    ng_font* font = font_create(thread->vm->arena, to_cstr(name), size);
    printf("Created font: %.*s %p, size=%f\n", (int)name.size, name.data, font, size);
    vm_push(thread, ng_pointer(font));
@@ -207,10 +208,8 @@ static int32_t cmdCreateFont(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdFontProps(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdFontProps
-  ng_font* font = ng_ptr(vm_get(thread, 0));
-  ng_log("TODO: cmdFontProps");
-  dump(vm_get(thread, 1), 0);
-  ng_log("\n");
+  //ng_font* font = ng_ptr(vm_get(thread, 0));
+  fprintf(stderr, "TODO: cmdFontProps\n");
   return 0;
 }
 
@@ -226,7 +225,7 @@ static int32_t cmdFontAddImage(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdRefreshUI(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdRefreshUI
-  fprintf(stderr, "TODO: refreshUI");
+  fprintf(stderr, "TODO: refreshUI\n");
   return 0;
 }
 
@@ -251,43 +250,45 @@ static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdFreezeGame(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdFreezeGame
-  fprintf(stderr, "TODO: freezeGame");
+  fprintf(stderr, "TODO: freezeGame\n");
   return 0;
 }
 
 static int32_t cmdGameFullscreen(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdGameFullscreen
-  fprintf(stderr, "TODO: gameFullscreen");
+  fprintf(stderr, "TODO: gameFullscreen\n");
   return 0;
 }
 
 static int32_t cmdOverlayColor(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdOverlayColor
-  fprintf(stderr, "TODO: overlayColor");
+  fprintf(stderr, "TODO: overlayColor\n");
   return 0;
 }
 
 static int32_t cmdWalkboxSettings(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdWalkboxSettings
-  fprintf(stderr, "TODO: walkboxSettings");
+  fprintf(stderr, "TODO: walkboxSettings\n");
   return 0;
 }
 
 static int32_t cmdRoomFadein(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdRoomFadein
-  fprintf(stderr, "TODO: roomFadein");
+  float duration = to_float(vm_get(thread, 0));
+  color_t transparent = { 0.0f, 0.0f, 0.0f, 0.0f };
+  scene_fade_color_to(transparent, duration);
   return 0;
 }
 
 static int32_t cmdRoomFadeout(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdRoomFadeout
-  fprintf(stderr, "TODO: roomFadeout");
+  float duration = to_float(vm_get(thread, 0));
+  color_t black = { 0.0f, 0.0f, 0.0f, 1.0f };
+  scene_fade_color_to(black, duration);
   return 0;
 }
 
 static int32_t cmdCameraShake(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdCameraShake
-  fprintf(stderr, "TODO: cameraShake");
+  fprintf(stderr, "TODO: cameraShake\n");
   return 0;
 }
 
@@ -311,22 +312,22 @@ static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdIsSavegame(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdIsSavegame
-  fprintf(stderr, "TODO: isSavegame");
+  fprintf(stderr, "TODO: isSavegame\n");
   return 0;
 }
 
 static int32_t cmdQuickMessage(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdQuickMessage
   if(num_params == 2) {
-   ng_string_t s = ng_str(vm_get(thread, 0));
-   fprintf(stderr, "TODO: quickMessage");
+   //ng_string_t s = ng_str(vm_get(thread, 0));
+   fprintf(stderr, "TODO: quickMessage\n");
   }
   return 0;
 }
 
 static int32_t cmdIsKeyDown(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdIsKeyDown
-  fprintf(stderr, "TODO: isKeyDown");
+  fprintf(stderr, "TODO: isKeyDown\n");
   return 0;
 }
 

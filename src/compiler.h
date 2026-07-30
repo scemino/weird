@@ -879,6 +879,7 @@ static void cmp_dump_opcodes(dk_opcodes* opcodes) {
     }
 }
 
+#if 0
 static void dump_func(dk_func_t * func) {
     printf("Compiled function '%.*s' (%.*s) with %u opcodes, %u constants and %u locals:\n", func->name.size, func->name.data, func->guid.size, func->guid.data, func->opcodes.count, func->const_count, func->local_count);
     printf("Constants:\n");
@@ -904,6 +905,7 @@ static void dump_func(dk_func_t * func) {
     }
     cmp_dump_opcodes(&func->opcodes);
 }
+#endif
 
 static dk_opcode* cmp_find_opcode(dk_opcodes* opcodes, ng_string_t comment) {
     dk_func_t* func = cmp_current_func();

@@ -156,6 +156,7 @@ typedef enum fit_type_t {
 typedef enum ng_motor_type {
 	NG_MOTOR_TYPE_FLOAT,
 	NG_MOTOR_TYPE_POINT,
+	NG_MOTOR_TYPE_COLOR,
 } ng_motor_type;
 
 typedef enum ng_motor_easing {
@@ -171,6 +172,13 @@ typedef enum ng_motor_easing {
 	NG_MOTOR_EASING_FULL_SIN = 18,
 } ng_motor_easing;
 
+typedef struct color_t {
+		float r;
+		float g;
+		float b;
+		float a;
+} color_t;
+
 typedef struct ng_motor {
 	float from_float;
 	float to_float;
@@ -178,6 +186,9 @@ typedef struct ng_motor {
 	ng_point_t from_point;
 	ng_point_t to_point;
 	ng_point_t point_value;
+	color_t from_color;
+	color_t to_color;
+	color_t color_value;
 	float duration;
 	float elapsed;
 	uint8_t enabled;
@@ -452,13 +463,6 @@ typedef enum ng_game_image_type {
 	IMG_LINE,
 	IMG_SPINE
 } ng_game_image_type;
-
-typedef struct color_t {
-		float r;
-		float g;
-		float b;
-		float a;
-} color_t;
 
 typedef struct ng_text_icon_t {
 	ng_point_t pos;
@@ -1004,6 +1008,7 @@ typedef struct app_state_t{
 	} game;
 
 	dialog_t dialog;
+	ng_motor room_fade_color_motor;
 
 } app_state_t;
 

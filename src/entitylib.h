@@ -81,10 +81,6 @@ static int _test_flags(int state, int bit) {
   return state & (1 << bit);
 }
 
-static void set_state(arena_t* arena, entity_t* e, ng_string_t anim) {
-  obj_play_anim(arena, e, anim, 0x100, 0.f, 1.f);
-}
-
 static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
   // TODO: object state
   entity_t* e = vm_get_entity(thread, 0);
@@ -188,7 +184,7 @@ static int32_t cmdActorMasterScale(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorRemapAnimation(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
+  // entity_t* e = vm_get_entity(thread, 0);
   // TODO: cmdActorRemapAnimation
   fprintf(stderr, "TODO: actorRemapAnimation\n");
   return 0;
@@ -245,7 +241,7 @@ static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorSpineCostume(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
+  // entity_t* e = vm_get_entity(thread, 0);
   // TODO: cmdActorSpineCostume
   fprintf(stderr, "TODO: actorSpineCostume\n");
   return 0;
@@ -300,7 +296,7 @@ static int32_t cmdEntityScale(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorLockFacing(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
+  // entity_t* e = vm_get_entity(thread, 0);
   // TODO: cmdActorLockFacing
   fprintf(stderr, "TODO: actorLockFacing\n");
   return 0;
@@ -314,7 +310,7 @@ static int32_t cmdActorSpineSkin(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdIsActorWalking(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
+  // entity_t* e = vm_get_entity(thread, 0);
   // TODO: cmdIsActorWalking
   fprintf(stderr, "TODO: isActorWalking\n");
   vm_push_null(thread);
@@ -328,14 +324,14 @@ static int32_t cmdIsActorInRoom(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorSetCameraOffset(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
+  // entity_t* e = vm_get_entity(thread, 0);
   // TODO: cmdActorSetCameraOffset
   fprintf(stderr, "TODO: actorSetCameraOffset\n");
   return 0;
 }
 
 static int32_t cmdActorCameraOffset(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
+  // entity_t* e = vm_get_entity(thread, 0);
   // TODO: cmdActorCameraOffset
   fprintf(stderr, "TODO: actorCameraOffset\n");
   return 0;
@@ -365,7 +361,7 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdEntityUseLighting(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
+  // entity_t* e = vm_get_entity(thread, 0);
   // TODO: cmdActorUseLighting
   fprintf(stderr, "TODO: entityUseLighting\n");
   return 0;
@@ -401,16 +397,26 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdEntityHotspot(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t table = vm_get(thread, 0);
-  ng_value_t lower_left = vm_get(thread, 1);
-  ng_value_t upper_right = vm_get(thread, 2);
-  // TODO: cmdEntityHotspot
-  fprintf(stderr, "TODO: entityHotspot\n");
+  entity_t* e = vm_get_entity(thread, 0);
+  if(num_params == 1) {
+    ng_value_t arr_v = ng_array(thread->vm->arena);
+    ng_array_t* arr = ng_arr(arr_v);
+    // TODO: check this
+    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.x, e->hotspot.y));
+    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.x + e->hotspot.w, e->hotspot.y + e->hotspot.h));
+    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.x, e->hotspot.y + e->hotspot.h));
+    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.x + e->hotspot.w, e->hotspot.y));
+    vm_push(thread, arr_v);
+  } else {
+    ng_point_t p1 = ng_pt(vm_get(thread, 1));
+    ng_point_t p2 = ng_pt(vm_get(thread, 2));
+    e->hotspot = (ng_rect){p1.x, p1.y, p2.x-p1.x, p2.y-p1.y};
+  }
   return 0;
 }
 
 static int32_t cmdObjectRenderOffset(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
+  // entity_t* e = vm_get_entity(thread, 0);
   // TODO: cmdObjectRenderOffset
   fprintf(stderr, "TODO: objectRenderOffset\n");
   return 0;
@@ -671,7 +677,7 @@ static int32_t cmdActorBlendAnimation(dink_thread_t *thread, uint32_t num_params
 }
 
 static int32_t cmdActorDetachImage(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
+  // entity_t* e = vm_get_entity(thread, 0);
   fprintf(stderr, "TODO: actorDetachImage\n");
   return 0;
 }

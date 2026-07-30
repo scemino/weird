@@ -25,7 +25,7 @@ static void ntt_create_sprite(entity_t* entity) {
     if(entity->spine) {
         if(entity->costume_name.size > 0) {
             ntt_load_spine(state->arena, entity->costume_name, entity);
-            vm_run_with_args2("receiveCreatedSpine", entity->table, 0);
+            // TODO: vm_run_with_args2("receiveCreatedSpine", entity->table, 0);
         }
     }
     // TODO:

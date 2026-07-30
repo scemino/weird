@@ -177,6 +177,7 @@ static void scene_img_push_pop_frozen(int32_t delta) {
 }
 
 static void scene_update(float elapsed_s) {
+    ng_motor_update(&state->room_fade_color_motor, elapsed_s);
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         if(!state->gfx.images.data[i]->deleted && !state->gfx.images.data[i]->frozen) {
             ng_game_image* img = state->gfx.images.data[i];
@@ -334,4 +335,39 @@ static void scene_skip_cutscene(void) {
     func->locals.data[0] = t->vm->root_table;
     vm_run_function(state->vm.vm->arena, t, func);
     state->game.cutscene_id = t->id;
+}
+
+static void scene_fade_color_to(color_t color, float duration) {
+    state->room_fade_color_motor.enabled = false;
+
+    if (duration == 0.0f) {
+        state->room_fade_color_motor.color_value = color;
+        return;
+    }
+
+    ng_motor_from_to_color(&state->room_fade_color_motor, state->room_fade_color_motor.color_value, color, duration, NG_MOTOR_EASING_LINEAR);
+}
+
+static void scene_render_overlays(void) {
+    sgl_viewportf(0, 0, sapp_width(), sapp_height(), 1);
+    
+    sgl_matrix_mode_projection();
+    sgl_load_identity();
+    sgl_ortho(0.0f, SCREEN_WIDTH, 0.0f, SCREEN_HEIGHT, -1.0f, +1.0f);
+
+    sgl_matrix_mode_modelview();
+    sgl_load_identity();
+    
+    ng_rect fullscreen = { 0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT };
+    // if (state->room_overlay_color.a != 0.0f) {
+    //     gfx_draw_fill_rect(fullscreen.x, fullscreen.y, fullscreen.w, fullscreen.h, state->room_overlay_color);
+    // }
+
+    // if (state->overlay_flash_color.a != 0.0f) {
+    //     gfx_draw_fill_rect(fullscreen.x, fullscreen.y, fullscreen.w, fullscreen.h, state->overlay_flash_color);
+    // }
+
+    if (state->room_fade_color_motor.color_value.a != 0.0f) {
+        gfx_draw_fill_rect(fullscreen.x, fullscreen.y, fullscreen.w, fullscreen.h, state->room_fade_color_motor.color_value);
+    }
 }
