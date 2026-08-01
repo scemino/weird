@@ -41,6 +41,7 @@ static uint32_t _scene_find_empty_img_slot(void) {
 }
 
 static void scene_add(ng_game_image* image) {
+    image->is_scene_root = 1;
     uint32_t i = _scene_find_empty_img_slot();
     NG_ASSERT(i < 1024);
     state->gfx.images.data[i] = image;

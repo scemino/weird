@@ -1,7 +1,13 @@
 static ng_point_t img_pos(ng_game_image* img) {
     ng_point_t pos = (ng_point_t){0, 0};
     while(img) {
-        pos = ng_add(pos, img->pos);
+        if(!img->parent && img->is_scene_root) {
+            pos = ng_add(pos, (ng_point_t){img->pos.x, state->scene.screen_height - img->pos.y});
+        } else if(img->parent) {
+            pos = ng_add(pos, (ng_point_t){img->pos.x, -img->pos.y});
+        } else {
+            pos = ng_add(pos, img->pos);
+        }
         img = img->parent;
     }
     return pos;
@@ -31,11 +37,11 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
         bounds[3] = img->shape.rect.h * 0.5f;
     } else if(img->type == IMG_IMAGE) {
         if(img->image.image && img->image.image->ss_img) {
-            ng_rect size = img->image.image->ss_img->frame;
-            bounds[0] = 0.f;
-            bounds[1] = 0.f;
-            bounds[2] = size.w;
-            bounds[3] = size.h;
+            ng_spritesheet_image* ss_img = img->image.image->ss_img;
+            bounds[0] = ss_img->spriteSourceSize.x - ss_img->sourceSize.x * 0.5f;
+            bounds[1] = ss_img->spriteSourceSize.y - ss_img->sourceSize.y * 0.5f;
+            bounds[2] = bounds[0] + ss_img->spriteSourceSize.w;
+            bounds[3] = bounds[1] + ss_img->spriteSourceSize.h;
         } else {
             bounds[0] = 0.0f;
             bounds[1] = 0.0f;
@@ -84,9 +90,16 @@ static void btn_bounds(ng_button* button, float* bounds) {
     }
 }
 
+static uint8_t img_is_ui_root_chain(ng_game_image* img) {
+    while(img->parent) img = img->parent;
+    return img->is_scene_root;
+}
+
 static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
-    cursor_pos.y = SCREEN_HEIGHT - cursor_pos.y;
     if(!button->img) return 0;
+    if(!img_is_ui_root_chain(button->img)) {
+        cursor_pos.y = SCREEN_HEIGHT - cursor_pos.y;
+    }
     float bounds[4] = {0.f};
     btn_bounds(button, bounds);
     if(cursor_pos.x >= (bounds[0]) && cursor_pos.x <= (bounds[2]) &&
@@ -97,8 +110,10 @@ static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
 }
 
 static uint8_t is_hover_image(ng_game_image* image, ng_point_t cursor_pos) {
-  cursor_pos.y = SCREEN_HEIGHT - cursor_pos.y;
     if(!image || !image->image.image || (image->type != IMG_IMAGE && image->type != IMG_TEXT)) return 0;
+    if(!img_is_ui_root_chain(image)) {
+        cursor_pos.y = SCREEN_HEIGHT - cursor_pos.y;
+    }
     float bounds[4] = {0.f};
     _img_bounds(image, bounds);
     if(cursor_pos.x >= (bounds[0]) && cursor_pos.x <= (bounds[2]) &&
