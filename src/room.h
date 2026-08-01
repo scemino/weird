@@ -726,8 +726,10 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
         sgl_translate(art_x, art_y, 0);
         float sx = entity->scale.x ? entity->scale.x : 1.0f;
         float sy = entity->scale.y ? entity->scale.y : 1.0f;
+        sx *= entity->master_scale.x ? entity->master_scale.x : 1.0f;
+        sy *= entity->master_scale.y ? entity->master_scale.y : 1.0f;
         sgl_scale(sx, sy, 1.0f);
-        gfx_draw_image(image, layer);
+        gfx_draw_image(image, layer, 0, 0);
         if(image->type == IMG_SPINE) {
           sspine_instance instance = entity->sprite->spine.instance;
           if(sspine_instance_valid(instance)) {

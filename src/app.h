@@ -393,7 +393,7 @@ static void app_frame(void) {
         // render cursor
         sgl_matrix_mode_modelview();
         sgl_load_identity();
-        sgl_translate(state->cursor.pos.x, SCREEN_HEIGHT * sapp_dpi_scale() - state->cursor.pos.y, 0);
+        sgl_translate(state->cursor.pos.x, state->cursor.pos.y, 0);
         gfx_draw_sprite(state->cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
     }
 

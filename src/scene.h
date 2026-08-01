@@ -130,7 +130,7 @@ static void scene_update_screen(void) {
 
     sgl_matrix_mode_projection();
     sgl_load_identity();
-    sgl_ortho(0.0f, vw, 0.0f, vh, -1.0f, +1.0f);
+    sgl_ortho(0.0f, vw, vh, 0.0f, -1.0f, +1.0f);
 
     state->scene.screen_left = 0;
     state->scene.screen_right = vw;
@@ -156,14 +156,14 @@ static void scene_render(void) {
     sgl_matrix_mode_modelview();
     sgl_load_identity();
 
-    sfons_set_flags(state->font.fons, SFONS_ZERO_BOTTOMLEFT);
+    sfons_set_flags(state->font.fons, SFONS_ZERO_TOPLEFT);
 
     // render images
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         ng_game_image* img = state->gfx.images.data[i];
         if(!img->parent && !img->deleted && !img->hidden) {
             sgl_push_matrix();
-            gfx_draw_image(img, -1);
+            gfx_draw_image(img, 0, 1, state->scene.screen_height);
             sgl_pop_matrix();
         }
     }
