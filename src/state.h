@@ -156,6 +156,7 @@ typedef enum fit_type_t {
 typedef enum ng_motor_type {
 	NG_MOTOR_TYPE_FLOAT,
 	NG_MOTOR_TYPE_POINT,
+	NG_MOTOR_TYPE_WIGGLE_POINT,
 	NG_MOTOR_TYPE_COLOR,
 } ng_motor_type;
 
@@ -192,6 +193,7 @@ typedef struct ng_motor {
 	float duration;
 	float elapsed;
 	uint8_t enabled;
+	uint32_t loops;
 	ng_motor_type type;
 	ng_motor_easing easing;
 } ng_motor;
@@ -518,11 +520,13 @@ typedef struct ng_game_image {
 	color_t color;
 	int sort;
 	ng_point_t pos;
+	ng_point_t offset;
 	ng_point_t origin;
 	float rotation;
 	ng_game_image* parent;
 	ng_motor alpha_motor;
 	ng_motor pos_motor;
+	ng_motor offset_motor;
 	ng_motor scale_motor;
 	uint32_t frozen;
 	ng_point_t scale;

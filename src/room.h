@@ -586,6 +586,10 @@ static void img_update(ng_game_image* img, float elapsed_s) {
         ng_motor_update(&img->pos_motor, elapsed_s);
         img->pos = img->pos_motor.point_value;
     }
+    if(img->offset_motor.enabled) {
+        ng_motor_update(&img->offset_motor, elapsed_s);
+        img->offset = img->offset_motor.point_value;
+    }
 }
 
 static void ng_entity_update(entity_t* entity, float elapsed_s) {

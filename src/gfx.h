@@ -96,8 +96,8 @@ static void gfx_draw_image(ng_game_image* img, int layer, uint8_t is_root, float
 
     sgl_push_matrix();
 
-    float x = img->pos.x;
-    float y = is_root ? (root_h - img->pos.y) : -img->pos.y;
+    float x = img->pos.x + img->offset.x;
+    float y = is_root ? root_h - img->pos.y - img->offset.y : -img->pos.y - img->offset.y;
     sgl_translate(x, y, 0);
     sgl_translate(img->origin.x, img->origin.y, 0);
     sgl_rotate(sgl_rad(img->rotation), 0, 0, 1);

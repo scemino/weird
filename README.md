@@ -338,7 +338,7 @@ Then build executable
 * [x] imageAlpha
 * [x] imageAlphaFromTo
 * [x] imageColor
-* [ ] imageWiggle
+* [x] imageWiggle
 * [ ] imageOffsetNoise
 * [x] imageSort
 * [x] imageHide

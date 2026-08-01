@@ -276,7 +276,11 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageWiggle(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageWiggle
+  ng_game_image* game_image = to_image(vm_get(thread, 0));
+  float time = to_float(vm_get(thread, 1));
+  float amount = to_float(vm_get(thread, 2));
+  int loops = to_int(vm_get(thread, 3));
+  ng_motor_from_to_wiggle_point(&game_image->offset_motor, (ng_point_t){0,0}, (ng_point_t){amount,amount}, time, loops);
   return 0;
 }
 

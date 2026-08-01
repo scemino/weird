@@ -43,6 +43,16 @@ static void ng_motor_from_to_point(ng_motor* motor, ng_point_t from, ng_point_t 
   motor->enabled = 1;
 }
 
+static void ng_motor_from_to_wiggle_point(ng_motor* motor, ng_point_t from, ng_point_t to, float duration, int loops) {
+  motor->type = NG_MOTOR_TYPE_WIGGLE_POINT;
+  motor->from_point = from;
+  motor->to_point = to;
+  motor->duration = duration;
+  motor->elapsed = 0.0f;
+  motor->loops = loops;
+  motor->enabled = 1;
+}
+
 static void ng_motor_from_to_color(ng_motor* motor, color_t from, color_t to, float duration, ng_motor_easing easing) {
   motor->type = NG_MOTOR_TYPE_COLOR;
   motor->from_color = from;
@@ -145,6 +155,17 @@ static void ng_motor_update(ng_motor* motor, float elapsed) {
     case NG_MOTOR_TYPE_POINT:
       motor->point_value = lerp_point(motor->from_point, motor->to_point, f);
       break;
+    case NG_MOTOR_TYPE_WIGGLE_POINT: {
+      if(f >= 1) {
+          motor->point_value = (ng_point_t){0, 0};
+      } else {
+        float angle = motor->duration * M_PI * 2.0f;
+        float posX = sinf(angle) * (motor->to_point.x - motor->from_point.x) + motor->from_point.x;
+        float posY = sinf(angle * 2.0f) * (motor->to_point.y - motor->from_point.y) + motor->from_point.y;
+        motor->point_value = (ng_point_t){posX, posY};
+      }
+      break;
+    }
     case NG_MOTOR_TYPE_COLOR:
       motor->color_value = lerp_color(motor->from_color, motor->to_color, f);
       break;
