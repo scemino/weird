@@ -1,13 +1,13 @@
 static void _ng_read_spritesheet_size(ng_dictionary_t *j_frame, ng_point_t *vec) {
-  vec->x = ng_dict_int(j_frame, "w");
-  vec->y = ng_dict_int(j_frame, "h");
+  vec->x = ng_dict_int(j_frame, "w", 0);
+  vec->y = ng_dict_int(j_frame, "h", 0);
 }
 
 static void _ng_read_spritesheet_rect(ng_dictionary_t *j_frame, ng_rect *rect) {
-  rect->w = ng_dict_int(j_frame, "w");
-  rect->h = ng_dict_int(j_frame, "h");
-  rect->x = ng_dict_int(j_frame, "x");
-  rect->y = ng_dict_int(j_frame, "y");
+  rect->w = ng_dict_int(j_frame, "w", 0);
+  rect->h = ng_dict_int(j_frame, "h", 0);
+  rect->x = ng_dict_int(j_frame, "x", 0);
+  rect->y = ng_dict_int(j_frame, "y", 0);
 }
 
 static void _ng_spritesheet_read_image(ng_spritesheet_image *spritesheet, ng_dictionary_t *j_spritesheet) {

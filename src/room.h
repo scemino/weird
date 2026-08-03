@@ -56,6 +56,14 @@ static ng_rect ng_parse_rect(ng_string_t str) {
   return (ng_rect){.x = x, .y = y, .w = w, .h = h};
 }
 
+static color_t ng_parse_color(ng_string_t str) {
+  if (!str.size)
+    return (color_t){0, 0, 0, 0};
+  float r, g, b, a;
+  sscanf(to_cstr(str), "{%f,%f,%f,%f}", &r, &g, &b, &a);
+  return (color_t){.r = r, .g = g, .b = b, .a = a};
+}
+
 static void ng_load_ktx_data(ng_pack_data data, const char *label, sg_view view) {
   /* the file data has been fetched, since we provided a big-enough
   buffer we can be sure that all data has been loaded here
@@ -258,15 +266,17 @@ static void ng_room_create_images(arena_t *arena, ng_room *room) {
     ng_value_t j_layer = ng_arr_v(j_layers, i);
     ng_string_t layer_name = ng_dict_str(ng_dict(j_layer), "name");
     ng_string_t layer_fit = ng_dict_str(ng_dict(j_layer), "fit");
-    int zsort = ng_dict_int(ng_dict(j_layer), "zsort");
+    int zsort = ng_dict_int(ng_dict(j_layer), "zsort", 0);
     room->layer_fit[zsort+5] = str_cequals(layer_fit, "x") ? FIT_X : FIT_NONE;
     ng_value_t j_offset = ng_dict_get(ng_dict(j_layer), "offset");
     if(j_offset.type != NGNull) {
       room->layer_offset[zsort+5] = str_parse_point(ng_str(j_offset));
     }
-    room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), "hidden");
+    room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), "hidden", 0);
     if(ng_dict_get(ng_dict(j_layer), "parallax").type != NGNull) {
       room->layer_parallax[zsort+5] = _ng_read_parallax(ng_dict(j_layer));
+    } else {
+      room->layer_parallax[zsort+5] = (ng_point_t){1.0f, 1.0f};
     }
     ng_image *layer_image = room_get_image(arena, room->sheet, layer_name);
     if(!layer_image)
@@ -325,7 +335,7 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
   uint32_t objs_count = ng_arr_count(j_objects);
   for (uint32_t i = 0; i < objs_count; i++) {
     ng_dictionary_t *j_object = ng_arr_dict(j_objects, i);
-    int layer = ng_dict_int(j_object, "layer") + 5;
+    int layer = ng_dict_int(j_object, "layer", 0) + 5;
     NG_ASSERT(layer>=0 && layer<MAX_LAYERS);
     ng_string_t key = ng_dict_str(j_object, "name");
     ng_value_t j_entt = ng_arr_v(j_objects, i);
@@ -341,7 +351,7 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
     ntt_set_room(obj, room);
     ng_dict_set(arena, ng_dict(obj_table), "_key", ng_string(arena, key.data, key.size));
 
-    obj->zsort = ng_dict_int(ng_dict(j_entt), "zsort");
+    obj->zsort = ng_dict_int(ng_dict(j_entt), "zsort", 0);
 
     ng_string_t tmp_key = ng_dict_str(ng_dict(obj_table), "_key");
     ng_log("Creating object 0x%x %.*s (%.*s) in layer %d\n", obj->id, (int)key.size, key.data, (int)tmp_key.size, tmp_key.data, layer);
@@ -357,6 +367,12 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
       obj->type = ENTITY_TYPE_TRIGGER;
     } else if(ng_int(ng_dict_get(j_object, "emitter"))) {
       obj->type = ENTITY_TYPE_EMITTER;
+      obj->emitter_data.type = ng_dict_int(ng_dict(j_entt), "emitterType", 0);
+      obj->emitter_data.autostart = ng_dict_int(ng_dict(j_entt), "emitterAutostart", 1);
+      obj->emitter_data.count_factor = ng_dict_float(ng_dict(j_entt), "emitterCountFactor", 1.0f);
+      obj->emitter_data.lifetime_factor = ng_dict_float(ng_dict(j_entt), "emitterLifetimeFactor", 1.0f);
+      obj->emitter_data.name = ng_dict_str(ng_dict(j_entt), "emitterName");
+      obj->emitter_data.prime = ng_dict_float(ng_dict(j_entt), "emitterPrime", 0.f);
     }
 
     NG_ASSERT(room->layer_entities.count<MAX_OBJECTS_BY_LAYER);

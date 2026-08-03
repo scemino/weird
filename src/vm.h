@@ -163,7 +163,7 @@ static ng_room *vm_get_room(dink_thread_t *thread, int32_t idx) {
   if(!table) {
     return 0;
   }
-  uint32_t id = ng_dict_int(table, "_id");
+  uint32_t id = ng_dict_int(table, "_id", 0);
   return ng_room_by_id(id);
 }
 

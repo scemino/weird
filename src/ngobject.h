@@ -8,6 +8,8 @@
 
 static ng_value_t* ng_dict_get_ref(ng_dictionary_t *dict, char *key);
 static float to_float(ng_value_t value);
+static ng_rect ng_parse_rect(ng_string_t str);
+static color_t ng_parse_color(ng_string_t str);
 
 static ng_point_t ng_add(ng_point_t a, ng_point_t b) {
   return (ng_point_t){a.x + b.x, a.y + b.y};
@@ -55,13 +57,15 @@ static ng_value_t ng_dict_get(ng_dictionary_t *dict, char *key);
 static ng_value_t ng_dict_get_i(ng_dictionary_t *dict, uint32_t index);
 static char* ng_dict_get_key(ng_dictionary_t *dict, uint32_t index);
 static ng_string_t ng_dict_str(ng_dictionary_t *dict, char *key);
-static int ng_dict_int(ng_dictionary_t *dict, char *key);
-static float ng_dict_float(ng_dictionary_t *dict, char *key);
+static int ng_dict_int(ng_dictionary_t *dict, char *key, int default_value);
+static float ng_dict_float(ng_dictionary_t *dict, char *key, float default_value);
+static ng_point_t ng_dict_point(ng_dictionary_t *dict, char *key, ng_point_t default_value);
 static ng_array_t *ng_dict_arr(ng_dictionary_t *dict, char *key);
 static ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, char *key);
 static ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict);
 static char *ng_dict_next(ng_dict_iter_t *iter);
-uint32_t ng_dict_count(ng_dictionary_t *dict);
+static uint32_t ng_dict_count(ng_dictionary_t *dict);
+static uint8_t ng_dict_has_key(ng_dictionary_t *dict, char *key);
 
 #define NG_STRING(str) (ng_string_t){(uint8_t *)str, (uint32_t)strlen(str)}
 #define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
@@ -358,12 +362,25 @@ static ng_value_t ng_arr_resize(arena_t *arena, ng_value_t v_arr, uint32_t size,
   return new_arr;
 }
 
-static int ng_dict_int(ng_dictionary_t *dict, char *key) {
+static int ng_dict_int(ng_dictionary_t *dict, char *key, int default_value) {
   ng_value_t value = ng_dict_get(dict, key);
   if (value.type == NGInteger) {
     return value.value.integer;
   }
-  return 0;
+  return default_value;
+}
+
+static uint8_t ng_dict_bool(ng_dictionary_t *dict, char *key, uint8_t default_value) {
+  ng_value_t value = ng_dict_get(dict, key);
+  if (value.type == NGInteger) {
+    return value.value.integer;
+  }
+  return default_value;
+}
+
+static ng_rect ng_dict_rect(ng_dictionary_t *dict, char *key) {
+  ng_string_t s = ng_dict_str(dict, key);
+  return ng_parse_rect(s);
 }
 
 static ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, char *key) {
@@ -374,12 +391,27 @@ static ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, char *key) {
   return 0;
 }
 
-static float ng_dict_float(ng_dictionary_t *dict, char *key) {
+static float ng_dict_float(ng_dictionary_t *dict, char *key, float default_value) {
+    if(!dict) return default_value;
+    ng_map_t* t = stbds_shgetp_null(dict->map, key);
+    if(t == 0) return default_value;
+    return to_float(t->value);
+}
+
+static ng_point_t ng_dict_point(ng_dictionary_t *dict, char *key, ng_point_t default_value) {
   ng_value_t value = ng_dict_get(dict, key);
-  if (value.type == NGFloat) {
-    return value.value.fvalue;
+  if (value.type == NGPoint) {
+    return value.value.point;
   }
-  return 0.0f;
+  return default_value;
+}
+
+static color_t ng_dict_color(ng_dictionary_t *dict, char *key, color_t default_value) {
+  ng_string_t s = ng_dict_str(dict, key);
+  if (s.size > 0) {
+    return ng_parse_color(s);
+  }
+  return default_value;
 }
 
 static ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, char *key) {
@@ -408,9 +440,15 @@ static char *ng_dict_next(ng_dict_iter_t* iter) {
     return key;
 }
 
-uint32_t ng_dict_count(ng_dictionary_t *dict) {
+static uint32_t ng_dict_count(ng_dictionary_t *dict) {
   if(!dict) return 0;
   return (uint32_t)stbds_shlenu(dict->map);
+}
+
+static uint8_t ng_dict_has_key(ng_dictionary_t *dict, char *key) {
+  if(!dict) return 0;
+  ng_map_t* t = stbds_shgetp_null(dict->map, key);
+  return t != 0;
 }
 
 static int ng_equals(ng_value_t a, ng_value_t b) {

@@ -271,3 +271,18 @@ static int str_equals(ng_string_t a, ng_string_t b) {
   }
   return memcmp(a.data, b.data, a.size) == 0;
 }
+
+static uint8_t str_ends_with(ng_string_t s, ng_string_t suffix) {
+  if (s.size < suffix.size) {
+    return 0;
+  }
+  return memcmp(s.data + s.size - suffix.size, suffix.data, suffix.size) == 0;
+}
+
+static ng_string_t str_substr(ng_string_t s, uint32_t offset, uint32_t len) {
+  if (offset >= s.size) {
+    return (ng_string_t){0,0};
+  }
+  len = NG_MIN(len, s.size - offset);
+  return (ng_string_t){s.data + offset, len};
+}

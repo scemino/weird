@@ -159,8 +159,8 @@ static void ntt_create_images(arena_t* arena, entity_t* entity) {
     // type: 3: prop, 4: spot, trigger: 5, emitter: 7
     ng_point_t pos = str_parse_point(ng_dict_str(ng_dict(entity->j_dict), "pos"));
     entity->pos = pos;
-    int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");
-    int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
+    int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine", 0);
+    int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter", 0);
     if (is_spine) {
         ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), "spinefile");
         ntt_load_spine(arena, spine_file, entity);

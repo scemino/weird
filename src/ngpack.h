@@ -194,8 +194,8 @@ static void _ng_pack_init(arena_t *arena, const char *path, ng_pack *pack) {
     memcpy(slot_key, filename.data, filename.size);
     slot_key[filename.size] = '\0';
 
-    uint32_t offset = (uint32_t)ng_dict_int(jFile, "offset");
-    uint32_t size = (uint32_t)ng_dict_int(jFile, "size");
+    uint32_t offset = (uint32_t)ng_dict_int(jFile, "offset", 0);
+    uint32_t size = (uint32_t)ng_dict_int(jFile, "size", 0);
     ng_pack_file_info info = {.offset = offset, .len = size};
     stbds_shput(pack->files, slot_key, info);
   }
