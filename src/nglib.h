@@ -45,9 +45,7 @@
 #define SOKOL_SPINE_IMPL
 #include "../libs/sokol/util/sokol_spine.h"
 
-#define STB_DS_IMPLEMENTATION
-#define STBDS_NO_SHORT_NAMES
-#include "stb_ds.h"
+#define NG_DS_IMPLEMENTATION
 #define CSTR_IMPLEMENTATION
 #include "../libs/mgustavsson/cstr.h"
 #define DIR_IMPLEMENTATION
@@ -73,12 +71,13 @@
 #include "core.h"
 #include "arena.h"
 #include "btea.h"
-#include "keys.h"
 #include "state.h"
-#include "motor.h"
-#include "ngobject.h"
-#include "color.h"
 #include "str.h"
+#include "nghashmap.h"
+#include "ngobject.h"
+#include "keys.h"
+#include "motor.h"
+#include "color.h"
 #include "ngpath.h"
 #include "ngpack.h"
 #include "font.h"

@@ -22,16 +22,19 @@ static void font_init(float dpi_scale) {
 	state->font.fons = fons_context;
 }
 
-static ng_font* font_create(arena_t* arena, const char* name, float size) {
-	NG_ASSERT(strlen(name)<64);
+static ng_font* font_create(arena_t* arena, ng_string_t name, float size) {
+	NG_ASSERT(name.size < 64);
 	ng_pack_data font_data = ng_packs_read(name);
+	uint64_t pos = arena_pos(arena);
+	char* n = str_to_cstr(arena, name);
 	// int font_normal = fonsAddFontSdfMem(font_state->fons, name, (void*)font_data.data, (int)font_data.size, 0, (FONSsdfSettings){1, 180, 5.0f, 36.0f});
-	int font_normal = fonsAddFontMem(state->font.fons, name, (void*)font_data.data, (int)font_data.size, 0);
+	int font_normal = fonsAddFontMem(state->font.fons, n, (void*)font_data.data, (int)font_data.size, 0);
 	NG_ASSERT(state->fonts.count < MAX_FONTS);
 	ng_font* font = &state->fonts.data[state->fonts.count++];
 	font->font = font_normal;
 	font->size = size;
 	font->name = name;
+	arena_restore(arena, pos);
 	return font;
 }
 
@@ -44,7 +47,7 @@ static void font_add_image(arena_t* arena, ng_font* font, ng_string_t code, ng_s
   
   ng_image *img = room_image_from_id(arena, img_name);
   ng_font_image_t entry = (ng_font_image_t){img, offset, advance};
-  stbds_hmput(font->images, codepoint, entry);
+  ng_hmput(font->images, codepoint, entry);
 }
 
 static void font_clear_state(void) {
@@ -216,7 +219,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 				i++;
 			}
 			// check if the codepoint is an icon
-			ng_font_image_entry_t* entry = stbds_hmgetp_null(font->images, codepoint);
+			ng_font_image_entry_t* entry = ng_hmgetp_null(font->images, codepoint);
 			if(entry) {
 				// save the current word before adding icon
 				x += entry->value.image->ss_img->frame.w;
@@ -328,7 +331,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 					}
 				}
 				glyph = fons__getGlyph(fs, fons_font, codepoint, isize, iblur);
-				ng_font_image_entry_t* entry = stbds_hmgetp_null(font->images, codepoint);
+				ng_font_image_entry_t* entry = ng_hmgetp_null(font->images, codepoint);
 				if(entry) {
 					// save the current word before adding icon
 					uint32_t word_size = i - last_word_index;

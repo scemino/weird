@@ -1,17 +1,17 @@
-static const char *get_filename_ext(const char *filename) {
-    const char *dot = strrchr(filename, '.');
-    if(!dot || dot == filename) return "";
-    return dot;
+static ng_string_t get_filename_ext(ng_string_t filename) {
+    str_find_result_t dot = str_findr(filename, '.');
+    if(!dot.found) return (ng_string_t){0, 0};
+    return (ng_string_t){filename.data + dot.index, filename.size - dot.index};
 }
 
-const char *get_filename(const char *filename) {
-    const char *slash = strrchr(filename, '/');
-    if(!slash) return filename;
-    return slash + 1;
+const ng_string_t get_filename(ng_string_t filename) {
+    str_find_result_t slash = str_findr(filename, '/');
+    if(!slash.found) return (ng_string_t){0, 0};
+    return (ng_string_t){filename.data + slash.index + 1, filename.size - slash.index - 1};
 }
 
-ng_string_t get_dir(const char *filename) {
-    const char *slash = strrchr(filename, '/');
-    if(!slash) return NG_STRING(filename);
-    return (ng_string_t){ .data = (uint8_t*)filename, .size = (uint32_t)(slash - filename) };
+ng_string_t get_dir(ng_string_t filename) {
+    str_find_result_t slash = str_findr(filename, '/');
+    if(!slash.found) return (ng_string_t){0, 0};
+    return (ng_string_t){ .data = filename.data, .size = slash.index };
 }

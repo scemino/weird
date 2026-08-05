@@ -1,11 +1,11 @@
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static ng_room* scene_get_room(void);
-static void ng_load_ktx(arena_t* arena, const char *entry, sg_view view);
+static void ng_load_ktx(arena_t* arena, ng_string_t entry, sg_view view);
 static ng_point_t rect_center(ng_rect rect);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
 static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
-static void vm_run_with_args2(char* name, ...);
+static void vm_run_with_args2(ng_string_t name, ...);
 static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac);
 static void obj_play_stand(entity_t* e, uint8_t dir);
 
@@ -17,7 +17,7 @@ static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string
     entity->id = state->entities.object_id.next_id;
     entity->table = table;
     entity->key = key;
-    entity->layer = ng_dict_int(ng_dict(table), "layer");
+    entity->layer = ng_dict_int(ng_dict(table), NG_STRING("layer"));
     entity->sheet = sheet;
     state->entities.object_id.next_id++;
     return entity;
@@ -161,9 +161,9 @@ static entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t te
     entity->type = ENTITY_TYPE_OBJECT;
     state->entities.actor_id.next_id++;
     entity->table = ng_dictionary(arena);
-    ng_dict_set(arena, ng_dict(entity->table), "_id", ng_integer(entity->id));
-    ng_dict_set(arena, ng_dict(entity->table), "_key", ng_string(arena, entity->key.data, entity->key.size));
-    ng_dict_set(arena, ng_dict(entity->table), "_type", ng_integer((int)entity->type));
+    ng_dict_set(arena, ng_dict(entity->table), NG_STRING("_id"), ng_integer(entity->id));
+    ng_dict_set(arena, ng_dict(entity->table), NG_STRING("_key"), ng_string(arena, entity->key.data, entity->key.size));
+    ng_dict_set(arena, ng_dict(entity->table), NG_STRING("_type"), ng_integer((int)entity->type));
     return entity;
 }
 
@@ -199,7 +199,7 @@ static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
     skin_name = (ng_string_t){spine_file.data+res.index, spine_file.size - res.index};
     spine_file = (ng_string_t){spine_file.data, res.index - 1};
   }
-  const char *atlas = cstr_format("%.*s-hd.atlas", spine_file.size, spine_file.data);
+  ng_string_t atlas = str_format(arena, "%.*s-hd.atlas", (int)spine_file.size, spine_file.data);
   ng_pack_data atlas_data = ng_packs_read(atlas);
 
   // create atlas from file data
@@ -211,7 +211,7 @@ static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   entity->sprite->color = (color_t){1.f, 1.f, 1.f, 1.f};
   NG_ASSERT(sspine_atlas_valid(entity->sprite->spine.atlas));
   // create a skeleton object, the skeleton data might be either JSON or binary
-  const char *skel_json = cstr_format("%.*s.anim", spine_file.size, spine_file.data);
+  ng_string_t skel_json = str_format(arena, "%.*s.anim", spine_file.size, spine_file.data);
   ng_pack_data skel_json_data = ng_packs_read(skel_json);
   entity->sprite->spine.skeleton = sspine_make_skeleton(&(sspine_skeleton_desc){
       .atlas = entity->sprite->spine.atlas,
@@ -239,7 +239,7 @@ static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
     NG_ASSERT(!img_info.filename.truncated);
 
     const char *path = cstr_n(img_info.filename.cstr, strlen(img_info.filename.cstr) - 4);
-    ng_load_ktx(arena, cstr_format("%s.ktxbz", path), img_info.sgview);
+    ng_load_ktx(arena, str_format(arena, "%s.ktxbz", path), img_info.sgview);
     sg_init_sampler(img_info.sgsampler,
         &(sg_sampler_desc){
             .min_filter = img_info.min_filter,
@@ -266,16 +266,16 @@ static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
     if(anim.size == 0) {
         anim = NG_STRING("default");
     }
-    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
+    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), NG_STRING("animations"));
     if(!ng_arr_count(j_animations)) {
         entity->sprite = 0;
         return;
     }
     for (uint32_t i = 0; i < ng_arr_count(j_animations); i++) {
         ng_dictionary_t *j_animation = ng_arr_dict(j_animations, i);
-        ng_string_t name = ng_dict_str(j_animation, "name");
+        ng_string_t name = ng_dict_str(j_animation, NG_STRING("name"));
         if(str_equals(name, anim)) {
-            ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
+            ng_array_t *j_frames = ng_dict_arr(j_animation, NG_STRING("frames"));
             if(ng_arr_count(j_frames)) {
                 ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
                 entity->sprite->image.image = room_get_image(arena, entity->sheet, j_frame);
@@ -289,21 +289,21 @@ static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
 static void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
     if(!entity->sprite || entity->spine)
         return;
-    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
+    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), NG_STRING("animations"));
     if(!ng_arr_count(j_animations)) {
         entity->sprite = 0;
         return;
     }
     ng_dictionary_t *j_animation = ng_arr_dict(j_animations, anim);
-    ng_string_t name = ng_dict_str(j_animation, "name");
+    ng_string_t name = ng_dict_str(j_animation, NG_STRING("name"));
 
     if(name.size == 0) {
         name = NG_STRING("default");
     }
 
-    ng_dict_set(arena, ng_dict(entity->table), "state", ng_string(arena, name.data, name.size));
+    ng_dict_set(arena, ng_dict(entity->table), NG_STRING("state"), ng_string(arena, name.data, name.size));
     
-    ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
+    ng_array_t *j_frames = ng_dict_arr(j_animation, NG_STRING("frames"));
     if(ng_arr_count(j_frames)) {
         ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
         entity->sprite->image.image = room_get_image(arena, entity->sheet, j_frame);
@@ -351,13 +351,13 @@ static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim) {
     }
     if(entity->j_dict.type != NGDictionary)
         return 0;
-    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
+    ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), NG_STRING("animations"));
     if(!ng_arr_count(j_animations)) {
         return 0;
     }
     for (uint32_t i = 0; i < ng_arr_count(j_animations); i++) {
         ng_dictionary_t *j_animation = ng_arr_dict(j_animations, i);
-        ng_string_t name = ng_dict_str(j_animation, "name");
+        ng_string_t name = ng_dict_str(j_animation, NG_STRING("name"));
         if(str_equals(name, anim)) {
             return 1;
         }
@@ -382,7 +382,7 @@ static uint8_t obj_animation_playing(entity_t* entity, ng_string_t anim) {
     }
     if(entity->j_dict.type != NGDictionary)
         return 0;
-    ng_string_t current_anim = ng_str(ng_dict_get(ng_dict(entity->table), "state"));
+    ng_string_t current_anim = ng_str(ng_dict_get(ng_dict(entity->table), NG_STRING("state")));
     return str_equals(current_anim, anim);
 }
 
@@ -416,7 +416,7 @@ static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_nam
     }
 
     if (e->anim_name_remap.type == NGDictionary) {
-        ng_value_t v = ng_dict_get(ng_dict(e->anim_name_remap), to_cstr(result));
+        ng_value_t v = ng_dict_get(ng_dict(e->anim_name_remap), result);
         if(v.type != NGNull) {
             result = ng_str(v);
         }
@@ -456,7 +456,7 @@ static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_nam
 
         if (dir_suffix) {
             if (e->anim_name_remap.type == NGDictionary) {
-                ng_value_t dir_suffix_v = ng_dict_get(ng_dict(e->anim_name_remap), dir_suffix);
+                ng_value_t dir_suffix_v = ng_dict_get(ng_dict(e->anim_name_remap), NG_STRING(dir_suffix));
                 if(dir_suffix_v.type != NGNull) {
                     dir_suffix = to_cstr(ng_str(dir_suffix_v));
                 }
@@ -473,7 +473,7 @@ static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_nam
     }
 
     if (e->anim_name_remap.type == NGDictionary && result.size > 0) {
-        ng_value_t remapped = ng_dict_get(ng_dict(e->anim_name_remap), to_cstr(result));
+        ng_value_t remapped = ng_dict_get(ng_dict(e->anim_name_remap), result);
         if(remapped.type != NGNull) {
             result = ng_str(remapped);
         }
@@ -559,8 +559,8 @@ static void obj_remap_animation_name(entity_t* e, ng_value_t remap_table, uint8_
 
     ng_dictionary_t* remap_dict = ng_dict(remap_table);
     ng_dict_iter_t iter = ng_dict_iter(remap_dict);
-    const char* key;
-    while((key = ng_dict_next(&iter))) {
+    ng_string_t key;
+    while(ng_dict_next(&iter, &key)) {
         ng_value_t value = ng_dict_get(remap_dict, key);
         ng_dict_set(state->arena, ng_dict(e->anim_name_remap), key, value);
     }

@@ -236,14 +236,14 @@ static int32_t cmdGetUserPref(dink_thread_t *thread, uint32_t num_params) {
   // ng_log("getuserpref(%.*s) -> ", (int)str.size, str.data);
   if(num_params == 2) {
     ng_value_t default_value = vm_get(thread, 1);
-    ng_value_t* v = ng_dict_get_ref(ng_dict(state->default_prefs.data), to_cstr(str));
+    ng_value_t* v = ng_dict_get_ref(ng_dict(state->default_prefs.data), str);
     if(v) {
       vm_push(thread, *v);
     } else {
       vm_push(thread, default_value);
     }
   } else {
-    ng_value_t* v = ng_dict_get_ref(ng_dict(state->default_prefs.data), to_cstr(str));
+    ng_value_t* v = ng_dict_get_ref(ng_dict(state->default_prefs.data), str);
     if(v) {
       vm_push(thread, *v);
     } else {
@@ -257,7 +257,7 @@ static int32_t cmdSetUserPref(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 2) {
     ng_string_t str = ng_str(vm_get(thread, 0));
     ng_value_t value = vm_get(thread, 1);
-    ng_dict_set(thread->vm->arena, ng_dict(state->default_prefs.data), to_cstr(str), value);
+    ng_dict_set(thread->vm->arena, ng_dict(state->default_prefs.data), str, value);
   } else {
     NG_ASSERT(0 && "Expected key and value in setuserpref");
   }
@@ -267,7 +267,7 @@ static int32_t cmdSetUserPref(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdHasUserPref(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 1) {
     ng_string_t str = ng_str(vm_get(thread, 0));
-    ng_value_t* v = ng_dict_get_ref(ng_dict(state->default_prefs.data), to_cstr(str));
+    ng_value_t* v = ng_dict_get_ref(ng_dict(state->default_prefs.data), str);
     vm_push(thread, ng_integer(v ? 1 : 0));
   } else {
     NG_ASSERT(0 && "Expected key in hasuserpref");
@@ -370,14 +370,14 @@ static int32_t cmdGetPrivatePref(dink_thread_t *thread, uint32_t num_params) {
   // ng_log("getprivatepref(%.*s) -> ", (int)str.size, str.data);
   if(num_params == 2) {
     ng_value_t default_value = vm_get(thread, 1);
-    ng_value_t* v = ng_dict_get_ref(ng_dict(state->private_prefs.data), to_cstr(str));
+    ng_value_t* v = ng_dict_get_ref(ng_dict(state->private_prefs.data), str);
     if(v) {
       vm_push(thread, *v);
     } else {
       vm_push(thread, default_value);
     }
   } else {
-    ng_value_t* v = ng_dict_get_ref(ng_dict(state->private_prefs.data), to_cstr(str));
+    ng_value_t* v = ng_dict_get_ref(ng_dict(state->private_prefs.data), str);
     if(v) {
       vm_push(thread, *v);
     } else {
@@ -672,7 +672,7 @@ static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdLoadTsv(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t filename = ng_str(vm_get(thread, 0));
-  ng_pack_data text_data = ng_packs_read(to_cstr(filename));
+  ng_pack_data text_data = ng_packs_read(filename);
   ng_value_t value = load_tsv(thread->vm->arena, text_data);
   vm_push(thread, value);
   return 1;
@@ -740,13 +740,13 @@ static int32_t cmdNormalize(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdLoadTsvArray(dink_thread_t *thread, uint32_t num_params) {
-  ng_pack_data text_data = ng_packs_read(to_cstr(ng_str(vm_get(thread, 0))));
+  ng_pack_data text_data = ng_packs_read(ng_str(vm_get(thread, 0)));
   vm_push(thread, load_tsv_array_array(thread->vm->arena, text_data));
   return 1;
 }
 
 static int32_t cmdLoadArray(dink_thread_t *thread, uint32_t num_params) {
-  ng_pack_data text_data = ng_packs_read(to_cstr(ng_str(vm_get(thread, 0))));
+  ng_pack_data text_data = ng_packs_read(ng_str(vm_get(thread, 0)));
   vm_push(thread, load_array(thread->vm->arena, text_data));
   return 1;
 }
@@ -780,7 +780,7 @@ static int32_t cmdSetprivatepref(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 2) {
     ng_string_t str = ng_str(vm_get(thread, 0));
     ng_value_t value = vm_get(thread, 1);
-    ng_dict_set(thread->vm->arena, ng_dict(state->private_prefs.data), to_cstr(str), value);
+    ng_dict_set(thread->vm->arena, ng_dict(state->private_prefs.data), str, value);
   } else {
     NG_ASSERT(0 && "Expected key and value in setprivatepref");
   }

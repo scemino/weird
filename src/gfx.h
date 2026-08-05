@@ -157,15 +157,15 @@ static void gfx_draw_image(ng_game_image* img, int layer, uint8_t is_root, float
 
 static void ntt_create_images(arena_t* arena, entity_t* entity) {
     // type: 3: prop, 4: spot, trigger: 5, emitter: 7
-    ng_point_t pos = str_parse_point(ng_dict_str(ng_dict(entity->j_dict), "pos"));
+    ng_point_t pos = str_parse_point(ng_dict_str(ng_dict(entity->j_dict), NG_STRING("pos")));
     entity->pos = pos;
-    int is_spine = ng_dict_int(ng_dict(entity->j_dict), "spine");
-    int is_emitter = ng_dict_int(ng_dict(entity->j_dict), "emitter");
+    int is_spine = ng_dict_int(ng_dict(entity->j_dict), NG_STRING("spine"));
+    int is_emitter = ng_dict_int(ng_dict(entity->j_dict), NG_STRING("emitter"));
     if (is_spine) {
-        ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), "spinefile");
+        ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), NG_STRING("spinefile"));
         ntt_load_spine(arena, spine_file, entity);
     } else if(!is_emitter) {
-        ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), "animations");
+        ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), NG_STRING("animations"));
         if(!ng_arr_count(j_animations)) {
             ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
             dump(entity->j_dict, 1);
@@ -173,7 +173,7 @@ static void ntt_create_images(arena_t* arena, entity_t* entity) {
             return;
         }
         ng_dictionary_t *j_animation = ng_arr_dict(j_animations, 0);
-        ng_array_t *j_frames = ng_dict_arr(j_animation, "frames");
+        ng_array_t *j_frames = ng_dict_arr(j_animation, NG_STRING("frames"));
         // TODO: WIP, improve this
         if(ng_arr_count(j_frames)) {
             ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));

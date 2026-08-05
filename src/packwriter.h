@@ -19,22 +19,22 @@ ng_pack_writer ng_pack_writer_init(arena_t* arena, const char* path) {
     return writer;
 }
 
-void ng_pack_write(ng_pack_writer* writer, const char* entry, ng_pack_data data) {
+void ng_pack_write(ng_pack_writer* writer, ng_string_t entry, ng_pack_data data) {
     ng_pack_file_info info = {.offset = ftell(writer->file), .len = data.size};
     fwrite(data.data, sizeof(uint8_t), data.size, writer->file);
-    writer->files[writer->file_count++] = (map_ng_pack_file_info_t){.key = strdup(entry), .value = info};
+    writer->files[writer->file_count++] = (map_ng_pack_file_info_t){.key = entry, .value = info};
 }
 
-void ng_pack_write_file(ng_pack_writer* writer, const char* path) {
-    const char *filename = get_filename(path);
-    FILE* file = fopen(path, "rb"); // check if file exists and is readable
+void ng_pack_write_file(ng_pack_writer* writer, ng_string_t path) {
+    ng_string_t filename = get_filename(path);
+    FILE* file = fopen(to_cstr(path), "rb"); // check if file exists and is readable
     fseek(file, 0, SEEK_END);
     size_t file_size = ftell(file);
     fseek(file, 0, SEEK_SET);
     uint8_t *buffer = malloc(file_size);
     fread(buffer, sizeof(uint8_t), file_size, file);
     fclose(file);
-    printf("Packing file: %s (size: %zu bytes)\n", filename, file_size);
+    printf("Packing file: %.*s (size: %zu bytes)\n", filename.size, filename.data, file_size);
     ng_pack_xor(buffer, file_size);
     ng_pack_data buf_data = (ng_pack_data){.data = buffer, .size = file_size};
     ng_pack_write(writer, filename, buf_data);
@@ -44,12 +44,12 @@ void ng_pack_write_file(ng_pack_writer* writer, const char* path) {
 void ng_pack_write_files_in_dir(ng_pack_writer* writer, const char* path) {
     dir_t *dir = dir_open(path);
     dir_entry_t *entry;
-    char full_path[1024];
+    ng_string_t full_path;
     while ((entry = dir_read(dir))) {
         if (dir_is_file(entry)) {
-            const char *dir_n = dir_name(entry);
+            char* dir_n = dir_name(entry);
             if(dir_n[0] == '.') continue; // skip hidden files
-            snprintf(full_path, 1024, "%s/%s", path, dir_n);
+            full_path = str_format(state->arena, "%s/%s", path, dir_n);
             ng_pack_write_file(writer, full_path);
         }
     }
@@ -109,9 +109,9 @@ void ng_pack_write_value(ng_pack_writer* writer, ng_stream_writer* stream, ng_va
             uint32_t dict_count = ng_dict_count(ng_dict(value));
             stream->write(stream, (uint8_t*)&dict_count, sizeof(uint32_t));
             for (uint32_t i = 0; i < dict_count; i++) {
-                char* key = value.value.dictionary->map[i].key;
+                ng_string_t key = value.value.dictionary->map[i].key;
                 NG_ASSERT(writer->string_count < NG_MAX_STRINGS && "Exceeded maximum number of strings in pack");
-                writer->string_list[writer->string_count] = NG_STRING(key);
+                writer->string_list[writer->string_count] = key;
                 uint16_t index = writer->string_count;
                 stream->write(stream, (uint8_t*)&index, sizeof(uint16_t));
                 writer->string_count++;
@@ -173,14 +173,14 @@ void ng_pack_writer_finalize(ng_pack_writer* writer) {
     for (uint32_t i = 0; i < writer->file_count; i++) {
         map_ng_pack_file_info_t file_info = writer->files[i];
         ng_value_t dict_file_info = ng_dictionary(writer->arena);
-        ng_dict_set(writer->arena, ng_dict(dict_file_info), "filename", NG_STR(writer->arena, file_info.key));
-        ng_dict_set(writer->arena, ng_dict(dict_file_info), "offset", ng_integer(file_info.value.offset));
-        ng_dict_set(writer->arena, ng_dict(dict_file_info), "size", ng_integer(file_info.value.len));
+        ng_dict_set(writer->arena, ng_dict(dict_file_info), NG_STRING("filename"), ng_string(writer->arena, file_info.key.data, file_info.key.size));
+        ng_dict_set(writer->arena, ng_dict(dict_file_info), NG_STRING("offset"), ng_integer(file_info.value.offset));
+        ng_dict_set(writer->arena, ng_dict(dict_file_info), NG_STRING("size"), ng_integer(file_info.value.len));
         ng_arr_append(writer->arena, ng_arr(arr_value), dict_file_info);
     }
 
     ng_value_t dict = ng_dictionary(writer->arena);
-    ng_dict_set(writer->arena, ng_dict(dict), "files", arr_value);
+    ng_dict_set(writer->arena, ng_dict(dict), NG_STRING("files"), arr_value);
 
     // write dictionary into a buffer
     const uint32_t buffer_size = 128000;

@@ -6,7 +6,7 @@
 #define ALIGN_VCENTER   0x02000000
 #define LESS_SPACING    0x00200000
 
-static ng_value_t* ng_dict_get_ref(ng_dictionary_t *dict, char *key);
+static ng_value_t* ng_dict_get_ref(ng_dictionary_t *dict, ng_string_t key);
 static float to_float(ng_value_t value);
 
 static ng_point_t ng_add(ng_point_t a, ng_point_t b) {
@@ -48,23 +48,20 @@ static ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index);
 static ng_value_t ng_arr_resize(arena_t *arena, ng_value_t v_arr, uint32_t size, ng_value_t v);
 
 static ng_dictionary_t *ng_dict(ng_value_t value);
-static void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t value);
-static void ng_dict_rm(arena_t *arena, ng_dictionary_t *dict, char *key);
+static void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, ng_string_t key, ng_value_t value);
+static void ng_dict_rm(arena_t *arena, ng_dictionary_t *dict, ng_string_t key);
 static void ng_dict_clear(ng_dictionary_t *dict);
-static ng_value_t ng_dict_get(ng_dictionary_t *dict, char *key);
+static ng_value_t ng_dict_get(ng_dictionary_t *dict, ng_string_t key);
 static ng_value_t ng_dict_get_i(ng_dictionary_t *dict, uint32_t index);
-static char* ng_dict_get_key(ng_dictionary_t *dict, uint32_t index);
-static ng_string_t ng_dict_str(ng_dictionary_t *dict, char *key);
-static int ng_dict_int(ng_dictionary_t *dict, char *key);
-static float ng_dict_float(ng_dictionary_t *dict, char *key);
-static ng_array_t *ng_dict_arr(ng_dictionary_t *dict, char *key);
-static ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, char *key);
+static ng_string_t ng_dict_get_key(ng_dictionary_t *dict, uint32_t index);
+static ng_string_t ng_dict_str(ng_dictionary_t *dict, ng_string_t key);
+static int ng_dict_int(ng_dictionary_t *dict, ng_string_t key);
+static float ng_dict_float(ng_dictionary_t *dict, ng_string_t key);
+static ng_array_t *ng_dict_arr(ng_dictionary_t *dict, ng_string_t key);
+static ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, ng_string_t key);
 static ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict);
-static char *ng_dict_next(ng_dict_iter_t *iter);
+static uint8_t ng_dict_next(ng_dict_iter_t *iter, ng_string_t* key);
 uint32_t ng_dict_count(ng_dictionary_t *dict);
-
-#define NG_STRING(str) (ng_string_t){(uint8_t *)str, (uint32_t)strlen(str)}
-#define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
 
 static ng_value_t ng_null(void) {
   ng_value_t value;
@@ -204,7 +201,6 @@ static ng_value_t ng_dictionary(arena_t *arena) {
   new_value.type = NGDictionary;
   new_value.value.dictionary = ARENA_ALLOC(arena, ng_dictionary_t);
   memset(new_value.value.dictionary, 0, sizeof(ng_dictionary_t));
-  stbds_sh_new_strdup(new_value.value.dictionary->map);
   return new_value;
 }
 
@@ -268,54 +264,49 @@ static ng_value_t* ng_ref(ng_value_t value) {
   return value.value.ref_value.value;
 }
 
-static void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, char *key, ng_value_t value) {
+static void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, ng_string_t key, ng_value_t value) {
   (void)arena;
-  NG_ASSERT(key);
   NG_ASSERT(dict);
-  if (!dict->map) {
-    stbds_sh_new_strdup(dict->map);
-  }
-  stbds_shput(dict->map, key, value);
+  ng_shput(dict->map, key, value);
 }
 
-static void ng_dict_rm(arena_t *arena, ng_dictionary_t *dict, char *key) {
+static void ng_dict_rm(arena_t *arena, ng_dictionary_t *dict, ng_string_t key) {
   (void)arena;
-  NG_ASSERT(key);
   NG_ASSERT(dict);
-  stbds_shdel(dict->map, key);
+  ng_shdel(dict->map, key);
 }
 
 static void ng_dict_clear(ng_dictionary_t *dict) {
   NG_ASSERT(dict);
-  stbds_shfree(dict->map);
+  ng_shfree(dict->map);
   dict->map = NULL;
 }
 
-static ng_value_t ng_dict_get(ng_dictionary_t *dict, char *key) {
+static ng_value_t ng_dict_get(ng_dictionary_t *dict, ng_string_t key) {
   if(!dict) return (ng_value_t){0};
-  ng_map_t* t = stbds_shgetp_null(dict->map, key);
+  ng_map_t* t = ng_shgetp_null(dict->map, key);
   if(t == 0) return (ng_value_t){0};
   return t->value;
 }
 
-static ng_value_t* ng_dict_get_ref(ng_dictionary_t *dict, char *key) {
+static ng_value_t* ng_dict_get_ref(ng_dictionary_t *dict, ng_string_t key) {
   if(!dict) return 0;
-  ng_map_t* t = stbds_shgetp_null(dict->map, key);
+  ng_map_t* t = ng_shgetp_null(dict->map, key);
   if(t == 0) return 0;
   return &t->value;
 }
 
 static ng_value_t ng_dict_get_i(ng_dictionary_t *dict, uint32_t index) {
-  if(index >= stbds_shlen(dict->map)) return (ng_value_t){0};
+  if(index >= ng_shlen(dict->map)) return (ng_value_t){0};
   return dict->map[index].value;
 }
 
-static char* ng_dict_get_key(ng_dictionary_t *dict, uint32_t index) {
-  if(index >= stbds_shlen(dict->map)) return 0;
+static ng_string_t ng_dict_get_key(ng_dictionary_t *dict, uint32_t index) {
+  if(index >= ng_shlen(dict->map)) return (ng_string_t){0,0};
   return dict->map[index].key;
 }
 
-static ng_string_t ng_dict_str(ng_dictionary_t *dict, char *key) {
+static ng_string_t ng_dict_str(ng_dictionary_t *dict, ng_string_t key) {
   ng_value_t value = ng_dict_get(dict, key);
   if (value.type == NGString) {
     return *value.value.string;
@@ -323,7 +314,7 @@ static ng_string_t ng_dict_str(ng_dictionary_t *dict, char *key) {
   return (ng_string_t){0};
 }
 
-static ng_array_t *ng_dict_arr(ng_dictionary_t *dict, char *key) {
+static ng_array_t *ng_dict_arr(ng_dictionary_t *dict, ng_string_t key) {
   ng_value_t value = ng_dict_get(dict, key);
   if (value.type == NGArray) {
     return ng_arr(value);
@@ -358,7 +349,7 @@ static ng_value_t ng_arr_resize(arena_t *arena, ng_value_t v_arr, uint32_t size,
   return new_arr;
 }
 
-static int ng_dict_int(ng_dictionary_t *dict, char *key) {
+static int ng_dict_int(ng_dictionary_t *dict, ng_string_t key) {
   ng_value_t value = ng_dict_get(dict, key);
   if (value.type == NGInteger) {
     return value.value.integer;
@@ -366,7 +357,7 @@ static int ng_dict_int(ng_dictionary_t *dict, char *key) {
   return 0;
 }
 
-static ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, char *key) {
+static ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, ng_string_t key) {
   ng_value_t value = ng_dict_get(dict, key);
   if (value.type == NGArray) {
     return ng_arr(value);
@@ -374,7 +365,7 @@ static ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, char *key) {
   return 0;
 }
 
-static float ng_dict_float(ng_dictionary_t *dict, char *key) {
+static float ng_dict_float(ng_dictionary_t *dict, ng_string_t key) {
   ng_value_t value = ng_dict_get(dict, key);
   if (value.type == NGFloat) {
     return value.value.fvalue;
@@ -382,7 +373,7 @@ static float ng_dict_float(ng_dictionary_t *dict, char *key) {
   return 0.0f;
 }
 
-static ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, char *key) {
+static ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, ng_string_t key) {
   ng_value_t value = ng_dict_get(dict, key);
   if (value.type == NGDictionary) {
     return ng_dict(value);
@@ -394,23 +385,23 @@ static ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
     return (ng_dict_iter_t){dict, 0};
 }
 
-static char *ng_dict_next(ng_dict_iter_t* iter) {
+static uint8_t ng_dict_next(ng_dict_iter_t* iter, ng_string_t* key) {
     if(!iter->dictionary) return 0;
-    size_t len = stbds_shlenu(iter->dictionary->map);
+    size_t len = ng_shlenu(iter->dictionary->map);
     if(!len) {
         return 0;
     }
     if(iter->index >= len) {
         return 0;
     }
-    char* key = iter->dictionary->map[iter->index].key;
+    *key = iter->dictionary->map[iter->index].key;
     iter->index++;
-    return key;
+    return key->size;
 }
 
 uint32_t ng_dict_count(ng_dictionary_t *dict) {
   if(!dict) return 0;
-  return (uint32_t)stbds_shlenu(dict->map);
+  return (uint32_t)ng_shlenu(dict->map);
 }
 
 static int ng_equals(ng_value_t a, ng_value_t b) {

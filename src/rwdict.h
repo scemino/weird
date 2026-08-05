@@ -113,7 +113,7 @@ static ng_value_t rwd_read_value(arena_t* arena, dict_reader_t* reader) {
                 next_token = rwd_read_token(reader);
                 NG_ASSERT(next_token.type == RWD_TOKEN_COLON && "Expected colon after key in dict");
                 ng_value_t value = rwd_read_value(arena, reader);
-                ng_dict_set(arena, ng_dict(dict), to_cstr(key), value);
+                ng_dict_set(arena, ng_dict(dict), key, value);
             }
             return dict;
         }
@@ -154,7 +154,7 @@ static ng_value_t rwd_read_from_data(arena_t* arena, ng_pack_data data) {
             token = rwd_read_token(&reader);
             NG_ASSERT(token.type == RWD_TOKEN_COLON && "Expected colon after key in dict");
             ng_value_t value = rwd_read_value(arena, &reader);
-            ng_dict_set(arena, ng_dict(dict), to_cstr(key), value);
+            ng_dict_set(arena, ng_dict(dict), key, value);
         } else {
             NG_ASSERT(0 && "Expected string key in dict");
         }
@@ -235,11 +235,11 @@ static void rwd_write_value(dict_writer_t* writer, ng_value_t value) {
             }
             ng_dictionary_t* dict = ng_dict(value);
             ng_dict_iter_t iter = ng_dict_iter(dict);
-            char* key;
-            while((key = ng_dict_next(&iter))) {
+            ng_string_t key;
+            while(ng_dict_next(&iter, &key)) {
                 ng_value_t v = ng_dict_get(dict, key);
                 rwd_print_indent(writer);
-                fprintf(writer->file, "%s: ", key);
+                fprintf(writer->file, "%.*s: ", (int)key.size, key.data);
                 writer->level++;
                 rwd_write_value(writer, v);
                 rwd_print_newline(writer);

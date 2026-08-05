@@ -38,7 +38,7 @@ static void dbg_init(void) {
   _dbg_state.dbg_arena =  arena_init(MB(512));
   dbg_add_log("Debug console initialized.");
   ImGuiTextFilter_Clear(&_dbg_state.console.filter);
-  stbds_arrsetcap(_dbg_state.console.items, 1024*1024);
+  ng_arrsetcap(_dbg_state.console.items, 1024*1024);
 
   sgimgui_setup(&(sgimgui_desc_t){0});
 }
@@ -57,11 +57,11 @@ void dbg_add_logv(const char *fmt, va_list args) {
   buf[IM_ARRAYSIZE(buf)- 1] = 0;
   char* buf_copy = ARENA_ALLOC_ARRAY(_dbg_state.dbg_arena, char, strlen(buf)+1);
   memcpy(buf_copy, buf, strlen(buf)+1);
-  stbds_arrput(_dbg_state.console.items, buf_copy);
+  ng_arrput(_dbg_state.console.items, buf_copy);
 }
 
 static void dbg_clear_log() {
-  stbds_arrsetlen(_dbg_state.console.items, 0);
+  ng_arrsetlen(_dbg_state.console.items, 0);
   arena_reset(_dbg_state.dbg_arena);
 }
 
@@ -171,13 +171,10 @@ void ExecCommand(const char* command_line)
     //     }
     // _dbg_state.console.History.push_back(Strdup(command_line));
     // Process command
-    if (strcmp(command_line, "CLEAR") == 0)
-    {
+    if (strcmp(command_line, "CLEAR") == 0) {
         dbg_clear_log();
-    }
-    else if (!strncmp(command_line, "watch ", 6))
-    {
-      ng_value_t value = ng_dict_get(ng_dict(state->vm.vm->root_table), command_line+6);
+    } else if (!strncmp(command_line, "watch ", 6)) {
+      ng_value_t value = ng_dict_get(ng_dict(state->vm.vm->root_table), NG_STRING(command_line+6));
       _dbg_add_var(NG_STRING(command_line+6), value);
     }
     // else if (Stricmp(command_line, "HELP") == 0)
@@ -260,7 +257,7 @@ static void dbg_console(void) {
     igPushStyleVarImVec2(ImGuiStyleVar_ItemSpacing, (ImVec2){4, 1}); // Tighten spacing
     if (copy_to_clipboard)
       igLogToClipboard(-1);
-    for (int i = MAX(0, stbds_arrlen(_dbg_state.console.items)-1024); i <  stbds_arrlen(_dbg_state.console.items); i++) {
+    for (int i = MAX(0, ng_arrlen(_dbg_state.console.items)-1024); i <  ng_arrlen(_dbg_state.console.items); i++) {
       const char *item = _dbg_state.console.items[i];
       if (!ImGuiTextFilter_PassFilter(&_dbg_state.console.filter, item, 0))
         continue;
@@ -349,7 +346,7 @@ static void dbg_objects(void) {
       for (uint32_t i = 0; i < state->scene.room->layer_entities.count; i++) {
         entity_t* ent = nodes[i].e;
         if(ent->deleted || ent->hidden == hidden) continue;
-        ng_string_t key = ng_dict_str(ng_dict(ent->table), "_key");
+        ng_string_t key = ng_dict_str(ng_dict(ent->table), NG_STRING("_key"));
         if(igTreeNode(cstr_format("Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id))) {
           if(igSmallButton("Table...")) {
             char* obj_key = cstr_format("%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
@@ -416,18 +413,18 @@ static void _dbg_var_value(ng_value_t* value, bool filter) {
   case NGDictionary: {
     ng_dictionary_t *dict = ng_dict(*value);
     ng_dict_iter_t iter = ng_dict_iter(dict);
-    char *key = 0;
-    while ((key = ng_dict_next(&iter))) {
-      if(filter && !ImGuiTextFilter_PassFilter(&_dbg_state.vars.filter, key, 0))
+    ng_string_t key;
+    while (ng_dict_next(&iter, &key)) {
+      if(filter && !ImGuiTextFilter_PassFilter(&_dbg_state.vars.filter, to_cstr(key), 0))
         continue;
       ng_value_t* val = ng_dict_get_ref(dict, key);
       if(val->type == NGDictionary || val->type == NGArray || val->type == NGClosure) {
-        if(igTreeNode(cstr_format("%s = %s", key, val->type == NGDictionary ? "{}" : val->type == NGArray ? "[]" : "(closure)"))) {
+        if(igTreeNode(cstr_format("%.*s = %s", (int)key.size, key.data, val->type == NGDictionary ? "{}" : val->type == NGArray ? "[]" : "(closure)"))) {
           _dbg_var_value(val, false);
           igTreePop();
         }
       } else {
-        igText("%s = ", key);
+        igText("%.*s = ", (int)key.size, key.data);
         igSameLine();
         _dbg_var_value(val, false);
       }
@@ -542,7 +539,7 @@ static void _dbg_img_node(ng_game_image* image) {
       igDragFloat("Rotation", &image->rotation);
       if(image->type == IMG_TEXT) {
         igSeparator();
-        igText("Font name: %s", image->text->font->name);
+        igText("Font name: %.*s", (int)image->text->font->name.size, image->text->font->name.data);
         igText("Font size: %.1f", image->text->font->size);
       } else if(image->type == IMG_SHAPE) {
         igSeparator();
@@ -583,7 +580,7 @@ static void dbg_fonts(void) {
         ng_font* font = &state->fonts.data[i];
         igTableNextRow();
         igTableNextColumn();
-        igText("%s", font->name);
+        igText("%.*s", (int)font->name.size, font->name.data);
         igTableNextColumn();
         igText("%.1f", font->size);
       }

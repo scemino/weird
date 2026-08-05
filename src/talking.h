@@ -103,7 +103,7 @@ static void sayline_stop(entity_t* actor) {
     entity_t* slot_actor = slot->actor;
 
     if (slot_actor) {
-      vm_run_with_args2("_doneSayline",
+      vm_run_with_args2(NG_STRING("_doneSayline"),
           state->vm.vm->root_table,
           slot_actor->table,
           0);
@@ -126,9 +126,9 @@ static void sayline_stop(entity_t* actor) {
 
 static void done_talking(entity_t* actor) {
   actor->talking_flag = 0;
-  if(stbds_arrlen(actor->sayline_queue) > 0) {
+  if(ng_arrlen(actor->sayline_queue) > 0) {
     ng_string_t next_line = actor->sayline_queue[0];
-    stbds_arrdel(actor->sayline_queue, 0);
+    ng_arrdel(actor->sayline_queue, 0);
     _say_line(actor, next_line);
   } else {
     // TODO: stop_talking_animation(actor);
@@ -140,7 +140,7 @@ static void _sayline_done(int32_t id) {
   sayline_slot_t* slot = &state->say_lines[id];
   if(!slot->actor) return;
 
-  vm_run_with_args2("_doneSayline",
+  vm_run_with_args2(NG_STRING("_doneSayline"),
       state->vm.vm->root_table,
       slot->actor->table,
       0);
@@ -175,7 +175,7 @@ static void stop_talking(entity_t* actor) {
 
   sayline_stop(actor);
   // TODO: stop_talking_animation(actor);
-  actor->sayline_queue = stbds_arrfree(actor->sayline_queue);
+  actor->sayline_queue = ng_arrfree(actor->sayline_queue);
 
   actor->in_stop_talking = 0;
 }
@@ -215,7 +215,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
 
   // Text mode
   lipsync_data(actor, 0); // reset lipsync
-  ng_value_t time_v = vm_run_func_with_args("_startSayline", 
+  ng_value_t time_v = vm_run_func_with_args(NG_STRING("_startSayline"), 
       state->vm.vm->root_table,
       actor->table,
       ng_string(state->vm.vm->arena, text.data, text.size),
@@ -259,12 +259,12 @@ static void _say_line(entity_t* actor, ng_string_t text) {
 }
 
 static void say_lines(entity_t* actor, ng_string_t text) {
-  if(actor->talking_flag == 0 && stbds_arrlen(actor->sayline_queue) == 0) {
+  if(actor->talking_flag == 0 && ng_arrlen(actor->sayline_queue) == 0) {
     // actor is not talking, start sayline immediately
     _say_line(actor, text);
   } else {
     // actor is already talking, queue the sayline
-    stbds_arrput(actor->sayline_queue, text);
+    ng_arrput(actor->sayline_queue, text);
   }
 }
 

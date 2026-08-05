@@ -87,14 +87,14 @@ static ng_value_t load_tsv_array_dict(arena_t* arena, ng_pack_data data) {
         ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         last_pos=pos;
         ng_value_t value = _parse_cell(arena, s);
-        ng_dict_set(arena, dict, _to_cstr(arena, fields[field_index]), value);
+        ng_dict_set(arena, dict, fields[field_index], value);
         field_index++;
       } break;
       case '\n': {
         ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
         last_pos=pos;
         ng_value_t value = _parse_cell(arena, s);
-        ng_dict_set(arena, dict, _to_cstr(arena, fields[field_index]), value);
+        ng_dict_set(arena, dict, fields[field_index], value);
         ng_arr_append(arena, arr, dict_value);
         dict_value = ng_dictionary(arena);
         dict = ng_dict(dict_value);
@@ -156,18 +156,18 @@ static ng_value_t load_array(arena_t* arena, ng_pack_data data) {
 }
 
 static void load_translations(arena_t* arena) {
-  ng_pack_data text_data = ng_packs_read("Text_en.tsv");
+  ng_pack_data text_data = ng_packs_read(NG_STRING("Text_en.tsv"));
   ng_array_t* text_values = ng_arr(load_tsv_array_dict(arena, text_data));
   for (uint32_t i = 0; i < ng_arr_count(text_values); i++) {
       ng_dictionary_t* dict = ng_arr_dict(text_values, i);
-      int text_id = ng_dict_int(dict, "text_id");
-      ng_string_t text = ng_dict_str(dict, "en");
-      stbds_hmput(_translations, text_id, text);
+      int text_id = ng_dict_int(dict, NG_STRING("text_id"));
+      ng_string_t text = ng_dict_str(dict, NG_STRING("en"));
+      ng_hmput(_translations, text_id, text);
   }
 }
 
 static ng_string_t translate_id(arena_t* arena, int text_id) {
-  translation_entry_t* entry = stbds_hmgetp(_translations, text_id);
+  translation_entry_t* entry = ng_hmgetp(_translations, text_id);
   if(entry) {
     return entry->value;
   }

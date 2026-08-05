@@ -52,8 +52,13 @@ typedef struct KTXTextureHeader {
 		uint32_t bytesOfKeyValueData;
 } KTXTextureHeader;
 
+typedef struct ng_string_t {
+	uint8_t *data;
+	uint32_t size;
+} ng_string_t;
+
 typedef struct ng_image_entry {
-	char* key;
+	ng_string_t key;
 	sg_view  value;
 } ng_image_entry;
 
@@ -74,11 +79,6 @@ typedef struct ng_array_t {
 	ng_value_t *data;
 	uint32_t size;
 } ng_array_t;
-
-typedef struct ng_string_t {
-	uint8_t *data;
-	uint32_t size;
-} ng_string_t;
 
 typedef union ng_value_value {
 	float fvalue;
@@ -117,7 +117,7 @@ typedef struct ng_value_t {
 } ng_value_t;
 
 typedef struct ng_map_t {
-	char* key;
+	ng_string_t key;
 	ng_value_t value;
 } ng_map_t;
 
@@ -310,7 +310,7 @@ typedef struct ng_font_image_entry_t {
 } ng_font_image_entry_t;
 
 typedef struct ng_font {
-		const char* name;
+		ng_string_t name;
 		int font;
 		float size;
 		ng_font_image_entry_t* images;
@@ -548,7 +548,7 @@ typedef struct ng_pack_file_info {
 } ng_pack_file_info;
 
 typedef struct map_ng_pack_file_info_t {
-		char* key;
+		ng_string_t key;
 		ng_pack_file_info value;
 } map_ng_pack_file_info_t;
 
@@ -918,7 +918,7 @@ typedef struct app_state_t{
 	uint64_t last_time;
 	arena_t* arena;
 	dink_thread_t* thread;
-	const char* pack_path;
+	ng_string_t pack_path;
 	uint8_t pan_enabled;
 	uint8_t pan_button_enabled;
 	ng_point_t pan_pos;

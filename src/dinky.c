@@ -17,10 +17,10 @@ void make_dir(const char* path) {
 #error "Platform not supported"
 #endif
 
-static ng_pack_data ng_pack_data_from_file(const char* path) {
-    FILE* file = fopen(path, "rb");
+static ng_pack_data ng_pack_data_from_file(ng_string_t path) {
+    FILE* file = fopen(to_cstr(path), "rb");
     if (!file) {
-        printf("Failed to open file: %s\n", path);
+        printf("Failed to open file: %.*s\n", (int)path.size, path.data);
         return (ng_pack_data){0};
     }
     fseek(file, 0, SEEK_END);
@@ -61,13 +61,13 @@ static char* to_c_string(ng_string_t str) {
   return slot_key;
 }
 
-static void compile_script(const char* path) {
+static void compile_script(ng_string_t path) {
     ng_pack_data script = ng_pack_data_from_file(path);
     if (!script.size) {
-        printf("Failed to parse script: %s\n", path);
+        printf("Failed to parse script: %.*s\n", (int)path.size, path.data);
         return;
     }
-    ng_string_t filename = NG_STRING(get_filename(path));
+    ng_string_t filename = get_filename(path);
     cmp_compile(state->arena, filename, script);
 
     ng_string_t dir = get_dir(path);
@@ -76,7 +76,7 @@ static void compile_script(const char* path) {
         ng_string_t import_filename = cmp_state.compiler.imports[i];
         ng_string_t import_path = str_format(state->arena, "%.*s/%.*s", (int)dir.size, dir.data, (int)import_filename.size, import_filename.data);
         printf("Importing module: %.*s\n", import_filename.size, import_filename.data);
-        script = ng_pack_data_from_file(to_c_string(import_path));
+        script = ng_pack_data_from_file(import_path);
         cmp_compile(state->arena, import_filename, script);
     }
 
@@ -124,19 +124,19 @@ int main(int argc, char **argv) {
         ng_pack_writer_finalize(&writer);
         printf("Packed files in './testdata' into './Weird.ggpack1a'\n");
     } else if(args.mode == MODE_COMPILE) {
-        compile_script("./testdata/Boot.dinky");
+        compile_script(NG_STRING("./testdata/Boot.dinky"));
         dk_compiler* compiler = cmp_current_compiler();
         write_bytecode_to_file(compiler, "./testdata/Weird.dink");
     } else if(args.mode == MODE_UNPACK) {
-        ng_packs_init(arena, "./packs");
+        ng_packs_init(arena, NG_STRING("./packs"));
         ng_pack_iter iter = ng_packs_iter();
-        char* entry;
-        while((entry = ng_packs_next(&iter))) {
-            printf("Found entry: %s\n", entry);
+        ng_string_t entry;
+        while((ng_packs_next(&iter, &entry))) {
+            printf("Found entry: %.*s\n", entry.size, entry.data);
             ng_pack_data data = ng_packs_read(entry);
             make_dir("./unpacked");
             char output_path[1024];
-            snprintf(output_path, 1024, "./unpacked/%s", entry);
+            snprintf(output_path, 1024, "./unpacked/%.*s", (int)entry.size, entry.data);
             FILE* file = fopen(output_path, "wb");
             fwrite(data.data, 1, data.size, file);
             fclose(file);

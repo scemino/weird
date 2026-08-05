@@ -140,15 +140,15 @@ static void scene_update_screen(void) {
     state->scene.screen_width = vw;
     state->scene.screen_height = vh;
 
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_LEFT", ng_integer(state->scene.screen_left));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_TOP", ng_integer(state->scene.screen_top));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_BOTTOM", ng_integer(state->scene.screen_bottom));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_RIGHT", ng_integer(state->scene.screen_right));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_WIDTH", ng_integer(state->scene.screen_width));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_HEIGHT", ng_integer(state->scene.screen_height));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_CENTER_X", ng_integer(state->scene.screen_width * 0.5f));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_CENTER_Y", ng_integer(state->scene.screen_height * 0.5f));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), "SCREEN_CENTER", ng_point(state->scene.screen_width * 0.5f, state->scene.screen_height * 0.5f));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_LEFT"), ng_integer(state->scene.screen_left));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_TOP"), ng_integer(state->scene.screen_top));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_BOTTOM"), ng_integer(state->scene.screen_bottom));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_RIGHT"), ng_integer(state->scene.screen_right));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_WIDTH"), ng_integer(state->scene.screen_width));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_HEIGHT"), ng_integer(state->scene.screen_height));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_CENTER_X"), ng_integer(state->scene.screen_width * 0.5f));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_CENTER_Y"), ng_integer(state->scene.screen_height * 0.5f));
+    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_CENTER"), ng_point(state->scene.screen_width * 0.5f, state->scene.screen_height * 0.5f));
 }
 
 static void scene_render(void) {
@@ -289,7 +289,7 @@ static void scene_set_actor(entity_t* e) {
     if(state->scene.actor == e)
         return;
     state->scene.actor = e;
-    vm_run_with_args2("_selectedActorChanged", state->vm.vm->root_table, e ? e->table : ng_null(), 0);
+    vm_run_with_args2(NG_STRING("_selectedActorChanged"), state->vm.vm->root_table, e ? e->table : ng_null(), 0);
 }
 
 static ng_button* scene_find_button_at(ng_point_t pos) {
@@ -325,7 +325,7 @@ static ng_game_image* scene_find_image_at(ng_point_t pos) {
 static void scene_skip_cutscene(void) {
     NG_ASSERT(state->game.cutscene_id  && !state->game.doing_override && state->game.cutscene_override_code.type != NGNull);
     state->game.doing_override = 1;
-    vm_run_with_args2("_overrideCutscene", state->vm.vm->root_table, ng_integer(1), 0);
+    vm_run_with_args2(NG_STRING("_overrideCutscene"), state->vm.vm->root_table, ng_integer(1), 0);
     vm_get_thread(state->game.cutscene_id)->dying = 1;
 
     // TODO: share this code

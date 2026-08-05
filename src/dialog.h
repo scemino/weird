@@ -139,7 +139,7 @@ static uint8_t _dlg_exec(void) {
                         text = dlg_expand_string((ng_string_t){(uint8_t*)say.text, strlen(say.text)});
                     }
 
-                    ng_value_t ret = vm_run_func_with_args("receiveYackSayLine", actor->table, text, 0);
+                    ng_value_t ret = vm_run_func_with_args(NG_STRING("receiveYackSayLine"), actor->table, text, 0);
                     int should_say = ng_int(ret);
                     if (!should_say && actor) {
                         say_lines(actor, text);
@@ -213,7 +213,7 @@ static uint8_t _dlg_exec(void) {
                 }
                 case YACK_END_CHOICES: {
                     if(self->choice_count > 0) {
-                        vm_run_with_args2("receiveShowYackChoices", 0);
+                        vm_run_with_args2(NG_STRING("receiveShowYackChoices"), 0);
                         self->showing_choices = 1;
                         self->choice_limit = 0;
                         goto end_frame;
@@ -230,7 +230,7 @@ static uint8_t _dlg_exec(void) {
                     self->choice_count = 0;
                     memset(self->choice_redirect, 0xFF, sizeof(self->choice_redirect));
 
-                    vm_run_with_args2("receiveBeginYackChoices", 0);
+                    vm_run_with_args2(NG_STRING("receiveBeginYackChoices"), 0);
                     break;
                 }
                 case YACK_SHUTUP: {
@@ -285,7 +285,7 @@ process_choice_block:
                         ng_value_t p3 = ng_string(state->arena, say_line.text.data, say_line.text.size);
                         ng_value_t p4 = ng_string(state->arena, (uint8_t*)choice.label, strlen(choice.label));
 
-                        vm_run_with_args2("receiveAddYackChoice", p1, p2, p3, p4, 0);
+                        vm_run_with_args2(NG_STRING("receiveAddYackChoice"), p1, p2, p3, p4, 0);
 
                         // TODO:Check if the game is still running after executing the VM function
                         // if (state->game.game_running_state & 1) {
@@ -310,11 +310,7 @@ static void dlg_start(ng_string_t name, entity_t* e1, entity_t* e2) {
     str_find_result_t result = str_find(name, ':');
     NG_ASSERT(result.found && "Invalid dialog format");
 
-    char buf[64];
-    strncpy(buf, (char*)name.data, result.index);
-    buf[result.index] = '\0';
-    strcat(buf, ".yack");
-
+    ng_string_t buf = str_format(state->arena, "%.*s.yack", (char*)name.data, result.index);
     ng_pack_data data = ng_packs_read_yack(buf);
     memset(&state->dialog.yack, 0, sizeof(state->dialog.yack));
     yack_parse(data, &state->dialog.yack);

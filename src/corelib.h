@@ -27,9 +27,9 @@ static int32_t cmdSizeof(dink_thread_t *thread, uint32_t num_params) {
       break;
     case NGDictionary:
       result = 0;
-      char * key;
+      ng_string_t key;
       ng_dict_iter_t iter = ng_dict_iter(ng_dict(p));
-      while((key=ng_dict_next(&iter))!=0) {
+      while(ng_dict_next(&iter, &key)) {
         result++;
       }
       break;

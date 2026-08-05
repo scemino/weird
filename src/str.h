@@ -1,6 +1,9 @@
 /// @file str.h
 /// @brief String parsing utilities.
 
+#define NG_STRING(str) (ng_string_t){(uint8_t *)str, (uint32_t)strlen(str)}
+#define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
+
 static char* to_cstr(ng_string_t str);
 typedef struct str_parse_i32_result_t {
   uint8_t success;
@@ -62,6 +65,19 @@ static str_parse_u32_result_t str_parse_u32(ng_string_t s) {
 static str_find_result_t str_find(ng_string_t s, char c) {
   str_find_result_t result={0};
   for (uint32_t i = 0; i < s.size; i++) {
+    if(s.data[i]==c) {
+      result.found = 1;
+      result.index = i;
+      break;
+    }
+  }
+  return result;
+}
+
+static str_find_result_t str_findr(ng_string_t s, char c) {
+  str_find_result_t result={0};
+  if (s.size == 0) return result;
+  for (int32_t i = s.size - 1; i >= 0; i--) {
     if(s.data[i]==c) {
       result.found = 1;
       result.index = i;
@@ -270,4 +286,11 @@ static int str_equals(ng_string_t a, ng_string_t b) {
     return 0;
   }
   return memcmp(a.data, b.data, a.size) == 0;
+}
+
+static char* str_to_cstr(arena_t* arena, ng_string_t str) {
+  char* slot_key = ARENA_ALLOC_ARRAY(arena, char, str.size + 1);
+  memcpy(slot_key, str.data, str.size);
+  slot_key[str.size] = '\0';
+  return slot_key;
 }

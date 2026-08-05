@@ -200,7 +200,7 @@ static int32_t cmdCreateFont(dink_thread_t *thread, uint32_t num_params) {
    ng_string_t name = ng_str(vm_get(thread, 0));
    float size = to_float(vm_get(thread, 1));
    // TODO: float outline = num_params >= 3 ?to_float(vm_get(thread, 2)): 0.f;
-   ng_font* font = font_create(thread->vm->arena, to_cstr(name), size);
+   ng_font* font = font_create(thread->vm->arena, name, size);
    printf("Created font: %.*s %p, size=%f\n", (int)name.size, name.data, font, size);
    vm_push(thread, ng_pointer(font));
   return 1;
@@ -295,7 +295,7 @@ static int32_t cmdCameraShake(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
   dink_func_closure_t* main = ng_func(vm_get(thread, 0));
   ng_value_t override = num_params == 2 ? vm_get(thread, 1): ng_null();
-  vm_run_with_args2("_startCutscene", state->vm.vm->root_table, 0);
+  vm_run_with_args2(NG_STRING("_startCutscene"), state->vm.vm->root_table, 0);
   
   dink_thread_t *new_thread = vm_new_thread();
   new_thread->vm = thread->vm;
