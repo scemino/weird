@@ -696,15 +696,32 @@ static void dbg_room(void) {
   igEnd();
 }
 
+static ng_string_t bk_to_str(dink_thread_t* t) {
+  switch(t->break_kind) {
+    case BK_NONE: return NG_STRING("NONE");
+    case BK_TIME: return NG_STRING("TIME");
+    case BK_FRAMES: return NG_STRING("FRAMES");
+    case BK_RUNNING: return NG_STRING("RUNNING");
+    case BK_ANIMATING: return NG_STRING("ANIMATING");
+    case BK_YACKING: return NG_STRING("YACKING");
+    case BK_TALKING: return NG_STRING("TALKING");
+    case BK_CUTSCENE: return NG_STRING("CUTSCENE");
+    case BK_WALKING: return NG_STRING("WALKING");
+    case BK_UNTIL_EVENT: return NG_STRING("UNTIL_EVENT");
+  }
+  return NG_STRING("?");
+}
+
 static void dbg_threads(void) {
   static bool threads_open = true;
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Threads", &threads_open, 0)) {
-    if (igBeginTable("Threads", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg)) {
+    if (igBeginTable("Threads", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg)) {
       igTableSetupColumnEx("Type", 0, 40, 0);
       igTableSetupColumnEx("Id", 0, 100, 0);
       igTableSetupColumnEx("Name", 0, 200, 0);
       igTableSetupColumnEx("Filename", 0, 200, 0);
+      igTableSetupColumnEx("Break", 0, 100, 0);
       igTableHeadersRow();
       for (size_t i = 0; i < state->vm.vm->threads.count; i++) {
           dink_thread_t* thread = &state->vm.vm->threads.data[i];
@@ -718,6 +735,9 @@ static void dbg_threads(void) {
           igText("%s (%s)", thread->closure->func->name, thread->closure->func->uid);
           igTableNextColumn();
           igText("%s:%u", thread->closure->func->script_name, thread->closure->pc);
+          igTableNextColumn();
+          ng_string_t break_kind = bk_to_str(thread);
+          igText("%.*s", break_kind.size, break_kind.data);
       }
       igEndTable();
     }

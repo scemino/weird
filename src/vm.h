@@ -803,6 +803,13 @@ static ng_value_t* find_raw_value(ng_value_t table, ng_string_t key) {
   return 0;
 }
 
+static void vm_die_thread(dink_thread_t* t) {
+  t->state = DEAD;
+  if (t->id == state->game.cutscene_id) {
+    state->game.cutscene_id = 0;
+  }
+}
+
 static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_closure_t *closure) {
   NG_ASSERT(thread);
   NG_ASSERT(closure);
@@ -1174,7 +1181,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
           vm_push(thread, retval);
       }
       if(thread->state==RUNNING && thread->callstack.count==0) {
-          thread->state = DEAD;
+        vm_die_thread(thread);
       }
       return 0;
     }
@@ -1480,7 +1487,9 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
     }
   }
   if((!thread->closure || (thread->closure->pc >= thread->closure->func->insts.count)) && (thread->callstack.count==0)) {
-    thread->state = DEAD;
+    vm_die_thread(thread);
+  } else if((thread->closure->pc >= thread->closure->func->insts.count) && (thread->callstack.count>0)) {
+    thread->closure = thread->callstack.data[--thread->callstack.count];
   }
   return 0;
 }
@@ -1600,7 +1609,7 @@ static void vm_run_threads(float frame_time_s) {
   for (size_t i = 0; i < state->vm.vm->threads.count; i++) {
     dink_thread_t* thread = &state->vm.vm->threads.data[i];
     if(thread->dying) {
-      thread->state = DEAD;
+      vm_die_thread(thread);
       continue;
     }
     // if(thread->paused && thread->state == RUNNING) {
@@ -1610,47 +1619,56 @@ static void vm_run_threads(float frame_time_s) {
         if(thread->break_kind == BK_TIME) {
           thread->break_time -= frame_time_s;
           if(thread->break_time <= 0.0f) {
-              thread->break_time = 0.f;
-              thread->state = RUNNING;
+            thread->break_kind = BK_NONE;
+            thread->break_time = 0.f;
+            thread->state = RUNNING;
           }
         } else if(thread->break_kind == BK_FRAMES) {
           thread->break_frames -= 1;
           if(thread->break_frames <= 0) {
-              thread->break_frames = 0;
-              thread->state = RUNNING;
+            thread->break_kind = BK_NONE;
+            thread->break_frames = 0;
+            thread->state = RUNNING;
           }
         } else if(thread->break_kind == BK_RUNNING) {
           dink_thread_t* t = vm_get_thread(thread->break_id);
           if(!t || t->state == DEAD) {
-              thread->break_id = 0;
-              thread->state = RUNNING;
+            thread->break_kind = BK_NONE;
+            thread->break_id = 0;
+            thread->state = RUNNING;
           }
         } else if(thread->break_kind == BK_ANIMATING) {
           thread->break_frames = 0;
           if(!obj_animation_playing(vm_entity_from_value(thread->break_object), ng_str(thread->break_object2))) {
+            thread->break_kind = BK_NONE;
             thread->state = RUNNING;
           }
         } else if(thread->break_kind == BK_YACKING) {
+          thread->break_kind = BK_NONE;
           thread->break_frames = 0;
           thread->state = RUNNING;
         } else if(thread->break_kind == BK_TALKING) {
           thread->break_frames = 0;
           if(!is_talking(vm_entity_from_value(thread->break_object))) {
+            thread->break_kind = BK_NONE;
             thread->state = RUNNING;
           }
         } else if(thread->break_kind == BK_CUTSCENE) {
           thread->break_frames = 0;
           if(state->game.cutscene_id == 0) {
+            thread->break_kind = BK_NONE;
             thread->state = RUNNING;
           }
         } else if(thread->break_kind == BK_UNTIL_EVENT) {
           thread->break_time -= frame_time_s;
           if(thread->break_time <= 0.0f) {
+            thread->break_kind = BK_NONE;
             // timeout, so we just continue
             thread->break_time = 0.f;
             thread->state = RUNNING;
           }
-        } else if(!thread->paused){
+        } else if(!thread->paused) {
+          thread->break_kind = BK_NONE;
           thread->state = RUNNING;
         }
     } else if(thread->state == RUNNING) {
