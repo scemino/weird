@@ -603,9 +603,8 @@ static void obj_stop_walking(entity_t* e) {
     fprintf(stderr, "TODO: obj_stop_walking\n");
 }
 
-static void obj_clear_animation(entity_t* e, uint8_t track_index, uint8_t loop) {
-    // TODO: obj_stop_walking
-    fprintf(stderr, "TODO: obj_clear_animation\n");
+static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration) {
+    sspine_set_empty_animation(e->sprite->spine.instance, track_index, mix_duration);
 }
 
 static void obj_turn_update(entity_t* e, float dt) {

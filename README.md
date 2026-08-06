@@ -374,11 +374,11 @@ Then build executable
 * [x] objectAt
 * [ ] actorRoom
 * [ ] actorRoomScale
-* [ ] createActor
-* [ ] createSpineActor
-* [ ] actorCostume
+* [x] createActor
+* [x] createSpineActor
+~~* [ ] actorCostume~~
 * [ ] actorSpineCostume
-* [ ] actorSpineSkin
+* [x] actorSpineSkin
 * [ ] preloadActor
 * [ ] preloadSpine
 * [ ] preloadEmitter
@@ -392,11 +392,11 @@ Then build executable
 * [ ] actorFastWalk
 * [ ] actorStopWalking
 * [ ] actorStand
-* [ ] actorFace
+* [x] actorFace
 * [ ] actorFacing
 * [ ] actorLockFacing
 * [ ] actorTurnTo
-* [ ] setSelectedActor
+* [x] setSelectedActor
 * [ ] actorDistanceTo
 * [x] actorWalkSpeed
 * [ ] actorScaledWalkSpeed
@@ -425,7 +425,7 @@ Then build executable
 * [ ] isActor
 * [ ] isActorWalking
 * [x] isActorTalking
-* [ ] isActorInRoom
+* [x] isActorInRoom
 * [ ] isActorInTrigger
 * [ ] isSpineAnimationPlaying
 * [ ] actorRenderOffset

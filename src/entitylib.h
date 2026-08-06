@@ -325,9 +325,34 @@ static int32_t cmdIsActorWalking(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdIsActorInRoom(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdIsActorInRoom
-  fprintf(stderr, "TODO: isActorInRoom\n");
-  return 0;
+  ng_room* current_room = state->room;
+    if (!current_room) {
+      vm_push(thread, ng_integer(0));
+      return 1;
+    }
+
+    entity_t* selected_actor = state->actor;
+
+    if (num_params >= 1) {
+        if (vm_get_type(thread, 0)) {
+            entity_t* e = vm_get_entity(thread, 1);
+            selected_actor = e;
+        } else {
+            selected_actor = 0;
+        }
+    }
+
+    if (num_params >= 2) {
+        current_room = vm_get_room(thread, 1);
+    }
+
+    uint8_t is_in_room = 0;
+    if (selected_actor && current_room) {
+        is_in_room = (selected_actor->room == current_room) ? 1 : 0;
+    }
+
+    vm_push(thread, ng_integer(is_in_room));
+    return 1;
 }
 
 static int32_t cmdActorSetCameraOffset(dink_thread_t *thread, uint32_t num_params) {
@@ -509,7 +534,6 @@ static int32_t cmdActorFace(dink_thread_t *thread, uint32_t num_params) {
     ng_point_t target_pos = ng_use_pos(target_entity);
     obj_face_pos(e, target_pos);
   }
-  fprintf(stderr, "TODO: actorFace\n");
   return 0;
 }
 
