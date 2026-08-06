@@ -135,21 +135,31 @@ static int32_t cmdPreloadRoom(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static void cameraZoomFromTo(float from, float to, float duration, ng_motor_easing easing) {
+  if (from == -1234567.0f) {
+    from = state->gfx.zoom_motor.float_value;
+  }
+  state->gfx.zoom_motor.float_value = from;
+  ng_motor_from_to_float(&state->gfx.zoom_motor, from, to, duration, easing);
+}
+
 static int32_t cmdCameraZoom(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 1) {
     float zoom = to_float(vm_get(thread, 0));
     state->gfx.zoom_motor.float_value = zoom;
-  } else if(num_params == 3 || num_params == 4) {
+  } else if(num_params == 3) {
     float time = to_float(vm_get(thread, 0));
     float start = to_float(vm_get(thread, 1));
     float end = to_float(vm_get(thread, 2));
-    ng_motor_from_to_float(&state->gfx.zoom_motor, start, end, time, NG_MOTOR_EASING_LINEAR);
-  } else if(num_params == 3 || num_params == 4) {
+    cameraZoomFromTo(start, end, time, NG_MOTOR_EASING_LINEAR);
+  } else if(num_params == 4) {
     int easing = ng_int(vm_get(thread, 0));
     float time = to_float(vm_get(thread, 1));
     float start = to_float(vm_get(thread, 2));
     float end = to_float(vm_get(thread, 3));
-    ng_motor_from_to_float(&state->gfx.zoom_motor, start, end, time, easing);
+    cameraZoomFromTo(start, end, time, easing);
+  } else {
+      fprintf(stderr, "ERR: Invalid cameraZoom parameters: %d\n", num_params);
   }
   return 0;
 }
