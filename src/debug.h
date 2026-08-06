@@ -13,6 +13,9 @@ static struct{
     ImGuiTextFilter filter;
   } vars;
   struct {
+    ImGuiTextFilter filter;
+  } objs;
+  struct {
     char ** items;
     ImGuiTextFilter filter;
     uint8_t disabled;
@@ -342,11 +345,15 @@ static void dbg_objects(void) {
     if(igSmallButton("hidden")) {
       hidden = (hidden+1)%3;
     }
+    ImGuiTextFilter_Draw(&_dbg_state.objs.filter, "Filter (\"incl,-excl\") (\"error\")", 180);
     if(state->scene.room) {
       for (uint32_t i = 0; i < state->scene.room->layer_entities.count; i++) {
         entity_t* ent = nodes[i].e;
         if(ent->deleted || ent->hidden == hidden) continue;
         ng_string_t key = ng_dict_str(ng_dict(ent->table), NG_STRING("_key"));
+        if (!ImGuiTextFilter_PassFilter(&_dbg_state.objs.filter, key.data, key.data+key.size))
+          continue;
+
         if(igTreeNode(cstr_format("Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id))) {
           if(igSmallButton("Table...")) {
             char* obj_key = cstr_format("%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
