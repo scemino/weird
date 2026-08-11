@@ -13,6 +13,9 @@
 #endif
 #include "../libs/fontstash/fontstash.h"
 
+#include "fmod.h"
+#include "fmod_studio.h"
+
 #if defined(__APPLE__)
 #define SOKOL_METAL
 #endif
@@ -76,10 +79,11 @@
 #include "nghashmap.h"
 #include "ngobject.h"
 #include "keys.h"
-#include "motor.h"
-#include "color.h"
 #include "ngpath.h"
 #include "ngpack.h"
+#include "audio.h"
+#include "motor.h"
+#include "color.h"
 #include "font.h"
 #include "ngdink.h"
 #include "yack.h"

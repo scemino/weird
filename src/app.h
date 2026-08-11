@@ -36,6 +36,8 @@ static void app_state_init(arena_t *arena) {
     state->next_room_id = (ng_id){0x3d0900, 0x7fffffff, 0x3d0900};
     state->entities.actor_id = (ng_id){0x4c4b40, 0x7fffffff, 0x4c4b40};
     state->entities.object_id = (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80};
+    state->audio.id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
+    state->audio.instance_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
     state->scene.device_scale = 1;
     state->scene.effective_max_aspect = MAX_ASPECT_RATIO;
     state->dialog.trace = 0;
@@ -172,6 +174,8 @@ static void app_init(void) {
 
     dbg_init();
     gfx_init();
+    audio_init();
+    audio_load_banks();
 
     state->cursor.image = room_get_image(state->arena, NG_STRING("GameSheet"), NG_STRING("cursor")); // or touch_cursor
 
@@ -348,6 +352,7 @@ static void app_event(const sapp_event* event) {
 }
 
 static void app_frame(void) {
+    audio_update();
     float dw = sapp_widthf();
     float dh = sapp_heightf();
     float dpi = sapp_dpi_scale();

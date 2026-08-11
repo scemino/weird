@@ -529,3 +529,7 @@ static ng_value_t ng_reference(ng_value_t* value, ng_string_t name) {
   new_value.value.ref_value.name = name;
   return new_value;
 }
+
+static uint8_t is_numeric(ng_value_type type) {
+  return type == NGFloat || NGInteger;
+}

@@ -351,7 +351,7 @@ static void dbg_objects(void) {
         entity_t* ent = nodes[i].e;
         if(ent->deleted || ent->hidden == hidden) continue;
         ng_string_t key = ng_dict_str(ng_dict(ent->table), NG_STRING("_key"));
-        if (!ImGuiTextFilter_PassFilter(&_dbg_state.objs.filter, key.data, key.data+key.size))
+        if (!ImGuiTextFilter_PassFilter(&_dbg_state.objs.filter, (char*)key.data, (char*)key.data+key.size))
           continue;
 
         if(igTreeNode(cstr_format("Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id))) {

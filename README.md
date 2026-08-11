@@ -16,7 +16,18 @@ First build libraries
 
 Then build executable
 
-`./build_ig.sh`
+`./build.sh`
+
+## Dependencies
+
+* dearimgui
+* FMOD (https://www.fmod.com/), legal information: https://www.fmod.com/legal
+* fontstash
+* https://github.com/mattiasgustavsson/libs
+* pico-match
+* sokol
+* spine-c runtime
+* stb: stb_image & stb_truetype https://github.com/nothings/stb
 
 ## TODO
 
@@ -490,24 +501,24 @@ Then build executable
 
 ### [ ] SoundLib
 
-* [ ] defineSound
-* [ ] validateSound
-* [ ] loadSoundBank
-* [ ] soundVolume
-* [ ] soundMute
+* [x] defineSound
+~~* [ ] validateSound~~
+~~* [ ] loadSoundBank~~
+* [x] soundVolume
+* [x] soundMute
 * [ ] playTalkie
 * [ ] playTalkieAt
-* [ ] playSound
-* [ ] playSoundAt
-* [ ] playSoundVolume
-* [ ] stopSound
-* [ ] stopLocalSounds
-* [ ] stopAllSounds
-* [ ] pauseAllSounds
-* [ ] soundParam
+* [x] playSound
+* [x] playSoundAt
+~~* [ ] playSoundVolume~~
+* [x] stopSound
+* [x] stopLocalSounds
+* [x] stopAllSounds
+* [x] pauseAllSounds
+* [x] soundParam
 * [ ] soundListenerAt
-* [ ] isSoundPlaying
-* [ ] flushSounds
+* [x] isSoundPlaying
+* [x] flushSounds
 * [ ] flushLoadingSounds
 
 ### Callbacks

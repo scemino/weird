@@ -23,6 +23,7 @@
 #define MAX_ATTACHED_IMAGES     (5)
 #define NG_YACK_MAX_STRINGS     (1200)
 #define NG_YACK_MAX_STATEMENTS  (2048)
+#define NG_MAX_BANKS			(10)
 
 
 typedef struct ng_value_t ng_value_t;
@@ -914,6 +915,21 @@ typedef struct exec_code_cache_t {
 	const char* value;
 } exec_code_cache_t;
 
+typedef struct event_id_map_item {
+	uint32_t key;
+	ng_string_t value;
+} event_id_map_item;
+
+typedef struct active_event_id_map_item {
+	uint32_t key;
+	FMOD_STUDIO_EVENTINSTANCE* value;
+} active_event_id_map_item;
+
+typedef struct event_cached_event_map_item {
+	uint32_t key;
+	FMOD_STUDIO_EVENTDESCRIPTION* value;
+} event_cached_event_map_item;
+
 typedef struct app_state_t{
 	uint64_t last_time;
 	arena_t* arena;
@@ -1011,12 +1027,27 @@ typedef struct app_state_t{
 		uint32_t zsort_id;
 		uint8_t input_state;
 		struct {
-				uint8_t data[MAX_INPUT_STATES];
-				uint32_t count;
+			uint8_t data[MAX_INPUT_STATES];
+			uint32_t count;
 		} input_states;
 		ng_string_t language;
 		ng_string_t language_vo;
 	} game;
+
+	struct {
+		FMOD_SYSTEM * system;
+		FMOD_STUDIO_SYSTEM *studio_system;
+        FMOD_STUDIO_BANK* banks[NG_MAX_BANKS];
+        uint8_t bank_count;
+        FMOD_STUDIO_EVENTINSTANCE* instance;
+		ng_id id;
+		ng_id instance_id;
+		event_id_map_item* event_id_map;
+		active_event_id_map_item* active_event_instance_map;
+		event_cached_event_map_item* event_cached_event_map;
+		uint32_t* local_sounds;
+		uint8_t volume_mute;
+	} audio;
 
 	dialog_t dialog;
 	ng_motor room_fade_color_motor;
