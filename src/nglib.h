@@ -45,8 +45,6 @@
 #include "sokol_gfx_imgui.h"
 
 #include "spine/spine.h"
-#define SOKOL_SPINE_IMPL
-#include "../libs/sokol/util/sokol_spine.h"
 
 #define NG_DS_IMPLEMENTATION
 #define CSTR_IMPLEMENTATION
@@ -90,6 +88,7 @@
 #include "yack_to_str.h"
 #include "spritesheet.h"
 #include "tsv.h"
+#include "spine.h"
 #include "entity.h"
 #include "vm.h"
 #include "gfx.h"

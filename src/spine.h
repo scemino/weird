@@ -1,0 +1,295 @@
+static void ng_load_ktx(ng_string_t entry, sg_view view);
+
+void _spAtlasPage_createTexture(spAtlasPage* self, const char* path) {
+    // nothing to do here
+    (void)self; (void)path;
+}
+
+void _spAtlasPage_disposeTexture(spAtlasPage* self) {
+    sg_destroy_view(*(const sg_view*) self->rendererObject);
+}
+
+char* _spUtil_readFile(const char* path, int* length) {
+    (void)path;
+    *length = 0;
+    return 0;
+}
+
+static spAtlas* spine_make_atlas(arena_t* arena, ng_pack_data atlas_data) {
+  spAtlas* sp_atlas = spAtlas_create((const char*)atlas_data.data, atlas_data.size, "", 0);
+  for (spAtlasPage* page = sp_atlas->pages; page != 0; page = page->next) {
+    ng_string_t path = NG_STRING(page->name);
+    sg_view* view = ARENA_ALLOC(arena, sg_view);
+    *view = sg_alloc_view();
+    page->rendererObject = view;
+    if(str_ends_with(path, NG_STRING(".png"))) {
+        ng_string_t entry = str_format(arena, "%.*s.ktxbz", (int)path.size-4, path);
+        ng_load_ktx(entry, *view);
+    }
+  }
+  return sp_atlas;
+}
+
+static void spine_make_skeleton(ng_spine_t* spine, arena_t* arena, ng_string_t spine_file) {
+  ng_string_t skel_json_entry = str_format(arena, "%.*s.anim", spine_file.size, spine_file.data);
+  ng_pack_data skel_json_data = ng_packs_read(skel_json_entry);
+  spSkeletonJson* skel_json = spSkeletonJson_create(spine->sp_atlas);
+  spSkeletonData* sp_skel_data = spSkeletonJson_readSkeletonData(skel_json, (const char*)skel_json_data.data);
+  spSkeletonJson_dispose(skel_json);
+  spine->sp_anim_data = spAnimationStateData_create(sp_skel_data);
+  spine->sp_skel_data = sp_skel_data;
+}
+
+static ng_spine_triggered_event_info_t* _spine_next_triggered_event_info(ng_spine_t* instance) {
+    if (instance->cur_triggered_event_index < NG_SPINE_MAX_TRIGGERED_EVENTS) {
+        return &instance->triggered_events[instance->cur_triggered_event_index++];
+    }
+    return 0;
+}
+
+static void _spine_event_listener(spAnimationState* sp_anim_state, spEventType sp_event_type, spTrackEntry* sp_track_entry, spEvent* sp_event) {
+    if (sp_event_type == SP_ANIMATION_EVENT) {
+        SOKOL_ASSERT(sp_anim_state && sp_track_entry && sp_event); (void)sp_track_entry;
+        SOKOL_ASSERT(sp_event->data && sp_event->data->name);
+        ng_spine_t* instance = ((ng_spine_t*)(uintptr_t)sp_anim_state->userData);
+        if (instance) {
+            ng_spine_triggered_event_info_t* info = _spine_next_triggered_event_info(instance);
+            if (info) {
+                strncpy(info->name.cstr, sp_event->data->name, NG_SPINE_MAX_STRING_SIZE);
+                info->name.cstr[NG_SPINE_MAX_STRING_SIZE - 1] = '\0';
+                info->name.len = (uint8_t)strnlen(info->name.cstr, NG_SPINE_MAX_STRING_SIZE);
+                info->name.truncated = (info->name.len == NG_SPINE_MAX_STRING_SIZE - 1);
+            }
+        }
+    }
+}
+
+static void spine_make_instance(ng_spine_t* spine) {
+  spSkeleton* sp_skel = spSkeleton_create(spine->sp_skel_data);
+  spine->sp_skel = sp_skel;
+  spAnimationState* sp_anim_state = spAnimationState_create(spine->sp_anim_data);
+  spine->sp_anim_state = sp_anim_state;
+  spSkeletonClipping* sp_clip = spSkeletonClipping_create();
+  spine->sp_clip = sp_clip;
+  spine->sp_anim_state->listener = _spine_event_listener;
+  spine->sp_anim_state->userData = (void*)(uintptr_t)spine;
+  spSkeleton_setToSetupPose(sp_skel);
+  spAnimationState_update(sp_anim_state, 0.0f);
+  spAnimationState_apply(sp_anim_state, sp_skel);
+  spSkeleton_update(sp_skel, 0.0f);
+  spSkeleton_updateWorldTransform(sp_skel);
+  spine->vertices = spFloatArray_create(12);
+  sp_skel->scaleY = -1.0f;
+}
+
+static int spine_skin_by_name(ng_spine_t* spine, ng_string_t name) {
+    for (int i = 0; i < spine->sp_skel_data->skinsCount; i++) {
+        if (str_cequals(name, spine->sp_skel_data->skins[i]->name)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void spine_set_skin(ng_spine_t* spine, int skin_index) {
+    if (skin_index < 0 || skin_index >= spine->sp_skel_data->skinsCount) {
+        return;
+    }
+    spSkin* skin = spine->sp_skel_data->skins[skin_index];
+    spSkeleton_setSkin(spine->sp_skel, 0);
+    spSkeleton_setSkin(spine->sp_skel, skin);
+    spSkeleton_setSlotsToSetupPose(spine->sp_skel);
+    spAnimationState_apply(spine->sp_anim_state, spine->sp_skel);
+}
+
+static void spine_set_anim_index(ng_spine_t* instance, int track_index, int index, int loop) {
+    NG_ASSERT(index >= 0 && index < instance->sp_skel->data->animationsCount);
+    spAnimation* sp_anim = instance->sp_skel->data->animations[index];
+    spAnimationState_setAnimation(instance->sp_anim_state, track_index, sp_anim, loop);
+}
+
+static int spine_anim_by_name(ng_spine_t* instance, ng_string_t name) {
+    for (int i = 0; i < instance->sp_skel->data->animationsCount; i++) {
+        if (str_cequals(name, instance->sp_skel->data->animations[i]->name)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void spine_set_animation_ex(ng_spine_t* instance, int anim_index, int track_index, bool loop, float start_time, float end_time, float mix_duration) {
+    spAnimation* sp_anim = instance->sp_skel->data->animations[anim_index];
+    spTrackEntry* entry = spAnimationState_setAnimation(instance->sp_anim_state, track_index, sp_anim, loop ? 1 : 0);
+    if (entry) {
+        entry->animationStart = start_time;
+        if (start_time > 0.0f) {
+            entry->animationLast = start_time - 0.0001f;
+        }
+        entry->animationEnd = end_time;
+        if (mix_duration != 0.0f) {
+            entry->mixDuration = mix_duration;
+        }
+    }
+}
+
+static void spine_add_animation(ng_spine_t* instance, int anim_index, int track_index, bool loop, float delay) {
+    spAnimation* sp_anim = instance->sp_skel->data->animations[anim_index];
+    if (sp_anim) {
+        spAnimationState_addAnimation(instance->sp_anim_state, track_index, sp_anim, loop?1:0, delay);
+    }
+}
+
+static void _spine_clear(void* ptr, size_t size) {
+    memset(ptr, 0, size);
+}
+
+static void _spine_rewind_triggered_events(ng_spine_t* instance) {
+    instance->cur_triggered_event_index = 0;
+    _spine_clear(instance->triggered_events, sizeof(instance->triggered_events));
+}
+
+static void spine_update(ng_spine_t* instance, float delta_time) {
+    _spine_rewind_triggered_events(instance);
+    spAnimationState_update(instance->sp_anim_state, delta_time);
+    spAnimationState_apply(instance->sp_anim_state, instance->sp_skel);
+    spSkeleton_update(instance->sp_skel, delta_time);
+    spSkeleton_updateWorldTransform(instance->sp_skel);
+}
+
+static ng_string_t spine_get_track(ng_spine_t* instance, int track_index) {
+    spTrackEntry* sp_track_entry = spAnimationState_getCurrent(instance->sp_anim_state, track_index);
+    if (sp_track_entry) {
+        return NG_STRING(sp_track_entry->animation->name);
+    }
+    return (ng_string_t){0, 0};
+}
+
+static void spine_draw_layer(ng_spine_t* instance) {
+	spSkeleton *sp_skel = instance->sp_skel;
+	spSkeletonClipping *sp_clip = instance->sp_clip;
+    sg_view texture;
+	for (int slot_index = 0; slot_index < sp_skel->slotsCount; ++slot_index) {
+		spSlot *slot = sp_skel->drawOrder[slot_index];
+		if (!slot->attachment) {
+			spSkeletonClipping_clipEnd(sp_clip, slot);
+			continue;
+		}
+
+		// Early out if the slot color is 0 or the bone is not active
+		if (slot->color.a == 0 || !slot->bone->active) {
+			spSkeletonClipping_clipEnd(sp_clip, slot);
+			continue;
+		}
+
+		spFloatArray *vertices = instance->vertices;
+		int vertices_count = 0;
+		float *uvs = NULL;
+		uint16_t *indices;
+		int indices_count = 0;
+		spColor *att_color = NULL;
+
+		if (slot->attachment->type == SP_ATTACHMENT_REGION) {
+	        static uint16_t quad_indices[] = {0, 1, 2, 2, 3, 0};
+			spRegionAttachment *region = (spRegionAttachment *) slot->attachment;
+			att_color = &region->color;
+
+			// Early out if the slot color is 0
+			if (att_color->a == 0) {
+				spSkeletonClipping_clipEnd(sp_clip, slot);
+				continue;
+			}
+
+			spFloatArray_setSize(vertices, 8);
+			spRegionAttachment_computeWorldVertices(region, slot->bone, vertices->items, 0, 2);
+			vertices_count = 4;
+			uvs = region->uvs;
+			indices = quad_indices;
+			indices_count = 6;
+            const spAtlasPage* sp_page = ((spAtlasRegion*)region->rendererObject)->page;
+			texture = *(sg_view *)sp_page->rendererObject;
+		} else if (slot->attachment->type == SP_ATTACHMENT_MESH) {
+			spMeshAttachment *mesh = (spMeshAttachment *)slot->attachment;
+			att_color = &mesh->color;
+
+			// Early out if the slot color is 0
+			if (att_color->a == 0) {
+				spSkeletonClipping_clipEnd(sp_clip, slot);
+				continue;
+			}
+
+			spFloatArray_setSize(vertices, mesh->super.worldVerticesLength);
+			spVertexAttachment_computeWorldVertices(&mesh->super, slot, 0, mesh->super.worldVerticesLength, vertices->items, 0, 2);
+			vertices_count = mesh->super.worldVerticesLength >> 1;
+			uvs = mesh->uvs;
+			indices = mesh->triangles;
+			indices_count = mesh->trianglesCount;
+            const spAtlasPage* sp_page = ((spAtlasRegion*)mesh->rendererObject)->page;
+			texture = *(sg_view *)sp_page->rendererObject;
+		} else if (slot->attachment->type == SP_ATTACHMENT_CLIPPING) {
+			spClippingAttachment *clip = (spClippingAttachment *)slot->attachment;
+			spSkeletonClipping_clipStart(sp_clip, slot, clip);
+			continue;
+		} else {
+            spSkeletonClipping_clipEnd(sp_clip, slot);
+			continue;
+        }
+
+		uint8_t r = (uint8_t) (sp_skel->color.r * slot->color.r * att_color->r * 255);
+		uint8_t g = (uint8_t) (sp_skel->color.g * slot->color.g * att_color->g * 255);
+		uint8_t b = (uint8_t) (sp_skel->color.b * slot->color.b * att_color->b * 255);
+		uint8_t a = (uint8_t) (sp_skel->color.a * slot->color.a * att_color->a * 255);
+
+		if (spSkeletonClipping_isClipping(sp_clip)) {
+			spSkeletonClipping_clipTriangles(sp_clip, vertices->items, vertices_count << 1, indices, indices_count, uvs, 2);
+			vertices = sp_clip->clippedVertices;
+			vertices_count = sp_clip->clippedVertices->size >> 1;
+			uvs = sp_clip->clippedUVs->items;
+			indices = sp_clip->clippedTriangles->items;
+			indices_count = sp_clip->clippedTriangles->size;
+		}
+
+        // there might be no geometry to render after clipping
+        if ((0 == vertices_count) || (0 == indices_count)) {
+            spSkeletonClipping_clipEnd(sp_clip, slot);
+            continue;
+        }
+
+        sgl_push_pipeline();
+        switch (slot->data->blendMode) {
+            case SP_BLEND_MODE_NORMAL:
+				sgl_load_pipeline(state->gfx.pip);
+				break;
+			case SP_BLEND_MODE_MULTIPLY:
+                sgl_load_pipeline(state->gfx.pip);
+				break;
+			case SP_BLEND_MODE_ADDITIVE:
+				sgl_load_pipeline(state->gfx.pip_blend_add);
+				break;
+			case SP_BLEND_MODE_SCREEN:
+                sgl_load_pipeline(state->gfx.pip);
+				break;
+        }
+
+        sgl_c4b(r, g, b, a);
+        sgl_enable_texture();
+        sgl_texture(texture, state->gfx.smp);
+        sgl_begin_triangles();
+        for(int j=0; j<indices_count; j++) {
+            int vi = indices[j] * 2;
+            sgl_v2f_t2f(vertices->items[vi], vertices->items[vi+1], uvs[vi], uvs[vi+1]);
+        }
+        sgl_end();
+        sgl_pop_pipeline();
+
+		spSkeletonClipping_clipEnd(sp_clip, slot);
+	}
+	spSkeletonClipping_clipEnd2(sp_clip);
+}
+
+static bool spine_track_is_complete(ng_spine_t* instance, int track_index) {
+    spTrackEntry* entry = spAnimationState_getCurrent(instance->sp_anim_state, track_index);
+    if (entry) {
+        return entry->trackTime >= (entry->animationEnd - entry->animationStart);
+    }
+    return true;
+}

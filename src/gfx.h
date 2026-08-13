@@ -95,7 +95,6 @@ static void gfx_draw_image(ng_game_image* img, int layer, uint8_t is_root, float
         return;
 
     sgl_push_matrix();
-
     float x = img->pos.x + img->offset.x;
     float y = is_root ? root_h - img->pos.y - img->offset.y : -img->pos.y - img->offset.y;
     sgl_translate(x, y, 0);
@@ -135,12 +134,14 @@ static void gfx_draw_image(ng_game_image* img, int layer, uint8_t is_root, float
         if(img->image.image && img->image.image->ss_img) {
             gfx_draw_sprite(img->image.image, color);
         }
-    } else  if(img->type == IMG_SPINE) {
-        // if(sspine_instance_valid(img->spine.instance)) {
-        //   sspine_set_color(img->spine.instance, (sg_color){color.r, color.g, color.b, color.a});
-        //   sspine_set_position(img->spine.instance, (sspine_vec2){x, y});
-        //   sspine_draw_instance_in_layer(img->spine.instance, layer);
-        // }
+    } else if(img->type == IMG_SPINE) {
+        ng_spine_t* skeleton = &img->spine;
+        spSkeleton *sp_skeleton = skeleton->sp_skel;
+        sp_skeleton->color.r = color.r;
+        sp_skeleton->color.g = color.g;
+        sp_skeleton->color.b = color.b;
+        sp_skeleton->color.a = color.a;
+        spine_draw_layer(&img->spine);
     } else {
         NG_ASSERT(0 && "Invalid image type");
     }

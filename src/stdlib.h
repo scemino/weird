@@ -505,7 +505,7 @@ static int32_t cmdStrEndsWith(dink_thread_t *thread, uint32_t num_params) {
     vm_push(thread, ng_integer(0));
     return 1;
   }
-  if (memcmp(str.data + str.size - suffix.size, suffix.data, suffix.size) == 0) {
+  if (str_ends_with(str, suffix)) {
     vm_push(thread, ng_integer(1));
   } else {
     vm_push(thread, ng_integer(0));

@@ -1,4 +1,5 @@
 static ng_game_image* to_image(ng_value_t value);
+static ng_string_t spine_get_track(ng_spine_t* instance, int track_index);
 
 static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 2) {
@@ -707,8 +708,8 @@ static int32_t cmdActorAnimationPlaying(dink_thread_t *thread, uint32_t num_para
   }
 
   int track_index = (num_params==2) ? to_int(vm_get(thread, 1)) : 0;
-  const char* track_name = sspine_get_track(e->sprite->spine.instance, track_index);
-  vm_push(thread, NG_STR(thread->vm->arena, track_name));
+  ng_string_t track_name = spine_get_track(&e->sprite->spine, track_index);
+  vm_push(thread, ng_string(thread->vm->arena, track_name.data, track_name.size));
   return 1;
 }
 

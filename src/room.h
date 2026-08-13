@@ -131,9 +131,14 @@ static void ng_load_png_data(ng_pack_data data, ng_string_t label, sg_view view)
   free(pixels);
 }
 
-static void ng_load_ktx(arena_t* arena, ng_string_t entry, sg_view view) {
+static void ng_load_ktx(ng_string_t entry, sg_view view) {
   ng_pack_data data = ng_packs_read(entry);
   ng_load_ktx_data(data, entry, view);
+}
+
+static void ng_load_png(ng_string_t entry, sg_view view) {
+  ng_pack_data data = ng_packs_read(entry);
+  ng_load_png_data(data, entry, view);
 }
 
 static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
@@ -151,7 +156,7 @@ static ng_image *room_image(arena_t *arena, ng_string_t name) {
   ng_image_entry* entry = ng_shgetp_null(state->cache.images, ss_image_name);
   sg_view view = sg_alloc_view();
   if(!entry) {
-    ng_load_ktx(arena, ss_image_name, view);
+    ng_load_ktx(ss_image_name, view);
     ng_shput(state->cache.images, ss_image_name, view);
   } else {
     view = entry->value;
@@ -591,8 +596,8 @@ static void img_update(ng_game_image* img, float elapsed_s) {
 }
 
 static void ng_entity_update(entity_t* entity, float elapsed_s) {
-  if(entity->sprite && entity->sprite->type == IMG_SPINE && sspine_instance_valid(entity->sprite->spine.instance)) {
-    sspine_update_instance(entity->sprite->spine.instance, elapsed_s);
+  if(entity->sprite && entity->sprite->type == IMG_SPINE) {
+    spine_update(&entity->sprite->spine, elapsed_s);
   }
 }
 
@@ -691,9 +696,6 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
     float auth_off_x =  auth_off.x * hd_scale;
     float auth_off_y = -auth_off.y * hd_scale;
 
-    sgl_push_matrix();
-    sgl_translate(px_off_x + auth_off_x, px_off_y + auth_off_y, 0);
-
     // draw layer
     ng_image* layer_image = room->layer_images[layer];
     if(layer_image) {
@@ -707,6 +709,7 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
         float cx = tile_origin_x * scale_x + sw * scale_x * 0.5f;
         float cy = ah - sh * 0.5f;
         sgl_push_matrix();
+        sgl_translate(px_off_x + auth_off_x, px_off_y + auth_off_y, 0);
         sgl_translate(cx, cy, 0);
         if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
         gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
@@ -719,34 +722,21 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
     // draw objects
     for (uint32_t i = 0; i < room->layer_entities.count; i++) {
       entity_t* entity = nodes[i].e;
-      if(entity->layer != layer || entity->hidden || entity->deleted) continue;
-      ng_game_image* image = entity->sprite;
-      if(image) {
-        float art_x = (entity->pos.x + entity->offset.x) * hd_scale;
-        float art_y = ah - (entity->pos.y + entity->offset.y) * hd_scale;
-        sgl_push_matrix();
-        sgl_translate(art_x, art_y, 0);
-        float sx = entity->scale.x ? entity->scale.x : 1.0f;
-        float sy = entity->scale.y ? entity->scale.y : 1.0f;
-        sx *= entity->master_scale.x ? entity->master_scale.x : 1.0f;
-        sy *= entity->master_scale.y ? entity->master_scale.y : 1.0f;
-        sgl_scale(sx, sy, 1.0f);
-        gfx_draw_image(image, layer, 0, 0);
-        if(image->type == IMG_SPINE) {
-          sspine_instance instance = entity->sprite->spine.instance;
-          if(sspine_instance_valid(instance)) {
-            color_t color = image->color;
-            sspine_set_color(instance, (sg_color){color.r, color.g, color.b, color.a});
-            sspine_set_scale(instance, (sspine_vec2){sx, sy});
-            sspine_set_position(instance, (sspine_vec2){art_x, art_y});
-            sspine_draw_instance_in_layer(instance, layer);
-          }
-        }
-        sgl_pop_matrix();
-      }
+      if(entity->layer != layer || entity->hidden || entity->deleted || !entity->sprite) continue;
+
+      float art_x = (entity->pos.x + entity->offset.x) * hd_scale;
+      float art_y = ah - (entity->pos.y + entity->offset.y) * hd_scale;
+      sgl_push_matrix();
+      sgl_translate(art_x, art_y, 0);
+      float sx = entity->scale.x ? entity->scale.x : 1.0f;
+      float sy = entity->scale.y ? entity->scale.y : 1.0f;
+      sx *= entity->master_scale.x ? entity->master_scale.x : 1.0f;
+      sy *= entity->master_scale.y ? entity->master_scale.y : 1.0f;
+      sgl_scale(sx, sy, 1.0f);
+      gfx_draw_image(entity->sprite, layer, 0, 0);
+      sgl_pop_matrix();
     }
 
-    sgl_pop_matrix();
   }
   free(nodes);
 }

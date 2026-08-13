@@ -294,3 +294,10 @@ static char* str_to_cstr(arena_t* arena, ng_string_t str) {
   slot_key[str.size] = '\0';
   return slot_key;
 }
+
+static uint8_t str_ends_with(ng_string_t str, ng_string_t suffix) {
+  if (str.size < suffix.size) {
+    return 0;
+  }
+  return memcmp(str.data + str.size - suffix.size, suffix.data, suffix.size) == 0;
+}

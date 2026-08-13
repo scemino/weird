@@ -1,6 +1,7 @@
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static ng_room* scene_get_room(void);
-static void ng_load_ktx(arena_t* arena, ng_string_t entry, sg_view view);
+static void ng_load_ktx(ng_string_t entry, sg_view view);
+static void ng_load_png(ng_string_t entry, sg_view view);
 static ng_point_t rect_center(ng_rect rect);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
@@ -205,59 +206,22 @@ static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   // create atlas from file data
   entity->sprite = ARENA_ALLOC(arena, ng_game_image);
   entity->sprite->type = IMG_SPINE;
-  entity->sprite->spine.atlas = sspine_make_atlas(&(sspine_atlas_desc){
-      .data = (sspine_range){atlas_data.data, atlas_data.size},
-  });
+  entity->sprite->spine.sp_atlas = spine_make_atlas(arena, atlas_data);
+
   entity->sprite->color = (color_t){1.f, 1.f, 1.f, 1.f};
-  NG_ASSERT(sspine_atlas_valid(entity->sprite->spine.atlas));
   // create a skeleton object, the skeleton data might be either JSON or binary
-  ng_string_t skel_json = str_format(arena, "%.*s.anim", spine_file.size, spine_file.data);
-  ng_pack_data skel_json_data = ng_packs_read(skel_json);
-  entity->sprite->spine.skeleton = sspine_make_skeleton(&(sspine_skeleton_desc){
-      .atlas = entity->sprite->spine.atlas,
-      .json_data = (char*)skel_json_data.data,
-  });
-  NG_ASSERT(sspine_skeleton_valid(entity->sprite->spine.skeleton));
+  spine_make_skeleton(&entity->sprite->spine, arena, spine_file);
 
   // create a skeleton instance
-  entity->sprite->spine.instance = sspine_make_instance(&(sspine_instance_desc){
-      .skeleton = entity->sprite->spine.skeleton,
-  });
-  NG_ASSERT(sspine_instance_valid(entity->sprite->spine.instance));
+  spine_make_instance(&entity->sprite->spine);
 
   if (skin_name.size) {
-    sspine_skin skin = sspine_skin_by_name(entity->sprite->spine.skeleton, to_cstr(skin_name));
-    sspine_set_skin(entity->sprite->spine.instance, skin);
-  }
-
-  // load atlas images
-  const int num_images = sspine_num_images(entity->sprite->spine.atlas);
-  for (int img_index = 0; img_index < num_images; img_index++) {
-    const sspine_image img = sspine_image_by_index(entity->sprite->spine.atlas, img_index);
-    sspine_image_info img_info = sspine_get_image_info(img);
-    NG_ASSERT(img_info.valid);
-    NG_ASSERT(!img_info.filename.truncated);
-
-    const char *path = cstr_n(img_info.filename.cstr, strlen(img_info.filename.cstr) - 4);
-    ng_load_ktx(arena, str_format(arena, "%s.ktxbz", path), img_info.sgview);
-    sg_init_sampler(img_info.sgsampler,
-        &(sg_sampler_desc){
-            .min_filter = img_info.min_filter,
-            .mag_filter = img_info.mag_filter,
-            .mipmap_filter = img_info.mipmap_filter,
-            .wrap_u = img_info.wrap_u,
-            .wrap_v = img_info.wrap_v,
-            .label = img_info.filename.cstr,
-        });
+    int skin = spine_skin_by_name(&entity->sprite->spine, skin_name);
+    spine_set_skin(&entity->sprite->spine, skin);
   }
 
   // load 1st animation if any
-    sspine_anim anim = sspine_anim_by_index(entity->sprite->spine.skeleton, 0);
-    if (sspine_anim_valid(anim)) {
-        sspine_set_animation(entity->sprite->spine.instance, anim, 0, true);
-    } else {
-        printf("anim not found in spine\n");
-    }
+  spine_set_anim_index(&entity->sprite->spine, 0, 0, 1);
 }
 
 static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
@@ -346,8 +310,7 @@ static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim) {
         return 0;
 
     if(entity->sprite->type == IMG_SPINE) {
-        sspine_anim info = sspine_anim_by_name(entity->sprite->spine.skeleton, to_cstr(anim));
-        return sspine_anim_valid(info);
+        return spine_anim_by_name(&entity->sprite->spine, anim) != -1;
     }
     if(entity->j_dict.type != NGDictionary)
         return 0;
@@ -367,11 +330,10 @@ static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim) {
 
 static uint8_t obj_is_animation_playing_spine(entity_t* e, ng_string_t anim, int track_index) {
     if(!e->sprite || e->sprite->type != IMG_SPINE) return 0;
-    if(!sspine_instance_valid(e->sprite->spine.instance)) return 0;
-    const char* current_name = sspine_get_track(e->sprite->spine.instance, track_index);
-    if(!current_name || anim.size == 0) return 0;
-    if(!str_cequals(anim, current_name)) return 0;
-    return !sspine_track_is_complete(e->sprite->spine.instance, track_index);
+    ng_string_t current_name = spine_get_track(&e->sprite->spine, track_index);
+    if(current_name.size == 0) return 0;
+    if(!str_equals(anim, current_name)) return 0;
+    return !spine_track_is_complete(&e->sprite->spine, track_index);
 }
 
 static uint8_t obj_animation_playing(entity_t* entity, ng_string_t anim) {
@@ -388,10 +350,9 @@ static uint8_t obj_animation_playing(entity_t* entity, ng_string_t anim) {
 
 static void actor_set_skin(entity_t* e, ng_string_t skin) {
     if(!e->sprite || e->sprite->type != IMG_SPINE) return;
-    sspine_skin s = sspine_skin_by_name(e->sprite->spine.skeleton, to_cstr(skin));
-    if(!sspine_skin_valid(s)) return;
-    sspine_set_skin(e->sprite->spine.instance, s);
-    e->spine_skin = skin;
+    int index = spine_skin_by_name(&e->sprite->spine, skin);
+    if(index == -1) return;
+    spine_set_skin(&e->sprite->spine, index);
 }
 
 static uint8_t clamp_facing_dir(entity_t* e, uint8_t dir) {
@@ -489,18 +450,19 @@ static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name,
     img->image.image = room_get_image(arena, e->room->sheet, anim_name);
   } else if(img->type == IMG_SPINE) {
     ng_string_t real_anim_name = obj_get_animation_real_name(e, anim_name);
-    sspine_anim a = sspine_anim_by_name(img->spine.skeleton, to_cstr(real_anim_name));
-    if(!sspine_anim_valid(a)) {
+    int anim_index = spine_anim_by_name(&img->spine, real_anim_name);
+    if(anim_index == -1) {
         fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", real_anim_name.size, real_anim_name.data, e->key.size, e->key.data);
         return 0;
     }
 
     int loop = (flags >> 8) & 1; // bit 8 is loop flag
     int track_index = 0;
-    float duration = sspine_get_anim_info(a).duration;
+    NG_ASSERT(anim_index >= 0 && anim_index < img->spine.sp_skel->data->animationsCount);
+    float duration = img->spine.sp_skel->data->animations[anim_index]->duration;
     float start_time = start_frac * duration;
     float end_time = end_frac * duration;
-    sspine_set_animation_ex(img->spine.instance, a, track_index, loop, start_time, end_time, 0.f);
+    spine_set_animation_ex(&img->spine, anim_index, track_index, loop, start_time, end_time, 0.f);
   }
   return 1;
 }
@@ -519,26 +481,27 @@ static void obj_play_anims(arena_t* arena, entity_t* e, ng_array_t* anim_names, 
         obj_create_sprite(e);
         ng_string_t first_anim_name = ng_str(anim_names->data[0]);
         ng_string_t real_first_anim_name = obj_get_animation_real_name(e, first_anim_name);
-        sspine_anim first_anim = sspine_anim_by_name(img->spine.skeleton, to_cstr(real_first_anim_name));
-        if(!sspine_anim_valid(first_anim)) return;
+        int first_anim = spine_anim_by_name(&img->spine, real_first_anim_name);
+        if(first_anim == -1) return;
         
         int loop = (flags >> 8) & 1; // bit 8 is loop flag
         int track_index = 0;
-        float duration = sspine_get_anim_info(first_anim).duration;
+        NG_ASSERT(first_anim >= 0 && first_anim < img->spine.sp_skel->data->animationsCount);
+        float duration = img->spine.sp_skel->data->animations[first_anim]->duration;
         float start_time = start_frac * duration;
         float end_time = end_frac * duration;
-        sspine_set_animation_ex(img->spine.instance, first_anim, track_index, 0, start_time, end_time, 0.f);
+        spine_set_animation_ex(&img->spine, first_anim, track_index, loop, start_time, end_time, 0.f);
 
         for(uint32_t i = 1; i < count; i++) {
             ng_string_t anim_name = ng_str(anim_names->data[i]);
             ng_string_t real_anim_name = obj_get_animation_real_name(e, anim_name);
-            sspine_anim a = sspine_anim_by_name(img->spine.skeleton, to_cstr(real_anim_name));
-            if(!sspine_anim_valid(a)) {
+            int anim_index = spine_anim_by_name(&img->spine, real_anim_name);
+            if(anim_index == -1) {
                 fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", real_anim_name.size, real_anim_name.data, e->key.size, e->key.data);
                 continue;
             }
             uint8_t is_last = i == count - 1;
-            sspine_add_animation(img->spine.instance, a, track_index, is_last && loop, 0.f);
+            spine_add_animation(&img->spine, anim_index, track_index, is_last && loop, 0.f);
         }
     }
 }
@@ -604,7 +567,7 @@ static void obj_stop_walking(entity_t* e) {
 }
 
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration) {
-    sspine_set_empty_animation(e->sprite->spine.instance, track_index, mix_duration);
+    spAnimationState_setEmptyAnimation(e->sprite->spine.sp_anim_state, track_index, mix_duration);
 }
 
 static void obj_turn_update(entity_t* e, float dt) {

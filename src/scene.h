@@ -412,11 +412,9 @@ static void scene_check_events(void) {
     for(uint32_t i = 0; i < state->entities.count; i++) {
         entity_t* e = &state->entities.data[i];
         if(e->type != ENTITY_TYPE_ACTOR || !e->spine || !e->sprite) continue;
-        sspine_instance spine = e->sprite->spine.instance;
-        for (size_t j = 0; j < sspine_num_triggered_events(spine); j++) {
-            sspine_triggered_event_info event = sspine_get_triggered_event_info(spine, j);
-            ng_string_t event_name = (ng_string_t){(uint8_t*)event.string_value.cstr, event.string_value.len};
-            scene_event_triggered(e, event_name);
+        for (size_t j = 0; j < e->sprite->spine.cur_triggered_event_index; j++) {
+            ng_spine_triggered_event_info_t* event = &e->sprite->spine.triggered_events[j];
+            scene_event_triggered(e, (ng_string_t){(uint8_t*)event->name.cstr, event->name.len});
         }
     }
 }

@@ -1,29 +1,31 @@
-#define MAX_ENTITIES            (1024*10)
-#define MAX_LAYERS              (11)
-#define MAX_OBJECTS_BY_LAYER    (200)
-#define MAX_FUNCS               (8192)
-#define MAX_STRINGS             (512)
-#define MAX_INST_SEGMENTS       (4096)
-#define MAX_CONSTS              (512)
-#define MAX_INSTS               (4096)
-#define MAX_PARAM_DEFAULTS      (8)
-#define NG_MAX_PACKS            (12)
-#define MAX_SPRITESHEETS        (120)
-#define MAX_SPRITESHEET_IMAGES  (512)
-#define MAX_STACK               (256*30)
-#define MAX_NAT_FUNCS           (300)
-#define MAX_THREADS             (100)
-#define MAX_CALLSTACK           (100)
-#define MAX_INPUT_STATES        (16)
-#define MAX_ANIMS               (254)
-#define MAX_ANIMS_BY_OBJ        (32)
-#define MAX_ROOMS               (300)
-#define MAX_FONTS               (64)
-#define MAX_SAY_LINES           (7)
-#define MAX_ATTACHED_IMAGES     (5)
-#define NG_YACK_MAX_STRINGS     (1200)
-#define NG_YACK_MAX_STATEMENTS  (2048)
-#define NG_MAX_BANKS			(10)
+#define MAX_ENTITIES                  (1024*10)
+#define MAX_LAYERS                    (11)
+#define MAX_OBJECTS_BY_LAYER          (200)
+#define MAX_FUNCS                     (8192)
+#define MAX_STRINGS                   (512)
+#define MAX_INST_SEGMENTS             (4096)
+#define MAX_CONSTS                    (512)
+#define MAX_INSTS                     (4096)
+#define MAX_PARAM_DEFAULTS            (8)
+#define NG_MAX_PACKS                  (12)
+#define MAX_SPRITESHEETS              (120)
+#define MAX_SPRITESHEET_IMAGES        (512)
+#define MAX_STACK                     (256*30)
+#define MAX_NAT_FUNCS                 (300)
+#define MAX_THREADS                   (100)
+#define MAX_CALLSTACK                 (100)
+#define MAX_INPUT_STATES              (16)
+#define MAX_ANIMS                     (254)
+#define MAX_ANIMS_BY_OBJ              (32)
+#define MAX_ROOMS                     (300)
+#define MAX_FONTS                     (64)
+#define MAX_SAY_LINES                 (7)
+#define MAX_ATTACHED_IMAGES           (5)
+#define NG_YACK_MAX_STRINGS           (1200)
+#define NG_YACK_MAX_STATEMENTS        (2048)
+#define NG_MAX_BANKS                  (10)
+#define NG_SPINE_MAX_TRIGGERED_EVENTS (16)
+#define NG_SPINE_MAX_STRING_SIZE      (61)
 
 
 typedef struct ng_value_t ng_value_t;
@@ -495,6 +497,29 @@ typedef struct ng_text_t {
 	uint32_t flags;
 } ng_text_t;
 
+typedef struct ng_spine_string {
+    bool truncated;
+    uint8_t len;
+    char cstr[NG_SPINE_MAX_STRING_SIZE];
+} ng_spine_string;
+
+typedef struct ng_spine_triggered_event_info_t {
+    ng_spine_string name;
+} ng_spine_triggered_event_info_t;
+
+
+typedef struct ng_spine_t {
+	spAtlas* sp_atlas;
+	spSkeletonData* sp_skel_data;
+	spAnimationStateData* sp_anim_data;
+	spSkeleton* sp_skel;
+	spAnimationState* sp_anim_state;
+	spSkeletonClipping* sp_clip;
+	spFloatArray *vertices;
+	int cur_triggered_event_index;
+    ng_spine_triggered_event_info_t triggered_events[NG_SPINE_MAX_TRIGGERED_EVENTS];
+} ng_spine_t;
+
 typedef struct ng_game_image {
 	ng_game_image_type type;
 	union {
@@ -508,11 +533,7 @@ typedef struct ng_game_image {
 			ng_point_t p2;
 			float width;
 		} line;
-		struct {
-			sspine_atlas atlas;
-			sspine_skeleton skeleton;
-			sspine_instance instance;
-		} spine;
+		ng_spine_t spine;
 		struct {
 			ng_image* image;
 		} image;
@@ -964,6 +985,7 @@ typedef struct app_state_t{
 	struct {
 		sg_pass_action pass_action;
 		sgl_pipeline pip;
+		sgl_pipeline pip_blend_add;
 		sg_sampler smp;
 		ng_game_images images;
 		ng_motor zoom_motor;

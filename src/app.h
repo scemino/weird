@@ -141,11 +141,6 @@ static void app_init(void) {
         .sampler_pool_size = 256,
     });
     sgl_setup(&(sgl_desc_t){ .logger.func = slog_func });
-    sspine_setup(&(sspine_desc){ 
-        .logger.func = slog_func,
-        .atlas_pool_size = 128,
-        .skeleton_pool_size = 128,
-    });
     
     simgui_desc_t simgui_desc = { 
         .ini_filename = "imgui.ini",
@@ -162,6 +157,14 @@ static void app_init(void) {
             .enabled = true,
             .src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
             .dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA
+        }
+    });
+
+    state->gfx.pip_blend_add = sgl_make_pipeline(&(sg_pipeline_desc){
+        .colors[0].blend = {
+            .enabled = true,
+            .src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
+            .dst_factor_rgb = SG_BLENDFACTOR_ONE
         }
     });
 
@@ -404,15 +407,10 @@ static void app_frame(void) {
 
     font_flush();
 
-    const sspine_layer_transform tform = {
-        .size = { .x = SCREEN_WIDTH, .y = SCREEN_HEIGHT },
-    };
-
     // render
     sg_begin_pass(&(sg_pass){ .action = state->gfx.pass_action, .swapchain = sglue_swapchain() });
     for (int32_t layer = MAX_LAYERS-1; layer >= -1; layer--) {
         sgl_draw_layer(layer);
-        sspine_draw_layer(layer, &tform);
     }
     
     simgui_render();
