@@ -392,7 +392,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 		}
 
 		last_word_index = lines[i].index + 1;
-		y -= lineh;
+		y += lineh;
 		bounds_w = NG_MAX(bounds_w, lines[i].width);
 	}
 
