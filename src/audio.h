@@ -1,3 +1,6 @@
+static const char* BUS_MUSIC = "music";
+static const char* BUS_VOICE = "voice";
+
 static void audio_init(void) {
     FMOD_RESULT result = FMOD_Studio_System_Create(&state->audio.studio_system, FMOD_VERSION);
     if (result != FMOD_OK) {
@@ -162,10 +165,10 @@ static float _audio_get_volume(ng_string_t name) {
 static float audio_get_volume(ng_string_t bus) {
     float result = _audio_get_volume(bus);
     if (bus.size) {
-        if (str_cequals(bus, "music") == 0) {
+        if (str_cequals(bus, BUS_MUSIC)) {
             result /= 0.45f;
         }
-        else if (str_cequals(bus, "voice") == 0) {
+        else if (str_cequals(bus, BUS_VOICE)) {
             result *= 0.5f;
         }
     }
@@ -427,7 +430,7 @@ static void _audio_set_mute(const char* name, uint8_t mute) {
 
 static void audio_set_mute(uint8_t mute) {
     state->audio.volume_mute = mute;
-    // TODO: j_GGUserPrefs::setBool(&defaultPrefs, "volume_muted", mute);
+    ng_dict_set(state->arena, ng_dict(state->default_prefs.data), NG_STRING("volume_muted"), ng_integer(mute));
     _audio_set_mute("master", mute);
     return _audio_set_mute("paused", mute);
 
@@ -455,40 +458,34 @@ float audio_set_volume(const char* name, float volume) {
     FMOD_RESULT result = FMOD_Studio_System_GetVCA(state->audio.studio_system, vca_path, &vca);
 
     if (result == FMOD_OK && vca != NULL) {
-        FMOD_Studio_VCA_SetVolume(vca, volume);
+        result = FMOD_Studio_VCA_SetVolume(vca, volume);
     }
 
     return volume;
 }
 
-static void audio_set_bus_volume(const char* bus, float volume) {
-    static const char* BUS_SPEECH = "speech";
-    static const char* BUS_SPECIAL = "master";
+static void audio_set_bus_volume(ng_string_t bus, float volume) {
+    ng_string_t pref_key = str_format(state->arena, "volume_%.*s", (int)bus.size, bus.data);
+    ng_dict_set(state->arena, ng_dict(state->default_prefs.data), pref_key, ng_float(volume));
+    float bus_volume = volume;
 
-    char pref_key[128];
-    snprintf(pref_key, sizeof(pref_key), "volume_%s", bus ? bus : "");
-
-    float bus_volume = volume; // TODO: GGUserPrefs_setFloat(&defaultPrefs, pref_key, volume);
-
-    if (bus == NULL) {
+    if (bus.size == 0) {
         audio_set_volume(NULL, bus_volume);
         return;
     }
 
-    bool is_speech_bus = (strncmp(bus, BUS_SPEECH, 6) == 0);
-    if (is_speech_bus) {
+    bool is_music_bus = str_cequals(bus, BUS_MUSIC);
+    if (is_music_bus) {
         bus_volume *= 0.45f;
     }
 
     float target_volume = bus_volume;
-
-    if (strncmp(bus, BUS_SPECIAL, 6) == 0) {
+    if (str_cequals(bus, BUS_VOICE)) {
         target_volume = bus_volume * 2.0f;
     }
 
-    float applied_volume = audio_set_volume(bus, target_volume);
-
-    if (is_speech_bus) {
+    float applied_volume = audio_set_volume(to_cstr(bus), target_volume);
+    if (is_music_bus) {
         audio_set_volume("paused", applied_volume);
     }
 }

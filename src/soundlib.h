@@ -174,7 +174,7 @@ static int32_t cmdSoundVolume(dink_thread_t *thread, uint32_t num_params) {
     } else {
       float new_vol = 1.0f;
       new_vol = to_float(vm_get(thread, 1));
-      audio_set_bus_volume(to_cstr(group_name), new_vol);
+      audio_set_bus_volume(group_name, new_vol);
     }
   }
   return 0;
