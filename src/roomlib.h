@@ -181,14 +181,14 @@ static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
     entity_t* e = vm_get_entity(thread, 0);
     ng_point_t pos;
     if(e->type == ENTITY_TYPE_ACTOR) {
-      pos = obj_room_position(e);
+      obj_room_position(e, &pos);
       pos.x += e->camera_offset.x;
       pos.y += e->camera_offset.y;
     } else {
-      ng_rect hotspot = e->hotspot;
-      float centerX = hotspot.x + hotspot.w * 0.5f;
-      float centerY = hotspot.y + hotspot.h * 0.5f;
-      pos = (ng_point_t){ centerX, centerY };
+      ng_quad_t hotspot;
+      obj_hotspot(e, &hotspot);
+      pos.x = (hotspot.p1.x + hotspot.p2.x + hotspot.p3.x + hotspot.p4.x) * 0.25f;
+      pos.y = (hotspot.p1.y + hotspot.p2.y + hotspot.p3.y + hotspot.p4.y) * 0.25f;
     }
     camera_at(pos);
     state->scene.set_camera++;

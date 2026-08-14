@@ -31,17 +31,17 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
         bounds[2] = img->line.p2.x;
         bounds[3] = img->line.p2.y;
     }else if(img->type == IMG_SHAPE) {
-        bounds[0] = -img->shape.rect.w * 0.5f;
-        bounds[1] = -img->shape.rect.h * 0.5f;
-        bounds[2] = img->shape.rect.w * 0.5f;
-        bounds[3] = img->shape.rect.h * 0.5f;
+        bounds[0] = -rect_width(img->shape.rect) * 0.5f;
+        bounds[1] = -rect_height(img->shape.rect) * 0.5f;
+        bounds[2] = rect_width(img->shape.rect) * 0.5f;
+        bounds[3] = rect_height(img->shape.rect) * 0.5f;
     } else if(img->type == IMG_IMAGE) {
         if(img->image.image && img->image.image->ss_img) {
             ng_spritesheet_image* ss_img = img->image.image->ss_img;
-            bounds[0] = ss_img->spriteSourceSize.x - ss_img->sourceSize.x * 0.5f;
-            bounds[1] = ss_img->spriteSourceSize.y - ss_img->sourceSize.y * 0.5f;
-            bounds[2] = bounds[0] + ss_img->spriteSourceSize.w;
-            bounds[3] = bounds[1] + ss_img->spriteSourceSize.h;
+            bounds[0] = ss_img->spriteSourceSize.x1 - ss_img->sourceSize.x * 0.5f;
+            bounds[1] = ss_img->spriteSourceSize.y1 - ss_img->sourceSize.y * 0.5f;
+            bounds[2] = bounds[0] + rect_width(ss_img->spriteSourceSize);
+            bounds[3] = bounds[1] + rect_height(ss_img->spriteSourceSize);
         } else {
             bounds[0] = 0.0f;
             bounds[1] = 0.0f;

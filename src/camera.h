@@ -1,7 +1,7 @@
 #define CAMERA_SPEED 4.0f
 
 static void adjust_camera_magnets(ng_room* self, entity_t* actor);
-static ng_point_t obj_room_position(entity_t* e);
+static ng_point_t* obj_room_position(const entity_t* e, ng_point_t* out_point);
 static ng_point_t obj_camera_offset(entity_t* e);
 static ng_point_t room_to_screen_opts(ng_point_t pos, uint32_t options);
 static void vm_run_with_args2(ng_string_t name, ...);
@@ -65,6 +65,14 @@ static ng_point_t* screen_size(ng_point_t* outSize, ng_layout_units_t units) {
     return outSize;
 }
 
+static float rect_width(ng_rect_t rect) {
+    return rect.x2 - rect.x1;
+}
+
+static float rect_height(ng_rect_t rect) {
+    return rect.y2 - rect.y1;
+}
+
 static float clamped_camera_zoom(void) {
     float target_zoom = state->scene.camera_base_zoom * state->scene.camera_zoom_motor.float_value;
 
@@ -72,10 +80,10 @@ static float clamped_camera_zoom(void) {
         ng_point_t screenSize;
         screen_size(&screenSize, LAYOUT_POINTS);
 
-        ng_rect bounds = state->scene.room->room_bounds;
+        ng_rect_t bounds = state->scene.room->room_bounds;
 
-        float room_width  = bounds.w; // temp0_1
-        float room_height = bounds.h; // temp0_2
+        float room_width  = rect_width(bounds); // temp0_1
+        float room_height = rect_height(bounds); // temp0_2
 
         float ratio_x = screenSize.x / room_width;
         float ratio_y = screenSize.y / room_height;
@@ -101,7 +109,7 @@ static ng_point_t* clamp_camera(ng_point_t* outPoint, ng_point_t pos) {
         return outPoint;
     }
 
-    ng_rect bounds = state->scene.room->room_bounds;
+    ng_rect_t bounds = state->scene.room->room_bounds;
 
     ng_point_t screenSize;
     screen_size(&screenSize, LAYOUT_POINTS);
@@ -114,16 +122,16 @@ static ng_point_t* clamp_camera(ng_point_t* outPoint, ng_point_t pos) {
     float half_view_height = (screenSize.y * 0.5f) * inv_zoom;
 
     // 4. Calculate the allowed bounds for the camera center
-    float min_cam_x = bounds.x + half_view_width;
-    float max_cam_x = bounds.x + bounds.w - half_view_width;
+    float min_cam_x = bounds.x1 + half_view_width;
+    float max_cam_x = bounds.x2 - half_view_width;
 
-    float min_cam_y = bounds.y + half_view_height;
-    float max_cam_y = bounds.y + bounds.h - half_view_height;
+    float min_cam_y = bounds.y1 + half_view_height;
+    float max_cam_y = bounds.y2 - half_view_height;
 
     // 5. Clamp the X axis
     if (max_cam_x < min_cam_x) {
         // The room is smaller than the screen: center the camera on the X axis
-        outPoint->x = (bounds.x + bounds.x + bounds.w) * 0.5f; // center on X axis
+        outPoint->x = (bounds.x1 + bounds.x2) * 0.5f; // center on X axis
     } else {
         // Standard clamping: clamp(pos.x, min_cam_x, max_cam_x)
         if (pos.x < min_cam_x) {
@@ -137,7 +145,7 @@ static ng_point_t* clamp_camera(ng_point_t* outPoint, ng_point_t pos) {
 
     if (max_cam_y < min_cam_y) {
         // The room is smaller than the screen: center the camera on the Y axis
-        outPoint->y = (bounds.y + bounds.y + bounds.h) * 0.5f; // center on Y axis
+        outPoint->y = (bounds.y1 + bounds.y2) * 0.5f; // center on Y axis
     } else {
         // Standard clamping: clamp(pos.y, min_cam_y, max_cam_y)
         if (pos.y < min_cam_y) {
@@ -304,7 +312,8 @@ static void camera_update(float delta) {
         }
 
         // Compute the target camera position based on the actor's position
-        ng_point_t room_pos = obj_room_position(state->scene.camera_following_actor);
+        ng_point_t room_pos;
+        obj_room_position(state->scene.camera_following_actor, &room_pos);
         ng_point_t offset = obj_camera_offset(state->scene.camera_following_actor);
 
         ng_point_t target_pos;

@@ -65,14 +65,12 @@ static int32_t cmdPlaySoundAt(dink_thread_t *thread, uint32_t num_params) {
         if (!e) {
             handle_id = audio_play_event_by_id(event_id, is_global);
         } else {
-          ng_point_t center = rect_center(e->hotspot);
-          float center_x = center.x + e->pos.x;
-          float center_y = center.y + e->pos.y;
+          ng_quad_t hotspot;
+          obj_hotspot(e, &hotspot);
+          point.x = (hotspot.p1.x + hotspot.p2.x + hotspot.p3.x + hotspot.p4.x) * 0.25f;
+          point.y = (hotspot.p1.y + hotspot.p2.y + hotspot.p3.y + hotspot.p4.y) * 0.25f;
 
-          point.x = center_x;
-          point.y = center_y;
-
-          handle_id = audio_play_event_at(event_id, center_x, center_y, 0, is_global);
+          handle_id = audio_play_event_at(event_id, point.x, point.y, 0, is_global);
           entity_obj = e;
         }
     }

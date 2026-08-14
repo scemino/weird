@@ -71,12 +71,19 @@ typedef struct ng_point_t {
 	float y;
 } ng_point_t;
 
-typedef struct ng_rect {
-	float x;
-	float y;
-	float w;
-	float h;
-} ng_rect;
+typedef struct ng_quad_t {
+	ng_point_t p1;
+	ng_point_t p2;
+	ng_point_t p3;
+	ng_point_t p4;
+} ng_quad_t;
+
+typedef struct ng_rect_t {
+	float x1;
+	float y1;
+	float x2;
+	float y2;
+} ng_rect_t;
 
 // TODO: add capacity to arrays to avoid reallocating on every append/set
 typedef struct ng_array_t {
@@ -91,6 +98,8 @@ typedef union ng_value_value {
 	ng_array_t* array;
 	ng_dictionary_t* dictionary;
 	ng_point_t point;
+	ng_rect_t rect;
+	ng_quad_t quad;
 	dink_func_closure_t* function;
 	ng_game_image* image;
 	void* nat_ptr;
@@ -108,6 +117,8 @@ typedef enum ng_value_type {
 	NGDictionary,
 	NGArray,
 	NGPoint,
+	NGRect,
+	NGQuad,
 	NGClosure,
 	NGNatFunction,
 	NGNatPtr,
@@ -222,12 +233,15 @@ typedef struct entity_t {
 	int32_t layer;
 	ng_game_image* sprite;
 	ng_point_t pos;
+	ng_point_t target_pos;
 	ng_point_t use_pos;
+	ng_point_t use_pos2;
 	ng_point_t origin;
 	ng_point_t offset;
 	ng_point_t render_offset;
 	uint8_t use_walkbox_set;
 	uint8_t hidden;
+	uint8_t render_group;
 	uint8_t untouchable;
 	uint8_t temporary; // 1: temporary object (deleted when exit room)
 	uint8_t deleted;
@@ -237,11 +251,14 @@ typedef struct entity_t {
 	ng_string_t spine_skin;
 	ng_string_t costume_name;
 	ng_string_t costume_sheet;
+	int use_dir;
+	int use_dir2;
 	int zsort;
 	uint8_t zsort_fixed;
 	uint32_t zsort_id;
 	uint32_t state;
 	ng_point_t scale;
+	ng_point_t room_scale;
 	ng_point_t camera_offset;
 	ng_motor offset_motor;
 	ng_motor scale_motor;
@@ -250,11 +267,14 @@ typedef struct entity_t {
 	float controller_dist;
 	float turn_time;
 	float rotation;
+	float timescale;
+	float room_rotation;
 	ng_point_t talk_dist;
 	ng_point_t give_dist;
 	ng_point_t walk_speed;
 	ng_point_t master_scale;
-	ng_rect hotspot;
+	ng_point_t windfactor;
+	ng_quad_t hotspot;
 	uint32_t talking_flag;
 	uint32_t walking_flag;
 	ng_string_t* sayline_queue;
@@ -283,7 +303,7 @@ typedef struct ng_zoom_magnet_t {
     float outer_radius;
     float inner_radius;
     float zoom;
-    ng_rect zone;
+    ng_rect_t zone;
     ng_point_t offset;
 } ng_zoom_magnet_t;
 
@@ -296,7 +316,7 @@ typedef struct ng_room {
 	ng_string_t background2;
 	ng_point_t room_size;
 	ng_point_t room_source_size;
-	ng_rect room_bounds;
+	ng_rect_t room_bounds;
 	uint8_t layer_hidden[MAX_LAYERS];
 	ng_point_t layer_parallax[MAX_LAYERS];
 	ng_point_t layer_offset[MAX_LAYERS];
@@ -540,7 +560,7 @@ typedef struct ng_game_image {
 	union {
 		ng_text_t* text;
 		struct {
-			ng_rect rect;
+			ng_rect_t rect;
 			float radius;
 		} shape;
 		struct {
@@ -602,31 +622,31 @@ static struct ng_packs {
 } ng_packs;
 
 typedef struct ng_game_buttons {
-		ng_button* data[1024];
-		uint32_t count;
+	ng_button* data[1024];
+	uint32_t count;
 } ng_game_buttons;
 
 typedef struct ng_spritesheet_image {
-		ng_string_t name;
-		struct ng_rect frame;
-		struct ng_rect spriteSourceSize;
-		struct ng_point_t sourceSize;
+	ng_string_t name;
+	struct ng_rect_t frame;
+	struct ng_rect_t spriteSourceSize;
+	struct ng_point_t sourceSize;
 } ng_spritesheet_image;
 
 typedef struct ng_spritesheet_images {
-		ng_spritesheet_image data[MAX_SPRITESHEET_IMAGES];
-		uint16_t count;
+	ng_spritesheet_image data[MAX_SPRITESHEET_IMAGES];
+	uint16_t count;
 } ng_spritesheet_images;
 
 typedef struct ng_spritesheet {
-		ng_spritesheet_images images;
-		const char* name;
-		sg_view view;
+	ng_spritesheet_images images;
+	const char* name;
+	sg_view view;
 } ng_spritesheet;
 
 static struct ng_spritesheets {
-		ng_spritesheet data[MAX_SPRITESHEETS];
-		uint8_t count;
+	ng_spritesheet data[MAX_SPRITESHEETS];
+	uint8_t count;
 } ng_spritesheets;
 
 typedef int32_t (*cmdNativeFunc)(struct dink_thread_t *thread, uint32_t num_params);

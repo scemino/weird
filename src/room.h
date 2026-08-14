@@ -42,22 +42,6 @@ static ng_room* ng_room_by_table(ng_value_t table) {
   return 0;
 }
 
-static ng_point_t ng_parse_vec(ng_string_t str) {
-  if (!str.size)
-    return (ng_point_t){0, 0};
-  int x, y;
-  sscanf(to_cstr(str), "(%d,%d)", &x, &y);
-  return (ng_point_t){x, y};
-}
-
-static ng_rect ng_parse_rect(ng_string_t str) {
-  if (!str.size)
-    return (ng_rect){0, 0, 0, 0};
-  int x, y, w, h;
-  sscanf(to_cstr(str), "((%d,%d),(%d,%d))", &x, &y, &w, &h);
-  return (ng_rect){.x = x, .y = y, .w = w, .h = h};
-}
-
 static void ng_load_ktx_data(ng_pack_data data, ng_string_t label, sg_view view) {
   /* the file data has been fetched, since we provided a big-enough
   buffer we can be sure that all data has been loaded here
@@ -145,8 +129,8 @@ static void ng_load_png(ng_string_t entry, sg_view view) {
 
 static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
   ng_value_t j_parallax = ng_dict_get(j_layer, NG_STRING("parallax"));
-  if (j_parallax.type == NGString) {
-    return str_parse_point(ng_str(j_parallax));
+  if (j_parallax.type == NGPoint) {
+    return ng_pt(j_parallax);
   }
 
   float value = to_float(j_parallax);
@@ -166,13 +150,13 @@ static ng_image *room_image(arena_t *arena, ng_string_t name) {
   sg_image view_img =  sg_query_view_image(view);
   sg_image_desc view_img_desc = sg_query_image_desc(view_img);
   
-  ng_rect frame = (ng_rect){.x = 0, .y = 0, .w = view_img_desc.width, .h = view_img_desc.height};
+  ng_rect_t frame = (ng_rect_t){.x1 = 0, .y1 = 0, .x2 = view_img_desc.width, .y2 = view_img_desc.height};
   ng_spritesheet_image* img = ARENA_ALLOC(arena, ng_spritesheet_image);
   *img = (ng_spritesheet_image){
     .name = name,
     .frame = frame,
     .spriteSourceSize = frame,
-    .sourceSize = (ng_point_t){frame.w, frame.h}
+    .sourceSize = (ng_point_t){rect_width(frame), rect_height(frame)}
   };
   ng_image* image = ARENA_ALLOC(arena, ng_image);
   image->ss_img = img;
@@ -269,7 +253,7 @@ static void ng_room_create_images(arena_t *arena, ng_room *room) {
     room->layer_fit[zsort+5] = str_cequals(layer_fit, "x") ? FIT_X : (str_cequals(layer_fit, "y") ? FIT_Y : FIT_NONE);
     ng_value_t j_offset = ng_dict_get(ng_dict(j_layer), NG_STRING("offset"));
     if(j_offset.type != NGNull) {
-      room->layer_offset[zsort+5] = str_parse_point(ng_str(j_offset));
+      room->layer_offset[zsort+5] = ng_pt(j_offset);
     }
     room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), NG_STRING("hidden"));
     if(ng_dict_get(ng_dict(j_layer), NG_STRING("parallax")).type != NGNull) {
@@ -348,7 +332,22 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
     ntt_set_room(obj, room);
     ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_key"), ng_string(arena, key.data, key.size));
 
-    obj->zsort = ng_dict_int(ng_dict(j_entt), NG_STRING("zsort"));
+    obj->pos = ng_dict_point_or(ng_dict(j_entt), NG_STRING("pos"), (ng_point_t){0.0f, 0.0f});
+    obj->zsort = ng_dict_int_or(ng_dict(j_entt), NG_STRING("zsort"), obj->pos.y);
+    obj->scale = ng_dict_point_or(ng_dict(j_entt), NG_STRING("scale"), (ng_point_t){1.0f, 1.0f});
+    obj->windfactor = ng_dict_point_or(ng_dict(j_entt), NG_STRING("windfactor"), (ng_point_t){0.0f, 0.0f});
+    obj->rotation = ng_dict_float_or(ng_dict(j_entt), NG_STRING("rotation"), 0.0f);
+    obj->timescale = ng_dict_float_or(ng_dict(j_entt), NG_STRING("timescale"), 1.0f);
+    obj->use_pos = ng_dict_point_or(ng_dict(j_entt), NG_STRING("use_pos"), (ng_point_t){0.0f, 0.0f});
+    obj->use_dir = ng_dict_int_or(ng_dict(j_entt), NG_STRING("use_dir"), 0);
+    obj->use_pos2 = ng_dict_point_or(ng_dict(j_entt), NG_STRING("use_pos2"), (ng_point_t){0.0f, 0.0f});
+    obj->use_dir2 = ng_dict_int_or(ng_dict(j_entt), NG_STRING("use_dir2"), 0);
+    obj->hotspot = ng_dict_quad_or(ng_dict(j_entt), NG_STRING("hotspot"), (ng_quad_t){{0, 0}, {0, 0}, {0, 0}, {0, 0}});
+    obj->layer = ng_dict_int_or(ng_dict(j_entt), NG_STRING("layer"), 0);
+    obj->alpha_motor.float_value = ng_dict_float_or(ng_dict(j_entt), NG_STRING("alpha"), 0.0f);
+    obj->hidden = 0;
+    // TODO: obj->use_lighting = ng_dict_int_or(ng_dict(j_entt), NG_STRING("lighting"), 0);
+    TODO: obj->render_group = ng_dict_int_or(ng_dict(j_entt), NG_STRING("render_group"), 0);
 
     ng_string_t tmp_key = ng_dict_str(ng_dict(obj_table), NG_STRING("_key"));
     ng_log("Creating object 0x%x %.*s (%.*s) in layer %d\n", obj->id, (int)key.size, key.data, (int)tmp_key.size, tmp_key.data, layer);
@@ -366,10 +365,86 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
       obj->type = ENTITY_TYPE_EMITTER;
     }
 
+    if(obj->type != ENTITY_TYPE_SPOT) {
+      // normalize hotspot
+      qd_normalize(&obj->hotspot);
+    }
+
     NG_ASSERT(room->layer_entities.count<MAX_OBJECTS_BY_LAYER);
     room->layer_entities.data[room->layer_entities.count++] = obj;
     obj->layer = layer;
   }
+}
+
+// Utility function: Swaps two GGPoint structures
+static void pt_swap(ng_point_t* a, ng_point_t* b) {
+    ng_point_t temp = *a;
+    *a = *b;
+    *b = temp;
+}
+
+// Utility function: Calculates polar angle in degrees [0.0, 360.0) from origin to target
+static float pt_calculate_angle_degrees(const ng_point_t* origin, const ng_point_t* target) {
+    // 57.2957764f is the conversion factor from radians to degrees (180.0 / PI)
+    float angle = atan2f(target->x - origin->x, target->y - origin->y) * 57.2957764f;
+    if (angle < 0.0f) {
+        angle += 360.0f;
+    }
+    return angle;
+}
+
+// Comparison: returns true if 'a' is to the left of 'b' (or lower on Y in case of a tie on X)
+static bool pt_is_less(const ng_point_t* a, const ng_point_t* b) {
+    if (a->x != b->x) {
+        return a->x < b->x;
+    }
+    return a->y < b->y;
+}
+
+static void qd_normalize(ng_quad_t* quad) {
+    if (!quad) return;
+
+    // 1. Early exit: check if the quad is entirely zero-initialized
+    if (quad->p1.x == 0.0f && quad->p1.y == 0.0f &&
+        quad->p2.x == 0.0f && quad->p2.y == 0.0f &&
+        quad->p3.x == 0.0f && quad->p3.y == 0.0f &&
+        quad->p4.x == 0.0f && quad->p4.y == 0.0f) 
+    {
+        return;
+    }
+
+    // 2. Select anchor point (p1)
+    // Ensures p1 is the leftmost point (and bottommost in case of a tie on X)
+    if (pt_is_less(&quad->p2, &quad->p1)) {
+        pt_swap(&quad->p1, &quad->p2);
+    }
+    if (pt_is_less(&quad->p3, &quad->p1)) {
+        pt_swap(&quad->p1, &quad->p3);
+    }
+    if (pt_is_less(&quad->p4, &quad->p1)) {
+        pt_swap(&quad->p1, &quad->p4);
+    }
+
+    // 3. Sort p2, p3, and p4 by their polar angle relative to anchor p1
+    float angle2 = pt_calculate_angle_degrees(&quad->p1, &quad->p2);
+    float angle3 = pt_calculate_angle_degrees(&quad->p1, &quad->p3);
+    float angle4 = pt_calculate_angle_degrees(&quad->p1, &quad->p4);
+
+    // Guarantees p2 receives the vertex with the smallest angle relative to p1
+    if (angle3 < angle2 && angle3 < angle4) {
+        pt_swap(&quad->p2, &quad->p3);
+    } 
+    else if (angle4 < angle2 && angle4 < angle3) {
+        pt_swap(&quad->p2, &quad->p4);
+    }
+
+    // 4. Sort remaining points (p3 and p4) relative to p2
+    float angle23 = pt_calculate_angle_degrees(&quad->p2, &quad->p3);
+    float angle24 = pt_calculate_angle_degrees(&quad->p2, &quad->p4);
+
+    if (angle24 <= angle23) {
+        pt_swap(&quad->p3, &quad->p4);
+    }
 }
 
 static ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
@@ -407,11 +482,11 @@ static ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   } else {
     room->background1 = ng_str(j_background);
   }
-  ng_string_t room_size = ng_dict_str(j_room_obj, NG_STRING("room_size"));
-  if (!room_size.size)
+  ng_point_t room_size = ng_dict_point_or(j_room_obj, NG_STRING("room_size"), (ng_point_t){0, 0});
+  if (!room_size.x && !room_size.y)
     return room;
-  room->room_size = ng_parse_vec(room_size);
-  room->room_bounds = ng_parse_rect(ng_dict_str(j_room_obj, NG_STRING("room_bounds")));
+  room->room_size = room_size;
+  room->room_bounds = ng_dict_rect_or(j_room_obj, NG_STRING("room_bounds"), (ng_rect_t){0, 0, room_size.x, room_size.y});
 
   // TODO: objects
   return room;
@@ -468,7 +543,7 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
     ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities.data[i]->key.size, room->layer_entities.data[i]->key.data, room->layer_entities.data[i]->id);
     // dump(room->layer_entities[layer].data[i]->table);
     // ng_log("\n");
-    ntt_create_images(arena, room->layer_entities.data[i]);
+    obj_create_images(arena, room->layer_entities.data[i]);
   }
 
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
@@ -738,7 +813,8 @@ static void adjust_camera_magnets(ng_room* room, entity_t* actor) {
     if (!actor)
         return;
 
-    ng_point_t actor_pos = obj_room_position(actor);
+    ng_point_t actor_pos;
+    obj_room_position(actor, &actor_pos);
 
     for (int i = 0; i < 5; ++i) {
         ng_zoom_magnet_t* magnet = &room->zoom_magnets[i];
@@ -747,17 +823,17 @@ static void adjust_camera_magnets(ng_room* room, entity_t* actor) {
             continue;
 
         // Intersection test with the AABB (Axis-Aligned Bounding Box) if defined
-        if (magnet->zone.x != 0.0f || magnet->zone.y != 0.0f || 
-            magnet->zone.w != 0.0f || magnet->zone.h != 0.0f)
+        if (magnet->zone.x1 != 0.0f || magnet->zone.y1 != 0.0f || 
+            rect_width(magnet->zone) != 0.0f || rect_height(magnet->zone) != 0.0f)
         {
             // If actor is outside the bounding rectangle (AABB), skip to the next magnet
-            float min_x = magnet->zone.x;
-            float max_x = magnet->zone.x + magnet->zone.w;
+            float min_x = magnet->zone.x1;
+            float max_x = magnet->zone.x2;
             if (actor_pos.x < min_x || actor_pos.x > max_x)
                 continue;
 
-            float min_y = magnet->zone.y;
-            float max_y = magnet->zone.y + magnet->zone.h;
+            float min_y = magnet->zone.y1;
+            float max_y = magnet->zone.y2;
             if (actor_pos.y < min_y || actor_pos.y > max_y)
                 continue;
         }
@@ -813,4 +889,26 @@ static void adjust_camera_magnets(ng_room* room, entity_t* actor) {
     state->scene.camera_base_zoom_dest = 1.0f;
     state->scene.camera_follow_offset.x = 0.0f;
     state->scene.camera_follow_offset.y = 0.0f;
+}
+
+static ng_point_t* room_parallax_offset(const entity_t* entity, ng_point_t* out_offset) {
+    // Layer 0 is the default reference plane — no parallax offset applied
+    if (entity->layer == 0) {
+        out_offset->x = 0.0f;
+        out_offset->y = 0.0f;
+        return out_offset;
+    }
+
+    float room_center_x = state->scene.room->room_source_size.x * 0.5f;
+    float room_center_y = state->scene.room->room_source_size.y * 0.5f;
+
+    float cam_offset_x = state->scene.camera_position.x - room_center_x;
+    float cam_offset_y = state->scene.camera_position.y - room_center_y;
+
+    ng_point_t parallax = state->scene.room->layer_parallax[entity->layer + 5];
+
+    out_offset->x = cam_offset_x * (1.0f - parallax.x);
+    out_offset->y = cam_offset_y * (1.0f - parallax.y);
+
+    return out_offset;
 }

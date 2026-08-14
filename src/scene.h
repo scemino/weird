@@ -1,13 +1,13 @@
-static ng_rect scene_game_viewport(float dw, float dh, float min_aspect, float max_aspect) {
+static ng_rect_t scene_game_viewport(float dw, float dh, float min_aspect, float max_aspect) {
     float win_aspect = dw / dh;
     if (win_aspect > max_aspect) {
         float vw = dh * max_aspect;
-        return (ng_rect){.x = (dw - vw) * 0.5f, .y = 0.f, .w = vw, .h = dh};
+        return (ng_rect_t){.x1 = (dw - vw) * 0.5f, .y1 = 0.f, .x2 = (dw - vw) * 0.5f + vw, .y2 = dh};
     } else if (win_aspect < min_aspect) {
         float vh = dw / min_aspect;
-        return (ng_rect){.x = 0.f, .y = (dh - vh) * 0.5f, .w = dw, .h = vh};
+        return (ng_rect_t){.x1 = 0.f, .y1 = (dh - vh) * 0.5f, .x2 = dw, .y2 = (dh - vh) * 0.5f + vh};
     } else {
-        return (ng_rect){.x = 0.f, .y = 0.f, .w = dw, .h = dh};
+        return (ng_rect_t){.x1 = 0.f, .y1 = 0.f, .x2 = dw, .y2 = dh};
     }
 }
 
@@ -192,7 +192,7 @@ static ng_point_t window_to_screen(ng_point_t pos) {
     float dw = sapp_widthf();
     float dh = sapp_heightf();
 
-    ng_rect viewport = scene_game_viewport(dw, dh, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
+    ng_rect_t  viewport = scene_game_viewport(dw, dh, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
 
     float screen_w, screen_h;
     ng_point_t screen = scene_aspect_size(dw, dh, SCREEN_WIDTH, SCREEN_HEIGHT,
@@ -201,8 +201,8 @@ static ng_point_t window_to_screen(ng_point_t pos) {
     screen_h = screen.y;
 
     return (ng_point_t){
-        screen_w * dpi * (pos.x - viewport.x) / viewport.w,
-        screen_h * dpi * (pos.y - viewport.y) / viewport.h
+        screen_w * dpi * (pos.x - viewport.x1) / rect_width(viewport),
+        screen_h * dpi * (pos.y - viewport.y1) / rect_height(viewport)
     };
 }
 
@@ -381,17 +381,17 @@ static void scene_render_overlays(void) {
     sgl_matrix_mode_modelview();
     sgl_load_identity();
     
-    ng_rect fullscreen = { 0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT };
+    ng_rect_t fullscreen = { 0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT };
     // if (state->room_overlay_color.a != 0.0f) {
-    //     gfx_draw_fill_rect(fullscreen.x, fullscreen.y, fullscreen.w, fullscreen.h, state->room_overlay_color);
+    //     gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->room_overlay_color);
     // }
 
     // if (state->overlay_flash_color.a != 0.0f) {
-    //     gfx_draw_fill_rect(fullscreen.x, fullscreen.y, fullscreen.w, fullscreen.h, state->overlay_flash_color);
+    //     gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->overlay_flash_color);
     // }
 
     if (state->room_fade_color_motor.color_value.a != 0.0f) {
-        gfx_draw_fill_rect(fullscreen.x, fullscreen.y, fullscreen.w, fullscreen.h, state->room_fade_color_motor.color_value);
+        gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->room_fade_color_motor.color_value);
     }
 }
 

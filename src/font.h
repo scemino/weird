@@ -113,7 +113,7 @@ static void font_render_text(ng_text_t* render_text, color_t color) {
 		for(int i = 0; i < render_text->icon_count; i++) {
 			ng_text_icon_t*	icon = &render_text->icons[i];
 			sgl_push_matrix();
-			sgl_translate(icon->pos.x, icon->image->ss_img->frame.h * 0.5f + icon->pos.y, 0);
+			sgl_translate(icon->pos.x, rect_height(icon->image->ss_img->frame) * 0.5f + icon->pos.y, 0);
 			sgl_scale(1, 1, 1);
 			ng_image* img = icon->image;
 			gfx_draw_sprite(img, to_color(icon->color));
@@ -222,7 +222,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 			ng_font_image_entry_t* entry = ng_hmgetp_null(font->images, codepoint);
 			if(entry) {
 				// save the current word before adding icon
-				x += entry->value.image->ss_img->frame.w;
+				x += rect_width(entry->value.image->ss_img->frame);
 				uint32_t word_size = i - last_word_index;
 				if(word_size) {
 					words[word_count].text.data = &str.data[last_word_index];
@@ -342,10 +342,10 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 						words[word_count].width = x;
 						word_count++;
 					}
-					x += entry->value.image->ss_img->frame.w;
+					x += rect_width(entry->value.image->ss_img->frame);
 					last_word_index = i + 1; // start of the next word
 					icons_buf[icon_count++] = (ng_text_icon_t){
-						.pos = (ng_point_t){x + entry->value.offset.x, y - entry->value.image->ss_img->frame.h * 0.5f + entry->value.offset.y},
+						.pos = (ng_point_t){x + entry->value.offset.x, y - rect_height(entry->value.image->ss_img->frame) * 0.5f + entry->value.offset.y},
 						.image = entry->value.image,
 						.color = colors[num_col]
 					};

@@ -2,13 +2,16 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
 static ng_room* scene_get_room(void);
 static void ng_load_ktx(ng_string_t entry, sg_view view);
 static void ng_load_png(ng_string_t entry, sg_view view);
-static ng_point_t rect_center(ng_rect rect);
+static ng_point_t rect_center(ng_rect_t rect);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
 static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
 static void vm_run_with_args2(ng_string_t name, ...);
 static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac);
 static void obj_play_stand(entity_t* e, uint8_t dir);
+static void dump(ng_value_t value, int type);
+static void qd_normalize(ng_quad_t* quad);
+static ng_point_t* room_parallax_offset(const entity_t* entity, ng_point_t* out_offset);
 
 static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
@@ -276,18 +279,67 @@ static void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
     entity->sprite->image.image = 0;
 }
 
-static ng_rect obj_hotspot(entity_t* entity) {
-    // TODO: apply transformation: pos, scale, offset
-    return entity->hotspot;
+static ng_quad_t* obj_hotspot(const entity_t* e, ng_quad_t* out_quad) {
+    if (!e || !out_quad) return NULL;
+
+    // 1. Copy base local-space hotspot coordinates
+    *out_quad = e->hotspot;
+
+    // 2. Scale each vertex of the quad relative to entity scale
+    out_quad->p1.x *= e->scale.x;
+    out_quad->p1.y *= e->scale.y;
+    out_quad->p2.x *= e->scale.x;
+    out_quad->p2.y *= e->scale.y;
+    out_quad->p3.x *= e->scale.x;
+    out_quad->p3.y *= e->scale.y;
+    out_quad->p4.x *= e->scale.x;
+    out_quad->p4.y *= e->scale.y;
+
+    // 3. Compute total world translation vector:
+    //    world_offset = (object_offset * entity_scale) + room_position
+    float world_offset_x = (e->offset.x * e->scale.x) + e->pos.x;
+    float world_offset_y = (e->offset.y * e->scale.y) + e->pos.y;
+
+    // 4. Translate all scaled vertices into world space
+    out_quad->p1.x += world_offset_x;
+    out_quad->p1.y += world_offset_y;
+
+    out_quad->p2.x += world_offset_x;
+    out_quad->p2.y += world_offset_y;
+
+    out_quad->p3.x += world_offset_x;
+    out_quad->p3.y += world_offset_y;
+
+    out_quad->p4.x += world_offset_x;
+    out_quad->p4.y += world_offset_y;
+
+    return out_quad;
 }
 
-static ng_point_t obj_target_pos(entity_t* entity) {
-    if(entity->type == ENTITY_TYPE_ACTOR || entity->type == ENTITY_TYPE_SPOT) {
-        ng_rect rect = obj_hotspot(entity);
-        return rect_center(rect);
+static ng_point_t* obj_target_pos(entity_t* e, ng_point_t* out_point) {
+    if (!e || !out_point) return NULL;
+
+    if (e->type == ENTITY_TYPE_ACTOR) {
+        ng_quad_t quad;
+        obj_hotspot(e, &quad);
+
+        out_point->x = (quad.p1.x + quad.p2.x + quad.p3.x + quad.p4.x) * 0.25f;
+        out_point->y = (quad.p1.y + quad.p2.y + quad.p3.y + quad.p4.y) * 0.25f;
+        return out_point;
     }
-    // TODO:
-    return (ng_point_t){entity->pos.x + entity->offset.x, entity->pos.y + entity->offset.y};
+
+    out_point->x = e->target_pos.x + e->pos.x + e->offset.x;
+    out_point->y = e->target_pos.y + e->pos.y + e->offset.y;
+
+    if (e->layer) {
+        ng_point_t parallax_offset = {0};
+        room_parallax_offset(e, &parallax_offset);
+
+        out_point->x += parallax_offset.x;
+        out_point->y += parallax_offset.y;
+    }
+
+    return out_point;
 }
 
 static void obj_attach_image(entity_t* entity, ng_game_image* image, uint32_t flags, ng_point_t offset) {
@@ -542,23 +594,23 @@ static void obj_remap_animation_name(entity_t* e, ng_value_t remap_table, uint8_
 static void obj_face_pos(entity_t* e, ng_point_t pos) {
     // TODO:
     fprintf(stderr, "TODO: obj_face_pos\n");
-    if(e->type != ENTITY_TYPE_ACTOR) return;
-    ng_point_t target_pos = obj_target_pos(e);
-    float dx = pos.x - target_pos.x;
-    float dy = pos.y - target_pos.y;
-    if(fabsf(dx) > fabsf(dy)) {
-        if(dx > 0) {
-            e->facing_dir = 1; // right
-        } else {
-            e->facing_dir = 2; // left
-        }
-    } else {
-        if(dy > 0) {
-            e->facing_dir = 8; // back
-        } else {
-            e->facing_dir = 4; // front
-        }
-    }
+    // if(e->type != ENTITY_TYPE_ACTOR) return;
+    // ng_point_t target_pos = obj_target_pos(e);
+    // float dx = pos.x - target_pos.x;
+    // float dy = pos.y - target_pos.y;
+    // if(fabsf(dx) > fabsf(dy)) {
+    //     if(dx > 0) {
+    //         e->facing_dir = 1; // right
+    //     } else {
+    //         e->facing_dir = 2; // left
+    //     }
+    // } else {
+    //     if(dy > 0) {
+    //         e->facing_dir = 8; // back
+    //     } else {
+    //         e->facing_dir = 4; // front
+    //     }
+    // }
 }
 
 static void obj_stop_walking(entity_t* e) {
@@ -620,16 +672,20 @@ static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
     }
 }
 
-static ng_point_t obj_room_position(entity_t* e) {
-    if (e->type == ENTITY_TYPE_SPOT) {
-        ng_rect quad = e->hotspot;
-        float centerX = quad.x + quad.w * 0.5f;
-        float centerY = quad.y + quad.h * 0.5f;
+static ng_point_t* obj_room_position(const entity_t* e, ng_point_t* out_point) {
+    if (!e || !out_point) return NULL;
 
-        return (ng_point_t){ centerX, centerY };
+    if (e->type == ENTITY_TYPE_TRIGGER) {
+        ng_quad_t quad;
+        obj_hotspot(e, &quad);
+
+        out_point->x = (quad.p1.x + quad.p2.x + quad.p3.x + quad.p4.x) * 0.25f;
+        out_point->y = (quad.p1.y + quad.p2.y + quad.p3.y + quad.p4.y) * 0.25f;
+        return out_point;
     }
 
-    return e->pos;
+    *out_point = e->pos;
+    return out_point;
 }
 
 static ng_point_t obj_camera_offset(entity_t* e) {
@@ -637,4 +693,154 @@ static ng_point_t obj_camera_offset(entity_t* e) {
         e->camera_offset.x * e->scale.x,
         e->camera_offset.y * e->scale.y
     };
+}
+
+static void obj_create_images(arena_t* arena, entity_t* entity) {
+    // type: 3: prop, 4: spot, trigger: 5, emitter: 7
+    int is_spine = ng_dict_int(ng_dict(entity->j_dict), NG_STRING("spine"));
+    int is_emitter = ng_dict_int(ng_dict(entity->j_dict), NG_STRING("emitter"));
+    if (is_spine) {
+        ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), NG_STRING("spinefile"));
+        ntt_load_spine(arena, spine_file, entity);
+    } else if(!is_emitter) {
+        ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), NG_STRING("animations"));
+        if(!ng_arr_count(j_animations)) {
+            ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
+            dump(entity->j_dict, 1);
+            ng_log("\n");
+            return;
+        }
+        ng_dictionary_t *j_animation = ng_arr_dict(j_animations, 0);
+        ng_array_t *j_frames = ng_dict_arr(j_animation, NG_STRING("frames"));
+        // TODO: WIP, improve this
+        if(ng_arr_count(j_frames)) {
+            ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
+            ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
+            game_image->type = IMG_IMAGE;
+            game_image->image.image = room_get_image(arena, entity->sheet, j_frame);
+            game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
+            entity->sprite = game_image;
+        }
+    }
+}
+
+static void render_attachments(entity_t* e, uint32_t type, color_t room_color) {
+    // 1. Early exit if invisible or attachment type bitmask doesn't match
+    if (e->hidden || !(e->attachment_types & type))
+        return;
+
+    // 2. Push world transform matrices
+    sgl_push_matrix();
+    sgl_push_matrix();
+
+    // Calculate world translation
+    ng_point_t entity_pos;
+    entity_pos.x = e->offset.x + e->render_offset.x + e->pos.x;
+    entity_pos.y = e->offset.y + e->render_offset.y + e->pos.y;
+    sgl_translate(entity_pos.x, entity_pos.y, 0.0f);
+
+    // Calculate rotation
+    float total_rotation = e->rotate_motor.float_value + e->room_rotation;
+    sgl_rotate(total_rotation, 0.0f, 0.0f, 1.0f);
+
+    // Calculate composite scale
+    ng_point_t total_scale;
+    total_scale.x = e->room_scale.x * e->scale.x * e->master_scale.x;
+    total_scale.y = e->scale.y * e->room_scale.y * e->master_scale.y;
+    sgl_scale(total_scale.x, total_scale.y, 1.0f);
+
+    // -------------------------------------------------------------------------
+    // TODO: 3. Render Attached Sprites (Render Nodes)
+    // -------------------------------------------------------------------------
+    // for (int i = 0; i < 4; ++i)  {
+    //     AttachedSprite* att = &e->attached_sprites[i];
+    //     if (att->sprite && (att->flags & type)) 
+    //     {
+    //         sgl_push_matrix();
+    //         sgl_translate(att->offset);
+
+    //         // Blend room color with entity alpha
+    //         ng_color_t color = {
+    //             room_color.red, 
+    //             room_color.green, 
+    //             room_color.blue, 
+    //             e->entity_color.alpha
+    //         };
+
+    //         att->sprite->setColor(&color); // vtable + 0x118
+    //         att->sprite->render();         // vtable + 0x0a0
+
+    //         sgl_pop_matrix();
+    //     }
+    // }
+
+    sgl_pop_matrix();
+
+    // -------------------------------------------------------------------------
+    // TODO: 4. Render Attached Particle Emitters
+    // -------------------------------------------------------------------------
+    // for (int i = 0; i < 4; ++i)  {
+    //     AttachedEmitter* att = &e->attached_emitters[i];
+    //     if (att->emitter && (att->flags & type)) 
+    //     {
+    //         sgl_push_matrix();
+
+    //         // Clamp room color channels to valid [0.0, 1.0] float range
+    //         GGColor color;
+    //         color.red   = clamp(room_color.red,   0.0f, 1.0f);
+    //         color.green = clamp(room_color.green, 0.0f, 1.0f);
+    //         color.blue  = clamp(room_color.blue,  0.0f, 1.0f);
+    //         color.alpha = clamp(e->entity_color.alpha, 0.0f, 1.0f);
+
+    //         j_GGParticleSystem::color(att->emitter, &color);
+    //         j_GGParticleSystem::render(att->emitter, att->offset);
+
+    //         sgl_pop_matrix();
+    //     }
+    // }
+
+    // -------------------------------------------------------------------------
+    // 5. Render Attached UI / Speech Images (GameImage)
+    // -------------------------------------------------------------------------
+    // ng_point_t screenSize;
+    // screen_size(&screenSize, LAYOUT_POINTS);
+
+    // for (int i = 0; i < 4; ++i) {
+    //     AttachedImage* att = &e->attached_images[i];
+    //     if (att->image && (att->flags & type)) {
+    //         // Calculate image world position
+    //         ng_point_t img_pos;
+    //         img_pos.x = e->offset.x + e->room_position.x + 
+    //                     e->render_offset.x + att->offset.x;
+    //         img_pos.y = e->offset.y + e->room_position.y + 
+    //                     e->render_offset.y + (att->offset.y * e->scale.y);
+
+    //         // Project to screen space
+    //         ng_point_t screen_pos = room_to_screen(&screenSize, img_pos, 0x20);
+
+    //         // Clamp position inside safe sayline margins if flag 0x100000 is active
+    //         if (att->flags & FLAG_CLAMP_SAYLINE_MARGIN) {
+    //             float half_w = att->image_size.x * 0.5f;
+    //             float half_h = att->image_size.y * 0.5f;
+
+    //             float min_x = settings.SAFE_SAYLINE_MARGIN.x;
+    //             float max_x = screenSize.x - settings.SAFE_SAYLINE_MARGIN.x;
+    //             screen_pos.x = clamp(screen_pos.x, min_x + half_w, max_x - half_w);
+
+    //             float min_y = settings.SAFE_SAYLINE_MARGIN.y;
+    //             float max_y = screenSize.y - settings.SAFE_SAYLINE_MARGIN.y;
+    //             screen_pos.y = clamp(screen_pos.y, min_y + half_h, max_y - half_h);
+    //         }
+
+    //         // Set matrix to screen space translation & render
+    //         sgl_push_matrix();
+    //         sgl_translate(screen_pos.x, screen_pos.y, 0.0f);
+
+    //         j_GameImage::render(att->image, att->renderOffset);
+
+    //         sgl_pop_matrix();
+    //     }
+    // }
+
+    sgl_pop_matrix();
 }

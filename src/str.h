@@ -259,8 +259,33 @@ static ng_point_t str_parse_point(ng_string_t str) {
     return (ng_point_t){0, 0};
   float x, y;
   // TODO: remove this sscanf and parse manually to avoid the overhead of sscanf
-  sscanf(to_cstr(str), "(%f,%f)", &x, &y);
+  int parsed = sscanf(to_cstr(str), "(%f,%f)", &x, &y);
+  if (parsed != 2) {
+    return (ng_point_t){0, 0};
+  }
   return (ng_point_t){x, y};
+}
+
+static ng_rect_t str_parse_rect(ng_string_t str) {
+  if (!str.size)
+    return (ng_rect_t){0, 0, 0, 0};
+  float x1, y1, x2, y2;
+  int parsed = sscanf(to_cstr(str), "((%f,%f),(%f,%f))", &x1, &y1, &x2, &y2);
+  if (parsed != 4) {
+    return (ng_rect_t){0, 0, 0, 0};
+  }
+  return (ng_rect_t){x1, y1, x2, y2};
+}
+
+static ng_quad_t str_parse_quad(ng_string_t str) {
+  if (!str.size)
+    return (ng_quad_t){0};
+  float x1, y1, x2, y2, x3, y3, x4, y4;
+  int parsed = sscanf(to_cstr(str), "((%f,%f),(%f,%f),(%f,%f),(%f,%f))", &x1, &y1, &x2, &y2, &x3, &y3, &x4, &y4);
+  if (parsed != 8) {
+    return (ng_quad_t){0};
+  }
+  return (ng_quad_t){{x1, y1}, {x2, y2}, {x3, y3}, {x4, y4}};
 }
 
 static ng_string_t str_format(arena_t* arena, const char* format, ...) {

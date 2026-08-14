@@ -433,15 +433,17 @@ static int32_t cmdEntityHotspot(dink_thread_t *thread, uint32_t num_params) {
     ng_value_t arr_v = ng_array(thread->vm->arena);
     ng_array_t* arr = ng_arr(arr_v);
     // TODO: check this
-    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.x, e->hotspot.y));
-    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.x + e->hotspot.w, e->hotspot.y + e->hotspot.h));
-    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.x, e->hotspot.y + e->hotspot.h));
-    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.x + e->hotspot.w, e->hotspot.y));
+    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p1.x, e->hotspot.p1.y));
+    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p2.x, e->hotspot.p2.y));
+    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p3.x, e->hotspot.p3.y));
+    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p4.x, e->hotspot.p4.y));
     vm_push(thread, arr_v);
-  } else {
+  } else if(num_params == 3) {
     ng_point_t p1 = ng_pt(vm_get(thread, 1));
     ng_point_t p2 = ng_pt(vm_get(thread, 2));
-    e->hotspot = (ng_rect){p1.x, p1.y, p2.x-p1.x, p2.y-p1.y};
+    e->hotspot = (ng_quad_t){p1, (ng_point_t){p2.x, p1.y}, p2, (ng_point_t){p1.x, p2.y}};
+  } else {
+    NG_ASSERT(0 && "Invalid number of parameters");
   }
   return 0;
 }
@@ -567,7 +569,8 @@ static int32_t cmdObjectPosition(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
     if (e->type == ENTITY_TYPE_SPOT) {
-      ng_point_t center = rect_center(e->hotspot);
+      ng_point_t center;
+      obj_room_position(e, &center);
       vm_push(thread, ng_point(center.x, center.y));
     } else {
       vm_push(thread, ng_point(e->pos.x, e->pos.y));
@@ -630,7 +633,8 @@ static int32_t cmdObjectTargetPos(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdObjectTargetPos
   if(num_params == 1) {
     entity_t* e = vm_get_entity(thread, 0);
-    ng_point_t pos = obj_target_pos(e);
+    ng_point_t pos;
+    obj_target_pos(e, &pos);
     vm_push(thread, ng_point(pos.x, pos.y));
     return 1;
   } else {

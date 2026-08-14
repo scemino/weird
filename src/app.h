@@ -391,8 +391,8 @@ static void app_frame(void) {
         state->scene.effective_max_aspect = fminf(MAX_ASPECT_RATIO, room_native_aspect);
     }
 
-    ng_rect viewport = scene_game_viewport(dw, dh, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
-    sgl_viewportf(viewport.x, viewport.y, viewport.w, viewport.h, true);
+    ng_rect_t viewport = scene_game_viewport(dw, dh, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
+    sgl_viewportf(viewport.x1, viewport.y1, rect_width(viewport), rect_height(viewport), true);
 
     sgl_load_pipeline(state->gfx.pip);
     sgl_enable_texture();

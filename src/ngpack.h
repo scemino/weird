@@ -20,9 +20,9 @@ enum _ng_pack_value {
   NG_PACK_FLOAT = 6,
   NG_PACK_OFFSETS = 7,
   NG_PACK_DATA_MARKER = 8,
-  NG_PACK_VECTOR2D = 9,
-  NG_PACK_VECTOR2DPAIR = 10,
-  NG_PACK_VECTOR2DTRIPLET = 11,
+  NG_PACK_POINT = 9,
+  NG_PACK_RECT = 10,
+  NG_PACK_QUAD = 11,
 };
 
 typedef struct ng_pack_iter {
@@ -96,9 +96,24 @@ static ng_value_t ng_pack_read_value(_ng_pack *pack) {
     return _ng_read_dict(pack);
   case NG_PACK_ARRAY:
     return _ng_read_array(pack);
-  case NG_PACK_VECTOR2D:
-  case NG_PACK_VECTOR2DPAIR:
-  case NG_PACK_VECTOR2DTRIPLET:
+  case NG_PACK_POINT: {
+    pack->current++;
+    ng_string_t str = _ng_pack_read_str(pack);
+    ng_point_t p = str_parse_point(str);
+    return ng_point(p.x, p.y);
+  }
+  case NG_PACK_RECT: {
+    pack->current++;
+    ng_string_t str = _ng_pack_read_str(pack);
+    ng_rect_t r = str_parse_rect(str);
+    return ng_rect(r);
+  }
+  case NG_PACK_QUAD: {
+    pack->current++;
+    ng_string_t str = _ng_pack_read_str(pack);
+    ng_quad_t q = str_parse_quad(str);
+    return ng_quad(q);
+  }
   case NG_PACK_STRING:
     pack->current++;
     ng_string_t str = _ng_pack_read_str(pack);

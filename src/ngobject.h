@@ -7,6 +7,7 @@
 #define LESS_SPACING    0x00200000
 
 static ng_value_t* ng_dict_get_ref(ng_dictionary_t *dict, ng_string_t key);
+static int to_int(ng_value_t value);
 static float to_float(ng_value_t value);
 
 static ng_point_t ng_add(ng_point_t a, ng_point_t b) {
@@ -212,6 +213,20 @@ static ng_value_t ng_point(float x, float y) {
   return new_value;
 }
 
+static ng_value_t ng_rect(ng_rect_t rect) {
+  ng_value_t new_value;
+  new_value.type = NGRect;
+  new_value.value.rect = rect;
+  return new_value;
+}
+
+static ng_value_t ng_quad(ng_quad_t quad) {
+  ng_value_t new_value;
+  new_value.type = NGQuad;
+  new_value.value.quad = quad;
+  return new_value;
+}
+
 static ng_string_t ng_str(ng_value_t value) {
   NG_ASSERT(value.type == NGNull || value.type == NGString);
   if(value.type != NGString) return (ng_string_t){0, 0};
@@ -234,6 +249,18 @@ static ng_point_t ng_pt(ng_value_t value) {
   NG_ASSERT(value.type == NGNull || value.type == NGPoint);
   if(value.type != NGPoint) return (ng_point_t){0, 0};
   return value.value.point;
+}
+
+static ng_rect_t ng_rt(ng_value_t value) {
+  NG_ASSERT(value.type == NGNull || value.type == NGRect);
+  if(value.type != NGRect) return (ng_rect_t){0, 0, 0, 0};
+  return value.value.rect;
+}
+
+static ng_quad_t ng_quad_or(ng_value_t value, ng_quad_t default_value) {
+  NG_ASSERT(value.type == NGNull || value.type == NGQuad);
+  if(value.type != NGQuad) return default_value;
+  return value.value.quad;
 }
 
 static ng_dictionary_t *ng_dict(ng_value_t value) {
@@ -379,6 +406,43 @@ static ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, ng_string_t key) {
     return ng_dict(value);
   }
   return 0;
+}
+
+static ng_point_t ng_dict_point_or(ng_dictionary_t *dict, ng_string_t key, ng_point_t default_value) {
+  ng_value_t value = ng_dict_get(dict, key);
+  if (value.type == NGPoint) {
+    return ng_pt(value);
+  }
+  return default_value;
+}
+
+static ng_rect_t ng_dict_rect_or(ng_dictionary_t *dict, ng_string_t key, ng_rect_t default_value) {
+  ng_value_t value = ng_dict_get(dict, key);
+  if (value.type == NGRect) {
+    return ng_rt(value);
+  }
+  return default_value;
+}
+
+static ng_quad_t ng_dict_quad_or(ng_dictionary_t *dict, ng_string_t key, ng_quad_t default_value) {
+  ng_value_t value = ng_dict_get(dict, key);
+  return ng_quad_or(value, default_value);
+}
+
+static int ng_dict_int_or(ng_dictionary_t *dict, ng_string_t key, int default_value) {
+  ng_value_t value = ng_dict_get(dict, key);
+  if (value.type == NGNull) {
+    return default_value;
+  }
+  return to_int(value);
+}
+
+static float ng_dict_float_or(ng_dictionary_t *dict, ng_string_t key, float default_value) {
+  ng_value_t value = ng_dict_get(dict, key);
+  if (value.type == NGNull) {
+    return default_value;
+  }
+  return to_float(value);
 }
 
 static ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {

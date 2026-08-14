@@ -551,8 +551,8 @@ static void _dbg_img_node(ng_game_image* image) {
       } else if(image->type == IMG_SHAPE) {
         igSeparator();
         igDragFloat("Radius: %.2f", &image->shape.radius);
-        igDragFloat2("Pos", &image->shape.rect.x);
-        igDragFloat2("Size", &image->shape.rect.w);
+        igDragFloat2("Pos1", &image->shape.rect.x1);
+        igDragFloat2("Pos2", &image->shape.rect.x2);
       } else if(image->type == IMG_LINE) {
         igSeparator();
         igDragFloat("Line width", &image->line.width);
@@ -684,7 +684,7 @@ static void dbg_room(void) {
     igText("Room pos: %.1f, %.1f", room_pos.x, room_pos.y);
     igColorEdit4("Fade color", &state->room_fade_color_motor.color_value.r, 0);
     if(state->scene.room) {
-      igText("Room bounds: %d,%d x %d,%d", (int)state->scene.room->room_bounds.x, (int)state->scene.room->room_bounds.y, (int)state->scene.room->room_bounds.w, (int)state->scene.room->room_bounds.h);
+      igText("Room bounds: %d,%d x %d,%d", (int)state->scene.room->room_bounds.x1, (int)state->scene.room->room_bounds.y1, (int)rect_width(state->scene.room->room_bounds), (int)rect_height(state->scene.room->room_bounds));
       igText("Room size: %d,%d", (int)state->scene.room->room_size.x, (int)state->scene.room->room_size.y);
       igText("Room layers:");
       for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
