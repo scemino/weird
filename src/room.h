@@ -1,5 +1,7 @@
 #define MIN_ASPECT_RATIO (4.f/3.f)   // à confirmer contre le binaire/original
 #define MAX_ASPECT_RATIO (16.f/9.f)  // à confirmer contre le binaire/original
+#define CAMERAFLAG_SHAKE  0x40
+#define CAMERAFLAG_ROTATE 0x10
 
 static void ng_room_exit(arena_t *arena, ng_room* room);
 static void scene_set_room(ng_room* room);
@@ -264,7 +266,7 @@ static void ng_room_create_images(arena_t *arena, ng_room *room) {
     ng_string_t layer_name = ng_dict_str(ng_dict(j_layer), NG_STRING("name"));
     ng_string_t layer_fit = ng_dict_str(ng_dict(j_layer), NG_STRING("fit"));
     int zsort = ng_dict_int(ng_dict(j_layer), NG_STRING("zsort"));
-    room->layer_fit[zsort+5] = str_cequals(layer_fit, "x") ? FIT_X : FIT_NONE;
+    room->layer_fit[zsort+5] = str_cequals(layer_fit, "x") ? FIT_X : (str_cequals(layer_fit, "y") ? FIT_Y : FIT_NONE);
     ng_value_t j_offset = ng_dict_get(ng_dict(j_layer), NG_STRING("offset"));
     if(j_offset.type != NGNull) {
       room->layer_offset[zsort+5] = str_parse_point(ng_str(j_offset));
@@ -390,6 +392,7 @@ static ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
 
   room->name = ng_dict_str(j_room_obj, NG_STRING("name"));
   ng_value_t j_background = ng_dict_get(j_room_obj, NG_STRING("background"));
+  room->room_scale = to_float(ng_dict_get(j_room_obj, NG_STRING("room_scale")));
   if (j_background.type == NGArray) {
     ng_array_t *j_background_arr = ng_arr(j_background);
     uint32_t count = ng_arr_count(j_background_arr);
@@ -457,7 +460,8 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
   ng_log("Entering room stage 1\n");
   vm_run_with_args2(NG_STRING("_receiveEnterRoom"), room->table, room->table, ng_integer(1), 0);
 
-  state->scene.camera_position = (ng_point_t){ room->room_size.x * .5f, room->room_size.y * .5f };
+  ng_point_t center_pos = (ng_point_t){ room->room_size.x * .5f, room->room_size.y * .5f };
+  camera_at(center_pos);
 
   // create images for all objects
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
@@ -629,48 +633,17 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
 
   ng_point_t screen = scene_aspect_size(sapp_widthf(), sapp_heightf(), SCREEN_WIDTH, SCREEN_HEIGHT,
                       MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
-  float zoom = state->gfx.zoom_motor.float_value <= 0.f ? 1.0f : state->gfx.zoom_motor.float_value;
-  float view_w = screen.x * hd_scale / zoom;
-  float view_h = screen.y * hd_scale / zoom;
+  float view_w = screen.x * hd_scale;
+  float view_h = screen.y * hd_scale;
 
   sgl_matrix_mode_projection();
   sgl_load_identity();
   sgl_ortho(0.0f, view_w, view_h, 0.0f, -1.0f, +1.0f);
 
+  float cam_matrix[16];
   sgl_matrix_mode_modelview();
-  sgl_load_identity();
-
-  float cam_tl_x = camera_pos.x * hd_scale - view_w * 0.5f;
-  float cam_tl_y = (ah - camera_pos.y * hd_scale) - view_h * 0.5f;
-
-  float rb_x0 = room->room_bounds.x * hd_scale;
-  float rb_y0 = room->room_bounds.y * hd_scale;
-  float rb_x1 = rb_x0 + room->room_bounds.w * hd_scale;
-  float rb_y1 = rb_y0 + room->room_bounds.h * hd_scale;
-
-  float lo_x = 0.f, hi_x = aw;
-  float lo_y = 0.f, hi_y = ah;
-  float rb_cx = (rb_x0 + rb_x1) * 0.5f;
-  float rb_cy = (rb_y0 + rb_y1) * 0.5f;
-
-  if (view_w >= (hi_x - lo_x)) {
-    cam_tl_x = lo_x - (view_w - (hi_x - lo_x)) * 0.5f;
-  } else {
-    cam_tl_x = rb_cx - view_w * 0.5f;
-    if (cam_tl_x < lo_x) cam_tl_x = lo_x;
-    if (cam_tl_x > hi_x - view_w) cam_tl_x = hi_x - view_w;
-  }
-
-  if (view_h >= (hi_y - lo_y)) {
-    cam_tl_y = lo_y - (view_h - (hi_y - lo_y)) * 0.5f;
-  } else {
-    cam_tl_y = rb_cy - view_h * 0.5f;
-    if (cam_tl_y < lo_y) cam_tl_y = lo_y;
-    if (cam_tl_y > hi_y - view_h) cam_tl_y = hi_y - view_h;
-  }
-
-  sgl_scale(zoom, zoom, 1.0f);
-  sgl_translate(-cam_tl_x, -cam_tl_y, 0);
+  camera_matrix(cam_matrix, CAMERAFLAG_SHAKE | CAMERAFLAG_ROTATE);
+  sgl_load_matrix(cam_matrix);
 
   // sort objects
   sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities.count);
@@ -687,19 +660,22 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
     sgl_layer(layer);
     if(room->layer_hidden[layer]) continue;
 
-    ng_point_t px = room->layer_parallax[layer];
-
-    float px_off_x = cam_tl_x * (1.f - px.x);
-    float px_off_y = cam_tl_y * (1.f - px.y);
-
-    ng_point_t auth_off = room->layer_offset[layer];
-    float auth_off_x =  auth_off.x * hd_scale;
-    float auth_off_y = -auth_off.y * hd_scale;
-
+    // ng_point_t off = room->layer_offset[layer];
+    // ng_point_t half_source_size = (ng_point_t){ 
+    //   room->room_source_size.x * 0.5f, 
+    //   room->room_source_size.y * 0.5f 
+    // };
+    // ng_point_t px = room->layer_parallax[layer];
+    // ng_point_t render_offset;
+    // render_offset.x = -(camera_pos.x - half_source_size.x) * px.x;
+    // render_offset.y = -(camera_pos.y - half_source_size.y) * px.y;
+    // sgl_translate(render_offset.x, render_offset.y, 0);
+    
     // draw layer
     ng_image* layer_image = room->layer_images[layer];
-    if(layer_image) {
+    if(layer_image && !room->layer_hidden[layer]) {
       float tile_origin_x = 0.f;
+      sgl_push_matrix();
       do {
         ng_spritesheet_image* ss = layer_image->ss_img;
         float sw = ss->sourceSize.x;
@@ -708,15 +684,13 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
         float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (aw / sw) : 1.0f;
         float cx = tile_origin_x * scale_x + sw * scale_x * 0.5f;
         float cy = ah - sh * 0.5f;
-        sgl_push_matrix();
-        sgl_translate(px_off_x + auth_off_x, px_off_y + auth_off_y, 0);
         sgl_translate(cx, cy, 0);
         if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
         gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-        sgl_pop_matrix();
         tile_origin_x += sw;
         layer_image = layer_image->next;
       } while(layer_image);
+      sgl_pop_matrix();
     }
 
     // draw objects
@@ -726,17 +700,17 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
 
       float art_x = (entity->pos.x + entity->offset.x) * hd_scale;
       float art_y = ah - (entity->pos.y + entity->offset.y) * hd_scale;
-      sgl_push_matrix();
-      sgl_translate(art_x, art_y, 0);
       float sx = entity->scale.x ? entity->scale.x : 1.0f;
       float sy = entity->scale.y ? entity->scale.y : 1.0f;
       sx *= entity->master_scale.x ? entity->master_scale.x : 1.0f;
       sy *= entity->master_scale.y ? entity->master_scale.y : 1.0f;
+      
+      sgl_push_matrix();
+      sgl_translate(art_x, art_y, 0);
       sgl_scale(sx, sy, 1.0f);
-      gfx_draw_image(entity->sprite, layer, 0, 0);
+      gfx_draw_image(entity->sprite, 0, 0);
       sgl_pop_matrix();
     }
-
   }
   free(nodes);
 }
@@ -757,4 +731,86 @@ static void room_add_entity(ng_room* room, int layer, entity_t* e) {
   e->room_id = room->id;
   e->layer = layer;
   room->layer_entities.data[room->layer_entities.count++] = e;
+}
+
+static void adjust_camera_magnets(ng_room* room, entity_t* actor) {
+  // TODO: adjust camera magnets based on actor position and room settings
+    if (!actor)
+        return;
+
+    ng_point_t actor_pos = obj_room_position(actor);
+
+    for (int i = 0; i < 5; ++i) {
+        ng_zoom_magnet_t* magnet = &room->zoom_magnets[i];
+
+        if (!magnet->enabled)
+            continue;
+
+        // Intersection test with the AABB (Axis-Aligned Bounding Box) if defined
+        if (magnet->zone.x != 0.0f || magnet->zone.y != 0.0f || 
+            magnet->zone.w != 0.0f || magnet->zone.h != 0.0f)
+        {
+            // If actor is outside the bounding rectangle (AABB), skip to the next magnet
+            float min_x = magnet->zone.x;
+            float max_x = magnet->zone.x + magnet->zone.w;
+            if (actor_pos.x < min_x || actor_pos.x > max_x)
+                continue;
+
+            float min_y = magnet->zone.y;
+            float max_y = magnet->zone.y + magnet->zone.h;
+            if (actor_pos.y < min_y || actor_pos.y > max_y)
+                continue;
+        }
+
+        // Compute the distance between the actor and the center of the magnet
+        float dx = actor_pos.x - magnet->pos.x;
+        float dy = actor_pos.y - magnet->pos.y;
+        float dist = sqrtf(dx * dx + dy * dy);
+
+        // If the actor is outside the outer radius, skip to the next magnet
+        if (dist > magnet->outer_radius)
+            continue;
+
+        // Special condition: ignored if the option is enabled and the actor is walking
+        if (magnet->wait_for_stand && actor->walking_flag)
+            break;
+
+        // Case A: The actor is within the inner radius of the magnet. In this case, we apply the target zoom and offset of the magnet to the camera.
+        if (dist <= magnet->inner_radius)
+        {
+            state->scene.camera_base_zoom_dest = magnet->zoom;
+            state->scene.camera_follow_offset.x = magnet->offset.x;
+            state->scene.camera_follow_offset.y = magnet->offset.y;
+            return;
+        }
+
+        // Case B: The actor is BETWEEN the inner and outer radius
+        float range = magnet->outer_radius - magnet->inner_radius;
+        float t = (dist - magnet->inner_radius) / range;
+
+        t = NG_CLAMP(t, 0.0f, 1.0f);
+
+        // Linear interpolation (Lerp):
+        // t = 0 -> 100% magnet (inner radius)
+        // t = 1 -> 100% normal camera (outer radius)
+        float factor = 1.0f - t;
+
+        // Interpolate the Zoom (between the magnet's zoom and the default zoom 1.0)
+        float target_zoom = magnet->zoom * factor + 1.0f * t;
+        
+        // Interpolate the Offset (between the magnet's offset and (0,0))
+        float offset_x = magnet->offset.x * factor;
+        float offset_y = magnet->offset.y * factor;
+
+        // Apply to the game scene
+        state->scene.camera_base_zoom_dest = target_zoom;
+        state->scene.camera_follow_offset.x = offset_x;
+        state->scene.camera_follow_offset.y = offset_y;
+        return;
+    }
+
+    // Reset the camera to default values if no magnet is affecting the actor
+    state->scene.camera_base_zoom_dest = 1.0f;
+    state->scene.camera_follow_offset.x = 0.0f;
+    state->scene.camera_follow_offset.y = 0.0f;
 }

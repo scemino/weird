@@ -676,8 +676,8 @@ static void dbg_room(void) {
     if(igSmallButton("x10")) {
       state->game.game_speed = 10.0f;
     }
-    igDragFloat2("Camera pos", &state->scene.camera_position.x);
-    igDragFloatEx("Camera zoom", &state->gfx.zoom_motor.float_value, 0.01f, 0.0f, 10.0f, "%.1f", ImGuiSliderFlags_None);
+    igDragFloat2("Camera pos", &state->scene.camera_pos_dest.x);
+    igDragFloatEx("Camera zoom", &state->scene.camera_zoom_motor.float_value, 0.01f, 0.0f, 10.0f, "%.1f", ImGuiSliderFlags_None);
     igText("Input state: 0x%08x", state->game.input_state);
     igText("Screen pos: %.1f, %.1f", state->cursor.pos.x, state->cursor.pos.y);
     ng_point_t room_pos = screen_to_room(state->cursor.pos);
@@ -715,6 +715,7 @@ static ng_string_t bk_to_str(dink_thread_t* t) {
     case BK_CUTSCENE: return NG_STRING("CUTSCENE");
     case BK_WALKING: return NG_STRING("WALKING");
     case BK_UNTIL_EVENT: return NG_STRING("UNTIL_EVENT");
+    case BK_CAMERA: return NG_STRING("CAMERA");
   }
   return NG_STRING("?");
 }

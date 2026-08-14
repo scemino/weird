@@ -286,12 +286,6 @@ static int32_t cmdRoomFadeout(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-static int32_t cmdCameraShake(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdCameraShake
-  fprintf(stderr, "TODO: cameraShake\n");
-  return 0;
-}
-
 static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
   dink_func_closure_t* main = ng_func(vm_get(thread, 0));
   ng_value_t override = num_params == 2 ? vm_get(thread, 1): ng_null();
@@ -359,7 +353,6 @@ static void gamelib_init(void) {
     vm_add_native_func("walkboxSettings", 1, 1, cmdWalkboxSettings);
     vm_add_native_func("roomFadein", 1, 1, cmdRoomFadein);
     vm_add_native_func("roomFadeout", 1, 1, cmdRoomFadeout);
-    vm_add_native_func("cameraShake", 1, 2, cmdCameraShake);
     vm_add_native_func("cutscene", 1, 2, cmdCutscene);
     vm_add_native_func("isSavegame", 1, 1, cmdIsSavegame);
     vm_add_native_func("quickMessage", 1, 2, cmdQuickMessage);

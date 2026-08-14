@@ -1,5 +1,6 @@
 #define MAX_ENTITIES                  (1024*10)
 #define MAX_LAYERS                    (11)
+#define MAX_ZOOM_MAGNETS              (5)
 #define MAX_OBJECTS_BY_LAYER          (200)
 #define MAX_FUNCS                     (8192)
 #define MAX_STRINGS                   (512)
@@ -154,6 +155,7 @@ typedef enum entity_type_t {
 typedef enum fit_type_t {
 		FIT_NONE = 0,
 		FIT_X = 1,
+		FIT_Y = 2,
 } fit_type_t;
 
 typedef enum ng_motor_type {
@@ -240,6 +242,7 @@ typedef struct entity_t {
 	uint32_t zsort_id;
 	uint32_t state;
 	ng_point_t scale;
+	ng_point_t camera_offset;
 	ng_motor offset_motor;
 	ng_motor scale_motor;
 	ng_motor alpha_motor;
@@ -273,6 +276,17 @@ typedef struct ng_entities_t {
 	uint32_t count;
 } ng_entities_t;
 
+typedef struct ng_zoom_magnet_t {
+	uint8_t enabled;
+    uint8_t wait_for_stand;
+    ng_point_t pos;
+    float outer_radius;
+    float inner_radius;
+    float zoom;
+    ng_rect zone;
+    ng_point_t offset;
+} ng_zoom_magnet_t;
+
 typedef struct ng_room {
 	uint32_t id;
 	ng_string_t key;
@@ -293,6 +307,7 @@ typedef struct ng_room {
 	ng_value_t j_room;
 	ng_image *render_list;
 	float room_scale;
+	ng_zoom_magnet_t zoom_magnets[MAX_ZOOM_MAGNETS];
 } ng_room;
 
 typedef struct ng_id {
@@ -640,6 +655,7 @@ typedef enum break_kind_t {
 	BK_CUTSCENE,
 	BK_WALKING,
 	BK_UNTIL_EVENT,
+	BK_CAMERA,
 } break_kind_t;
 
 typedef struct translate_t {
@@ -988,7 +1004,6 @@ typedef struct app_state_t{
 		sgl_pipeline pip_blend_add;
 		sg_sampler smp;
 		ng_game_images images;
-		ng_motor zoom_motor;
 	} gfx;
 
 	struct {
@@ -1016,8 +1031,32 @@ typedef struct app_state_t{
 		float screen_width;
 		float screen_height;
 		float device_scale;
-		ng_point_t camera_position;
 		float effective_max_aspect;
+		ng_point_t virtual_screen_size;
+
+		uint8_t camera_detached;
+		uint8_t camera_paused;
+		uint8_t snap_camera;
+		ng_point_t camera_position;
+		ng_point_t camera_offset;
+		ng_point_t camera_offset_value;
+		ng_point_t camera_follow_offset;
+		ng_point_t camera_pos_dest;
+		ng_point_t camera_rotate_offset_value;
+		ng_point_t camera_shake_offset;
+		float camera_zoom_speed;
+		float camera_base_zoom;
+		float camera_base_zoom_dest;
+		float camera_trama;
+		float camera_shake_angle;
+		float camera_trama_decay;
+		float camera_rotate_angle_value;
+		ng_motor camera_zoom_motor;
+		ng_motor camera_move_motor;
+		ng_motor camera_rotate_motor;
+		ng_motor camera_offset_motor;
+		entity_t* camera_following_actor;
+		int32_t set_camera;
 	} scene;
 
 	struct {

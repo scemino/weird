@@ -90,11 +90,12 @@ static void gfx_draw_fill_rect(float x, float y, float w, float h, color_t color
     sgl_enable_texture();
 }
 
-static void gfx_draw_image(ng_game_image* img, int layer, uint8_t is_root, float root_h) {
+static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h) {
     if(img->deleted || img->hidden)
         return;
 
     sgl_push_matrix();
+
     float x = img->pos.x + img->offset.x;
     float y = is_root ? root_h - img->pos.y - img->offset.y : -img->pos.y - img->offset.y;
     sgl_translate(x, y, 0);
@@ -149,7 +150,7 @@ static void gfx_draw_image(ng_game_image* img, int layer, uint8_t is_root, float
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         ng_game_image* child = state->gfx.images.data[i];
         if(child->parent == img && !child->deleted) {
-            gfx_draw_image(child, layer, 0, root_h);
+            gfx_draw_image(child, 0, root_h);
         }
     }
 

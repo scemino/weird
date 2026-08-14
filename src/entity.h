@@ -619,3 +619,22 @@ static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
         obj_start_talking_animation(e, 0);
     }
 }
+
+static ng_point_t obj_room_position(entity_t* e) {
+    if (e->type == ENTITY_TYPE_SPOT) {
+        ng_rect quad = e->hotspot;
+        float centerX = quad.x + quad.w * 0.5f;
+        float centerY = quad.y + quad.h * 0.5f;
+
+        return (ng_point_t){ centerX, centerY };
+    }
+
+    return e->pos;
+}
+
+static ng_point_t obj_camera_offset(entity_t* e) {
+    return (ng_point_t) {
+        e->camera_offset.x * e->scale.x,
+        e->camera_offset.y * e->scale.y
+    };
+}

@@ -9,8 +9,6 @@ static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
     entity->sprite->color.a = alpha;
   } else if(num_params == 4) {
     entity_t *e = vm_get_entity(thread, 0);
-    // TODO:
-    // NG_ASSERT(e->sprite);
     if(e->sprite) {
       int easing = ng_int(vm_get(thread, 1));
       float time = to_float(vm_get(thread, 2));
@@ -725,6 +723,12 @@ static int32_t cmdActorDetachImage(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdPreloadSpine(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdPreloadSpine
+  fprintf(stderr, "TODO: preloadSpine\n");
+  return 0;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -798,4 +802,6 @@ static void entitylib_init(void) {
     vm_add_native_func("actorAnimationPlaying", 2, 2, cmdActorAnimationPlaying);
     vm_add_native_func("actorBlendAnimation", 3, 3, cmdActorBlendAnimation);
     vm_add_native_func("actorDetachImage", 2, 2, cmdActorDetachImage);
+
+    vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);
 }

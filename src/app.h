@@ -40,7 +40,13 @@ static void app_state_init(arena_t *arena) {
     state->audio.instance_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
     state->scene.device_scale = 1;
     state->scene.effective_max_aspect = MAX_ASPECT_RATIO;
-    state->dialog.trace = 0;
+    state->scene.virtual_screen_size = (ng_point_t){320, 240};
+    state->scene.camera_position = (ng_point_t){160, 120};
+    state->scene.camera_pos_dest = (ng_point_t){160, 120};
+    state->scene.camera_base_zoom = 1.0f;
+    state->scene.camera_base_zoom_dest = 1.0f;
+    state->scene.camera_zoom_motor.float_value = 1.0f;
+    state->scene.camera_zoom_speed = 1.0f;
 }
 
 static uint32_t app_alignments[]={
@@ -367,7 +373,7 @@ static void app_frame(void) {
     state->game.game_time += frame_time_s;
     
     scene_check_events();
-    ng_motor_update(&state->gfx.zoom_motor, frame_time_s);
+    camera_update(frame_time_s);
     ng_room_update(room, frame_time_s);
     scene_update(frame_time_s);
     vm_run_threads(frame_time_s);

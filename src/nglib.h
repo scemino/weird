@@ -81,6 +81,7 @@
 #include "ngpack.h"
 #include "audio.h"
 #include "motor.h"
+#include "camera.h"
 #include "color.h"
 #include "font.h"
 #include "ngdink.h"

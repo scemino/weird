@@ -164,7 +164,7 @@ static void scene_render(void) {
         ng_game_image* img = state->gfx.images.data[i];
         if(!img->parent && !img->deleted && !img->hidden) {
             sgl_push_matrix();
-            gfx_draw_image(img, 0, 1, state->scene.screen_height);
+            gfx_draw_image(img, 1, state->scene.screen_height);
             sgl_pop_matrix();
         }
     }
@@ -221,7 +221,7 @@ static ng_point_t screen_to_room(ng_point_t pos) {
     float cam_tl_x = state->scene.camera_position.x * hd_scale - aw * 0.5f;
     float cam_tl_y = (ah - state->scene.camera_position.y * hd_scale) - ah * 0.5f;
 
-    float zoom = state->gfx.zoom_motor.float_value <= 0.f ? 1.0f : state->gfx.zoom_motor.float_value;
+    float zoom = state->scene.camera_zoom_motor.float_value <= 0.f ? 1.0f : state->scene.camera_zoom_motor.float_value;
     float flipped_y = screen_h - pos.y;
 
     float art_x = (pos.x    / screen_w) * (aw / zoom) + cam_tl_x;
@@ -248,13 +248,35 @@ static ng_point_t room_to_screen(ng_point_t pos) {
     float cam_tl_x = state->scene.camera_position.x * hd_scale - aw * 0.5f;
     float cam_tl_y = (ah - state->scene.camera_position.y * hd_scale) - ah * 0.5f;
 
-    float zoom = state->gfx.zoom_motor.float_value <= 0.f ? 1.0f : state->gfx.zoom_motor.float_value;
+    float zoom = state->scene.camera_zoom_motor.float_value <= 0.f ? 1.0f : state->scene.camera_zoom_motor.float_value;
 
     // Design (Y-up) → art (Y-down).
     float art_x = pos.x * hd_scale;
     float art_y = pos.y * hd_scale;
     float screen_x = (art_x - cam_tl_x) * zoom * screen_w / aw;
     float screen_y = screen_h - (art_y - cam_tl_y) * zoom * screen_h / ah;
+
+    return (ng_point_t){screen_x, screen_y};
+}
+
+ng_point_t room_to_screen_opts(ng_point_t pos, uint32_t options) {
+    if (!state->scene.room) {
+        return (ng_point_t){0, 0};
+    }
+
+    float camera_mat[16];
+    camera_matrix(camera_mat, options);
+
+    float screen_x = pos.x * camera_mat[0] + pos.y * camera_mat[4] + camera_mat[12];
+    float screen_y = pos.x * camera_mat[1] + pos.y * camera_mat[5] + camera_mat[13];
+
+    if (options & 1) { // OPTION_CLAMP_TO_SCREEN 
+        ng_point_t screenSize;
+        screen_size(&screenSize, LAYOUT_POINTS);
+
+        screen_x = NG_CLAMP(screen_x, 0.0f, screenSize.x);
+        screen_y = NG_CLAMP(screen_y, 0.0f, screenSize.y);
+    }
 
     return (ng_point_t){screen_x, screen_y};
 }
@@ -417,4 +439,26 @@ static void scene_check_events(void) {
             scene_event_triggered(e, (ng_string_t){(uint8_t*)event->name.cstr, event->name.len});
         }
     }
+}
+
+static uint8_t scene_is_camera_moving(void) {
+    if (state->scene.camera_base_zoom_dest != state->scene.camera_base_zoom) {
+        return 1;
+    }
+
+    float diff_x = fabsf(state->scene.camera_position.x - state->scene.camera_pos_dest.x);
+    if (diff_x > 5.0f) {
+        return 1;
+    }
+
+    float diff_y = fabsf(state->scene.camera_position.y - state->scene.camera_pos_dest.y);
+    if (diff_y > 5.0f) {
+        return 1;
+    }
+
+    if (state->scene.camera_move_motor.enabled || state->scene.camera_zoom_motor.enabled) {
+        return 1;
+    }
+
+    return 0;
 }

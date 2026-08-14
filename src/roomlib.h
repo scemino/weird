@@ -137,16 +137,16 @@ static int32_t cmdPreloadRoom(dink_thread_t *thread, uint32_t num_params) {
 
 static void cameraZoomFromTo(float from, float to, float duration, ng_motor_easing easing) {
   if (from == -1234567.0f) {
-    from = state->gfx.zoom_motor.float_value;
+    from = state->scene.camera_zoom_motor.float_value;
   }
-  state->gfx.zoom_motor.float_value = from;
-  ng_motor_from_to_float(&state->gfx.zoom_motor, from, to, duration, easing);
+  state->scene.camera_zoom_motor.float_value = from;
+  ng_motor_from_to_float(&state->scene.camera_zoom_motor, from, to, duration, easing);
 }
 
 static int32_t cmdCameraZoom(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 1) {
     float zoom = to_float(vm_get(thread, 0));
-    state->gfx.zoom_motor.float_value = zoom;
+    state->scene.camera_zoom_motor.float_value = zoom;
   } else if(num_params == 3) {
     float time = to_float(vm_get(thread, 0));
     float start = to_float(vm_get(thread, 1));
@@ -171,10 +171,27 @@ static int32_t cmdWalkboxHidden(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
-  if(num_params==1) {
-    NG_ASSERT(vm_get(thread, 0).type == NGDictionary);
+  if(num_params == 0) {
+    vm_push(thread, ng_point(state->scene.camera_position.x, state->scene.camera_position.y));
+    return 1;
+  }
+  
+  if(num_params == 1) {
+    NG_ASSERT(vm_get_type(thread, 0) == NGDictionary);
     entity_t* e = vm_get_entity(thread, 0);
-    state->scene.camera_position = e->pos; // TODO: check
+    ng_point_t pos;
+    if(e->type == ENTITY_TYPE_ACTOR) {
+      pos = obj_room_position(e);
+      pos.x += e->camera_offset.x;
+      pos.y += e->camera_offset.y;
+    } else {
+      ng_rect hotspot = e->hotspot;
+      float centerX = hotspot.x + hotspot.w * 0.5f;
+      float centerY = hotspot.y + hotspot.h * 0.5f;
+      pos = (ng_point_t){ centerX, centerY };
+    }
+    camera_at(pos);
+    state->scene.set_camera++;
   } else {
     NG_ASSERT(0 && "Invalid number of parameters for cmdCameraAt");
   }
@@ -186,6 +203,16 @@ static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdRoomProp(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdRoomProp
   fprintf(stderr, "TODO: roomProp\n");
+  return 0;
+}
+
+static int32_t cmdCameraShake(dink_thread_t *thread, uint32_t num_params) {
+  float factor = to_float(vm_get(thread, 0));
+  float decay = 4.0f;
+  if(num_params == 2) {
+    decay = to_float(vm_get(thread, 1));
+  }
+  camera_shake(factor, decay);
   return 0;
 }
 
@@ -202,6 +229,7 @@ static void roomlib_init(void) {
     vm_add_native_func("preloadRoom", 1, 1, cmdPreloadRoom);
     vm_add_native_func("cameraZoom", 1, 1, cmdCameraZoom);
     vm_add_native_func("cameraZoomFromTo", 3, 4, cmdCameraZoom);
+    vm_add_native_func("cameraShake", 1, 2, cmdCameraShake);
     vm_add_native_func("walkboxHidden", 2, 2, cmdWalkboxHidden);
     vm_add_native_func("cameraAt", 0, 1, cmdCameraAt);
     vm_add_native_func("roomprop", 1, 2, cmdRoomProp);

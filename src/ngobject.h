@@ -531,5 +531,5 @@ static ng_value_t ng_reference(ng_value_t* value, ng_string_t name) {
 }
 
 static uint8_t is_numeric(ng_value_type type) {
-  return type == NGFloat || NGInteger;
+  return type == NGFloat || type == NGInteger;
 }

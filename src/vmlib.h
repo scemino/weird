@@ -115,6 +115,7 @@ static int32_t cmdBreakHere(dink_thread_t *thread, uint32_t num_params) {
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_FRAMES;
+    thread->break_time = 0;
     thread->break_frames = frames;
     return -1;
   }
@@ -125,6 +126,8 @@ static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) 
   int id = ng_int(vm_get(thread, 0));
   if(thread->state != DEAD) {
     thread->state = PAUSED;
+    thread->break_time = 0;
+    thread->break_frames = 0;
     thread->break_id = id;
     thread->break_kind = BK_RUNNING;
     return -1;
@@ -136,6 +139,8 @@ static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_ANIMATING;
+    thread->break_time = 0;
+    thread->break_frames = 0;
     thread->break_object = vm_get(thread, 0);
     thread->break_object2 = vm_get(thread, 1); // animation
     return -1;
@@ -147,6 +152,8 @@ static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) 
   if(thread->state != DEAD) {
     thread->state = PAUSED;
     thread->break_kind = BK_YACKING;
+    thread->break_time = 0;
+    thread->break_frames = 0;
     return -1;
   }
   return 0;
@@ -182,6 +189,19 @@ static int32_t cmdBreakWhileWalking(dink_thread_t *thread, uint32_t num_params) 
     thread->state = PAUSED;
     thread->break_kind = BK_WALKING;
     thread->break_object = vm_get(thread, 0);
+    thread->break_time = 0;
+    thread->break_frames = 0;
+    return -1;
+  }
+  return 0;
+}
+
+static int32_t cmdBreakWhileCamera(dink_thread_t *thread, uint32_t num_params) {
+  if(thread->state != DEAD) {
+    thread->state = PAUSED;
+    thread->break_kind = BK_CAMERA;
+    thread->break_time = 0;
+    thread->break_frames = 0;
     return -1;
   }
   return 0;
@@ -277,6 +297,7 @@ static void vmlib_init(void) {
     vm_add_native_func("breakwhiletalking", 0, 1, cmdBreakWhileTalking);
     vm_add_native_func("breakwhilecutscene", 0, 0, cmdBreakWhileCutscene);
     vm_add_native_func("breakwhilewalking", 1, 1, cmdBreakWhileWalking);
+    vm_add_native_func("breakwhilecamera", 0, 0, cmdBreakWhileCamera);
     vm_add_native_func("breakuntilevent", 1, 3, cmdBreakUntilEvent);
     vm_add_native_func("threadrunning", 1, 1, cmdThreadrunning);
     vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadpauseglobal);

@@ -3,6 +3,7 @@ static ng_room* ng_room_by_id(uint32_t id);
 static ng_value_t* find_value(ng_value_t table, ng_string_t ckey);
 static uint8_t is_talking(entity_t* actor);
 static ng_pack_data compile_script_to_bytecode(arena_t* arena, ng_string_t filename, ng_pack_data script);
+static uint8_t scene_is_camera_moving(void);
 
 static float to_float(ng_value_t value) {
   switch(value.type) {
@@ -199,7 +200,7 @@ static ng_point_t vm_get_point(dink_thread_t *thread, int32_t idx) {
   if(value.type == NGDictionary) {
     entity_t* e = vm_get_entity(thread, idx);
     NG_ASSERT(e);
-    return e->use_pos;
+    return e->pos;
   }
   return to_point(value);
 }
@@ -1638,23 +1639,24 @@ static void vm_run_threads(float frame_time_s) {
             thread->state = RUNNING;
           }
         } else if(thread->break_kind == BK_ANIMATING) {
-          thread->break_frames = 0;
           if(!obj_animation_playing(vm_entity_from_value(thread->break_object), ng_str(thread->break_object2))) {
             thread->break_kind = BK_NONE;
             thread->state = RUNNING;
           }
         } else if(thread->break_kind == BK_YACKING) {
           thread->break_kind = BK_NONE;
-          thread->break_frames = 0;
           thread->state = RUNNING;
+        } else if(thread->break_kind == BK_CAMERA) {
+          if(!scene_is_camera_moving()) {
+            thread->break_kind = BK_NONE;
+            thread->state = RUNNING;
+          }
         } else if(thread->break_kind == BK_TALKING) {
-          thread->break_frames = 0;
           if(!is_talking(vm_entity_from_value(thread->break_object))) {
             thread->break_kind = BK_NONE;
             thread->state = RUNNING;
           }
         } else if(thread->break_kind == BK_CUTSCENE) {
-          thread->break_frames = 0;
           if(state->game.cutscene_id == 0) {
             thread->break_kind = BK_NONE;
             thread->state = RUNNING;
