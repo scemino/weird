@@ -25,6 +25,7 @@ static struct{
     char input_buf[256];
   } console;
   arena_t* dbg_arena;
+  ImGuiID dockspace_id;
 } _dbg_state;
 
 static void ng_log_force(const char *format, ...) {
@@ -44,6 +45,7 @@ static void dbg_init(void) {
   ng_arrsetcap(_dbg_state.console.items, 1024*1024);
 
   sgimgui_setup(&(sgimgui_desc_t){0});
+  _dbg_state.dockspace_id = igGetMainViewport();
 }
 
 void dbg_add_log(const char *fmt, ...) {
@@ -200,6 +202,7 @@ void ExecCommand(const char* command_line)
 }
 
 static void dbg_console(void) {
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if (igBegin("Debug Console", &_dbg_state.console.p_open, 0)) {
     // As a specific feature guaranteed by the library, after calling Begin() the last Item represent the title bar. So e.g. IsItemHovered() will return true when hovering the title bar.
@@ -340,6 +343,7 @@ static void dbg_objects(void) {
   }
   qsort(nodes, state->scene.room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
 
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Objects", &objects_open, 0)) {
     if(igSmallButton("hidden")) {
@@ -489,6 +493,7 @@ static void _dbg_remove_var(ng_string_t name) {
 
 static void dbg_var(ng_string_t name, ng_value_t value) {
   bool var_open = true;
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   if(igBegin(cstr_format("Watch %.*s", (int)name.size, name.data), &var_open, 0)) {
     ImGuiTextFilter_Draw(&_dbg_state.vars.filter, "Filter (\"incl,-excl\") (\"error\")", 180);
     _dbg_var_value(&value, true);
@@ -576,6 +581,8 @@ static void _dbg_img_node(ng_game_image* image) {
 
 static void dbg_fonts(void) {
   static bool fonts_open = true;
+
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Fonts", &fonts_open, 0)) {
     igText("Num fonts: %d", state->fonts.count);
@@ -600,6 +607,7 @@ static void dbg_fonts(void) {
 static void dbg_images(void) {
   static bool images_open = true;
 
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("UI Images", &images_open, 0)) {
     for (uint32_t i = 0; i < state->gfx.images.count; i++) {
@@ -623,6 +631,7 @@ static void dbg_images(void) {
 static void dbg_room(void) {
   static bool room_open = true;
 
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Room info", &room_open, 0)) {
     if(state->scene.room) {
@@ -722,6 +731,7 @@ static ng_string_t bk_to_str(dink_thread_t* t) {
 
 static void dbg_threads(void) {
   static bool threads_open = true;
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Threads", &threads_open, 0)) {
     if (igBeginTable("Threads", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg)) {
@@ -776,6 +786,7 @@ static void dbg_sokol_gfx(void) {
 static void dbg_actors(void) {
   static bool actors_open = true;
 
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Actors", &actors_open, 0)) {
     for(uint32_t i = 0; i < state->entities.count; i++) {
@@ -794,6 +805,7 @@ static void dbg_actors(void) {
 static void dbg_sayline(void) {
   static bool sayline_open = true;
 
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("Sayline", &sayline_open, 0)) {
     for (uint8_t i = 0; i < MAX_SAY_LINES; i++) {
