@@ -321,7 +321,7 @@ Then build executable
 * [ ] roomLightEnable
 * [ ] clampInWalkbox
 * [ ] cameraMagnetEnabled
-* [ ] roomprop
+* [x] roomprop
 * [ ] preloadRoom
 * [ ] preloadSheet
 * [ ] roomWindAngle
@@ -388,7 +388,7 @@ Then build executable
 * [x] createActor
 * [x] createSpineActor
 ~~* [ ] actorCostume~~
-* [ ] actorSpineCostume
+* [x] actorSpineCostume
 * [x] actorSpineSkin
 * [ ] preloadActor
 * [ ] preloadSpine

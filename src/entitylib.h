@@ -248,9 +248,15 @@ static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorSpineCostume(dink_thread_t *thread, uint32_t num_params) {
-  // entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdActorSpineCostume
-  fprintf(stderr, "TODO: actorSpineCostume\n");
+  entity_t* e = vm_get_entity(thread, 0);
+  ng_string_t costume_str = ng_str(vm_get(thread, 1));
+  ng_string_t skin_str = num_params == 3 ? ng_str(vm_get(thread, 2)) : (ng_string_t){0, 0};
+  obj_set_costume(e, costume_str, (ng_string_t){0, 0}, 1);
+  
+  if(skin_str.size) {
+    obj_set_skin(e, skin_str);
+  }
+
   return 0;
 }
 
@@ -379,7 +385,7 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
     NG_ASSERT(num_params == 2 && "Invalid number of parameters");
   }
   ng_log("Creating actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
-  entity_t *e = ntt_new_with_anim(key, anim, 0);
+  entity_t *e = obj_new_with_anim(key, anim, 0);
   e->table = table;
   e->type = ENTITY_TYPE_ACTOR;
   ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_id"), ng_integer(e->id));
@@ -415,7 +421,7 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
     NG_ASSERT(num_params == 2 && "Invalid number of parameters");
   }
   printf("Creating spine actor with key %.*s and anim %.*s\n", (int)key.size, key.data, (int)anim.size, anim.data);
-  entity_t *e = ntt_new_with_anim(key, anim, 1);
+  entity_t *e = obj_new_with_anim(key, anim, 1);
   e->table = table;
   e->type = ENTITY_TYPE_ACTOR;
   ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_id"), ng_integer(e->id));
@@ -544,7 +550,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t text_value = vm_get(thread, 1);
   ng_string_t text = text_value.type == NGString ? ng_str(text_value) : (ng_string_t){0};
   uint32_t flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
-  entity_t* e = ntt_new_with_text(state->vm.vm->arena, font, text, flags);
+  entity_t* e = obj_new_with_text(state->vm.vm->arena, font, text, flags);
   e->temporary = 1;
   ng_room* current_room = scene_get_room();
   NG_ASSERT(current_room);
@@ -663,8 +669,21 @@ static int32_t cmdEntityAttachEmitter(dink_thread_t *thread, uint32_t num_params
 }
 
 static int32_t cmdActorSetScreenSpace(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdActorSetScreenSpace
-  fprintf(stderr, "TODO: actorSetScreenSpace\n");
+  entity_t* e = vm_get_entity(thread, 0);
+  if(!e) {
+    fprintf(stderr, "Error: cmdActorSetScreenSpace actor is NULL\n");
+    return 0;
+  }
+  int state = to_int(vm_get(thread, 1));
+  if(!state) {
+    scene_remove(e);
+  }
+
+  e->pos.x = 640.0f;
+  e->pos.y = 360.0f;
+
+  scene_add_entity(e);
+    
   return 0;
 }
 

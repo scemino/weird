@@ -325,11 +325,11 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
       obj_table = ng_dictionary(arena);
       ng_dict_set(arena, ng_dict(room->table), key, obj_table);
     }
-    entity_t *obj = ntt_new_from_table(key, obj_table, room->sheet);
+    entity_t *obj = obj_new_from_table(key, obj_table, room->sheet);
     obj->j_dict = j_entt;
     ng_dict_set(state->vm.vm->arena, ng_dict(obj_table), NG_STRING("_id"), ng_integer(obj->id));
 
-    ntt_set_room(obj, room);
+    obj_set_room(obj, room);
     ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_key"), ng_string(arena, key.data, key.size));
 
     obj->scale = (ng_point_t){1.0f, 1.0f};
@@ -508,6 +508,7 @@ static void ng_entity_enter_room(entity_t* e) {
 }
 
 static void ng_room_enter(arena_t *arena, ng_room* room) {
+  room->hide_render = 0;
   ng_room* current_room = scene_get_room();
   if(current_room == room)
     return;
@@ -693,14 +694,14 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
       ng_motor_update(&entity->offset_motor, elapsed_s);
       entity->offset = entity->offset_motor.point_value;
     }
-    ng_entity_update(entity, elapsed_s);
+    if(!entity->screen_space) {
+      ng_entity_update(entity, elapsed_s);
+    }
   }
 }
 
 static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   if(!room) return;
-
-  sfons_set_flags(state->font.fons, SFONS_ZERO_TOPLEFT);
 
   float aw = room->room_source_size.x;
   float ah = room->room_source_size.y;
@@ -721,6 +722,46 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   camera_matrix(cam_matrix, CAMERAFLAG_SHAKE | CAMERAFLAG_ROTATE);
   sgl_load_matrix(cam_matrix);
 
+  if(!room->hide_render) {
+    for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
+      if(room->layer_hidden[layer]) continue;
+
+      // ng_point_t off = room->layer_offset[layer];
+      // ng_point_t half_source_size = (ng_point_t){ 
+      //   room->room_source_size.x * 0.5f, 
+      //   room->room_source_size.y * 0.5f 
+      // };
+      // ng_point_t px = room->layer_parallax[layer];
+      // ng_point_t render_offset;
+      // render_offset.x = -(camera_pos.x - half_source_size.x) * px.x;
+      // render_offset.y = -(camera_pos.y - half_source_size.y) * px.y;
+      // sgl_translate(render_offset.x, render_offset.y, 0);
+      
+      // draw layer
+      sgl_layer(layer);
+      ng_image* layer_image = room->layer_images[layer];
+      if(layer_image && !room->layer_hidden[layer]) {
+        float tile_origin_x = 0.f;
+        sgl_push_matrix();
+        do {
+          ng_spritesheet_image* ss = layer_image->ss_img;
+          float sw = ss->sourceSize.x;
+          float sh = ss->sourceSize.y;
+          // fit:"x": stretch the layer to the full width.
+          float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (aw / sw) : 1.0f;
+          float cx = tile_origin_x * scale_x + sw * scale_x * 0.5f;
+          float cy = ah - sh * 0.5f;
+          sgl_translate(cx, cy, 0);
+          if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
+          gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+          tile_origin_x += sw;
+          layer_image = layer_image->next;
+        } while(layer_image);
+        sgl_pop_matrix();
+      }
+    }
+  }
+
   // sort objects
   sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities.count);
   NG_ASSERT(nodes);
@@ -732,67 +773,11 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   }
   qsort(nodes, room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
 
-  for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
-    sgl_layer(layer);
-    if(room->layer_hidden[layer]) continue;
-
-    // ng_point_t off = room->layer_offset[layer];
-    // ng_point_t half_source_size = (ng_point_t){ 
-    //   room->room_source_size.x * 0.5f, 
-    //   room->room_source_size.y * 0.5f 
-    // };
-    // ng_point_t px = room->layer_parallax[layer];
-    // ng_point_t render_offset;
-    // render_offset.x = -(camera_pos.x - half_source_size.x) * px.x;
-    // render_offset.y = -(camera_pos.y - half_source_size.y) * px.y;
-    // sgl_translate(render_offset.x, render_offset.y, 0);
-    
-    // draw layer
-    ng_image* layer_image = room->layer_images[layer];
-    if(layer_image && !room->layer_hidden[layer]) {
-      float tile_origin_x = 0.f;
-      sgl_push_matrix();
-      do {
-        ng_spritesheet_image* ss = layer_image->ss_img;
-        float sw = ss->sourceSize.x;
-        float sh = ss->sourceSize.y;
-        // fit:"x": stretch the layer to the full width.
-        float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (aw / sw) : 1.0f;
-        float cx = tile_origin_x * scale_x + sw * scale_x * 0.5f;
-        float cy = ah - sh * 0.5f;
-        sgl_translate(cx, cy, 0);
-        if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
-        gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-        tile_origin_x += sw;
-        layer_image = layer_image->next;
-      } while(layer_image);
-      sgl_pop_matrix();
-    }
-
-    // draw objects
-    for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-      entity_t* entity = nodes[i].e;
-      if(entity->layer != layer || entity->hidden || entity->deleted || !entity->sprite) continue;
-
-      float art_x = (entity->pos.x + entity->offset.x) * hd_scale;
-      float art_y = ah - (entity->pos.y + entity->offset.y) * hd_scale;
-      float sx = entity->scale.x ? entity->scale.x : 1.0f;
-      float sy = entity->scale.y ? entity->scale.y : 1.0f;
-      sx *= entity->master_scale.x ? entity->master_scale.x : 1.0f;
-      sy *= entity->master_scale.y ? entity->master_scale.y : 1.0f;
-
-      // TODO: use room_color
-      obj_render_attachments(entity, 0x8000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-      
-      sgl_push_matrix();
-      sgl_translate(art_x, art_y, 0);
-      sgl_scale(sx, sy, 1.0f);
-      gfx_draw_image(entity->sprite, 0, 0, entity->entity_flipped_x);
-      sgl_pop_matrix();
-
-      // TODO: use room_color
-      obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-    }
+  // draw objects
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    entity_t* entity = nodes[i].e;
+    if(entity->screen_space) continue;
+    obj_render(entity, ah, hd_scale);
   }
   free(nodes);
 }

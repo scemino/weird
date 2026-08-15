@@ -293,3 +293,12 @@ static bool spine_track_is_complete(ng_spine_t* instance, int track_index) {
     }
     return true;
 }
+
+static spSkin* spine_get_skin_by_name(ng_spine_t* instance, ng_string_t name) {
+    for (int i = 0; i < instance->sp_skel_data->skinsCount; i++) {
+        if (str_cequals(name, instance->sp_skel_data->skins[i]->name)) {
+            return instance->sp_skel_data->skins[i];
+        }
+    }
+    return 0;
+}

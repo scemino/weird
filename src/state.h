@@ -27,6 +27,7 @@
 #define NG_MAX_BANKS                  (10)
 #define NG_SPINE_MAX_TRIGGERED_EVENTS (16)
 #define NG_SPINE_MAX_STRING_SIZE      (61)
+#define NG_MAX_SCREEN_ENTITIES_COUNT  (64)
 
 
 typedef struct ng_value_t ng_value_t;
@@ -289,6 +290,7 @@ typedef struct entity_t {
 	uint8_t lock_facing_dir;
 	uint8_t entity_flipped_x;
 	uint8_t no_flip;
+	uint8_t has_empty_anim;
 } entity_t;
 
 typedef struct ng_entities_t {
@@ -328,6 +330,7 @@ typedef struct ng_room {
 	ng_image *render_list;
 	float room_scale;
 	ng_zoom_magnet_t zoom_magnets[MAX_ZOOM_MAGNETS];
+	uint8_t hide_render;
 } ng_room;
 
 typedef struct ng_id {
@@ -1077,6 +1080,8 @@ typedef struct app_state_t{
 		ng_motor camera_offset_motor;
 		entity_t* camera_following_actor;
 		int32_t set_camera;
+		entity_t* screen_entities[NG_MAX_SCREEN_ENTITIES_COUNT];
+		uint32_t screen_entities_count;
 	} scene;
 
 	struct {

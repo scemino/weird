@@ -201,8 +201,24 @@ static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdRoomProp(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdRoomProp
-  fprintf(stderr, "TODO: roomProp\n");
+  ng_string_t prop_name = ng_str(vm_get(thread, 0));
+  if(num_params == 1) {
+    if(str_cequals(prop_name, "render")) {
+      uint8_t hide_render = state->scene.room ? state->scene.room->hide_render : 0;
+      vm_push(thread, ng_integer(hide_render));
+      return 1;
+    }
+    fprintf(stderr, "ERR: Unknown room property: %.*s\n", (int)prop_name.size, prop_name.data);
+  } else {
+    if(str_cequals(prop_name, "render")) {
+      if(state->scene.room) {
+        uint8_t val = to_int(vm_get(thread, 1));
+        state->scene.room->hide_render = (val == 0);
+      }
+      return 0;
+    }
+    fprintf(stderr, "ERR: Unknown room property: %.*s\n", (int)prop_name.size, prop_name.data);
+  }
   return 0;
 }
 

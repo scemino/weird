@@ -1,5 +1,7 @@
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
 
+static void obj_set_skin_name(ng_game_image* sprite, ng_string_t skin_name);
+static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
 static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, uint8_t flip_x);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static ng_room* scene_get_room(void);
@@ -8,15 +10,17 @@ static void ng_load_png(ng_string_t entry, sg_view view);
 static ng_point_t rect_center(ng_rect_t rect);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
-static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
+static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
 static void vm_run_with_args2(ng_string_t name, ...);
 static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac);
 static void obj_play_stand(entity_t* e, uint8_t dir);
 static void dump(ng_value_t value, int type);
 static void qd_normalize(ng_quad_t* quad);
 static ng_point_t* room_parallax_offset(const entity_t* entity, ng_point_t* out_offset);
+static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim);
+static void spine_set_animation_ex(ng_spine_t* instance, int anim_index, int track_index, bool loop, float start_time, float end_time, float mix_duration);
 
-static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
+static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
     entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
@@ -30,15 +34,74 @@ static entity_t *ntt_new_from_table(ng_string_t key, ng_value_t table, ng_string
     return entity;
 }
 
-static void obj_create_sprite(entity_t* entity) {
-    if(entity->spine) {
-        if(entity->costume_name.size > 0) {
-            ntt_load_spine(state->arena, entity->costume_name, entity);
-            // TODO: vm_run_with_args2("receiveCreatedSpine", entity->table, 0);
-            obj_play_stand(entity, 0);
+static void obj_create_sprite(entity_t* this) {
+    // Synchronize entity transition count with current room state
+    // TODO: this->transition_count = Room::_room_transition_count;
+
+    if (!this->spine) {
+        // TODO: MODE 1: Standard Frame-based Animated Sprite
+        // if (!this->_sprite && this->_costume_name) {
+        //     // Format animation JSON filename (e.g., "costume_name.json")
+        //     ng_string_t animFileName = str_format("%.*s.json", this->costume_name.size, this->costume_name.data);
+
+        //     sprite = obj_newWithAnimationsFile(
+        //         15.0f, 
+        //         animFileName, 
+        //         NULL, 
+        //         this->costume_sheet, 
+        //         1
+        //     );
+
+        //     this->sprite = sprite;
+
+        //     // Handle creation failure / error
+        //     if (j__is_error(sprite))
+        //     {
+        //         this->sprite = NULL;
+        //         j_GGWarning("%s", sprite->getErrorMessage());
+        //         return j__ggthrow(sprite);
+        //     }
+
+        //     // Assign default shader and link user object reference back to this entity
+        //     sprite->setShader(j_GGShaderLibrary::get(shaders, 2));
+        //     this->sprite->userObject = this;
+
+        //     // Start default standing animation
+        //     obj_play_stand(this, 0);
+        // }
+    } else {
+        // MODE 2: Skeletal Spine Sprite
+        if (!this->sprite && this->costume_name.size) {
+            obj_load_spine(state->vm.vm->arena, this->costume_name, this);
+
+            // Apply skin if specified
+            if (this->spine_skin.size) {
+                obj_set_skin_name(this->sprite, this->spine_skin);
+            }
+
+            // Check if Spine asset contains an "empty" utility animation
+            ng_string_t emptyAnimName = NG_STRING("empty");
+            this->has_empty_anim = obj_has_animation(this->sprite, emptyAnimName);
+            if (this->has_empty_anim) {
+                // Play "empty" animation on track 1 with a 0.4s mix time
+                uint32_t anim_index = spine_anim_by_name(&this->sprite->spine, emptyAnimName);
+                spine_set_animation_ex(&this->sprite->spine,
+                    anim_index,
+                    1, 
+                    0,      // loop
+                    1.0f,   // speed
+                    0,      // start time
+                    0.4f    // mix/blend duration
+                );
+            }
+
+            // Trigger script VM event callback (receiveCreatedSpine)
+            vm_run_with_args2(NG_STRING("receiveCreatedSpine"), this->table, 0);
+
+            // Start default standing animation
+            obj_play_stand(this, 0);
         }
     }
-    // TODO:
 }
 
 
@@ -83,61 +146,12 @@ static void obj_play_walk(entity_t* e, uint8_t dir) {
     }
 }
 
-static void ntt_stop_all_motors(entity_t* entity) {
-    entity->alpha_motor.enabled = 0;
-    entity->rotate_motor.enabled = 0;
-    entity->scale_motor.enabled = 0;
-    entity->offset_motor.enabled = 0;
-}
-
-static uint8_t ntt_is_in_current_room(entity_t* entity) {
+static uint8_t obj_is_in_current_room(entity_t* entity) {
     ng_room* current_room = scene_get_room();
     return entity->room && entity->room == current_room;
 }
 
-static void ntt_set_costume(entity_t* entity, ng_string_t filename, uint8_t spine) {
-    if(filename.size > 0) {
-        ntt_stop_all_motors(entity);
-        entity->offset = (ng_point_t){0, 0};
-        
-        if(!spine) {
-            entity->spine = 0;
-            entity->is_animated_sprite = 1;
-
-            str_find_result_t res = str_find(filename, ':');
-            if(res.found) {
-                entity->costume_name = (ng_string_t){filename.data, res.index};
-                entity->costume_sheet = (ng_string_t){filename.data+res.index, filename.size - res.index};
-                entity->sprite = 0;
-            } else {
-                entity->costume_name = filename;
-                entity->costume_sheet = (ng_string_t){0, 0};
-                entity->sprite = 0;
-            }
-        } else {
-            entity->spine = 1;
-            entity->is_animated_sprite = 0;
-            entity->costume_name = filename;
-            entity->costume_sheet = (ng_string_t){0, 0};
-        }
-
-        entity->render_offset = (ng_point_t){0, 0};
-        entity->spine_skin = (ng_string_t){0, 0};
-
-        if(ntt_is_in_current_room(entity) || entity->screen_space) {
-            obj_create_sprite(entity);
-        }
-    } else {
-        entity->costume_name = (ng_string_t){0, 0};
-        entity->costume_sheet = (ng_string_t){0, 0};
-        entity->spine_skin = (ng_string_t){0, 0};
-        entity->sprite = 0;
-        ntt_stop_all_motors(entity);
-        obj_play_stand(entity, 0);
-    }
-}
-
-static entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename, uint8_t spine) {
+static entity_t *obj_new_with_anim(ng_string_t key, ng_string_t filename, uint8_t spine) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
     entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
@@ -148,12 +162,12 @@ static entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename, uint8_
     entity->room_scale = (ng_point_t){1.0f, 1.0f};
     entity->master_scale = (ng_point_t){1.0f, 1.0f};
     state->entities.actor_id.next_id++;
-    ntt_set_costume(entity, filename, spine);
+    obj_set_costume(entity, filename, (ng_string_t){0, 0}, spine);
     obj_play_stand(entity, 0);
     return entity;
 }
 
-static entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uint32_t flags) {
+static entity_t *obj_new_with_text(arena_t* arena, ng_font* font, ng_string_t text, uint32_t flags) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
     entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
@@ -177,7 +191,7 @@ static entity_t *ntt_new_with_text(arena_t* arena, ng_font* font, ng_string_t te
     return entity;
 }
 
-static void ntt_set_room(entity_t* entity, ng_room* room) {
+static void obj_set_room(entity_t* entity, ng_room* room) {
     if(entity->room == room) 
         return;
     if(room) {
@@ -189,7 +203,7 @@ static void ntt_set_room(entity_t* entity, ng_room* room) {
     }
 }
 
-static entity_t* ntt_from_id(uint32_t id) {
+static entity_t* obj_from_id(uint32_t id) {
     if((id >= state->entities.object_id.start && id < state->entities.object_id.next_id) || (id >= state->entities.actor_id.start && id < state->entities.actor_id.next_id)) {
         for (uint32_t i = 0; i < state->entities.count; i++) {
             if(state->entities.data[i].id == id) {
@@ -201,13 +215,27 @@ static entity_t* ntt_from_id(uint32_t id) {
     return 0;
 }
 
-static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity) {
+static void obj_set_skin_name(ng_game_image* sprite, ng_string_t skin_name) {
+    if (!sprite || sprite->type != IMG_SPINE) return;
+    int skin = spine_skin_by_name(&sprite->spine, skin_name);
+    if (skin >= 0) {
+        spine_set_skin(&sprite->spine, skin);
+    } else {
+        spSkeleton_setSkin(sprite->spine.sp_skel, 0);
+        spSkeleton_setSlotsToSetupPose(sprite->spine.sp_skel);
+        spAnimationState_apply(sprite->spine.sp_anim_state, sprite->spine.sp_skel);
+    }
+}
+
+static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity) {
   entity->spine = 1;
   str_find_result_t res = str_find(spine_file, ':');
   ng_string_t skin_name = {0};
   if (res.found) {
     skin_name = (ng_string_t){spine_file.data+res.index, spine_file.size - res.index};
     spine_file = (ng_string_t){spine_file.data, res.index - 1};
+  } else {
+    skin_name = spine_file;
   }
   ng_string_t atlas = str_format(arena, "%.*s-hd.atlas", (int)spine_file.size, spine_file.data);
   ng_pack_data atlas_data = ng_packs_read(atlas);
@@ -224,10 +252,7 @@ static void ntt_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   // create a skeleton instance
   spine_make_instance(&entity->sprite->spine);
 
-  if (skin_name.size) {
-    int skin = spine_skin_by_name(&entity->sprite->spine, skin_name);
-    spine_set_skin(&entity->sprite->spine, skin);
-  }
+  obj_set_skin_name(entity->sprite, skin_name);
 
   // load 1st animation if any
   spine_set_anim_index(&entity->sprite->spine, 0, 0, 1);
@@ -520,6 +545,18 @@ static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name,
     float duration = img->spine.sp_skel->data->animations[anim_index]->duration;
     float start_time = start_frac * duration;
     float end_time = end_frac * duration;
+    if (!(flags & (1 << 9))) { 
+        // Bit 9 NOT set: Normalized time inputs (0.0f to 1.0f)
+        start_time = start_frac * duration;
+        end_time = end_frac * duration;
+    } else {
+        // Bit 9 set: Absolute/Offset time inputs
+        if (end_time == 0.0f) {
+            end_time = duration;
+        } else if (end_time < 0.0f) {
+            end_time = duration + end_time; // Negative value specifies offset from total duration
+        }
+    }
     spine_set_animation_ex(&img->spine, anim_index, track_index, loop, start_time, end_time, 0.f);
   }
   return 1;
@@ -707,7 +744,7 @@ static void obj_create_images(arena_t* arena, entity_t* entity) {
     int is_emitter = ng_dict_int(ng_dict(entity->j_dict), NG_STRING("emitter"));
     if (is_spine) {
         ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), NG_STRING("spinefile"));
-        ntt_load_spine(arena, spine_file, entity);
+        obj_load_spine(arena, spine_file, entity);
     } else if(!is_emitter) {
         ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), NG_STRING("animations"));
         if(!ng_arr_count(j_animations)) {
@@ -847,4 +884,130 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
     }
 
     sgl_pop_matrix();
+}
+
+static void obj_stop_all_motors(entity_t* e) {
+    e->alpha_motor.enabled = 0;
+    e->rotate_motor.enabled = 0;
+    e->rotate_motor.float_value = 0.0f;
+    e->scale_motor.enabled = 0;
+    e->offset_motor.enabled = 0;
+}
+
+static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine) {
+    // CASE 1: Reset / Remove costume (filename == NULL)
+    if (!filename.size) {
+        // GGRelease(this->costume_sheet);
+        // GGRelease(this->costume_name); 
+        // GGRelease(this->sprite);       
+        // GGRelease(this->spine_skin);   
+        e->costume_sheet = (ng_string_t){0,0};
+        e->costume_name = (ng_string_t){0,0};
+        e->sprite = 0;
+        e->spine_skin = (ng_string_t){0,0};
+
+        obj_stop_all_motors(e);
+        obj_play_stand(e, 0);
+        return;
+    }
+
+    // CASE 2: Apply a new costume
+    obj_stop_all_motors(e);
+    e->offset.x = 0.0f;
+    e->offset.y = 0.0f;
+
+    ng_string_t costumeName = filename;
+    ng_string_t sheetName = sheetname;
+
+    if (!spine) {
+        // Mode 1: Animated Sprite / Sprite Sheet
+        e->spine = 0;
+        e->is_animated_sprite = 1;
+
+        // Parse "Sheet:Costume" syntax in the filename string
+        if (filename.size) {
+            str_find_result_t res = str_find(filename, ':');
+            if (res.found) {
+                sheetName = (ng_string_t){filename.data, res.index};
+                costumeName = (ng_string_t){filename.data + res.index + 1, filename.size - res.index - 1};
+            } else {
+                costumeName = (ng_string_t){0, 0};
+            }
+        }
+
+        // Update names with reference counting (Retain/Release)
+        // GGRetainRelease(&this->costume_name, costumeName);
+        // GGRetainRelease(&this->costume_sheet, sheetName);
+
+        // GGRelease(this->sprite);
+        e->sprite = 0;
+    } else {
+        // Mode 2: Spine Animation (Skeletal 2D)
+        e->spine = 1;
+        e->is_animated_sprite = 0;
+
+        // GGRetainRelease(&this->costume_name, costumeName);
+        e->costume_name = costumeName;
+
+        // GGRelease(this->spine_skin);
+        e->spine_skin = (ng_string_t){0,0};
+    }
+
+    // Reset render offsets and clean up previous Spine sprite
+    e->render_offset.x = 0.0f;
+    e->render_offset.y = 0.0f;
+
+    // GGRelease(this->spine_skin);
+    e->spine_skin = (ng_string_t){0,0};
+
+    // GGRelease(this->spine_sprite);
+    // this->sprite = 0;
+
+    // Recreate sprite visually if entity is active in the current room
+    if (obj_is_in_current_room(e) || e->screen_space) {
+        obj_create_sprite(e);
+    }
+}
+
+static void obj_set_skin(entity_t *e, ng_string_t skin) {
+    e->spine_skin = skin;
+    spSkin* sp_skin = spine_get_skin_by_name(&e->sprite->spine, skin);
+    if(sp_skin) {
+        spSkeleton_setSkin(e->sprite->spine.sp_skel, 0);
+        spSkeleton_setSkin(e->sprite->spine.sp_skel, sp_skin);
+        spSkeleton_setSlotsToSetupPose(e->sprite->spine.sp_skel);
+        spAnimationState_apply(e->sprite->spine.sp_anim_state, e->sprite->spine.sp_skel);
+    }
+
+    // TODO: Refresh sprite sub-components and visual attachments
+    // this->_findMouth();
+    // this->_init_drawables();
+
+    // TODO: Look up specific transform constraint for head pivot adjustments
+    // spine::String constraintName("PUTRA_FRONT_HEAD_PIVOT_ADJ");
+    // this->_skeleton->findTransformConstraint(constraintName);
+}
+
+static void obj_render(entity_t* entity, float ah, float hd_scale) {
+    if(entity->hidden || entity->deleted || !entity->sprite) return;
+
+    sgl_layer(entity->layer);
+    float art_x = (entity->pos.x + entity->offset.x) * hd_scale;
+    float art_y = ah - (entity->pos.y + entity->offset.y) * hd_scale;
+    float sx = entity->scale.x ? entity->scale.x : 1.0f;
+    float sy = entity->scale.y ? entity->scale.y : 1.0f;
+    sx *= entity->master_scale.x ? entity->master_scale.x : 1.0f;
+    sy *= entity->master_scale.y ? entity->master_scale.y : 1.0f;
+
+    // TODO: use room_color
+    obj_render_attachments(entity, 0x8000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    
+    sgl_push_matrix();
+    sgl_translate(art_x, art_y, 0);
+    sgl_scale(sx, sy, 1.0f);
+    gfx_draw_image(entity->sprite, 0, 0, entity->entity_flipped_x);
+    sgl_pop_matrix();
+
+    // TODO: use room_color
+    obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
 }

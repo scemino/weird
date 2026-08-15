@@ -32,6 +32,7 @@ const float flt_min = -3.40282347e+38F;
 #define NG_SWAP32(a) ((((a) >> 24) & 0xff) | (((a) >> 8) & 0xff00) | (((a) & 0xff00) << 8) | (((a) & 0xff) << 24))
 /// @brief Clamp a value between a minimum and maximum.
 #define NG_CLAMP(v, min, max) (NG_MAX(NG_MIN(v, max), min))
+#define ng_swap(Type, a, b) do { Type tmp = (a); (a) = (b); (b) = tmp; } while (0)
 
 /// @brief Convert kilobytes to bytes.
 #define KB(n) (((uint64_t)(n)) << 10)

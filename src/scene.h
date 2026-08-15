@@ -165,11 +165,30 @@ static void scene_render_saylines(void) {
     sgl_pop_matrix();
 }
 
+static void scene_render_screen_entities(void) {
+    if (state->scene.screen_entities_count == 0)
+        return;
+
+    color_t default_color = { 1.0f, 1.0f, 1.0f, 1.0f };
+
+    for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
+        entity_t* entity = state->scene.screen_entities[i];
+        if (!entity)
+            continue;
+
+        obj_render_attachments(entity, 0x8000, default_color);
+        obj_render(entity, SCREEN_HEIGHT, 1.0f);
+        obj_render_attachments(entity, 0x1000, default_color);
+    }
+}
+
 static void scene_render(void) {
     scene_update_screen();
 
     sgl_matrix_mode_modelview();
     sgl_load_identity();
+
+    scene_render_screen_entities();
 
     sfons_set_flags(state->font.fons, SFONS_ZERO_TOPLEFT);
 
@@ -201,6 +220,14 @@ static void scene_update(float elapsed_s) {
             img_update(img, elapsed_s);
         }
     }
+    for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
+        entity_t* entity = state->scene.screen_entities[i];
+        if (!entity)
+            continue;
+
+        ng_entity_update(entity, elapsed_s);
+    }
+    
 }
 
 static ng_point_t window_to_screen(ng_point_t pos) {
@@ -477,4 +504,30 @@ static uint8_t scene_is_camera_moving(void) {
     }
 
     return 0;
+}
+
+static void _scene_remove_entity(entity_t* e) {
+    for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
+        entity_t* se = state->scene.screen_entities[i];
+        if (se == e) {
+            ng_swap(entity_t*, state->scene.screen_entities[i], state->scene.screen_entities[state->scene.screen_entities_count - 1]);
+            state->scene.screen_entities_count--;
+            return;
+        }
+    }
+}
+
+static void scene_add_entity(entity_t* e) {
+    if (!e)
+        return;
+
+    obj_create_sprite(e);
+    _scene_remove_entity(e);
+    state->scene.screen_entities[state->scene.screen_entities_count++] = e;
+    e->screen_space = 1;
+}
+
+static void scene_remove(entity_t* e) {
+    _scene_remove_entity(e);
+    e->screen_space = 0;
 }

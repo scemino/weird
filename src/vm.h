@@ -174,7 +174,7 @@ static entity_t *vm_entity_from_value(ng_value_t value) {
   }
   if(value.type == NGInteger) {
     uint32_t id = ng_int(value);
-    return id ? ntt_from_id(id) : 0;
+    return id ? obj_from_id(id) : 0;
   }
 
   if (value.type != NGDictionary) {
@@ -187,7 +187,7 @@ static entity_t *vm_entity_from_value(ng_value_t value) {
   }
   ng_value_t* id_value = find_value(value, NG_STRING("_id"));
   uint32_t id = (id_value && id_value->type == NGInteger) ? ng_int(*id_value) : 0;
-  return id ? ntt_from_id(id) : 0;
+  return id ? obj_from_id(id) : 0;
 }
 
 static entity_t *vm_get_entity(dink_thread_t *thread, int32_t idx) {
