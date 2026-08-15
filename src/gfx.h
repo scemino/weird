@@ -90,7 +90,7 @@ static void gfx_draw_fill_rect(float x, float y, float w, float h, color_t color
     sgl_enable_texture();
 }
 
-static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h) {
+static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, uint8_t flip_x) {
     if(img->deleted || img->hidden)
         return;
 
@@ -142,6 +142,9 @@ static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h) {
         sp_skeleton->color.g = color.g;
         sp_skeleton->color.b = color.b;
         sp_skeleton->color.a = color.a;
+        if(flip_x && sp_skeleton->scaleX > 0) {
+            sp_skeleton->scaleX = -sp_skeleton->scaleX;
+        }
         spine_draw_layer(&img->spine);
     } else {
         NG_ASSERT(0 && "Invalid image type");
@@ -150,7 +153,7 @@ static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h) {
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         ng_game_image* child = state->gfx.images.data[i];
         if(child->parent == img && !child->deleted) {
-            gfx_draw_image(child, 0, root_h);
+            gfx_draw_image(child, 0, root_h, flip_x);
         }
     }
 

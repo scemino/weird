@@ -332,9 +332,10 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
     ntt_set_room(obj, room);
     ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_key"), ng_string(arena, key.data, key.size));
 
+    obj->scale = (ng_point_t){1.0f, 1.0f};
     obj->pos = ng_dict_point_or(ng_dict(j_entt), NG_STRING("pos"), (ng_point_t){0.0f, 0.0f});
     obj->zsort = ng_dict_int_or(ng_dict(j_entt), NG_STRING("zsort"), obj->pos.y);
-    obj->scale = ng_dict_point_or(ng_dict(j_entt), NG_STRING("scale"), (ng_point_t){1.0f, 1.0f});
+    obj->room_scale = ng_dict_point_or(ng_dict(j_entt), NG_STRING("scale"), (ng_point_t){1.0f, 1.0f});
     obj->windfactor = ng_dict_point_or(ng_dict(j_entt), NG_STRING("windfactor"), (ng_point_t){0.0f, 0.0f});
     obj->rotation = ng_dict_float_or(ng_dict(j_entt), NG_STRING("rotation"), 0.0f);
     obj->timescale = ng_dict_float_or(ng_dict(j_entt), NG_STRING("timescale"), 1.0f);
@@ -779,12 +780,18 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
       float sy = entity->scale.y ? entity->scale.y : 1.0f;
       sx *= entity->master_scale.x ? entity->master_scale.x : 1.0f;
       sy *= entity->master_scale.y ? entity->master_scale.y : 1.0f;
+
+      // TODO: use room_color
+      obj_render_attachments(entity, 0x8000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
       
       sgl_push_matrix();
       sgl_translate(art_x, art_y, 0);
       sgl_scale(sx, sy, 1.0f);
-      gfx_draw_image(entity->sprite, 0, 0);
+      gfx_draw_image(entity->sprite, 0, 0, entity->entity_flipped_x);
       sgl_pop_matrix();
+
+      // TODO: use room_color
+      obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
     }
   }
   free(nodes);

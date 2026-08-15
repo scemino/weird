@@ -1,3 +1,6 @@
+#define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
+
+static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, uint8_t flip_x);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static ng_room* scene_get_room(void);
 static void ng_load_ktx(ng_string_t entry, sg_view view);
@@ -141,6 +144,9 @@ static entity_t *ntt_new_with_anim(ng_string_t key, ng_string_t filename, uint8_
     NG_ASSERT(state->entities.actor_id.next_id < state->entities.actor_id.end);
     entity->id = state->entities.actor_id.next_id;
     entity->key = key;
+    entity->scale = (ng_point_t){1.0f, 1.0f};
+    entity->room_scale = (ng_point_t){1.0f, 1.0f};
+    entity->master_scale = (ng_point_t){1.0f, 1.0f};
     state->entities.actor_id.next_id++;
     ntt_set_costume(entity, filename, spine);
     obj_play_stand(entity, 0);
@@ -344,7 +350,7 @@ static ng_point_t* obj_target_pos(entity_t* e, ng_point_t* out_point) {
 
 static void obj_attach_image(entity_t* entity, ng_game_image* image, uint32_t flags, ng_point_t offset) {
     for (int i = 0; i < MAX_ATTACHED_IMAGES; i++) {
-        if(entity->attached_images[i].image == 0) {
+        if(!entity->attached_images[i].image) {
             entity->attached_images[i].image = image;
             entity->attached_images[i].image_size = img_size(image);
             entity->attached_images[i].offset = offset;
@@ -724,7 +730,7 @@ static void obj_create_images(arena_t* arena, entity_t* entity) {
     }
 }
 
-static void render_attachments(entity_t* e, uint32_t type, color_t room_color) {
+static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_color) {
     // 1. Early exit if invisible or attachment type bitmask doesn't match
     if (e->hidden || !(e->attachment_types & type))
         return;
@@ -802,45 +808,43 @@ static void render_attachments(entity_t* e, uint32_t type, color_t room_color) {
     // -------------------------------------------------------------------------
     // 5. Render Attached UI / Speech Images (GameImage)
     // -------------------------------------------------------------------------
-    // ng_point_t screenSize;
-    // screen_size(&screenSize, LAYOUT_POINTS);
+    ng_point_t scr_size;
+    screen_size(&scr_size, LAYOUT_POINTS);
 
-    // for (int i = 0; i < 4; ++i) {
-    //     AttachedImage* att = &e->attached_images[i];
-    //     if (att->image && (att->flags & type)) {
-    //         // Calculate image world position
-    //         ng_point_t img_pos;
-    //         img_pos.x = e->offset.x + e->room_position.x + 
-    //                     e->render_offset.x + att->offset.x;
-    //         img_pos.y = e->offset.y + e->room_position.y + 
-    //                     e->render_offset.y + (att->offset.y * e->scale.y);
+    for (int i = 0; i < MAX_ATTACHED_IMAGES; ++i) {
+        attached_image_t* att = &e->attached_images[i];
+        if (att->image && (att->flags & type)) {
+            // Calculate image world position
+            ng_point_t img_pos;
+            img_pos.x = e->offset.x + e->pos.x + e->render_offset.x + att->offset.x;
+            img_pos.y = e->offset.y + e->pos.y + e->render_offset.y + (att->offset.y * e->scale.y);
 
-    //         // Project to screen space
-    //         ng_point_t screen_pos = room_to_screen(&screenSize, img_pos, 0x20);
+            // Project to screen space
+            ng_point_t screen_pos = room_to_screen_opts(img_pos, 0x20);
 
-    //         // Clamp position inside safe sayline margins if flag 0x100000 is active
-    //         if (att->flags & FLAG_CLAMP_SAYLINE_MARGIN) {
-    //             float half_w = att->image_size.x * 0.5f;
-    //             float half_h = att->image_size.y * 0.5f;
+            // Clamp position inside safe sayline margins if flag 0x100000 is active
+            if (att->flags & FLAG_CLAMP_SAYLINE_MARGIN) {
+                float half_w = att->image_size.x * 0.5f;
+                float half_h = att->image_size.y * 0.5f;
 
-    //             float min_x = settings.SAFE_SAYLINE_MARGIN.x;
-    //             float max_x = screenSize.x - settings.SAFE_SAYLINE_MARGIN.x;
-    //             screen_pos.x = clamp(screen_pos.x, min_x + half_w, max_x - half_w);
+                static ng_point_t SAFE_SAYLINE_MARGIN = {50.f, 50.f * 0.25f}; // TODO: settings
+                float min_x = SAFE_SAYLINE_MARGIN.x;
+                float max_x = scr_size.x - SAFE_SAYLINE_MARGIN.x;
+                screen_pos.x = NG_CLAMP(screen_pos.x, min_x + half_w, max_x - half_w);
 
-    //             float min_y = settings.SAFE_SAYLINE_MARGIN.y;
-    //             float max_y = screenSize.y - settings.SAFE_SAYLINE_MARGIN.y;
-    //             screen_pos.y = clamp(screen_pos.y, min_y + half_h, max_y - half_h);
-    //         }
+                float min_y = SAFE_SAYLINE_MARGIN.y;
+                float max_y = scr_size.y - SAFE_SAYLINE_MARGIN.y;
+                screen_pos.y = NG_CLAMP(screen_pos.y, min_y + half_h, max_y - half_h);
+            }
 
-    //         // Set matrix to screen space translation & render
-    //         sgl_push_matrix();
-    //         sgl_translate(screen_pos.x, screen_pos.y, 0.0f);
-
-    //         j_GameImage::render(att->image, att->renderOffset);
-
-    //         sgl_pop_matrix();
-    //     }
-    // }
+            // Set matrix to screen space translation & render
+            sgl_push_matrix();
+            sgl_load_identity();
+            sgl_translate(screen_pos.x + att->offset.x, screen_pos.y + att->offset.y, 0.0f);
+            gfx_draw_image(att->image, 0, 0, e->entity_flipped_x);
+            sgl_pop_matrix();
+        }
+    }
 
     sgl_pop_matrix();
 }

@@ -151,6 +151,20 @@ static void scene_update_screen(void) {
     ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_CENTER"), ng_point(state->scene.screen_width * 0.5f, state->scene.screen_height * 0.5f));
 }
 
+static void scene_render_saylines(void) {
+    if (!state->scene.room)
+        return;
+
+    sgl_push_matrix();
+    const color_t default_color = { 1.0f, 1.0f, 1.0f, 1.0f };
+    for(uint32_t i = 0; i < state->entities.count; i++) {
+        entity_t* e = &state->entities.data[i];
+        if(e->type != ENTITY_TYPE_ACTOR) continue;
+        obj_render_attachments(e, 0x800, default_color);
+    }
+    sgl_pop_matrix();
+}
+
 static void scene_render(void) {
     scene_update_screen();
 
@@ -164,10 +178,12 @@ static void scene_render(void) {
         ng_game_image* img = state->gfx.images.data[i];
         if(!img->parent && !img->deleted && !img->hidden) {
             sgl_push_matrix();
-            gfx_draw_image(img, 1, state->scene.screen_height);
+            gfx_draw_image(img, 1, state->scene.screen_height, 0);
             sgl_pop_matrix();
         }
     }
+
+    scene_render_saylines();
 }
 
 static void scene_img_push_pop_frozen(int32_t delta) {
@@ -268,7 +284,7 @@ ng_point_t room_to_screen_opts(ng_point_t pos, uint32_t options) {
     camera_matrix(camera_mat, options);
 
     float screen_x = pos.x * camera_mat[0] + pos.y * camera_mat[4] + camera_mat[12];
-    float screen_y = pos.x * camera_mat[1] + pos.y * camera_mat[5] + camera_mat[13];
+    float screen_y = pos.y * camera_mat[1] + pos.y * camera_mat[5] + camera_mat[13];
 
     if (options & 1) { // OPTION_CLAMP_TO_SCREEN 
         ng_point_t screenSize;

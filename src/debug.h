@@ -45,7 +45,7 @@ static void dbg_init(void) {
   ng_arrsetcap(_dbg_state.console.items, 1024*1024);
 
   sgimgui_setup(&(sgimgui_desc_t){0});
-  _dbg_state.dockspace_id = igGetMainViewport();
+  _dbg_state.dockspace_id = igGetMainViewport()->ID;
 }
 
 void dbg_add_log(const char *fmt, ...) {
@@ -65,7 +65,7 @@ void dbg_add_logv(const char *fmt, va_list args) {
   ng_arrput(_dbg_state.console.items, buf_copy);
 }
 
-static void dbg_clear_log() {
+static void dbg_clear_log(void) {
   ng_arrsetlen(_dbg_state.console.items, 0);
   arena_reset(_dbg_state.dbg_arena);
 }
@@ -818,6 +818,43 @@ static void dbg_sayline(void) {
   igEnd();
 }
 
+static void dbg_attachments(void) {
+  static bool attachments_open = true;
+
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
+  if(igBegin("Attachments", &attachments_open, 0)) {
+    for(uint32_t i = 0; i < state->entities.count; i++) {
+        entity_t* e = &state->entities.data[i];
+        if(e->type != ENTITY_TYPE_ACTOR) continue;
+
+        int count = 0;
+        for(uint32_t j = 0; j < MAX_ATTACHED_IMAGES; j++) {
+          attached_image_t* a = &e->attached_images[j];
+          if(!a->image) continue;
+          count++;
+        }
+        
+        if(count == 0) continue;
+
+        igPushIDInt(i);
+        igText("Actor %.*s (%u)", (int)e->key.size, e->key.data, e->id);
+        for(uint32_t j = 0; j < MAX_ATTACHED_IMAGES; j++) {
+          attached_image_t* a = &e->attached_images[j];
+          if(!a->image) continue;
+
+          igPushIDInt(j);
+          ng_string_t img_name = _dbg_img_name(a->image);
+          igText("Attachment #%d %.*s (%u) 0x%X: %p", j, (int)img_name.size, img_name.data, j, a->flags, a->image);
+          igDragFloat2("Offset", &a->offset.x);
+          igPopID();
+        }
+        igPopID();
+    }
+  }
+  igEnd();
+}
+
 static void dbg_draw(void) {
   dbg_sayline();
   dbg_console();
@@ -829,4 +866,5 @@ static void dbg_draw(void) {
   dbg_threads();
   dbg_sokol_gfx();
   dbg_actors();
+  dbg_attachments();
 }

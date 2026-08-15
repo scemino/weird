@@ -1,5 +1,6 @@
 static ng_game_image* to_image(ng_value_t value);
 static ng_string_t spine_get_track(ng_spine_t* instance, int track_index);
+static ng_string_t _dbg_img_name(ng_game_image* image);
 
 static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 2) {
@@ -690,6 +691,8 @@ static int32_t cmdActorAttachImage(dink_thread_t *thread, uint32_t num_params) {
   if(img) {
       ng_point_t offset = to_point(vm_get(thread, 2));
       uint32_t flags = to_int(vm_get(thread, 3));
+      ng_string_t img_name = _dbg_img_name(img);
+      // printf("Attaching image %.*s with offset (%f, %f) and flags 0x%x\n", img_name.size, img_name.data, offset.x, offset.y, flags);
       obj_attach_image(e, img, flags, offset);
   }
   return 0;
