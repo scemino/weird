@@ -738,8 +738,13 @@ static int32_t cmdActorAnimationPlaying(dink_thread_t *thread, uint32_t num_para
 }
 
 static int32_t cmdActorBlendAnimation(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdActorBlendAnimation
-  fprintf(stderr, "TODO: actorBlendAnimation\n");
+  entity_t* e = vm_get_entity(thread, 0);
+  ng_string_t anim_in = ng_str(vm_get(thread, 1));
+  ng_string_t anim_out = ng_str(vm_get(thread, 2));
+  float duration = num_params == 4 ? to_float(vm_get(thread, 3)) : 0.25f;
+  if(obj_has_animation(e, anim_in) && obj_has_animation(e, anim_out)) {
+      obj_set_blend(e, anim_in, anim_out, duration);
+  }
   return 0;
 }
 
@@ -826,7 +831,7 @@ static void entitylib_init(void) {
     vm_add_native_func("actorAttachImage", 4, 4, cmdActorAttachImage);
     vm_add_native_func("actorHasAnimation", 2, 2, cmdActorHasAnimation);
     vm_add_native_func("actorAnimationPlaying", 2, 2, cmdActorAnimationPlaying);
-    vm_add_native_func("actorBlendAnimation", 3, 3, cmdActorBlendAnimation);
+    vm_add_native_func("actorBlendAnimation", 3, 4, cmdActorBlendAnimation);
     vm_add_native_func("actorDetachImage", 2, 2, cmdActorDetachImage);
 
     vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);

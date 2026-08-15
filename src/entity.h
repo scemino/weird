@@ -1011,3 +1011,36 @@ static void obj_render(entity_t* entity, float ah, float hd_scale) {
     // TODO: use room_color
     obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
 }
+
+static void obj_set_blend(entity_t* this, ng_string_t anim_in, ng_string_t anim_out, float duration) {
+    if (!obj_has_animation(this, anim_in)) {
+        fprintf(stderr, "Blend animation %.*s not found.\n", (int)anim_in.size, anim_in.data);
+        return;
+    }
+
+    if (!obj_has_animation(this, anim_out)) {
+        fprintf(stderr, "Blend animation %.*s not found.\n", (int)anim_out.size, anim_out.data);
+        return;
+    }
+
+    if (this->blend_dict.type == NGNull) {
+        this->blend_dict = ng_dictionary(state->arena);
+    }
+
+    ng_value_t sub_dict = ng_dict_get(ng_dict(this->blend_dict), anim_in);
+    if (sub_dict.type == NGNull) {
+        sub_dict = ng_dictionary(state->arena);
+        ng_dict_set(state->arena, ng_dict(this->blend_dict), anim_in, sub_dict);
+    }
+
+    ng_dict_set(state->arena, ng_dict(sub_dict), anim_out, ng_float(duration));
+
+    char* spine_from = to_cstr(anim_in);
+    char* spine_to = to_cstr(anim_out);
+
+    spAnimation* from_anim = spSkeletonData_findAnimation(this->sprite->spine.sp_skel_data, spine_from);
+    NG_ASSERT(from_anim != NULL);
+    spAnimation* to_anim = spSkeletonData_findAnimation(this->sprite->spine.sp_skel_data, spine_to);
+    NG_ASSERT(to_anim != NULL);
+    spAnimationStateData_setMix(this->sprite->spine.sp_anim_data, spine_from, spine_to, duration);
+}

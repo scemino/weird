@@ -489,7 +489,7 @@ Then build executable
 * [ ] entityDetachSprite
 * [ ] objectEmitter
 * [ ] actorSetScreenSpace
-* [ ] actorBlendAnimation
+* [x] actorBlendAnimation
 * [ ] entityRenderGroup
 * [ ] actorAnimationLength
 * [ ] objectAnimationLength

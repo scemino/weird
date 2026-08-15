@@ -291,6 +291,7 @@ typedef struct entity_t {
 	uint8_t entity_flipped_x;
 	uint8_t no_flip;
 	uint8_t has_empty_anim;
+	ng_value_t blend_dict;
 } entity_t;
 
 typedef struct ng_entities_t {
