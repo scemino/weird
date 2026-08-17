@@ -637,13 +637,38 @@ static int32_t cmdActorStopTalking(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorWalkTo(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdActorWalkTo
-  fprintf(stderr, "TODO: actorWalkTo\n");
+  ng_point_t target_pos = (ng_point_t){ 0.0f, 0.0f };
+  int32_t dir = 0;
+  entity_t* e = vm_get_entity(thread, 0);
+  int32_t use_dir = dir;
+  if(vm_get_type(thread, 1) == NGPoint) {
+    target_pos = vm_get_point(thread, 1);
+  } else {
+    entity_t* tgt_e = vm_get_entity(thread, 1);
+    if (tgt_e->type == ENTITY_TYPE_ACTOR && tgt_e->use_pos.x == 0.0f && tgt_e->use_pos.y == 0.0f) 
+    {
+        ng_point_t room_pos;
+        obj_room_position(e, &room_pos);
+        target_pos = obj_use_pos_from(tgt_e, room_pos, 1, &dir);
+        use_dir = dir;
+    } 
+    else {
+        target_pos = obj_use_pos(tgt_e);
+        use_dir = tgt_e->use_dir;
+    }
+  }
+
+  if (num_params >= 3) {
+    use_dir = to_int(vm_get(thread, 2));
+  }
+
+  int32_t dest_dir = (use_dir != 0x10) ? use_dir : 0x10;
+  obj_walk_to(e, target_pos, dest_dir);
+
   return 0;
 }
 
 static int32_t cmdObjectTargetPos(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdObjectTargetPos
   if(num_params == 1) {
     entity_t* e = vm_get_entity(thread, 0);
     ng_point_t pos;

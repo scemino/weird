@@ -1,5 +1,12 @@
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
+enum Direction {
+    DIR_WEST  = 1, // 90°  (Right / West)
+    DIR_EAST  = 2, // 270° (Left / East)
+    DIR_NORTH = 4, // 180° (Up / North)
+    DIR_SOUTH = 8  // 0° / 360° (Down / South)
+};
 
+static ng_value_t vm_run_func_with_args(ng_string_t name, ...);
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration);
 static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name);
 static void obj_set_skin_name(ng_game_image* sprite, ng_string_t skin_name);
@@ -1325,6 +1332,71 @@ static int32_t dir_from_angle(int32_t angle) {
     return 8;
 }
 
+// Converts a 360-degree angle to a cardinal direction bitmask (1, 2, 4, 8),
+// using hysteresis (side_cone) to prevent rapid direction flickering near sector boundaries.
+static int32_t dir_from_angle2(int32_t angle, int32_t current_dir, int32_t side_cone) {
+    // ------------------------------------------------------------------
+    // Sector 1: [45° .. 135°] (around 90° - WEST)
+    // ------------------------------------------------------------------
+    if ((uint32_t)(angle - 45) <= 90)
+    {
+        if (angle >= (90 - side_cone) || !(current_dir & DIR_SOUTH))
+        {
+            if (angle <= (90 + side_cone))
+                return DIR_WEST;
+
+            if (current_dir & DIR_NORTH)
+                return DIR_NORTH;
+
+            return DIR_WEST;
+        }
+        return DIR_SOUTH;
+    }
+
+    // ------------------------------------------------------------------
+    // Sector 2: [135° .. 225°] (around 180° - NORTH)
+    // ------------------------------------------------------------------
+    if ((uint32_t)(angle - 135) <= 90)
+    {
+        if (angle >= (180 - side_cone) || !(current_dir & DIR_WEST))
+        {
+            if (angle <= (180 + side_cone))
+                return DIR_NORTH;
+
+            if (current_dir & DIR_EAST)
+                return DIR_EAST;
+
+            return DIR_NORTH;
+        }
+        return DIR_WEST;
+    }
+
+    // ------------------------------------------------------------------
+    // Sector 4: [< 45° or > 315°] (around 0°/360° - SOUTH)
+    // ------------------------------------------------------------------
+    if ((uint32_t)(angle - 225) > 90)
+    {
+        if (angle > 315 && angle < (360 - side_cone) && (current_dir & DIR_EAST))
+            return DIR_EAST;
+
+        if (angle <= side_cone || angle >= 45 || !(current_dir & DIR_WEST))
+            return DIR_SOUTH;
+
+        return DIR_WEST;
+    }
+
+    // ------------------------------------------------------------------
+    // Sector 3: [225° .. 315°] (around 270° - EAST)
+    // ------------------------------------------------------------------
+    if (angle < (270 - side_cone) && (current_dir & DIR_NORTH))
+        return DIR_NORTH;
+
+    if (angle <= (270 + side_cone) || !(current_dir & DIR_SOUTH))
+        return DIR_EAST;
+
+    return DIR_SOUTH;
+}
+
 static void obj_lock_facing(entity_t* self, uint8_t dir) {
     if (self->lock_facing_dir == dir)
         return;
@@ -1382,4 +1454,227 @@ static void obj_face_position(entity_t* e, ng_point_t pos, int32_t flag) {
     }
 
     obj_face_angle(e, (int32_t)angle, flag);
+}
+
+static ng_point_t obj_use_pos(entity_t* e) {
+    // 1. For non-actor entities (objects, props, interactive items):
+    //    The interaction position is relative to the room position, use offset, and object offset.
+    if (e->type != ENTITY_TYPE_ACTOR) {
+        return (ng_point_t){
+            e->pos.x + e->use_pos.x + e->offset.x,
+            e->pos.y + e->use_pos.y + e->offset.y
+        };
+    }
+
+    // 2. For actor entities (type == 1):
+    //    If no explicit use position is assigned (_use_pos == 0.0, 0.0), fallback to room position + offset.
+    if (e->use_pos.x == 0.0f && e->use_pos.y == 0.0f) {
+        return (ng_point_t){
+            e->pos.x + e->offset.x,
+            e->pos.y + e->offset.y
+        };
+    }
+
+    // 3. Otherwise, use the explicit absolute interaction position stored in _use_pos.
+    return e->use_pos;
+}
+
+static ng_point_t obj_use_pos_from(entity_t* e, ng_point_t for_talking, uint8_t offset_mode, int32_t* out_facing_dir) {
+    // calculate vector displacement relative to this entity's room position
+    float dx = for_talking.x - e->pos.x;
+    float dy = for_talking.y - e->pos.y;
+
+    // compute angle in degrees (0 to 360) using atan2(dx, dy)
+    float angle_deg = atan2f(dx, dy) * 57.2957764f;
+    if (angle_deg < 0.0f) {
+        angle_deg += 360.0f;
+    }
+
+    // distance check: if already at the target position (|dx| < 1 && |dy| < 1), return target directly
+    if (fabsf(dx) < 1.0f && fabsf(dy) < 1.0f) {
+        return for_talking;
+    }
+
+    // retrieve interaction offset distance based on mode flag (e.g., talk vs give distance)
+    uint32_t mode_index = (uint32_t)offset_mode ^ 1;
+    ng_point_t offset = mode_index == 0 ? e->talk_dist : e->give_dist;
+
+    // determine relative cardinal direction sector from the computed angle
+    int32_t sector_dir = dir_from_angle((int32_t)angle_deg);
+    ng_point_t result = for_talking;
+
+    // calculate target position and set opposite facing direction (*out_facing_dir)
+    switch (sector_dir) {
+        case 8: // Target is South -> Stand South of entity, face North (4)
+            if (out_facing_dir) *out_facing_dir = 4;
+            result.x = e->pos.x;
+            result.y = e->pos.y + offset.y;
+            break;
+
+        case 4: // Target is North -> Stand North of entity, face South (8)
+            if (out_facing_dir) *out_facing_dir = 8;
+            result.x = e->pos.x;
+            result.y = e->pos.y - offset.y;
+            break;
+
+        case 1: // Target is West -> Stand West of entity, face East (2)
+            if (out_facing_dir) *out_facing_dir = 2;
+            result.x = e->pos.x + offset.x;
+            result.y = e->pos.y;
+            break;
+
+        case 2: // Target is East -> Stand East of entity, face West (1)
+            if (out_facing_dir) *out_facing_dir = 1;
+            result.x = e->pos.x - offset.x;
+            result.y = e->pos.y;
+            break;
+
+        default: // Fallback for unhandled angles/diagonals
+            result = for_talking;
+            break;
+    }
+
+    return result;
+}
+
+// Handles waypoint progression when an entity reaches its current step/destination.
+// Advances to the next node in the walk path or completes the arrival sequence.
+static void _obj_arrived(entity_t* this) {
+    this->has_arrived = 1;
+    if (this->walk_dest_dir) {
+        obj_face_dir(this, this->walk_dest_dir, 1);
+        this->turn_to_dir = 0;
+    }
+
+    obj_stop_walking(this);
+    return;
+
+    // TODO: _obj_arrived
+    // // if there is no active path remaining, finalize arrival
+    // if (!this->walk_path) {
+    //     this->has_arrived = 1;
+
+    //     this->full_walk_path = 0;
+
+    //     if (this->walk_dest_dir) {
+    //         obj_face_dir(this, this->walk_dest_dir, 1);
+    //         this->turn_to_dir = 0;
+    //     }
+
+    //     obj_stop_walking(this);
+    //     return;
+    // }
+
+    // ng_point_t next_waypoint;
+    // this->walk_path->removeFirstPoint(&next_waypoint);
+
+    // // if no waypoints remain in the line object, release it
+    // if (this->walk_path->count() == 0) {
+    //     this->walk_path = 0;
+    // }
+
+    // // continue walking toward the next waypoint along the path
+    // obj_walk_to(this, next_waypoint, this->walk_dest_dir);
+}
+
+static void _obj_walk_to(entity_t* e, ng_point_t dest_pos, int32_t final_dir) {
+    // store target destination and final facing direction upon arrival
+    e->walk_dest = dest_pos;
+    e->walk_dest_dir = final_dir;
+    e->walk_step = (ng_point_t){ 0.0f, 0.0f }; // Reset per-frame movement vector
+
+    float dx = dest_pos.x - e->pos.x;
+    float dy = dest_pos.y - e->pos.y;
+
+    float angle_deg = atan2f(dx, dy) * 57.2957764f; // Radians to degrees (180 / PI)
+    if (angle_deg < 0.0f) {
+        angle_deg += 360.0f;
+    }
+
+    // arrival check: if already within 1 pixel of target, trigger arrival callback
+    if (fabsf(dx) < 1.0f && fabsf(dy) < 1.0f) {
+        _obj_arrived(e);
+        return;
+    }
+
+    int32_t move_dir = dir_from_angle2((int32_t)angle_deg, e->facing_dir, 0x25);
+
+    // select movement speed based on orientation (Vertical [North=4, South=8] vs Horizontal)
+    float speed = (move_dir == 4 || move_dir == 8) ? e->walk_speed.y : e->walk_speed.x;
+
+    // compute per-frame movement velocity vector (_walk_step)
+    float angle_rad = angle_deg * 0.0174532924f; // Degrees to radians (PI / 180)
+    e->walk_step.x = sinf(angle_rad) * speed;
+    e->walk_step.y = cosf(angle_rad) * speed;
+
+    // if already walking in the requested direction, maintain current walk state
+    if (e->walking_flag && move_dir == e->facing_dir) {
+        return;
+    }
+
+    // initiate turning toward new movement direction and trigger walk animation
+    obj_face_dir(e, move_dir, 2);
+    e->walking_flag = 1;
+
+    // if no turning animation delay is required, start walk animation immediately
+    if (e->turn_timer == 0.0f) {
+        obj_play_walk(e, 0);
+    }
+}
+
+static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir) {
+    // entity must be placed in a room to walk
+    if (!this->room) {
+        return;
+    }
+
+    // prepare parameters to trigger Dinky script callback '_receiveActorWalkTo'
+    // Invoke script hook to verify if actor movement is allowed/handled
+    ng_value_t script_result = vm_run_func_with_args(NG_STRING("_receiveActorWalkTo"), state->vm.vm->root_table, this->table, ng_point(target_pos.x, target_pos.y), 0);
+
+    int32_t walk_allowed = to_int(script_result);
+
+    // if script returned non-zero, proceed with movement
+    if (walk_allowed) {
+        if (this->use_walkbox_set) {
+            // TODO: Pathfinding mode: Calculate path through the room's walkbox mesh
+            fprintf(stderr, "TODO: Pathfinding mode\n");
+            _obj_walk_to(this, target_pos, dest_dir);
+
+            // ng_point_t start_pos = this->pos;
+            // bool use_default_dir = (dest_dir == 0x10);
+
+            // ng_line_object* path = room_find_walk_path(
+            //     this->room,
+            //     this->use_walkbox_set, 
+            //     start_pos, 
+            //     target_pos, 
+            //     use_default_dir
+            // );
+
+            // if (path) {
+            //     // clear existing path objects and increment reference counts
+            //     this->walk_path = path;
+            //     this->full_walk_path = path_copy(path);
+            //     this->walk_dest_final = target_pos;
+
+            //     // remove the initial starting point from the path waypoints
+            //     ng_point_t default_pt = (ng_point_t){ -1.0f, -1.0f };
+            //     path->removeFirstPoint(default_pt);
+            //     ng_point_t* first_waypoint = path->firstPoint(default_pt);
+
+            //     int32_t target_dir = (dest_dir != 0x10) ? dest_dir : 0;
+
+            //     // Walk to the first node in the calculated path
+            //     _obj_walk_to(this, *first_waypoint, target_dir);
+            // }
+        } else {
+            // direct movement mode: Walk straight to destination without walkbox pathfinding
+            _obj_walk_to(this, target_pos, dest_dir);
+        }
+    } 
+    else {
+        // script denied/aborted the walk request
+        vm_run_with_args2(NG_STRING("_receiveActorWalkToAbort"), state->vm.vm->root_table, this->table, 0);
+    }
 }

@@ -288,6 +288,7 @@ typedef struct entity_t {
 	uint8_t facing_dir;
 	uint8_t turn_to_dir;
 	uint8_t walk_dest_dir;
+	ng_point_t walk_step;
 	uint8_t no_talk_anim;
 	float turn_timer;
 	uint8_t lock_facing_dir;
@@ -303,6 +304,7 @@ typedef struct entity_t {
 	ng_value_t hide_layer_name_dict;
 	char mouth_prefix[256];
 	uint8_t mouth_prefix_offset;
+	uint8_t has_arrived;
 } entity_t;
 
 typedef struct ng_entities_t {

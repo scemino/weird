@@ -396,7 +396,7 @@ Then build executable
 * [ ] actorSpineAttachment
 * [ ] actorHideLayer
 * [ ] actorShowLayer
-* [ ] actorWalkTo
+* [x] actorWalkTo
 * [ ] actorMoveFromTo
 * [ ] objectMoveFromTo
 * [ ] actorWalkForward
@@ -421,7 +421,7 @@ Then build executable
 * [ ] objectUseDir
 * [ ] objectUseDir2
 * [ ] objectCenterPos
-* [ ] objectTargetPos
+* [x] objectTargetPos
 * [x] actorUsePos
 * [x] objectUsePos
 * [ ] actorUsePos2
@@ -543,8 +543,8 @@ Then build executable
 * [ ] _receiveCameraMoved
 * [x] _startSayline
 * [x] _doneSayline
-* [ ] _receiveActorWalkTo
-* [ ] _receiveActorWalkToAbort
+* [x] _receiveActorWalkTo
+* [x] _receiveActorWalkToAbort
 * [ ] _receivePauseAllSounds
 * [ ] _receiveActorArrived
 * [ ] _sayingLine
