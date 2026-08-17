@@ -311,7 +311,7 @@ ng_point_t room_to_screen_opts(ng_point_t pos, uint32_t options) {
     camera_matrix(camera_mat, options);
 
     float screen_x = pos.x * camera_mat[0] + pos.y * camera_mat[4] + camera_mat[12];
-    float screen_y = pos.y * camera_mat[1] + pos.y * camera_mat[5] + camera_mat[13];
+    float screen_y = pos.x * camera_mat[1] + pos.y * camera_mat[5] + camera_mat[13];
 
     if (options & 1) { // OPTION_CLAMP_TO_SCREEN 
         ng_point_t screenSize;
@@ -530,4 +530,30 @@ static void scene_add_entity(entity_t* e) {
 static void scene_remove(entity_t* e) {
     _scene_remove_entity(e);
     e->screen_space = 0;
+}
+
+static void scene_camera_follow_actor(entity_t* actor, bool instant) {
+    if (!actor)
+        return;
+
+    if (!state->scene.room) {
+        return;
+    }
+
+    state->scene.camera_move_motor.enabled = 0;
+    state->scene.camera_following_actor = actor;
+
+    if (instant) {
+        ng_point_t actor_pos;
+        obj_room_position(actor, &actor_pos);
+        ng_point_t clamped_pos;
+        clamp_camera(&clamped_pos, actor_pos);
+
+        state->scene.camera_pos_dest = clamped_pos;
+        state->scene.camera_position = clamped_pos;
+
+        state->scene.snap_camera = 1;
+    }
+
+    camera_update(0);
 }

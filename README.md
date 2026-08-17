@@ -292,7 +292,7 @@ Then build executable
 * [x] enterRoom
 * [x] roomToScreen
 * [x] screenToRoom
-* [ ] cameraFollow
+* [x] cameraFollow
 * [x] cameraAt
 * [x] cameraZoomFromTo
 * [x] cameraZoom
@@ -374,8 +374,8 @@ Then build executable
 ### [ ] EntityLib
 
 * [ ] objectState
-* [ ] playAnimation
-* [ ] isAnimationPlaying
+* [x] playAnimation
+~~* [ ] isAnimationPlaying~~
 * [x] actorAnimationPlaying
 * [ ] playRandomLoop
 * [x] actorHasAnimation
@@ -383,8 +383,8 @@ Then build executable
 * [x] actorStopTalking
 * [x] actorAt
 * [x] objectAt
-* [ ] actorRoom
-* [ ] actorRoomScale
+* [x] actorRoom
+~~* [ ] actorRoomScale~~
 * [x] createActor
 * [x] createSpineActor
 ~~* [ ] actorCostume~~
@@ -404,9 +404,9 @@ Then build executable
 * [ ] actorStopWalking
 * [ ] actorStand
 * [x] actorFace
-* [ ] actorFacing
-* [ ] actorLockFacing
-* [ ] actorTurnTo
+* [x] actorFacing
+* [x] actorLockFacing
+* [x] actorTurnTo
 * [x] setSelectedActor
 * [ ] actorDistanceTo
 * [x] actorWalkSpeed

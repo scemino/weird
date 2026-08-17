@@ -43,12 +43,22 @@ static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
-  ng_room* room = scene_get_room();
-  if(room != e->room) {
+  int32_t initial_camera_version = state->scene.set_camera;
+
+  if (!state->scene.room || e->room_id != state->scene.room->id) {
     ng_room_enter(thread->vm->arena, e->room);
   }
-  // TODO:
-  fprintf(stderr, "TODO: cameraFollow\n");
+
+  bool instant = false;
+  if (num_params == 2) {
+    instant = to_int(vm_get(thread, 1));
+  }
+
+  if (state->scene.set_camera == initial_camera_version) {
+    scene_camera_follow_actor(e, instant);
+    state->scene.set_camera++;
+  }
+
   return 0;
 }
 

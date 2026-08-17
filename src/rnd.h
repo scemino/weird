@@ -40,3 +40,8 @@ static void rnd_set_seed(void) {
 static uint32_t rnd_get_seed(void) {
     return state->rand_seed;
 }
+
+static uint8_t rnd_choose(uint8_t a, uint8_t b) {
+    state->rand_seed = state->rand_seed * 0x343FD + 0x269EC3;
+    return NG_TEST_BIT(state->rand_seed, 16) ? b : a;
+}

@@ -397,7 +397,7 @@ static void app_frame(void) {
     sgl_load_pipeline(state->gfx.pip);
     sgl_enable_texture();
     font_clear_state();
-    ng_room_render(room, state->scene.camera_position);
+    ng_room_render(room);
 
     scene_render_overlays();
 

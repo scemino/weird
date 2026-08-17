@@ -240,6 +240,7 @@ typedef struct entity_t {
 	ng_point_t origin;
 	ng_point_t offset;
 	ng_point_t render_offset;
+	ng_point_t walk_dest;
 	uint8_t use_walkbox_set;
 	uint8_t hidden;
 	uint8_t render_group;
@@ -286,12 +287,16 @@ typedef struct entity_t {
 	ng_value_t anim_name_remap;
 	uint8_t facing_dir;
 	uint8_t turn_to_dir;
+	uint8_t walk_dest_dir;
+	uint8_t no_talk_anim;
 	float turn_timer;
 	uint8_t lock_facing_dir;
 	uint8_t entity_flipped_x;
 	uint8_t no_flip;
 	uint8_t has_empty_anim;
 	ng_value_t blend_dict;
+	float talk_counter;
+	uint32_t talk_frame;
 } entity_t;
 
 typedef struct ng_entities_t {
@@ -332,6 +337,8 @@ typedef struct ng_room {
 	float room_scale;
 	ng_zoom_magnet_t zoom_magnets[MAX_ZOOM_MAGNETS];
 	uint8_t hide_render;
+	ng_rect_t camera_bounds;
+	ng_rect_t camera_bounds_original;
 } ng_room;
 
 typedef struct ng_id {

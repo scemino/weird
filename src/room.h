@@ -488,6 +488,9 @@ static ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
     return room;
   room->room_size = room_size;
   room->room_bounds = ng_dict_rect_or(j_room_obj, NG_STRING("room_bounds"), (ng_rect_t){0, 0, room_size.x, room_size.y});
+  room->camera_bounds_original = room->room_bounds;
+  room->camera_bounds = room->room_bounds;
+  
 
   // TODO: objects
   return room;
@@ -522,6 +525,7 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
   if(scene_get_actor()) {
     // TODO: reset_animation(state->scene.actor);
   }
+  state->scene.snap_camera = 1;
 
   // TODO: stop motors
 
@@ -700,7 +704,7 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
   }
 }
 
-static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
+static void ng_room_render(ng_room* room) {
   if(!room) return;
 
   float aw = room->room_source_size.x;
@@ -722,44 +726,11 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   camera_matrix(cam_matrix, CAMERAFLAG_SHAKE | CAMERAFLAG_ROTATE);
   sgl_load_matrix(cam_matrix);
 
-  if(!room->hide_render) {
-    for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
-      if(room->layer_hidden[layer]) continue;
-
-      // ng_point_t off = room->layer_offset[layer];
-      // ng_point_t half_source_size = (ng_point_t){ 
-      //   room->room_source_size.x * 0.5f, 
-      //   room->room_source_size.y * 0.5f 
-      // };
-      // ng_point_t px = room->layer_parallax[layer];
-      // ng_point_t render_offset;
-      // render_offset.x = -(camera_pos.x - half_source_size.x) * px.x;
-      // render_offset.y = -(camera_pos.y - half_source_size.y) * px.y;
-      // sgl_translate(render_offset.x, render_offset.y, 0);
-      
-      // draw layer
-      sgl_layer(layer);
-      ng_image* layer_image = room->layer_images[layer];
-      if(layer_image && !room->layer_hidden[layer]) {
-        float tile_origin_x = 0.f;
-        sgl_push_matrix();
-        do {
-          ng_spritesheet_image* ss = layer_image->ss_img;
-          float sw = ss->sourceSize.x;
-          float sh = ss->sourceSize.y;
-          // fit:"x": stretch the layer to the full width.
-          float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (aw / sw) : 1.0f;
-          float cx = tile_origin_x * scale_x + sw * scale_x * 0.5f;
-          float cy = ah - sh * 0.5f;
-          sgl_translate(cx, cy, 0);
-          if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
-          gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-          tile_origin_x += sw;
-          layer_image = layer_image->next;
-        } while(layer_image);
-        sgl_pop_matrix();
-      }
-    }
+  ng_point_t camera_pos;
+  if (!state->scene.camera_detached) {
+    clamped_camera_translation(&camera_pos, 0x30);
+  } else {
+    camera_pos = state->scene.camera_position;
   }
 
   // sort objects
@@ -773,12 +744,52 @@ static void ng_room_render(ng_room* room, ng_point_t camera_pos) {
   }
   qsort(nodes, room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
 
-  // draw objects
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* entity = nodes[i].e;
-    if(entity->screen_space) continue;
-    obj_render(entity, ah, hd_scale);
+  if(!room->hide_render) {
+    for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
+      
+      sgl_push_matrix();
+      
+      ng_point_t parallax_offset;
+      parallax_offset.x = -(camera_pos.x - aw * 0.5f) * state->scene.room->layer_parallax[layer].x;
+      parallax_offset.y = -(camera_pos.y - ah * 0.5f) * state->scene.room->layer_parallax[layer].y;
+      sgl_translate(parallax_offset.x, parallax_offset.y, 0);
+      sgl_translate(-aw * 0.5f, -ah * 0.5f, 0);
+
+      // draw layer background
+      sgl_layer(layer);
+      ng_image* layer_image = room->layer_images[layer];
+      if(layer_image && !room->layer_hidden[layer]) {
+        float tile_origin_x = 0.f;
+        sgl_push_matrix();
+        do {
+          ng_spritesheet_image* ss = layer_image->ss_img;
+          float sw = ss->sourceSize.x;
+          float sh = ss->sourceSize.y;
+          // fit:"x": stretch the layer to the full width.
+          //float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (aw / sw) : 1.0f;
+          float scale_x = 1.0f;
+          float cx = tile_origin_x * scale_x + sw * scale_x * 0.5f;
+          float cy = ah - sh * 0.5f;
+          sgl_translate(cx, cy, 0);
+          if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
+          gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+          tile_origin_x += sw;
+          layer_image = layer_image->next;
+        } while(layer_image);
+        sgl_pop_matrix();
+      }
+
+      // draw objects of the layer
+      for (uint32_t obj_index = 0; obj_index < room->layer_entities.count; obj_index++) {
+        entity_t* entity = nodes[obj_index].e;
+        if(entity->screen_space || entity->layer != layer) continue;
+        obj_render(entity, ah, hd_scale);
+      }
+
+      sgl_pop_matrix();
+    }
   }
+
   free(nodes);
 }
 

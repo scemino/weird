@@ -40,7 +40,7 @@ static float mat_mult(const float* a, const float* m2, float* out) {
 
     // line 3
     c[12] = b[12]*a[0] + b[13]*a[4] + b[14]*a[8]  + b[15]*a[12];
-    c[13] = b[12]*a[1] + b[13]*a[5] + b[14]*a[9]  + b[13]*a[13];
+    c[13] = b[12]*a[1] + b[13]*a[5] + b[14]*a[9]  + b[15]*a[13];
     c[14] = b[12]*a[2] + b[13]*a[6] + b[14]*a[10] + b[15]*a[14];
 
     float result = a[15] * b[15];
@@ -80,7 +80,7 @@ static float clamped_camera_zoom(void) {
         ng_point_t screenSize;
         screen_size(&screenSize, LAYOUT_POINTS);
 
-        ng_rect_t bounds = state->scene.room->room_bounds;
+        ng_rect_t bounds = state->scene.room->camera_bounds;
 
         float room_width  = rect_width(bounds); // temp0_1
         float room_height = rect_height(bounds); // temp0_2
@@ -109,7 +109,7 @@ static ng_point_t* clamp_camera(ng_point_t* outPoint, ng_point_t pos) {
         return outPoint;
     }
 
-    ng_rect_t bounds = state->scene.room->room_bounds;
+    ng_rect_t bounds = state->scene.room->camera_bounds;
 
     ng_point_t screenSize;
     screen_size(&screenSize, LAYOUT_POINTS);

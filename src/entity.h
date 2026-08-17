@@ -1,5 +1,6 @@
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
 
+static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name);
 static void obj_set_skin_name(ng_game_image* sprite, ng_string_t skin_name);
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
 static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, uint8_t flip_x);
@@ -105,12 +106,22 @@ static void obj_create_sprite(entity_t* this) {
 }
 
 
-static void obj_start_talking_animation(entity_t* e, uint8_t force) {
-    // TODO: obj_start_talking_animation
-    fprintf(stderr, "TODO: obj_start_talking_animation\n");
-    // if(!force && e->talking_flag) return;
-    // if(!e->not_talk_anim && e->sprite && e->sprite->type == IMG_SPINE) {
-    // }
+static void obj_start_talking_animation(entity_t* self, uint8_t force) {
+    if (!force && self->talking_flag == 1)
+        return;
+
+    if (!self->no_talk_anim && self->spine) {
+        ng_string_t name = obj_get_animation_real_name(self, NG_STRING("talk"));
+
+        if (name.size) {
+            // TODO:
+            // GGSpineSprite_playAnimation(self->spine_sprite, 1, name, 0, 1.0f, 0x100, 0.2f);
+        }
+    }
+
+    self->talking_flag = 1;
+    self->talk_counter = 0.0f;
+    self->talk_frame = 0xFFFFFFFF; /* -1 / Unset */
 }
 
 static void obj_stop_talking_animation(entity_t* e, uint8_t force) {
@@ -634,28 +645,6 @@ static void obj_remap_animation_name(entity_t* e, ng_value_t remap_table, uint8_
     }
 }
 
-static void obj_face_pos(entity_t* e, ng_point_t pos) {
-    // TODO:
-    fprintf(stderr, "TODO: obj_face_pos\n");
-    // if(e->type != ENTITY_TYPE_ACTOR) return;
-    // ng_point_t target_pos = obj_target_pos(e);
-    // float dx = pos.x - target_pos.x;
-    // float dy = pos.y - target_pos.y;
-    // if(fabsf(dx) > fabsf(dy)) {
-    //     if(dx > 0) {
-    //         e->facing_dir = 1; // right
-    //     } else {
-    //         e->facing_dir = 2; // left
-    //     }
-    // } else {
-    //     if(dy > 0) {
-    //         e->facing_dir = 8; // back
-    //     } else {
-    //         e->facing_dir = 4; // front
-    //     }
-    // }
-}
-
 static void obj_stop_walking(entity_t* e) {
     // TODO: obj_stop_walking
     fprintf(stderr, "TODO: obj_stop_walking\n");
@@ -665,9 +654,43 @@ static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_dura
     spAnimationState_setEmptyAnimation(e->sprite->spine.sp_anim_state, track_index, mix_duration);
 }
 
-static void obj_turn_update(entity_t* e, float dt) {
-    // TODO: obj_turn_update
-    fprintf(stderr, "TODO: obj_turn_update\n");
+static void obj_turn_update(entity_t* self) {
+    uint8_t facing = self->facing_dir;
+    uint8_t turn_to = self->turn_to_dir;
+
+    if (facing == turn_to) {
+        self->turn_to_dir = 0;
+        self->turn_timer = 0.0f;
+        return;
+    }
+
+    if (!turn_to)
+        return;
+
+    bool is_opposite_turn = false;
+
+    if ((facing == 4 && turn_to == 8) || (facing == 8 && turn_to == 4)) {
+        uint8_t intermediate_dir = rnd_choose(1, 2);
+        obj_play_stand(self, intermediate_dir);
+        is_opposite_turn = true;
+    } else if ((facing == 1 && turn_to == 2) || (facing == 2 && turn_to == 1)) {
+        obj_play_stand(self, 4);
+        is_opposite_turn = true;
+    }
+
+    if (!is_opposite_turn) {
+        if (!self->walking_flag) {
+            obj_play_stand(self, turn_to);
+        } else {
+            obj_play_walk(self, turn_to);
+        }
+    }
+
+    self->turn_timer = self->turn_time;
+    if (self->facing_dir == self->turn_to_dir) {
+        self->turn_to_dir = 0;
+        self->turn_timer = 0.0f;
+    }
 }
 
 static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
@@ -695,7 +718,7 @@ static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
 
     if (do_turn == 2 && e->turn_time > 0.0f) {
         e->turn_to_dir = target_dir;
-        obj_turn_update(e, 0.0f);
+        obj_turn_update(e);
     } else {
         e->facing_dir = target_dir;
         e->turn_to_dir = 0;
@@ -1043,4 +1066,76 @@ static void obj_set_blend(entity_t* this, ng_string_t anim_in, ng_string_t anim_
     spAnimation* to_anim = spSkeletonData_findAnimation(this->sprite->spine.sp_skel_data, spine_to);
     NG_ASSERT(to_anim != NULL);
     spAnimationStateData_setMix(this->sprite->spine.sp_anim_data, spine_from, spine_to, duration);
+}
+
+static int32_t dir_from_angle(int32_t angle) {
+    if ((uint32_t)(angle - 45) <= 90)
+        return 1;
+
+    if ((uint32_t)(angle - 135) <= 90)
+        return 4;
+
+    if ((uint32_t)(angle - 225) <= 90)
+        return 2;
+
+    return 8;
+}
+
+static void obj_lock_facing(entity_t* self, uint8_t dir) {
+    if (self->lock_facing_dir == dir)
+        return;
+
+    self->lock_facing_dir = dir;
+
+    if (dir) {
+        uint8_t d = (uint8_t)dir;
+        if (d & 4)
+            self->facing_dir = 4;
+        else if (d & 1)
+            self->facing_dir = 1;
+        else if (d & 2)
+            self->facing_dir = 2;
+        else if (d & 8)
+            self->facing_dir = 8;
+
+        self->walk_dest_dir = 0;
+    }
+
+    if (!self->walking_flag) {
+        obj_play_stand(self, 0);
+        return;
+    }
+
+    float angle = atan2f(self->walk_dest.x - self->pos.x,
+                         self->walk_dest.y - self->pos.y) * 57.2957764f;
+
+    if (angle < 0.0f) {
+        angle += 360.0f;
+    }
+
+    self->facing_dir = dir_from_angle((int32_t)angle);
+    obj_play_walk(self, 0);
+}
+
+static void obj_face_angle(entity_t* e, int32_t angle, int32_t do_turn) {
+    return obj_face_dir(e, dir_from_angle(angle), do_turn);
+}
+
+static void obj_face_position(entity_t* e, ng_point_t pos, int32_t flag) {
+    float dx = pos.x - e->pos.x;
+    float dy = pos.y - e->pos.y;
+
+    float dist_sq = (dx * dx) + (dy * dy);
+    float dist = sqrtf(dist_sq);
+
+    if (dist <= 1.0f) {
+        return;
+    }
+
+    float angle = atan2f(dx, dy) * 57.2957764f;
+    if (angle < 0.0f) {
+        angle += 360.0f;
+    }
+
+    obj_face_angle(e, (int32_t)angle, flag);
 }

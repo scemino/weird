@@ -309,9 +309,8 @@ static int32_t cmdEntityScale(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorLockFacing(dink_thread_t *thread, uint32_t num_params) {
-  // entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdActorLockFacing
-  fprintf(stderr, "TODO: actorLockFacing\n");
+  entity_t* e = vm_get_entity(thread, 0);
+  obj_lock_facing(e, ng_int(vm_get(thread, 1)));
   return 0;
 }
 
@@ -533,14 +532,14 @@ static int32_t cmdActorFace(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(vm_get_type(thread, 1) == NGPoint) {
     ng_point_t pos = ng_pt(vm_get(thread, 1));
-    obj_face_pos(e, pos);
+    obj_face_position(e, pos, 1);
   } else if(vm_get_type(thread, 1) == NGInteger) {
     int dir = ng_int(vm_get(thread, 1));
     obj_face_dir(e, dir, 1);
   } else {
     entity_t* target_entity = vm_get_entity(thread, 1);
     ng_point_t target_pos = ng_use_pos(target_entity);
-    obj_face_pos(e, target_pos);
+    obj_face_position(e, target_pos, 1);
   }
   return 0;
 }
@@ -699,8 +698,22 @@ static int32_t cmdIsActorTalking(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorTurnTo(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdActorTurnTo
-  fprintf(stderr, "TODO: actorTurnTo\n");
+  entity_t* e = vm_get_entity(thread, 0);
+  ng_value_type param_type = vm_get_type(thread, 1);
+
+  if (param_type == NGPoint) {
+      ng_point_t pos = to_point(vm_get(thread, 1));
+      obj_face_position(e, pos, 2);
+  } else if (param_type == NGInteger) {
+      int32_t dir = to_int(vm_get(thread, 1));
+      obj_face_dir(e, dir, 2);
+  } else {
+      entity_t* e2 = vm_get_entity(thread, 1);
+      ng_point_t pos;
+      obj_room_position(e2, &pos);
+      obj_face_position(e, pos, 2);
+  }
+
   return 0;
 }
 
@@ -710,7 +723,7 @@ static int32_t cmdActorAttachImage(dink_thread_t *thread, uint32_t num_params) {
   if(img) {
       ng_point_t offset = to_point(vm_get(thread, 2));
       uint32_t flags = to_int(vm_get(thread, 3));
-      ng_string_t img_name = _dbg_img_name(img);
+      //ng_string_t img_name = _dbg_img_name(img);
       // printf("Attaching image %.*s with offset (%f, %f) and flags 0x%x\n", img_name.size, img_name.data, offset.x, offset.y, flags);
       obj_attach_image(e, img, flags, offset);
   }
@@ -758,6 +771,22 @@ static int32_t cmdPreloadSpine(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdPreloadSpine
   fprintf(stderr, "TODO: preloadSpine\n");
   return 0;
+}
+
+static int32_t cmdActorRoom(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  if(!e->room) {
+    vm_push_null(thread);
+  } else {
+    vm_push(thread, e->room->table);
+  }
+  return 1;
+}
+
+static int32_t cmdActorFacing(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  vm_push(thread, ng_integer(e->facing_dir));
+  return 1;
 }
 
 static void entitylib_init(void) {
@@ -833,6 +862,7 @@ static void entitylib_init(void) {
     vm_add_native_func("actorAnimationPlaying", 2, 2, cmdActorAnimationPlaying);
     vm_add_native_func("actorBlendAnimation", 3, 4, cmdActorBlendAnimation);
     vm_add_native_func("actorDetachImage", 2, 2, cmdActorDetachImage);
+    vm_add_native_func("actorRoom", 1, 1, cmdActorRoom);
 
     vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);
 }
