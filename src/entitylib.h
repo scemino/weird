@@ -368,9 +368,16 @@ static int32_t cmdActorSetCameraOffset(dink_thread_t *thread, uint32_t num_param
 }
 
 static int32_t cmdActorCameraOffset(dink_thread_t *thread, uint32_t num_params) {
-  // entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdActorCameraOffset
-  fprintf(stderr, "TODO: actorCameraOffset\n");
+  entity_t* e = vm_get_entity(thread, 0);
+  if (num_params == 1) {
+    ng_point_t current_offset = obj_camera_offset(e);
+    vm_push(thread, ng_point(current_offset.x, current_offset.y));
+    return 1;
+  }
+
+  ng_point_t offset = vm_get_point(thread, 1);
+  e->camera_offset = offset;
+
   return 0;
 }
 
@@ -455,9 +462,9 @@ static int32_t cmdEntityHotspot(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdObjectRenderOffset(dink_thread_t *thread, uint32_t num_params) {
-  // entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdObjectRenderOffset
-  fprintf(stderr, "TODO: objectRenderOffset\n");
+  entity_t* e = vm_get_entity(thread, 0);
+  ng_point_t pos = vm_get_point(thread, 1);
+  e->render_offset = pos;
   return 0;
 }
 
@@ -514,10 +521,10 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
   }
   if(anim_value.type == NGString) {
     ng_string_t anim = ng_str(anim_value);
-    obj_play_anim(thread->vm->arena, e, anim, flags, start_frac, end_frac);
+    obj_play_anim(e, 0, anim, flags, start_frac, end_frac, 0.f);
   } else if(anim_value.type == NGArray) {
     ng_array_t* anims = ng_arr(anim_value);
-    obj_play_anims(thread->vm->arena, e, anims, flags, start_frac, end_frac);
+    obj_play_anims(thread->vm->arena, e, anims, flags, start_frac, end_frac, 0.f);
   }
   return 0;
 }
@@ -730,6 +737,13 @@ static int32_t cmdActorAttachImage(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdActorDetachImage(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  ng_game_image* img = to_image(vm_get(thread, 1));
+  obj_detach_image(e, img);
+  return 0;
+}
+
 static int32_t cmdActorHasAnimation(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   ng_string_t anim = ng_str(vm_get(thread, 1));
@@ -758,12 +772,6 @@ static int32_t cmdActorBlendAnimation(dink_thread_t *thread, uint32_t num_params
   if(obj_has_animation(e, anim_in) && obj_has_animation(e, anim_out)) {
       obj_set_blend(e, anim_in, anim_out, duration);
   }
-  return 0;
-}
-
-static int32_t cmdActorDetachImage(dink_thread_t *thread, uint32_t num_params) {
-  // entity_t* e = vm_get_entity(thread, 0);
-  fprintf(stderr, "TODO: actorDetachImage\n");
   return 0;
 }
 

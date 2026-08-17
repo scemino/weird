@@ -103,6 +103,7 @@ static void scene_delete_image(ng_game_image* image) {
             scene_delete_image(state->gfx.images.data[i]);
         }
     }
+    image->deleted = 1;
 }
 
 static uint32_t _scene_find_empty_btn_slot(void) {

@@ -13,7 +13,7 @@ typedef enum ng_layout_units_t {
 
 static void refresh_ui(uint8_t state) {
     // TODO: refresh_ui
-    fprintf(stderr, "TODO: refresh_ui\n");
+    // fprintf(stderr, "TODO: refresh_ui\n");
 }
 
 static float mat_mult(const float* a, const float* m2, float* out) {

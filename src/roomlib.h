@@ -205,8 +205,6 @@ static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
   } else {
     NG_ASSERT(0 && "Invalid number of parameters for cmdCameraAt");
   }
-  // TODO: cmdCameraAt
-  fprintf(stderr, "TODO: cameraAt\n");
   return 0;
 }
 

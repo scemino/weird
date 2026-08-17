@@ -297,6 +297,12 @@ typedef struct entity_t {
 	ng_value_t blend_dict;
 	float talk_counter;
 	uint32_t talk_frame;
+	uint8_t fast_walk;
+	float fast_walk_stop_timer;
+	uint32_t flags;
+	ng_value_t hide_layer_name_dict;
+	char mouth_prefix[256];
+	uint8_t mouth_prefix_offset;
 } entity_t;
 
 typedef struct ng_entities_t {

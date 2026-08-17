@@ -438,7 +438,7 @@ Then build executable
 * [x] isActorTalking
 * [x] isActorInRoom
 * [ ] isActorInTrigger
-* [ ] isSpineAnimationPlaying
+~~* [ ] isSpineAnimationPlaying~~
 * [ ] actorRenderOffset
 * [x] actorMasterScale
 * [ ] actorSkew
@@ -447,9 +447,9 @@ Then build executable
 * [ ] objectOffsetFromTo
 * [ ] actorOffset
 * [ ] actorOffsetTo
-* [ ] actorOffsetFromTo
+~~* [ ] actorOffsetFromTo~~
 * [x] objectScale
-* [ ] objectScaleTo
+~~* [ ] objectScaleTo~~
 * [x] objectScaleFromTo
 * [ ] objectRotate
 * [ ] objectRotateTo
@@ -458,19 +458,19 @@ Then build executable
 * [x] objectAlphaTo
 * [x] objectAlphaFromTo
 * [x] actorScale
-* [ ] actorScaleTo
+~~* [ ] actorScaleTo~~
 * [x] actorScaleFromTo
 * [ ] actorRotate
 * [ ] actorRotateTo
-* [ ] actorRotateFromTo
-* [ ] actorAlpha
-* [ ] actorAlphaTo
-* [ ] actortAlphaFromTo
+~~* [ ] actorRotateFromTo~~
+~~* [ ] actorAlpha~~
+~~* [ ] actorAlphaTo~~
+~~* [ ] actortAlphaFromTo~~
 * [x] actorRemapAnimation
 * [ ] objectAttachToLayer
 * [ ] actorColor
-* [ ] objectColor
-* [ ] actorCameraOffset
+* [x] objectColor
+* [x] actorCameraOffset
 * [ ] createObject
 * [x] createTextObject
 ~~* [ ] objectSetText~~
@@ -478,8 +478,8 @@ Then build executable
 * [x] actorProp
 * [x] objectProp
 * [ ] actorMouthFrames
-* [ ] actorAttachImage
-* [ ] actorDetachImage
+* [x] actorAttachImage
+* [x] actorDetachImage
 * [ ] objectAttachEmitter
 * [ ] objectDetachEmitter
 * [ ] objectStartEmitter
@@ -490,14 +490,14 @@ Then build executable
 * [ ] objectEmitter
 * [ ] actorSetScreenSpace
 * [x] actorBlendAnimation
-* [ ] entityRenderGroup
-* [ ] actorAnimationLength
-* [ ] objectAnimationLength
+~~* [ ] entityRenderGroup~~
+~~* [ ] actorAnimationLength~~
+* [ ] ~~objectAnimationLength~~
 * [ ] actorAnimationTimeScale
-* [ ] objectAnimationTimeScale
+~~* [ ] objectAnimationTimeScale~~
 * [ ] actorAnimationInterlaced
-* [ ] objectAnimationInterlaced
-* [ ] objectWindFactor
+~~* [ ] objectAnimationInterlaced~~
+~~* [ ] objectWindFactor~~
 
 ### [ ] SoundLib
 

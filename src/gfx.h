@@ -159,10 +159,3 @@ static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, ui
 
     sgl_pop_matrix();
 }
-
-static ng_point_t rect_center(ng_rect_t rect) {
-    return (ng_point_t){
-        rect.x1 + rect_width(rect) * 0.5f,
-        rect.y1 + rect_height(rect) * 0.5f
-    };
-}

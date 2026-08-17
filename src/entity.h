@@ -1,5 +1,6 @@
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
 
+static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration);
 static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name);
 static void obj_set_skin_name(ng_game_image* sprite, ng_string_t skin_name);
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
@@ -13,7 +14,7 @@ static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
 static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
 static void vm_run_with_args2(ng_string_t name, ...);
-static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac);
+static uint8_t obj_play_anim(entity_t* e, int track_index, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration);
 static void obj_play_stand(entity_t* e, uint8_t dir);
 static void dump(ng_value_t value, int type);
 static void qd_normalize(ng_quad_t* quad);
@@ -114,8 +115,7 @@ static void obj_start_talking_animation(entity_t* self, uint8_t force) {
         ng_string_t name = obj_get_animation_real_name(self, NG_STRING("talk"));
 
         if (name.size) {
-            // TODO:
-            // GGSpineSprite_playAnimation(self->spine_sprite, 1, name, 0, 1.0f, 0x100, 0.2f);
+            obj_play_anim(self, 1, name, 0x100, 0.0f, 1.0f, 0.2f);
         }
     }
 
@@ -124,14 +124,222 @@ static void obj_start_talking_animation(entity_t* self, uint8_t force) {
     self->talk_frame = 0xFFFFFFFF; /* -1 / Unset */
 }
 
-static void obj_stop_talking_animation(entity_t* e, uint8_t force) {
-    // TODO: obj_stop_talking_animation
-    fprintf(stderr, "TODO: obj_stop_talking_animation\n");
+static void obj_show_layer(entity_t* this, ng_string_t layerName, bool state, bool persistent) {
+    // TODO: obj_show_layer
+    fprintf(stderr, "TODO: obj_show_layer\n");
+    // // Aseprite sprites do not support layer visibility toggling
+    // if (this->isAseprite)
+    //     return;
+
+    // // Update persistent hidden layer dictionary if requested
+    // if (persistent) {
+    //     // Lazy initialization of the hidden layer dictionary
+    //     if (this->hideLayerNameDict.type == NGNull) {
+    //         this->hideLayerNameDict = ng_dictionary(state->arena);
+    //     }
+
+    //     if (layerName.size) {
+    //         if (state) {
+    //             this->hideLayerNameDict->removeObjectForKey(layerName);
+    //         } else {
+    //             this->hideLayerNameDict->addKeyInt(layerName, 1);
+    //         }
+    //     } else if (this->currentAnimation) {
+    //         // Apply persistence setting across all layers in the current animation
+    //         for (GGAnimationLayer* layer : this->currentAnimation->layers) {
+    //             if (state) {
+    //                 this->hideLayerNameDict->removeObjectForKey(nullptr);
+    //             } else {
+    //                 this->hideLayerNameDict->addKeyInt(layer->_name, 1);
+    //             }
+    //         }
+    //     }
+    // }
+
+    // // Apply visibility changes to live animation layers
+    // if (!this->currentAnimation)
+    //     return;
+
+    // for (GGAnimationLayer* layer : this->currentAnimation->layers) {
+    //     // If layerName is nullptr, toggle all layers; otherwise match by name
+    //     if (!layerName || (layer->_name && layer->_name->isEqualTo(layerName))) {
+    //         layer->_hidden = !state;
+    //     }
+    // }
+}
+
+static void obj_set_attachment(entity_t* this, const char* slot, const char* name) {
+    // Clear bit 2 (0x4) flag
+    this->flags &= ~0x4;
+
+    // Spine String representations
+    const char* slotName = slot ? slot : "";
+    const char* attachmentName = name ? name : "";
+
+    // If an attachment name is specified, verify its existence before assigning
+    if (name) {
+        spAttachment* attachment = spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, slotName, attachmentName);
+        if (!attachment) {
+            fprintf(stderr, "Atachment %s:%s doesn't exist. (3)\n", slot, name);
+            return;
+        }
+    }
+
+    // Apply attachment (passing an empty string name clears the slot attachment in Spine)
+    spSkeleton_setAttachment(this->sprite->spine.sp_skel, slotName, attachmentName);
+}
+
+static void obj_set_mouth(entity_t* this, int32_t frame) {
+    // Bitmask 0x700 checks if any mouth slot is enabled (Front: 0x100, Back: 0x200, Side: 0x400)
+    uint32_t MOUTH_SLOT_MASK = 0x700;
+    if ((this->flags & MOUTH_SLOT_MASK) == 0)
+        return;
+
+    if (frame >= 7) {
+        frame = 1;
+    }
+
+    this->mouth_prefix[this->mouth_prefix_offset] = '0' + frame;
+
+    const uint32_t flags = this->flags;
+
+    // Bit 8 (0x100): Front-facing mouth slot
+    if (NG_TEST_BIT(flags, 8)) {
+        obj_set_attachment(this, "FRONT_MOUTH", this->mouth_prefix);
+    }
+
+    // Bit 10 (0x400): Side-facing mouth slot
+    if (NG_TEST_BIT(flags, 10)) {
+        obj_set_attachment(this, "SIDE_MOUTH", this->mouth_prefix);
+    }
+
+    // Bit 9 (0x200): Back-facing mouth slot
+    if (NG_TEST_BIT(flags, 9)) {
+        obj_set_attachment(this, "BACK_MOUTH", this->mouth_prefix);
+    }
+}
+
+static void obj_show_layer1(entity_t* this, int32_t layerFlag, bool state) {
+    // TODO: obj_show_layer
+    // Early exit if no active animation is assigned
+    // if (!this->current_animation)
+    //     return;
+
+    // // Iterate through all layers of the current animation
+    // for (GGAnimationLayer* layer : this->current_animation->layers) {
+    //     // Toggle visibility if the layer's flag bitmask matches the target layerFlag
+    //     if (layer && (layer->_flags & layerFlag) != 0) {
+    //         layer->_hidden = !state;
+    //     }
+    // }
+}
+
+static void obj_set_talk_frame(entity_t* this, int32_t frame) {
+    int32_t talkFrame = frame;
+
+    // Path 1: Entity uses Spine skeletal animation
+    if (!this->sprite) {
+        if (talkFrame != this->talk_frame) {
+            this->talk_frame = talkFrame;
+
+            // Check flag 0x800 (bit 11): Use explicit named animation tracks for mouths
+            if ((this->flags & (1 << 11)) != 0) {
+                ng_string_t mouthAnimName = str_format(state->arena, "mouths/%d", talkFrame);
+                ng_string_t realAnimName = obj_get_animation_real_name(this, mouthAnimName);
+
+                // Play mouth animation on track 2 (no loop, 1.0x speed, 0 delay, 0.0s mix)
+                obj_play_anim(this, 2, realAnimName, 0, 0.0f, 1.0f, 0.0f);
+                return;
+            }
+
+            // Standard Spine mouth slot update
+            obj_set_mouth(this, talkFrame);
+        }
+        return;
+    }
+
+    // Path 2: Entity uses classic 2D frame-based GGAnimatedSprite
+    int32_t targetFrame = 1;
+    obj_show_layer1(this, 1, false);
+
+    // If frame is 0, reuse previous talk frame
+    if (talkFrame == 0) {
+        talkFrame = this->talk_frame;
+    }
+
+    // Frames 1 through 6 map to specific head/mouth layers (GGSTR_head1 .. GGSTR_head6)
+    if (talkFrame >= 1 && talkFrame <= 6) {
+        obj_show_layer(this, NG_STRING("head"), true, false);
+        targetFrame = talkFrame;
+
+        const char* const HEAD_LAYERS[] = {
+            "head1", "head2", "head3",
+            "head4", "head5", "head6"
+        };
+
+        obj_show_layer(this, NG_STRING(HEAD_LAYERS[talkFrame - 1]), true, false);
+    } else {
+        // Default / Out-of-bounds fallback frame
+        obj_show_layer(this, NG_STRING("head"), true, false);
+        obj_show_layer(this, NG_STRING("head1"), true, false);
+    }
+
+    this->talk_frame = targetFrame;
+}
+
+static void obj_stop_talking_animation(entity_t* this, uint8_t force) {
+    // Early exit if the entity is not currently talking
+    if (this->talking_flag != 1)
+        return;
+
+    // Reset talking state and audio handle
+    this->talk_counter = 0.0f;
+    this->talkie_id = 0;
+
+    // Reset talk frame to default resting position unless special animation suppressed it
+    if (!this->no_talk_anim) {
+        obj_set_talk_frame(this, 1);
+    }
+    this->no_talk_anim = 0;
+
+    // Spine sprite validation
+    if (!this->sprite)
+        return;
+
+    // If entity relies on explicit "empty" animation pose, blend into track 1
+    if (this->has_empty_anim)
+    {
+        obj_play_anim(this, 1, NG_STRING("empty"), 0, 1.0f, 0, 0.5f);
+        return;
+    }
+
+    // Otherwise, clear tracks 1 and 2 with a 0.2s fade out
+    obj_clear_animation(this, 1, 0.2f);
+    obj_clear_animation(this, 2, 0.2f);
 }
 
 static void obj_fast_walk(entity_t* e, uint8_t fast) {
-    // TODO:
-    fprintf(stderr, "TODO: obj_fast_walk\n");
+    e->fast_walk_stop_timer = 0.0f;
+
+    if (fast == 0) {
+        e->fast_walk = 0;
+
+        if (e->sprite) {
+            obj_clear_animation(e, 3, 0);
+        }
+        return;
+    }
+
+    e->fast_walk = fast;
+    if (e->sprite == NULL) {
+        return;
+    }
+
+    ng_string_t animName = obj_get_animation_real_name(e, NG_STRING("walk_lean"));
+
+    if (obj_has_animation(e, animName)) {
+        obj_play_anim(e, 3, animName, 0x100, 0.0f, 1.0f, 0.f);
+    }
 }
 
 static void obj_play_stand(entity_t* e, uint8_t dir) {
@@ -139,7 +347,7 @@ static void obj_play_stand(entity_t* e, uint8_t dir) {
         dir = e->facing_dir;
 
     obj_fast_walk(e, 0);
-    if(!obj_play_anim(state->arena, e, NG_STRING("stand"), 0x100, 0.f, 1.f) && e->talking_flag) {
+    if(!obj_play_anim(e, 0, NG_STRING("stand"), 0x100, 0.f, 1.f, 0.f) && e->talking_flag) {
         obj_start_talking_animation(e, 1);
     }
 }
@@ -152,7 +360,7 @@ static void obj_play_walk(entity_t* e, uint8_t dir) {
         dir = e->facing_dir;
 
     e->facing_dir = dir;
-    if(!obj_play_anim(state->arena, e, NG_STRING("walk"), 0x100, 0.f, 1.f) && e->talking_flag) {
+    if(!obj_play_anim(e, 0, NG_STRING("walk"), 0x100, 0.f, 1.f, 0.f) && e->talking_flag) {
         obj_start_talking_animation(e, 1);
     }
 }
@@ -399,6 +607,43 @@ static void obj_attach_image(entity_t* entity, ng_game_image* image, uint32_t fl
     fprintf(stderr, "No free slot for attached image\n");
 }
 
+static uint32_t obj_find_attachment_types(entity_t* e) {
+    int32_t flags = 0;
+
+    // Aggregate flags from active attached images
+    for (size_t i = 0; i < MAX_ATTACHED_IMAGES; ++i) {
+        if (e->attached_images[i].image) {
+            flags |= e->attached_images[i].flags;
+        }
+    }
+
+    // TODO: Aggregate flags from active attached sprites
+    // for (size_t i = 0; i < 5; ++i) {
+    //     if (e->attached_sprites[i].sprite) {
+    //         flags |= e->attached_sprites[i].flags;
+    //     }
+    // }
+
+    // TODO: Aggregate flags from active attached particle emitters
+    // for (size_t i = 0; i < 5; ++i) {
+    //     if (e->attached_emitters[i].emitter) {
+    //         flags |= e->attached_emitters[i].flags;
+    //     }
+    // }
+
+    return flags;
+}
+
+static void obj_detach_image(entity_t* entity, ng_game_image* image) {
+    for (int i = 0; i < MAX_ATTACHED_IMAGES; i++) {
+        if(entity->attached_images[i].image == image) {
+            entity->attached_images[i].image = NULL;
+            entity->attachment_types = obj_find_attachment_types(entity);
+            return;
+        }
+    }
+}
+
 static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim) {
     if(entity->sprite == 0)
         return 0;
@@ -537,11 +782,11 @@ static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_nam
     return result;
 }
 
-static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac) {
+static uint8_t obj_play_anim(entity_t* e, int track_index, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration) {
   if(!e->sprite) return 0;
   ng_game_image* img = e->sprite;
   if(img->type == IMG_IMAGE) {
-    img->image.image = room_get_image(arena, e->room->sheet, anim_name);
+    img->image.image = room_get_image(state->arena, e->room->sheet, anim_name);
   } else if(img->type == IMG_SPINE) {
     ng_string_t real_anim_name = obj_get_animation_real_name(e, anim_name);
     int anim_index = spine_anim_by_name(&img->spine, real_anim_name);
@@ -551,7 +796,6 @@ static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name,
     }
 
     int loop = (flags >> 8) & 1; // bit 8 is loop flag
-    int track_index = 0;
     NG_ASSERT(anim_index >= 0 && anim_index < img->spine.sp_skel->data->animationsCount);
     float duration = img->spine.sp_skel->data->animations[anim_index]->duration;
     float start_time = start_frac * duration;
@@ -568,12 +812,12 @@ static uint8_t obj_play_anim(arena_t* arena, entity_t* e, ng_string_t anim_name,
             end_time = duration + end_time; // Negative value specifies offset from total duration
         }
     }
-    spine_set_animation_ex(&img->spine, anim_index, track_index, loop, start_time, end_time, 0.f);
+    spine_set_animation_ex(&img->spine, anim_index, track_index, loop, start_time, end_time, mix_duration);
   }
   return 1;
 }
 
-static void obj_play_anims(arena_t* arena, entity_t* e, ng_array_t* anim_names, int flags, float start_frac, float end_frac) {
+static void obj_play_anims(arena_t* arena, entity_t* e, ng_array_t* anim_names, int flags, float start_frac, float end_frac, float mix_duration) {
     // TODO: check this
     if(!e->sprite) {
         fprintf(stderr, "Animation %.*s not a Spine sprite\n", e->key.size, e->key.data);
@@ -596,7 +840,7 @@ static void obj_play_anims(arena_t* arena, entity_t* e, ng_array_t* anim_names, 
         float duration = img->spine.sp_skel->data->animations[first_anim]->duration;
         float start_time = start_frac * duration;
         float end_time = end_frac * duration;
-        spine_set_animation_ex(&img->spine, first_anim, track_index, loop, start_time, end_time, 0.f);
+        spine_set_animation_ex(&img->spine, first_anim, track_index, loop, start_time, end_time, mix_duration);
 
         for(uint32_t i = 1; i < count; i++) {
             ng_string_t anim_name = ng_str(anim_names->data[i]);
