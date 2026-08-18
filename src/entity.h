@@ -331,7 +331,7 @@ static void obj_fast_walk(entity_t* e, uint8_t fast) {
     if (fast == 0) {
         e->fast_walk = 0;
 
-        if (e->sprite) {
+        if (e->sprite && e->spine) {
             obj_clear_animation(e, 3, 0);
         }
         return;
@@ -1746,4 +1746,20 @@ static void obj_lip_sync_data(entity_t* e, ng_value_t data) {
         }
         e->lip_sync_data = NULL;
     }
+}
+
+static void obj_exit_room(entity_t* e) {
+    e->last_triggers_mask = 0;
+    obj_stop_all_motors(e);
+    obj_stop_walking(e);
+    // TODO: obj_stop_talking(e);
+    // TODO: obj_delete_all_attachments(e);
+
+    ng_value_t entity_table = e->table;
+    if (entity_table.type == NGNull) {
+        return;
+    }
+
+    ng_string_t event_name = (e->type == ENTITY_TYPE_ACTOR) ? NG_STRING("_receiveExitActor") : NG_STRING("_receiveExitObject");
+    vm_run_with_args2(event_name, state->vm.vm->root_table, entity_table, 0);
 }

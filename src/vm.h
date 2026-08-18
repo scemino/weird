@@ -1313,7 +1313,7 @@ static int32_t vm_run_function(arena_t *arena, dink_thread_t *thread, dink_func_
       if(table_value.type == NGDictionary && index.type == NGString) {
           ng_string_t slot_key = ng_str(index);
           if(NG_PARAM3(inst) == 2) {
-              ng_dict_rm(arena, ng_dict(table_value), slot_key);
+              ng_dict_rm(ng_dict(table_value), slot_key);
           } else {
               vm_set(arena, table_value, slot_key, slot_value);
           }

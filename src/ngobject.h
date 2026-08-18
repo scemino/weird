@@ -50,7 +50,7 @@ static ng_value_t ng_arr_resize(arena_t *arena, ng_value_t v_arr, uint32_t size,
 
 static ng_dictionary_t *ng_dict(ng_value_t value);
 static void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, ng_string_t key, ng_value_t value);
-static void ng_dict_rm(arena_t *arena, ng_dictionary_t *dict, ng_string_t key);
+static void ng_dict_rm(ng_dictionary_t *dict, ng_string_t key);
 static void ng_dict_clear(ng_dictionary_t *dict);
 static ng_value_t ng_dict_get(ng_dictionary_t *dict, ng_string_t key);
 static ng_value_t ng_dict_get_i(ng_dictionary_t *dict, uint32_t index);
@@ -297,8 +297,7 @@ static void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, ng_string_t key, 
   ng_shput(dict->map, key, value);
 }
 
-static void ng_dict_rm(arena_t *arena, ng_dictionary_t *dict, ng_string_t key) {
-  (void)arena;
+static void ng_dict_rm(ng_dictionary_t *dict, ng_string_t key) {
   NG_ASSERT(dict);
   ng_shdel(dict->map, key);
 }

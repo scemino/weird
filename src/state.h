@@ -318,6 +318,7 @@ typedef struct entity_t {
 	uint32_t talkie_sid;
 	ng_lip_sync_data_t* lip_sync_data;
 	float lip_sync_start_time;
+	uint64_t last_triggers_mask;
 } entity_t;
 
 typedef struct ng_entities_t {
