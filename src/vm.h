@@ -1712,6 +1712,16 @@ static entity_t* vm_get_entity_by_key(ng_string_t key) {
   return 0;
 }
 
+static entity_t* vm_get_entity_by_id(uint32_t id) {
+  for (size_t i = 0; i < state->entities.count; i++) {
+    entity_t* e = &state->entities.data[i];
+    if(e->id == id) {
+      return e;
+    }
+  }
+  return 0;
+}
+
 static ng_pack_data str_to_packdata(ng_string_t str) {
     ng_pack_data data;
     data.data = (uint8_t*)str.data;

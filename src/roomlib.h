@@ -35,8 +35,31 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_room *room = vm_get_room(thread, 0);
-  NG_ASSERT(room && "Invalid room");
-  ng_room_enter(thread->vm->arena, room);
+  int32_t room_id = 0;
+  int32_t entity_id = 0;
+  
+  if (!room) {
+    entity_t* door_entity = vm_get_entity(thread, 1);
+    if (!door_entity) {
+        NG_ASSERT(0 && "enterRoom() unknown door");
+    }
+
+    ng_room* door_room = door_entity->room;
+    if (!door_room) {
+        NG_ASSERT(0 && "enterRoom() unknown room");
+    }
+
+    entity_id = door_entity->id;
+    room_id = door_room->id;
+  } else {
+    room_id = room->id;
+
+    if (num_params == 2) {
+        entity_id = to_int(vm_get(thread, 1));
+    }
+  }
+
+  scene_enter_room(room_id, entity_id);
   ng_log("%*sBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->closure->func->script_name, thread->closure->func->name, thread->closure->pc);
   return 0;
 }
@@ -85,7 +108,7 @@ static int32_t cmdFindRoom(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
   ng_room *room = vm_get_room(thread, 0);
   if(!room) {
-    room = scene_get_room();
+    room = state->scene.room;
   }
   ng_value_t v_arr = ng_array(thread->vm->arena);
   if(room) {
@@ -117,7 +140,7 @@ static int32_t cmdFindObjectsAround(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdRoomToScreen(dink_thread_t *thread, uint32_t num_params) {
-  ng_room* room = scene_get_room();
+  ng_room* room = state->scene.room;
   if(room) {
     ng_point_t room_pos = ng_pt(vm_get(thread, 0));
     ng_point_t screen_pos = room_to_screen(room_pos);
@@ -128,7 +151,7 @@ static int32_t cmdRoomToScreen(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdScreenToRoom(dink_thread_t *thread, uint32_t num_params) {
-  ng_room* room = scene_get_room();
+  ng_room* room = state->scene.room;
   if(room) {
     ng_point_t screen_pos = ng_pt(vm_get(thread, 0));
     screen_pos.y = SCREEN_HEIGHT - screen_pos.y;

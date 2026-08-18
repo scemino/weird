@@ -4,7 +4,6 @@
 #define CAMERAFLAG_ROTATE 0x10
 
 static void ng_room_exit(arena_t *arena, ng_room* room);
-static void scene_set_room(ng_room* room);
 static entity_t* scene_get_actor(void);
 static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect);
 
@@ -512,7 +511,7 @@ static void ng_entity_enter_room(entity_t* e) {
 
 static void ng_room_enter(arena_t *arena, ng_room* room) {
   room->hide_render = 0;
-  ng_room* current_room = scene_get_room();
+  ng_room* current_room = state->scene.room;
   if(current_room == room)
     return;
 
@@ -529,7 +528,7 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
 
   // TODO: stop motors
 
-  scene_set_room(room);
+  state->scene.room = room;
 
   // TODO: remove all triggers
   ng_room_create_images(arena, room);

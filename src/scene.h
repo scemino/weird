@@ -21,14 +21,6 @@ static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h
     return (ng_point_t){.x = ref_w, .y = ceilf(ref_w / clamped)};
 }
 
-static void scene_set_room(ng_room* room) {
-    state->scene.room = room;
-}
-
-static ng_room* scene_get_room(void) {
-    return state->scene.room;
-}
-
 static uint32_t _scene_find_empty_img_slot(void) {
     if(state->gfx.images.count < 1024)
         return state->gfx.images.count++;
@@ -251,7 +243,7 @@ static ng_point_t window_to_screen(ng_point_t pos) {
 }
 
 static ng_point_t screen_to_room(ng_point_t pos) {
-    ng_room* room = scene_get_room();
+    ng_room* room = state->scene.room;
     if(!room) return (ng_point_t){0, 0};
 
     float aw = room->room_source_size.x;
@@ -278,7 +270,7 @@ static ng_point_t screen_to_room(ng_point_t pos) {
 }
 
 static ng_point_t room_to_screen(ng_point_t pos) {
-    ng_room* room = scene_get_room();
+    ng_room* room = state->scene.room;
     if(!room) return (ng_point_t){0, 0};
 
     float aw = room->room_source_size.x;
@@ -326,7 +318,7 @@ ng_point_t room_to_screen_opts(ng_point_t pos, uint32_t options) {
 }
 
 static entity_t* find_object_at(ng_point_t room_pos) {
-    ng_room* room = scene_get_room();
+    ng_room* room = state->scene.room;
     int zsort = INT_MAX;
     entity_t* result = 0;
     if(!room) return 0;
@@ -557,4 +549,121 @@ static void scene_camera_follow_actor(entity_t* actor, bool instant) {
     }
 
     camera_update(0);
+}
+
+static void scene_camera_user_zoom(float zoom) {
+    state->scene.camera_zoom_motor.float_value = zoom;
+    state->scene.camera_zoom_motor.enabled = 0;
+    state->scene.snap_camera = 1;
+}
+
+static void scene_master_fade_color_to(color_t color, float duration) {
+    ng_motor_from_to_color(&state->scene.master_fade_color_motor, state->scene.master_fade_color_motor.color_value, color, duration, NG_MOTOR_EASING_LINEAR);
+}
+
+static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
+    // if (state->scene.autofade) {
+    //     color_t opaque_white = (color_t){ 1.0f, 1.0f, 1.0f, 1.0f };
+    //     GGBaseApp_setFadeColor(&opaque_white);
+    // }
+
+    // NGRelease(state->hover_entity);
+    state->hover_entity = NULL;
+    state->ignore_next_click_time = 0.5f;
+
+    ng_room* target_room = ng_room_by_id(room_id);
+    if (!target_room) {
+        NG_ASSERT(0 && "Can't find room");
+        return;
+    }
+
+    if (state->scene.room) {
+        ng_room_exit(state->arena, state->scene.room);
+    }
+
+    if (state->scene.actor) {
+        obj_reset_animation(state->scene.actor);
+    }
+    state->scene.distortion_enabled = false;
+
+    state->scene.camera_zoom_speed = state->scene.camera_default_zoom_speed;
+    state->scene.camera_base_zoom = 1.0f;
+    state->scene.camera_base_zoom_dest = 1.0f;
+    state->scene.camera_follow_offset.x = 0.0f;
+    state->scene.camera_follow_offset.y = 0.0f;
+    scene_camera_user_zoom(1.0f);
+
+    // GGRelease(state->scene.camera_move_motor);
+    state->scene.camera_move_motor.enabled = false;
+
+    // GGRelease(state->scene.camera_rotate_motor);
+    state->scene.camera_rotate_motor.enabled = false;
+
+    // GGRelease(state->scene.camera_zoom_motor);
+    state->scene.camera_zoom_motor.enabled = false;
+
+    // GGRelease(state->scene.camera_offset_motor);
+    state->scene.camera_offset_motor.enabled = false;
+
+    state->scene.camera_rotate_offset_value.x = 0.0f;
+    state->scene.camera_rotate_offset_value.y = 0.0f;
+    state->scene.camera_offset_value.x = 0.0f;
+    state->scene.camera_offset_value.y = 0.0f;
+
+    // TODO: Dinky_Stdlib_stopMotor(0xFFFFFFFF); // Stop all global motors
+
+    // state->scene.room = target_room;
+    ng_rect_t bounds = target_room->camera_bounds;
+    ng_point_t initial_cam_pos = {
+        .x = (bounds.x1 + bounds.x2) * 0.5f,
+        .y = (bounds.y1 + bounds.y2) * 0.5f
+    };
+    camera_at(initial_cam_pos);
+
+    int32_t initial_set_camera_id = state->scene.set_camera;
+    ng_room_enter(state->arena, target_room);
+
+    entity_t* focus_object = vm_get_entity_by_id(object_id);
+    state->scene.snap_camera = true;
+
+    if (focus_object) {
+        if (state->scene.set_camera == initial_set_camera_id) {
+            color_t dummy_color;
+            ng_quad_t* hotspot_quad = obj_hotspot(focus_object, &dummy_color);
+
+            ng_point_t target_pos = {
+                .x = (hotspot_quad->p1.x + hotspot_quad->p2.x + hotspot_quad->p3.x + hotspot_quad->p4.x) * 0.25f,
+                .y = (hotspot_quad->p1.y + hotspot_quad->p2.y + hotspot_quad->p3.y + hotspot_quad->p4.y) * 0.25f
+            };
+
+            ng_point_t clamped_pos;
+            clamp_camera(&clamped_pos, target_pos);
+
+            state->scene.camera_pos_dest = clamped_pos;
+            state->scene.camera_position = clamped_pos;
+        }
+
+        camera_update(0);
+    }
+
+    // TODO: int32_t expired_actor_count = obj_expire_actors();
+    static int CACHE_KEEP_GENERATIONS = 3;
+    int32_t keep_generations = CACHE_KEEP_GENERATIONS; // settings.CACHE_KEEP_GENERATIONS
+    float keep_time = 0; // settings.CACHE_KEEP_TIME
+
+    // TODO:
+    // if (keep_generations > 0 || (keep_time > (float)expired_actor_count)) {
+    //     GGCache_expire(cache, keep_generations, (double)keep_time * 60.0);
+    // }
+
+    state->scene.skip_render = true;
+    state->scene.entered_room = true;
+
+    if (!state->scene.master_fade_color_motor.enabled && state->scene.autofade) {
+        color_t solid_overlay = { 1.0f, 1.0f, 1.0f, 1.0f };
+        scene_master_fade_color_to(solid_overlay, 0.0f);
+
+        color_t transparent_overlay = { 0.0f, 0.0f, 0.0f, 0.0f };
+        scene_master_fade_color_to(transparent_overlay, 1.0f);
+    }
 }

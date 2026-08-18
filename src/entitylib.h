@@ -397,7 +397,7 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
   ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_id"), ng_integer(e->id));
   ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_key"), ng_string(state->vm.vm->arena, key.data, key.size));
   ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_type"), ng_integer((int)e->type));
-  ng_room* room = scene_get_room();
+  ng_room* room = state->scene.room;
   if(room) {
     room_add_entity(room, 5, e);
   }
@@ -433,7 +433,7 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
   ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_id"), ng_integer(e->id));
   ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_key"), ng_string(state->vm.vm->arena, key.data, key.size));
   ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_type"), ng_integer((int)e->type));
-  ng_room* room = scene_get_room();
+  ng_room* room = state->scene.room;
   if(room) {
     room_add_entity(room, 5, e);
   }
@@ -558,7 +558,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   uint32_t flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
   entity_t* e = obj_new_with_text(state->vm.vm->arena, font, text, flags);
   e->temporary = 1;
-  ng_room* current_room = scene_get_room();
+  ng_room* current_room = state->scene.room;
   NG_ASSERT(current_room);
   // TODO create method attach to layer
   current_room->layer_entities.data[current_room->layer_entities.count++] = e;

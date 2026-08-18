@@ -78,7 +78,7 @@ static void app_update_hover(void) {
         }
     }
 
-    ng_room* room = scene_get_room();
+    ng_room* room = state->scene.room;
     if(room) {
         ng_point_t room_pos = screen_to_room(state->cursor.pos);
         entity_t* e = find_object_at(room_pos);
@@ -351,7 +351,7 @@ static void app_event(const sapp_event* event) {
                 break;
         }
         case SAPP_EVENTTYPE_RESIZED: {
-            ng_room* room = scene_get_room();
+            ng_room* room = state->scene.room;
             vm_run_with_args2(NG_STRING("receiveAppLayoutDidChange"), room ? room->table : state->thread->vm->root_table, 0);
             break;
         }
@@ -365,7 +365,7 @@ static void app_frame(void) {
     float dw = sapp_widthf();
     float dh = sapp_heightf();
     float dpi = sapp_dpi_scale();
-    ng_room *room = scene_get_room();
+    ng_room *room = state->scene.room;
 
     // update
     double frame_time_s = sapp_frame_duration();

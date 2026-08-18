@@ -13,10 +13,8 @@ static void obj_set_skin_name(ng_game_image* sprite, ng_string_t skin_name);
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
 static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, uint8_t flip_x);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
-static ng_room* scene_get_room(void);
 static void ng_load_ktx(ng_string_t entry, sg_view view);
 static void ng_load_png(ng_string_t entry, sg_view view);
-static ng_point_t rect_center(ng_rect_t rect);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
 static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
@@ -373,7 +371,7 @@ static void obj_play_walk(entity_t* e, uint8_t dir) {
 }
 
 static uint8_t obj_is_in_current_room(entity_t* entity) {
-    ng_room* current_room = scene_get_room();
+    ng_room* current_room = state->scene.room;
     return entity->room && entity->room == current_room;
 }
 
@@ -1762,4 +1760,80 @@ static void obj_exit_room(entity_t* e) {
 
     ng_string_t event_name = (e->type == ENTITY_TYPE_ACTOR) ? NG_STRING("_receiveExitActor") : NG_STRING("_receiveExitObject");
     vm_run_with_args2(event_name, state->vm.vm->root_table, entity_table, 0);
+}
+
+static void obj_reset_animation_state(entity_t* e) {
+    // TODO:
+    // GGGraphics::SharedObject()->_device->waitForTasks(_taskGroup);
+    // _taskGroup = 0;
+
+    // std::lock_guard<std::recursive_mutex> lock(_mutex);
+
+    // if (!(e->_flags & 0x08))
+    //     return;
+
+    // e->_flags &= ~0x08; // Reinitialisation du bit
+
+    // // Sauvegarde du TimeScale actuel
+    // float time_scale = e->_animation_state ? e->_animation_state->getTimeScale() : 1.0f;
+
+    // if (e->_animation_state) {
+    //     e->_animation_state->_user_data = NULL;
+    // }
+
+    // // Destruction du clipper
+    // delete e->_clipper;
+    // e->_clipper = NULL;
+
+    // // Liberation des drawables Spine
+    // for (GGSpineDrawable* drawable : e->_spine_drawables) {
+    //     GGRelease(drawable);
+    // }
+    // e->_spine_drawables.clear();
+
+    // // Reinitialisation de la liste de rendu
+    // e->_render_list.clear();
+
+    // // Destruction des anciens objets Spine
+    // delete e->_animation_state;
+    // delete e->_skeleton;
+    // delete e->_animation_state_data;
+
+    // // Re-creation des objets Spine et re-allocation du squelette
+    // e->_animation_state_data = new spine::AnimationStateData(e->_skeleton_data);
+    // e->_animation_state_data->setDefaultMix(0.0f);
+
+    // e->_skeleton = new spine::Skeleton(e->_skeleton_data);
+    // e->_skeleton->setX(0.0f);
+    // e->_skeleton->setY(0.0f);
+
+    // e->_animation_state = new spine::AnimationState(e->_animation_state_data);
+    // e->_animation_state->setListener(GGSpineSprite::callback);
+    // e->_animation_state->_user_data = e;
+    // e->_animation_state->setTimeScale(time_scale);
+
+    // // Application du nom de skin (priorite au skin dedie, sinon nom de l'objet)
+    // GGString* skin_name = e->_skin_name ? e->_skin_name : e->_name;
+    // e->_setSkinName(skin_name);
+    // e->_applyBlends();
+}
+
+static void obj_reset_animation(entity_t* e) {
+    if (!e->spine || !e->sprite)
+        return;
+
+    obj_reset_animation_state(e);
+
+    if (e->type != ENTITY_TYPE_ACTOR)
+        return;
+
+    if (!e->walking_flag) {
+        obj_play_stand(e, 0);
+    } else {
+        obj_play_walk(e, 0);
+    }
+
+    if (e->has_empty_anim) {
+        obj_play_anim(e, 1, NG_STRING("empty"), 0, 0.0f, 1.0f, 0.4f);
+    }
 }

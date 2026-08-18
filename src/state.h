@@ -1040,6 +1040,7 @@ typedef struct app_state_t{
 	ng_room* room;
 	ng_id next_room_id;
 	ng_rooms rooms;
+	float ignore_next_click_time;
 
 	struct {
 		ng_font data[MAX_FONTS];
@@ -1095,6 +1096,7 @@ typedef struct app_state_t{
 		uint8_t camera_detached;
 		uint8_t camera_paused;
 		uint8_t snap_camera;
+		uint8_t autofade;
 		ng_point_t camera_position;
 		ng_point_t camera_offset;
 		ng_point_t camera_offset_value;
@@ -1103,6 +1105,7 @@ typedef struct app_state_t{
 		ng_point_t camera_rotate_offset_value;
 		ng_point_t camera_shake_offset;
 		float camera_zoom_speed;
+		float camera_default_zoom_speed;
 		float camera_base_zoom;
 		float camera_base_zoom_dest;
 		float camera_trama;
@@ -1117,6 +1120,10 @@ typedef struct app_state_t{
 		int32_t set_camera;
 		entity_t* screen_entities[NG_MAX_SCREEN_ENTITIES_COUNT];
 		uint32_t screen_entities_count;
+		uint8_t distortion_enabled;
+		uint8_t skip_render;
+		uint8_t entered_room;
+		ng_motor master_fade_color_motor;
 	} scene;
 
 	struct {
