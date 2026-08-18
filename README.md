@@ -400,9 +400,9 @@ Then build executable
 * [ ] actorMoveFromTo
 * [ ] objectMoveFromTo
 * [ ] actorWalkForward
-* [ ] actorFastWalk
-* [ ] actorStopWalking
-* [ ] actorStand
+* [x] actorFastWalk
+* [x] actorStopWalking
+* [x] actorStand
 * [x] actorFace
 * [x] actorFacing
 * [x] actorLockFacing
@@ -506,8 +506,8 @@ Then build executable
 ~~* [ ] loadSoundBank~~
 * [x] soundVolume
 * [x] soundMute
-* [ ] playTalkie
-* [ ] playTalkieAt
+* [x] playTalkie
+* [x] playTalkieAt
 * [x] playSound
 * [x] playSoundAt
 ~~* [ ] playSoundVolume~~

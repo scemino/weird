@@ -72,6 +72,12 @@ typedef struct ng_point_t {
 	float y;
 } ng_point_t;
 
+typedef struct ng_vec3_t {
+	float x;
+	float y;
+	float z;
+} ng_vec3_t;
+
 typedef struct ng_quad_t {
 	ng_point_t p1;
 	ng_point_t p2;
@@ -222,6 +228,11 @@ typedef struct attached_image_t {
 	uint32_t flags;
 } attached_image_t;
 
+typedef struct ng_lip_sync_data_t {
+    float time;
+    int32_t mouth;
+} ng_lip_sync_data_t;
+
 typedef struct entity_t {
 	ng_value_t table;
 	entity_type_t type;
@@ -305,6 +316,9 @@ typedef struct entity_t {
 	char mouth_prefix[256];
 	uint8_t mouth_prefix_offset;
 	uint8_t has_arrived;
+	uint32_t talkie_sid;
+	ng_lip_sync_data_t* lip_sync_data;
+	float lip_sync_start_time;
 } entity_t;
 
 typedef struct ng_entities_t {
@@ -1006,6 +1020,11 @@ typedef struct event_cached_event_map_item {
 	FMOD_STUDIO_EVENTDESCRIPTION* value;
 } event_cached_event_map_item;
 
+typedef struct programmer_sound_map_item_t {
+	uint32_t key;
+	const char* value;
+} programmer_sound_map_item_t;
+
 typedef struct app_state_t{
 	uint64_t last_time;
 	arena_t* arena;
@@ -1147,6 +1166,7 @@ typedef struct app_state_t{
 		event_id_map_item* event_id_map;
 		active_event_id_map_item* active_event_instance_map;
 		event_cached_event_map_item* event_cached_event_map;
+		programmer_sound_map_item_t* programmer_sound_map;
 		uint32_t* local_sounds;
 		uint8_t volume_mute;
 	} audio;

@@ -1,7 +1,7 @@
-#define SAYLINE_SILENT        0x2      // no sound
+#define SAYLINE_STOP        0x2      // no sound
 #define SAYLINE_HIDDEN        0x4000   
 #define SAYLINE_QUIET         0x2000   // reduced sound
-#define SAYLINE_OVERLAP       0x8      // can overlap with another line
+#define SAYLINE_QUEUE       0x8      // can overlap with another line
 #define SAYLINE_CENTER        0x10     
 #define SAYLINE_LEFT          0x20     
 #define SAYLINE_RIGHT         0x40     
@@ -11,6 +11,7 @@
 #define SAYLINE_TEXT          0x20000  // text only
 #define SAYLINE_NOTALK        0x80000  // no mouth animation → corresponds to bit 0x13 (19) read in _sayLine for _no_talk_anin
 #define SAYLINE_VO            0x40000  // voice-over
+#define DEFAULT_SAYLINE_DURATION 9999.0f
 
 static void _say_line(entity_t* actor, ng_string_t text);
 
@@ -49,13 +50,13 @@ static sayline_t parse_sayline(ng_string_t text) {
       ng_string_t marker = _parse_until((ng_string_t){t.data + i + 1, t.size - i - 1}, ']');
       i += marker.size + 2;
       if(str_cequals(marker, "silent")) {
-        flags |= SAYLINE_SILENT;
+        flags |= SAYLINE_STOP;
       } else if(str_cequals(marker, "hidden")) {
         flags |= SAYLINE_HIDDEN;
       } else if(str_cequals(marker, "quiet")) {
         flags |= SAYLINE_QUIET;
       } else if(str_cequals(marker, "overlap")) {
-        flags |= SAYLINE_OVERLAP;
+        flags |= SAYLINE_QUEUE;
       } else if(str_cequals(marker, "center")) {
         flags |= SAYLINE_CENTER;
       } else if(str_cequals(marker, "left")) {
@@ -185,18 +186,17 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
 
   for(uint32_t i = 0; i < MAX_SAY_LINES; i++) {
     if(state->say_lines[i].actor == actor) {
-      // actor is already talking, queue the sayline
       sayline_stop(actor);
     }
   }
 
-  if (flags & SAYLINE_SILENT) { 
+  if (flags & SAYLINE_STOP) { 
     _sayline_done(0); 
     return DISPATCH_RESULT_FAILED; 
   }
 
   uint32_t index = 0;
-  if (flags & SAYLINE_OVERLAP) {
+  if (flags & SAYLINE_QUEUE) {
     for(uint32_t i = 1; i < MAX_SAY_LINES; i++) {
       if(!state->say_lines[i].actor) {
         index = i;
@@ -207,36 +207,79 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
       fprintf(stderr, "No available sayline slots for actor %.*s\n", (int)actor->key.size, actor->key.data);
       return DISPATCH_RESULT_FAILED;
     }
-    flags |= SAYLINE_OVERLAP;
+    flags |= SAYLINE_QUEUE;
   } else if (state->say_lines[0].actor) {
     sayline_stop(state->say_lines[0].actor);
-    state->say_lines[0].actor = 0;
   }
 
   // Text mode
-  lipsync_data(actor, 0); // reset lipsync
-  ng_value_t time_v = vm_run_func_with_args(NG_STRING("_startSayline"), 
-      state->vm.vm->root_table,
-      actor->table,
-      ng_string(state->vm.vm->arena, text.data, text.size),
-      ng_integer(flags), 
-      ng_integer(0), // extraData
-      ng_integer(id),
-      0);
-  float time_left = to_float(time_v);
-  if (time_left <= 0.0) { 
-    _sayline_done(index); 
-    return DISPATCH_RESULT_FAILED;
-  }
-  sayline_slot_t* slot = &state->say_lines[index];
-  slot->flags = flags; 
-  slot->is_talking = 1; 
-  slot->time_left = time_left;
-  slot->actor = actor; 
-  slot->sid = 0;
-  state->sayline_time = state->game.game_time;
+  static const int SAYLINE_MODE = 2;
+  if (id == 0 || (SAYLINE_MODE & 2) == 0) { // TODO: settings.SAYLINE_MODE
+    lipsync_data(actor, 0); // reset lipsync
+    ng_value_t time_v = vm_run_func_with_args(NG_STRING("_startSayline"), 
+        state->vm.vm->root_table,
+        actor->table,
+        ng_string(state->vm.vm->arena, text.data, text.size),
+        ng_integer(flags), 
+        ng_integer(0), // extraData
+        ng_integer(id),
+        0);
+    float time_left = to_float(time_v);
+    if (time_left <= 0.0) { 
+      _sayline_done(index); 
+      return DISPATCH_RESULT_FAILED;
+    }
+    sayline_slot_t* slot = &state->say_lines[index];
+    slot->flags = flags; 
+    slot->is_talking = 1; 
+    slot->time_left = NG_TEST_BIT(flags, 10) ? time_left : DEFAULT_SAYLINE_DURATION;
+    slot->actor = actor; 
+    slot->sid = 0;
+    state->sayline_time = state->game.game_time;
+  } else {
+    // audio mode
+    ng_string_t talkie_symbol = ng_dict_str(ng_dict(actor->table), NG_STRING("_talkie_symbol"));
+    ng_string_t audio_path = str_format(state->vm.vm->arena, "%.*s/%.*s_%d", (int)talkie_symbol.size, talkie_symbol.data, (int)talkie_symbol.size, talkie_symbol.data, id);
+    
+    sayline_slot_t* slot = &state->say_lines[index];
+    slot->flags = flags; 
+    slot->time_left = 0.0f;
+    slot->is_talking = 1; 
+    slot->actor = actor; 
 
-  // TODO: audio mode
+    uint32_t sound;
+    if (NG_TEST_BIT(flags, 0x14)) {
+      float x = 0.0f, y = 0.0f;
+      ng_point_t center = obj_center_hotspot(actor);
+      sound = audio_play_talkie_event_at(index, audio_path, center.x, center.y, 0.0f);
+    } else {
+      sound = audio_play_talkie(index, audio_path);
+    }
+
+    if (sound == 0) {
+        obj_lip_sync_data(actor, (ng_value_t){0});
+        id = 0;
+        // TODO:
+        NG_ASSERT(0 && "Not implemented: audio_play_talkie failed");
+    }
+
+    slot->sid = sound;
+    actor->talkie_sid = sound;
+
+    ng_string_t lip_path = str_format(state->arena, "%.*s_%d_%s.lip", (int)talkie_symbol.size, talkie_symbol.data, id, "en"); // use the chosen language code
+    ng_value_t lip_lines = (ng_value_t){0};
+    if(ng_packs_entry(lip_path).len) {
+        lip_lines = load_lines(state->arena, ng_packs_read_raw(lip_path));
+    }
+    obj_lip_sync_data(actor, lip_lines);
+    state->sayline_time = state->game.game_time;
+
+    if (SAYLINE_MODE == 2) { // TODO: settings.SAYLINE_MODE
+        flags |= 0x10000;
+    }
+
+    vm_run_with_args2(NG_STRING("_startSayline"), state->vm.vm->root_table, actor->table, ng_string(state->arena, text.data, (int)text.size), ng_integer(flags), ng_integer(0), ng_integer(id), 0);
+  }
 
   return DISPATCH_RESULT_OK;
 }
@@ -299,7 +342,7 @@ static uint8_t is_talking(entity_t* actor) {
     sayline_slot_t* slot =  &state->say_lines[i];
     if(slot->is_talking) {
       if(!actor) {
-        return !(slot->flags & SAYLINE_OVERLAP);
+        return !(slot->flags & SAYLINE_QUEUE);
       }
       if(slot->actor == actor) {
         return 1;

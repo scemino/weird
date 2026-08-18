@@ -387,6 +387,7 @@ static entity_t *obj_new_with_anim(ng_string_t key, ng_string_t filename, uint8_
     entity->scale = (ng_point_t){1.0f, 1.0f};
     entity->room_scale = (ng_point_t){1.0f, 1.0f};
     entity->master_scale = (ng_point_t){1.0f, 1.0f};
+    entity->walk_speed = (ng_point_t){30.0f, 15.0f};
     state->entities.actor_id.next_id++;
     obj_set_costume(entity, filename, (ng_string_t){0, 0}, spine);
     obj_play_stand(entity, 0);
@@ -896,9 +897,20 @@ static void obj_remap_animation_name(entity_t* e, ng_value_t remap_table, uint8_
     }
 }
 
-static void obj_stop_walking(entity_t* e) {
-    // TODO: obj_stop_walking
-    fprintf(stderr, "TODO: obj_stop_walking\n");
+static void obj_stop_walking(entity_t* self) {
+    self->walking_flag = 0;
+    // self->walk_path = NULL;
+    // self->full_walk_path = NULL;
+
+    self->walk_dest_dir = 0;
+    self->turn_to_dir = 0;
+    self->turn_timer = 0.0f;
+
+    if (self->type == ENTITY_TYPE_ACTOR) {
+        obj_play_stand(self, 0);
+    }
+
+    obj_fast_walk(self, 0);
 }
 
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration) {
@@ -1676,5 +1688,62 @@ static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir)
     else {
         // script denied/aborted the walk request
         vm_run_with_args2(NG_STRING("_receiveActorWalkToAbort"), state->vm.vm->root_table, this->table, 0);
+    }
+}
+
+static ng_point_t obj_center_hotspot(entity_t* e) {
+    ng_quad_t hotspot;
+    obj_hotspot(e, &hotspot);
+
+    ng_point_t point;
+    point.x = (hotspot.p1.x + hotspot.p2.x + hotspot.p3.x + hotspot.p4.x) * 0.25f;
+    point.y = (hotspot.p1.y + hotspot.p2.y + hotspot.p3.y + hotspot.p4.y) * 0.25f;
+    return point;
+}
+
+static void obj_lip_sync_data(entity_t* e, ng_value_t data) {
+    if (e->lip_sync_data) {
+        ng_arrfree(e->lip_sync_data);
+    }
+    e->lip_sync_data = NULL;
+    e->talk_counter = 0.0f;
+
+    if (data.type != NGArray) {
+        NG_ASSERT(0 && "Lip sync data is null");
+    }
+
+    ng_array_t* arr = ng_arr(data);
+    uint32_t count = ng_arr_count(arr);
+    ng_arrsetlen(e->lip_sync_data, count+1);
+
+    int32_t valid_entries = 0;
+
+    for (uint32_t i = 0; i < count; ++i) {
+        int32_t sec = 0;
+        int32_t frac = 0;
+        char viseme_char = 0;
+
+        // Découpage du format "1.25\tA"
+        if (sscanf((char*)ng_arr_str(arr, i).data, "%d.%d\t%c", &sec, &frac, &viseme_char) == 3) {
+            float time_in_sec = (float)sec + ((float)frac / 100.0f);
+
+            ng_lip_sync_data_t* entry = &e->lip_sync_data[valid_entries];
+            entry->time = time_in_sec;
+            entry->mouth = viseme_char;
+
+            valid_entries++;
+        }
+    }
+
+    int32_t status = 0;
+    if (valid_entries > 0) {
+        e->lip_sync_data[valid_entries].time = 0.0f;
+        e->lip_sync_data[valid_entries].mouth = 0;
+        e->lip_sync_start_time = 0.0f;
+    } else {
+        if (e->lip_sync_data) {
+            ng_arrfree(e->lip_sync_data);
+        }
+        e->lip_sync_data = NULL;
     }
 }

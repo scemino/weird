@@ -530,8 +530,8 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdActorStopWalking(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdActorStopWalking
-  fprintf(stderr, "TODO: actorStopWalking\n");
+  entity_t* e = vm_get_entity(thread, 0);
+  obj_stop_walking(e);
   return 0;
 }
 
@@ -822,6 +822,17 @@ static int32_t cmdActorFacing(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdActorFastWalk(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  if (num_params == 1) {
+    vm_push(thread, ng_integer(e->fast_walk));
+    return 1;
+  }
+  uint8_t state = to_int(vm_get(thread, 1));
+  obj_fast_walk(e, state);
+  return 0;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -878,6 +889,7 @@ static void entitylib_init(void) {
     vm_add_native_func("sayLine", 0, 0x63, cmdSayLine);
     vm_add_native_func("playAnimation", 1, 5, cmdPlayAnimation);
     vm_add_native_func("actorStopWalking", 1, 1, cmdActorStopWalking);
+    vm_add_native_func("actorStand", 1, 1, cmdActorStopWalking);
     vm_add_native_func("actorFace", 2, 2, cmdActorFace);
     vm_add_native_func("actorSetScreenSpace", 2, 2, cmdActorSetScreenSpace);
     vm_add_native_func("isActorTalking", 0, 1, cmdIsActorTalking);
@@ -896,6 +908,7 @@ static void entitylib_init(void) {
     vm_add_native_func("actorBlendAnimation", 3, 4, cmdActorBlendAnimation);
     vm_add_native_func("actorDetachImage", 2, 2, cmdActorDetachImage);
     vm_add_native_func("actorRoom", 1, 1, cmdActorRoom);
+    vm_add_native_func("actorFastWalk", 1, 1, cmdActorFastWalk);
 
     vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);
 }

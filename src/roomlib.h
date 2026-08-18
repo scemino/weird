@@ -176,6 +176,8 @@ static int32_t cmdCameraZoom(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdWalkboxHidden(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdWalkboxHidden
+  ng_string_t name = ng_str(vm_get(thread, 0));
+  int hidden = to_int(vm_get(thread, 1));
   fprintf(stderr, "TODO: walkboxHidden\n");
   return 0;
 }

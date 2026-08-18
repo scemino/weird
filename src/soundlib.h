@@ -7,7 +7,7 @@ static int32_t cmdDefineSound(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdPlaySound(dink_thread_t *thread, uint32_t num_params) {
-  ng_string_t text;
+  ng_string_t text = (ng_string_t){0, 0};
   uint8_t is_global = 0;
   if(num_params == 2 || num_params == 3) {
     if(vm_get_type(thread, num_params - 1) == NGString) {
@@ -24,7 +24,7 @@ static int32_t cmdPlaySound(dink_thread_t *thread, uint32_t num_params) {
   } else {
     uint32_t event_id = to_int(vm_get(thread, 0));
     sound_handle = audio_play_event_by_id(event_id, is_global);
-    // TODO: show_sound_text(text, NULL);
+    show_sound_text(text, NULL);
   }
   vm_push(thread, ng_integer(sound_handle));
   return 1;
@@ -32,7 +32,7 @@ static int32_t cmdPlaySound(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdPlaySoundAt(dink_thread_t *thread, uint32_t num_params) {
   uint8_t is_global = 0;
-  ng_string_t sound_text;
+  ng_string_t sound_text = (ng_string_t){0,0};
 
   if (num_params >= 3) {
     if (vm_get_type(thread, num_params - 1) == NGString) {
@@ -75,7 +75,7 @@ static int32_t cmdPlaySoundAt(dink_thread_t *thread, uint32_t num_params) {
         }
     }
 
-    // TODO: show_sound_text(sound_text, entity_obj);
+    show_sound_text(sound_text, entity_obj);
 
     if (handle_id == 0) {
       ng_string_t event_name =  audio_find_event_name(event_id);
@@ -204,42 +204,40 @@ static int32_t cmdPlayTalkie(dink_thread_t *thread, uint32_t num_params) {
       slot = to_int(vm_get(thread, 2));
   }
 
-  fprintf(stderr, "TODO: playTalkie: %.*s, cc_text: %.*s, slot: %d\n", (int)talkie_id.size, talkie_id.data, (int)cc_text.size, cc_text.data, slot);
+  // TODO: talkie_id may embed event markers, e.g. "id{marker1}{marker2}" — split via regex
 
-  // TODO:
-  // // "^@([a-z0-9_]*):([A-Z][A-Z0-9_]*)(:(.*))?$"
-  // GGArray_GGString* matches = GGRegEx_captureWith(rxMarkersEx, talkie_id);
-  // char formatted_path[256];
+  show_sound_text(cc_text, NULL);
 
-  // if (matches) {
-  //   size_t count = matches->count;
-    
-  //   if (count >= 2) {
-  //     GGString* marker_id = matches->items[0];
-  //     GGObject* group_obj = (GGObject*)matches->items[1];
-
-  //     if (group_obj && GGObject_isString(group_obj)) {
-  //         ng_string_t suffix = GGString_getCStr(marker_id);
-  //         ng_string_t folder = GGString_getCStr(group_obj);
-
-  //         snprintf(formatted_path, sizeof(formatted_path), "%s/%s_%s", to_cstr(folder), to_cstr(folder), to_cstr(suffix));
-  //         talkie_id = ng_string(formatted_path);
-  //     }
-  //   }
-  // }
-
-  // // TODO: show_sound_text(cc_text, NULL);
-
-  // uint32_t handle = playTalkie(slot, talkie_id);
-  // vm_push(thread, ng_integer(handle));
-
-  return 0;
+  uint32_t handle = audio_play_talkie(slot, talkie_id);
+  vm_push(thread, ng_integer(handle));
+  return 1;
 }
 
 static int32_t cmdPlayTalkieAt(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdPlayTalkieAt
-  fprintf(stderr, "TODO: playTalkieAt\n");
-  return 0;
+  ng_string_t talkie_id = ng_str(vm_get(thread, 0));
+  entity_t* e = vm_get_entity(thread, 1);
+  ng_string_t cc_text = (ng_string_t){0, 0};
+  int32_t slot = 1;
+  float x = 0.0f;
+  float y = 0.0f;
+  if (e) {
+    x = (e->hotspot.p1.x + e->hotspot.p2.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f + e->pos.x;
+    y = (e->hotspot.p1.y + e->hotspot.p2.y + e->hotspot.p3.y + e->hotspot.p4.y) * 0.25f + e->pos.y;
+  }
+
+  if (num_params == 3) {
+    cc_text = ng_str(vm_get(thread, 2));
+  } else if (num_params == 4) {
+    cc_text = ng_str(vm_get(thread, 2));
+    slot = to_int(vm_get(thread, 3));
+  }
+
+  // TODO: talkie_id may embed event markers, e.g. "id{marker1}{marker2}" — split via regex
+  show_sound_text(cc_text, e);
+
+  int32_t sound_handle = audio_play_talkie_event_at(slot, talkie_id, x, y, 0.0f);
+  vm_push(thread, ng_integer(sound_handle));
+  return 1;
 }
 
 static int32_t cmdIsSoundPlaying(dink_thread_t *thread, uint32_t num_params) {

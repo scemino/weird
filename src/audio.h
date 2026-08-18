@@ -1,10 +1,19 @@
+#define FMOD_SUCCESS(result) ((result) == FMOD_OK)
+
 static const char* BUS_MUSIC = "music";
 static const char* BUS_VOICE = "voice";
+
+static void vm_run_with_args2(ng_string_t name, ...);
+
+typedef struct _audio_handle_t {
+    ng_pack_data data;
+    uint64_t pos;
+} _audio_handle_t;
 
 static void audio_init(void) {
     FMOD_RESULT result = FMOD_Studio_System_Create(&state->audio.studio_system, FMOD_VERSION);
     if (result != FMOD_OK) {
-        // fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
+        fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
         exit(-1);
     }
 
@@ -12,19 +21,19 @@ static void audio_init(void) {
     settings.cbsize = sizeof(FMOD_STUDIO_ADVANCEDSETTINGS);
     result = FMOD_Studio_System_GetAdvancedSettings(state->audio.studio_system, &settings);
     if (result != FMOD_OK) {
-        // fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
+        fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
         exit(-1);
     }
     settings.encryptionkey = "skkpycwtxzxnbozd0hb1ial0hxnrbuo0";
     result = FMOD_Studio_System_SetAdvancedSettings(state->audio.studio_system, &settings);
     if (result != FMOD_OK) {
-        // fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
+        fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
         exit(-1);
     }
 
     result = FMOD_Studio_System_Initialize(state->audio.studio_system, 512, FMOD_STUDIO_INIT_NORMAL, FMOD_INIT_NORMAL, 0);
     if (result != FMOD_OK) {
-        // fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
+        fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
         exit(-1);
     }
 
@@ -32,10 +41,18 @@ static void audio_init(void) {
 
 }
 
-typedef struct _audio_handle_t {
-    ng_pack_data data;
-    uint64_t pos;
-} _audio_handle_t;
+static void show_sound_text(ng_string_t text, entity_t* obj) {
+    if (!text.size) {
+        return;
+    }
+
+    ng_value_t param_entity_table = {0};
+    if (obj) {
+        param_entity_table = obj->table;
+    }
+
+    vm_run_with_args2(NG_STRING("_soundText"), state->vm.vm->root_table, ng_string(state->arena, text.data, text.size), param_entity_table, 0);
+}
 
 static FMOD_RESULT _audio_open(const char *name, unsigned int *filesize, void **handle, void *userdata) {
     ng_pack_data data = ng_packs_read_raw(NG_STRING(name));
@@ -327,6 +344,169 @@ static uint32_t audio_play_event_at(uint32_t event_id, float x, float y, float z
     }
 
     return sid;
+}
+
+static FMOD_RESULT _audio_programmer_sound_callback(uint32_t type, FMOD_STUDIO_EVENTINSTANCE* eventInstance, void* parameters) {
+    intptr_t instanceKey = 0;
+    FMOD_Studio_EventInstance_GetUserData(eventInstance, (void**)&instanceKey);
+
+    FMOD_RESULT result = FMOD_OK;
+    const char* dialogueString = NULL;
+
+    {
+        // std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
+
+        programmer_sound_map_item_t* soundIt = ng_hmgetp_null(state->audio.programmer_sound_map, instanceKey);
+        if (soundIt) {
+            dialogueString = soundIt->value;
+        }
+    }
+
+    if (type == FMOD_STUDIO_EVENT_CALLBACK_CREATE_PROGRAMMER_SOUND) {
+        FMOD_STUDIO_PROGRAMMER_SOUND_PROPERTIES* createParams = (FMOD_STUDIO_PROGRAMMER_SOUND_PROPERTIES*)parameters;
+        const char* soundKey = dialogueString ? dialogueString : NULL;
+
+        FMOD_STUDIO_SOUND_INFO soundInfo;
+        FMOD_RESULT infoResult = FMOD_Studio_System_GetSoundInfo(state->audio.system, soundKey, &soundInfo);
+
+        if (infoResult == FMOD_OK) {
+            FMOD_MODE mode = soundInfo.mode | FMOD_NONBLOCKING | FMOD_CREATECOMPRESSEDSAMPLE | FMOD_LOOP_NORMAL;
+            FMOD_SOUND* sound = NULL;
+
+            const bool stream_sounds = 1; // TODO: Determine if the sound should be streamed or loaded into memory based on your requirements
+            if (!stream_sounds) {
+                FMOD_System_CreateSound(state->audio.system, soundInfo.name_or_data, mode, &soundInfo.exinfo, &sound);
+            } else {
+                FMOD_System_CreateStream(state->audio.system, soundInfo.name_or_data, mode, &soundInfo.exinfo, &sound);
+            }
+
+            createParams->sound = sound;
+            createParams->subsoundIndex = soundInfo.subsoundindex;
+        } else {
+            // std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
+
+            ng_hmdel(state->audio.active_event_instance_map, instanceKey);
+            ng_hmdel(state->audio.programmer_sound_map, instanceKey);
+
+            result = FMOD_ERR_EVENT_NOTFOUND;
+        }
+    } else if (type == FMOD_STUDIO_EVENT_CALLBACK_DESTROY_PROGRAMMER_SOUND) {
+        FMOD_STUDIO_PROGRAMMER_SOUND_PROPERTIES* destroyParams = (FMOD_STUDIO_PROGRAMMER_SOUND_PROPERTIES*)parameters;
+
+        {
+            // std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
+
+            ng_hmdel(state->audio.active_event_instance_map, instanceKey);
+            ng_hmdel(state->audio.programmer_sound_map, instanceKey);
+        }
+
+        if (destroyParams->sound) {
+            FMOD_Sound_Release(destroyParams->sound);
+        }
+    }
+
+    return result;
+}
+
+static uint32_t audio_play_talkie(int32_t slot, ng_string_t talkie_id) {
+    if (slot > 6) return 0;
+
+    char* talk = to_cstr(talkie_id);
+    uint32_t next_id = state->audio.instance_id.next_id++;
+
+    char eventPath[256];
+    snprintf(eventPath, sizeof(eventPath), "event:/vo%d", slot);
+
+    FMOD_STUDIO_SOUND_INFO soundInfo;
+    FMOD_STUDIO_EVENTDESCRIPTION* eventDesc = NULL;
+    FMOD_STUDIO_EVENTINSTANCE* eventInst = NULL;
+
+    bool success = false;
+
+    if (FMOD_Studio_System_GetSoundInfo(state->audio.studio_system, talk, &soundInfo) == FMOD_OK &&
+        FMOD_Studio_System_GetEvent(state->audio.studio_system, eventPath, &eventDesc) == FMOD_OK &&
+        FMOD_Studio_EventDescription_SetCallback(eventDesc, _audio_programmer_sound_callback, FMOD_STUDIO_EVENT_CALLBACK_CREATE_PROGRAMMER_SOUND | FMOD_STUDIO_EVENT_CALLBACK_DESTROY_PROGRAMMER_SOUND) == FMOD_OK &&
+        FMOD_Studio_EventDescription_CreateInstance(eventDesc, &eventInst) == FMOD_OK &&
+        FMOD_Studio_EventInstance_SetUserData(eventInst, (void*)(uintptr_t)(next_id)) == FMOD_OK &&
+        FMOD_Studio_EventInstance_Start(eventInst) == FMOD_OK &&
+        FMOD_Studio_EventInstance_Release(eventInst) == FMOD_OK) {
+        success = true;
+    }
+
+    if (success) {
+        {
+            // std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
+
+            ng_hmput(state->audio.active_event_instance_map, next_id, eventInst);
+            ng_hmput(state->audio.programmer_sound_map, next_id, talk);
+        }
+
+        _audio_add_local_sound(next_id);
+    }
+
+    return success ? next_id : 0;
+}
+
+static uint32_t audio_play_talkie_event_at(int32_t slot, ng_string_t talkie_id, float x, float y, float z) {
+    if(slot > 6) return 0;
+    uint32_t instance_id = state->audio.instance_id.next_id++;
+    char event_path[128];
+    snprintf(event_path, sizeof(event_path), "event:/vo%d_spatialized", slot);
+
+    FMOD_STUDIO_EVENTDESCRIPTION* event_desc = NULL;
+    FMOD_STUDIO_EVENTINSTANCE* event_inst = NULL;
+    void* sound_info = NULL;
+    if (FMOD_Studio_System_GetSoundInfo(state->audio.studio_system, event_path, &sound_info) != 0) {
+        instance_id = 0;
+    } 
+    else if (!FMOD_SUCCESS(FMOD_Studio_System_GetEvent(state->audio.studio_system, event_path, &event_desc))) {
+        instance_id = 0;
+    } 
+    else if (!FMOD_SUCCESS(FMOD_Studio_EventDescription_SetCallback(event_desc, _audio_programmer_sound_callback, 0x180))) {
+        instance_id = 0;
+    } 
+    else if (!FMOD_SUCCESS(FMOD_Studio_EventDescription_CreateInstance(event_desc, &event_inst))) {
+        instance_id = 0;
+    } 
+    else if (!FMOD_SUCCESS(FMOD_Studio_EventInstance_SetUserData(event_inst, (void*)(uintptr_t)instance_id))) {
+        instance_id = 0;
+    } 
+    else if (!FMOD_SUCCESS(FMOD_Studio_EventInstance_Start(event_inst))) {
+        instance_id = 0;
+    } 
+    else if (!FMOD_SUCCESS(FMOD_Studio_EventInstance_Release(event_inst))) {
+        instance_id = 0;
+    } else {
+        int32_t is_3d = 0;
+        FMOD_Studio_EventDescription_Is3D(event_desc, &is_3d);
+
+        if (is_3d) {
+            FMOD_3D_ATTRIBUTES attributes;
+            memset(&attributes, 0, sizeof(FMOD_3D_ATTRIBUTES));
+            
+            attributes.position.x = x;
+            attributes.position.y = y;
+            attributes.position.z = z;
+
+            attributes.forward.z = 1.0f;
+            attributes.up.y      = 1.0f;
+
+            FMOD_Studio_EventInstance_Set3DAttributes(event_inst, &attributes);
+        }
+
+        // register active event instance & programmer sound context thread-safely
+        // j_Mtx_lock(&GGSoundFMOD__callback_mutex);
+
+        uint32_t key_id = (uint32_t)instance_id;
+        ng_hmput(state->audio.active_event_instance_map, key_id, event_inst);
+
+        ng_hmput(state->audio.programmer_sound_map, key_id, to_cstr(talkie_id));
+
+        // j_Mtx_unlock(&GGSoundFMOD__callback_mutex);
+
+        _audio_add_local_sound(instance_id);
+    }
+    return instance_id;
 }
 
 static int audio_set_parameter_value_string(uint32_t instance_uid, const char* name, const char* label, bool silent) {
