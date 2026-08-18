@@ -337,7 +337,7 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
     obj->zsort = ng_dict_int_or(ng_dict(j_entt), NG_STRING("zsort"), obj->pos.y);
     obj->room_scale = ng_dict_point_or(ng_dict(j_entt), NG_STRING("scale"), (ng_point_t){1.0f, 1.0f});
     obj->windfactor = ng_dict_point_or(ng_dict(j_entt), NG_STRING("windfactor"), (ng_point_t){0.0f, 0.0f});
-    obj->rotation = ng_dict_float_or(ng_dict(j_entt), NG_STRING("rotation"), 0.0f);
+    obj->rotate_motor.float_value = ng_dict_float_or(ng_dict(j_entt), NG_STRING("rotation"), 0.0f);
     obj->timescale = ng_dict_float_or(ng_dict(j_entt), NG_STRING("timescale"), 1.0f);
     obj->use_pos = ng_dict_point_or(ng_dict(j_entt), NG_STRING("use_pos"), (ng_point_t){0.0f, 0.0f});
     obj->use_dir = ng_dict_int_or(ng_dict(j_entt), NG_STRING("use_dir"), 0);

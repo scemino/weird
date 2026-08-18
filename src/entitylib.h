@@ -682,10 +682,24 @@ static int32_t cmdObjectTargetPos(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdObjectRotate(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    entity_t* e = vm_get_entity(thread, 0);
-    vm_push(thread, ng_float(e->rotation));
+    vm_push(thread, ng_float(e->rotate_motor.float_value));
     return 1;
+  } if(num_params == 2) {
+    float value = to_float(vm_get(thread, 1));
+    e->rotate_motor.float_value = value;
+  } if(num_params == 4) {
+    int easing = ng_int(vm_get(thread, 1));
+    float duration = to_float(vm_get(thread, 2));
+    float to = to_float(vm_get(thread, 3));
+    ng_motor_from_to_float(&e->rotate_motor, e->rotate_motor.float_value, to, duration, easing);
+  } if(num_params == 5) {
+    int easing = ng_int(vm_get(thread, 1));
+    float duration = to_float(vm_get(thread, 2));
+    float from = to_float(vm_get(thread, 3));
+    float to = to_float(vm_get(thread, 4));
+    ng_motor_from_to_float(&e->rotate_motor, from, to, duration, easing);
   } else {
     // TODO:
     fprintf(stderr, "TODO: objectRotate\n");
@@ -860,7 +874,6 @@ static void entitylib_init(void) {
     
     vm_add_native_func("actorRotate", 2, 2, cmdObjectRotate);
     vm_add_native_func("actorRotateTo", 4, 4, cmdObjectRotate);
-    vm_add_native_func("actorRotateFromTo", 5, 5, cmdObjectRotate);
     vm_add_native_func("actorTurnTo", 2, 2, cmdActorTurnTo);
     vm_add_native_func("actorTouchable", 1, 2, cmdObjectTouchable);
     vm_add_native_func("actorHidden", 1, 2, cmdObjectHidden);

@@ -279,7 +279,6 @@ typedef struct entity_t {
 	ng_motor rotate_motor;
 	float controller_dist;
 	float turn_time;
-	float rotation;
 	float timescale;
 	float room_rotation;
 	ng_point_t talk_dist;

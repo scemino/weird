@@ -374,56 +374,24 @@ Then build executable
 ### [ ] EntityLib
 
 * [ ] objectState
-* [x] playAnimation
-~~* [ ] isAnimationPlaying~~
-* [x] actorAnimationPlaying
 * [ ] playRandomLoop
-* [x] actorHasAnimation
-* [x] sayLine
-* [x] actorStopTalking
-* [x] actorAt
-* [x] objectAt
-* [x] actorRoom
-~~* [ ] actorRoomScale~~
-* [x] createActor
-* [x] createSpineActor
-~~* [ ] actorCostume~~
-* [x] actorSpineCostume
-* [x] actorSpineSkin
 * [ ] preloadActor
 * [ ] preloadSpine
 * [ ] preloadEmitter
 * [ ] actorSpineAttachment
 * [ ] actorHideLayer
 * [ ] actorShowLayer
-* [x] actorWalkTo
 * [ ] actorMoveFromTo
 * [ ] objectMoveFromTo
 * [ ] actorWalkForward
-* [x] actorFastWalk
-* [x] actorStopWalking
-* [x] actorStand
-* [x] actorFace
-* [x] actorFacing
-* [x] actorLockFacing
-* [x] actorTurnTo
-* [x] setSelectedActor
 * [ ] actorDistanceTo
-* [x] actorWalkSpeed
 * [ ] actorScaledWalkSpeed
-* [x] objectHidden
-* [x] objectTouchable
-* [x] actorHidden
-* [x] actorTouchable
 * [ ] actorUseWalkboxSet
 * [ ] objectHotspot
 * [ ] actorHotspot
 * [ ] objectUseDir
 * [ ] objectUseDir2
 * [ ] objectCenterPos
-* [x] objectTargetPos
-* [x] actorUsePos
-* [x] objectUsePos
 * [ ] actorUsePos2
 * [ ] objectUsePos2
 * [ ] objectUseLighting
@@ -435,51 +403,18 @@ Then build executable
 * [ ] objectZSort
 * [ ] isActor
 * [ ] isActorWalking
-* [x] isActorTalking
-* [x] isActorInRoom
 * [ ] isActorInTrigger
-~~* [ ] isSpineAnimationPlaying~~
 * [ ] actorRenderOffset
-* [x] actorMasterScale
 * [ ] actorSkew
 * [ ] objectOffset
 * [ ] objectOffsetTo
 * [ ] objectOffsetFromTo
 * [ ] actorOffset
 * [ ] actorOffsetTo
-~~* [ ] actorOffsetFromTo~~
-* [x] objectScale
-~~* [ ] objectScaleTo~~
-* [x] objectScaleFromTo
-* [ ] objectRotate
-* [ ] objectRotateTo
-* [ ] objectRotateFromTo
-* [x] objectAlpha
-* [x] objectAlphaTo
-* [x] objectAlphaFromTo
-* [x] actorScale
-~~* [ ] actorScaleTo~~
-* [x] actorScaleFromTo
-* [ ] actorRotate
-* [ ] actorRotateTo
-~~* [ ] actorRotateFromTo~~
-~~* [ ] actorAlpha~~
-~~* [ ] actorAlphaTo~~
-~~* [ ] actortAlphaFromTo~~
-* [x] actorRemapAnimation
 * [ ] objectAttachToLayer
 * [ ] actorColor
-* [x] objectColor
-* [x] actorCameraOffset
 * [ ] createObject
-* [x] createTextObject
-~~* [ ] objectSetText~~
-* [x] deleteObject
-* [x] actorProp
-* [x] objectProp
 * [ ] actorMouthFrames
-* [x] actorAttachImage
-* [x] actorDetachImage
 * [ ] objectAttachEmitter
 * [ ] objectDetachEmitter
 * [ ] objectStartEmitter
@@ -489,13 +424,78 @@ Then build executable
 * [ ] entityDetachSprite
 * [ ] objectEmitter
 * [ ] actorSetScreenSpace
+* [ ] actorAnimationTimeScale
+* [ ] actorAnimationInterlaced
+* [x] playAnimation
+* [x] actorAnimationPlaying
+* [x] actorHasAnimation
+* [x] sayLine
+* [x] actorStopTalking
+* [x] actorAt
+* [x] objectAt
+* [x] actorRoom
+* [x] createActor
+* [x] createSpineActor
+* [x] actorSpineCostume
+* [x] actorSpineSkin
+* [x] actorWalkTo
+* [x] actorFastWalk
+* [x] actorStopWalking
+* [x] actorStand
+* [x] actorFace
+* [x] actorFacing
+* [x] actorLockFacing
+* [x] actorTurnTo
+* [x] setSelectedActor
+* [x] actorWalkSpeed
+* [x] objectHidden
+* [x] objectTouchable
+* [x] actorHidden
+* [x] actorTouchable
+* [x] objectTargetPos
+* [x] actorUsePos
+* [x] objectUsePos
+* [x] isActorTalking
+* [x] isActorInRoom
+* [x] actorMasterScale
+* [x] objectScale
+* [x] objectScaleFromTo
+* [x] objectRotate
+* [x] objectRotateTo
+* [x] objectRotateFromTo
+* [x] objectAlpha
+* [x] objectAlphaTo
+* [x] objectAlphaFromTo
+* [x] actorScale
+* [x] actorScaleFromTo
+* [x] actorRotate
+* [x] actorRotateTo
+* [x] actorRemapAnimation
+* [x] objectColor
+* [x] actorCameraOffset
+* [x] createTextObject
+* [x] deleteObject
+* [x] actorProp
+* [x] objectProp
+* [x] actorAttachImage
+* [x] actorDetachImage
 * [x] actorBlendAnimation
+~~* [ ] isSpineAnimationPlaying~~
+~~* [ ] actorOffsetFromTo~~
+~~* [ ] objectScaleTo~~
+~~* [ ] isAnimationPlaying~~
+~~* [ ] actorRoomScale~~
+~~* [ ] actorCostume~~
+~~* [ ] actorScaleTo~~
+~~* [ ] actorRotateFromTo~~
+~~* [ ] actorAlpha~~
+~~* [ ] actorAlphaTo~~
+~~* [ ] actortAlphaFromTo~~
+~~* [ ] objectSetText~~
+~~* [ ] objectAnimationLength~~
 ~~* [ ] entityRenderGroup~~
 ~~* [ ] actorAnimationLength~~
-* [ ] ~~objectAnimationLength~~
-* [ ] actorAnimationTimeScale
 ~~* [ ] objectAnimationTimeScale~~
-* [ ] actorAnimationInterlaced
 ~~* [ ] objectAnimationInterlaced~~
 ~~* [ ] objectWindFactor~~
 
