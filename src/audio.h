@@ -720,3 +720,29 @@ static void audio_stop_all_sounds(ng_string_t bus_name, uint8_t fadeout) {
 
     // TODO: clearProgrammerSounds();
 }
+
+static void audio_update_position(uint32_t instance_id, float x, float y, float z) {
+    FMOD_STUDIO_EVENTINSTANCE* instance = _audio_get_fmod_instance(instance_id);
+    if (instance) {
+        FMOD_3D_ATTRIBUTES attributes;
+        memset(&attributes, 0, sizeof(FMOD_3D_ATTRIBUTES));
+
+        attributes.position.x = x;
+        attributes.position.y = y;
+        attributes.position.z = z;
+
+        attributes.velocity.x = 0.0f;
+        attributes.velocity.y = 0.0f;
+        attributes.velocity.z = 0.0f;
+
+        attributes.forward.x = 0.0f;
+        attributes.forward.y = 0.0f;
+        attributes.forward.z = 1.0f;
+
+        attributes.up.x = 0.0f;
+        attributes.up.y = 1.0f;
+        attributes.up.z = 0.0f;
+
+        FMOD_Studio_EventInstance_Set3DAttributes(instance, &attributes);
+    }
+}

@@ -293,12 +293,28 @@ static void _say_line(entity_t* actor, ng_string_t text) {
   }
 
   sayline_t line = parse_sayline(text);
-  // TODO: call _sayingLine
-  dispatch_result_t result = sayline_dispatch(actor, line.text, line.anim, line.flags, line.id);
-  if(result == DISPATCH_RESULT_OK) {
-    actor->talking_flag = 1;
-    // TODO: _start_talking_animation(actor, false);
+  ng_value_t script_result = vm_run_func_with_args(NG_STRING("_sayingLine"), state->vm.vm->root_table, actor->table, ng_string(state->arena, line.text.data, line.text.size), 0);
+  if(script_result.type == NGString) {
+    ng_string_t new_text = ng_str(script_result);
+    if(new_text.size > 0) {
+      line.text = new_text;
+    }
   }
+
+  dispatch_result_t dispatch_result = DISPATCH_RESULT_FAILED;
+  if(line.text.size) {
+    dispatch_result = sayline_dispatch(actor, line.text, line.anim, line.flags, line.id);
+  }
+
+  if(!line.text.size || dispatch_result != DISPATCH_RESULT_OK) {
+    sayline_stop(actor);
+    obj_stop_talking_animation(actor);
+    return;
+  }
+
+  actor->talkie_id = (line.id != 0) ? line.id : -1;
+  actor->no_talk_anim = (line.flags >> 19) & 1;
+  obj_start_talking_animation(actor, 0);
 }
 
 static void say_lines(entity_t* actor, ng_string_t text) {

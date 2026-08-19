@@ -65,14 +65,6 @@ static ng_point_t* screen_size(ng_point_t* outSize, ng_layout_units_t units) {
     return outSize;
 }
 
-static float rect_width(ng_rect_t rect) {
-    return rect.x2 - rect.x1;
-}
-
-static float rect_height(ng_rect_t rect) {
-    return rect.y2 - rect.y1;
-}
-
 static float clamped_camera_zoom(void) {
     float target_zoom = state->scene.camera_base_zoom * state->scene.camera_zoom_motor.float_value;
 

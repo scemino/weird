@@ -76,6 +76,7 @@
 #include "state.h"
 #include "str.h"
 #include "rnd.h"
+#include "rect.h"
 #include "nghashmap.h"
 #include "ngobject.h"
 #include "keys.h"

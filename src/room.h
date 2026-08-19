@@ -661,27 +661,13 @@ static void img_update(ng_game_image* img, float elapsed_s) {
     }
 }
 
-static void ng_entity_update(entity_t* entity, float elapsed_s) {
-  if(entity->sprite && entity->sprite->type == IMG_SPINE) {
-    spine_update(&entity->sprite->spine, elapsed_s);
-  }
-}
-
 static void ng_room_update(ng_room* room, float elapsed_s) {
   if(!room)
     return;
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* entity = room->layer_entities.data[i];
-    if(entity->sprite && !entity->deleted) {
-      img_update(entity->sprite, elapsed_s);
-    }
-    if(entity->offset_motor.enabled) {
-      ng_motor_update(&entity->offset_motor, elapsed_s);
-      entity->offset = entity->offset_motor.point_value;
-    }
-    if(!entity->screen_space) {
-      ng_entity_update(entity, elapsed_s);
-    }
+    if(entity->screen_space) continue;
+    obj_update(entity, elapsed_s);
   }
 }
 
@@ -895,4 +881,39 @@ static ng_point_t* room_parallax_offset(const entity_t* entity, ng_point_t* out_
     out_offset->y = cam_offset_y * (1.0f - parallax.y);
 
     return out_offset;
+}
+
+static float room_scale_at_pos(ng_room* room, ng_point_t pos) {
+    // if (!_lazy_inited) {
+    //     lazyInit();
+    // }
+
+    int matchingZoneIndex = 0; // Default to base zone (0)
+
+    // Check scaling zones in descending priority (4 down to 1)
+    for (int zoneIdx = 4; zoneIdx >= 1; --zoneIdx) {
+        if (room->actor_scale_lookup[zoneIdx]) {
+            if (rect_contains(room->scaling_zones[zoneIdx].rect, pos)) {
+                matchingZoneIndex = zoneIdx;
+                break; // Highest matching zone priority found
+            }
+        }
+    }
+
+    // Retrieve scale lookup table for the selected zone
+    float* scaleTable = room->actor_scale_lookup[matchingZoneIndex];
+    if (!scaleTable) {
+        return 1.0f; // Default scale fallback (0x3f800000)
+    }
+
+    // Clamp Y-coordinate within valid room height bounds [0, room_source_size.y - 1]
+    int yIndex = (int)pos.y;
+
+    if (pos.y < 0.0f) {
+        yIndex = 0;
+    } else if (pos.y >= room->room_source_size.y) {
+        yIndex = (int)(room->room_source_size.y) - 1;
+    }
+
+    return scaleTable[yIndex];
 }

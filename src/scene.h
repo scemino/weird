@@ -218,7 +218,7 @@ static void scene_update(float elapsed_s) {
         if (!entity)
             continue;
 
-        ng_entity_update(entity, elapsed_s);
+        obj_update(entity, elapsed_s);
     }
     
 }

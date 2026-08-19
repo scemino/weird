@@ -319,6 +319,7 @@ typedef struct entity_t {
 	ng_lip_sync_data_t* lip_sync_data;
 	float lip_sync_start_time;
 	uint64_t last_triggers_mask;
+	uint8_t fake_walk;
 } entity_t;
 
 typedef struct ng_entities_t {
@@ -336,6 +337,16 @@ typedef struct ng_zoom_magnet_t {
     ng_rect_t zone;
     ng_point_t offset;
 } ng_zoom_magnet_t;
+
+typedef struct ng_scaling_data_t {
+    int32_t y;
+    float scale;
+} ng_scaling_data_t;
+
+typedef struct ng_scaling_zone_t {
+    ng_scaling_data_t scale_data[5];
+    ng_rect_t rect;
+} ng_scaling_zone_t;
 
 typedef struct ng_room {
 	uint32_t id;
@@ -361,6 +372,8 @@ typedef struct ng_room {
 	uint8_t hide_render;
 	ng_rect_t camera_bounds;
 	ng_rect_t camera_bounds_original;
+	float* actor_scale_lookup[5];
+	ng_scaling_zone_t scaling_zones[5];
 } ng_room;
 
 typedef struct ng_id {

@@ -6,6 +6,7 @@ enum Direction {
     DIR_SOUTH = 8  // 0° / 360° (Down / South)
 };
 
+static void img_update(ng_game_image* img, float elapsed_s);
 static ng_value_t vm_run_func_with_args(ng_string_t name, ...);
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration);
 static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name);
@@ -26,6 +27,7 @@ static void qd_normalize(ng_quad_t* quad);
 static ng_point_t* room_parallax_offset(const entity_t* entity, ng_point_t* out_offset);
 static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim);
 static void spine_set_animation_ex(ng_spine_t* instance, int anim_index, int track_index, bool loop, float start_time, float end_time, float mix_duration);
+static float room_scale_at_pos(ng_room* room, ng_point_t pos);
 
 static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
@@ -292,7 +294,7 @@ static void obj_set_talk_frame(entity_t* this, int32_t frame) {
     this->talk_frame = targetFrame;
 }
 
-static void obj_stop_talking_animation(entity_t* this, uint8_t force) {
+static void obj_stop_talking_animation(entity_t* this) {
     // Early exit if the entity is not currently talking
     if (this->talking_flag != 1)
         return;
@@ -993,7 +995,7 @@ static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
     }
 
     if (!e->talking_flag) {
-        obj_stop_talking_animation(e, 0);
+        obj_stop_talking_animation(e);
     } else {
         obj_start_talking_animation(e, 0);
     }
@@ -1835,5 +1837,171 @@ static void obj_reset_animation(entity_t* e) {
 
     if (e->has_empty_anim) {
         obj_play_anim(e, 1, NG_STRING("empty"), 0, 0.0f, 1.0f, 0.4f);
+    }
+}
+
+static void obj_update_talking(entity_t* e, float elapsed_s) {
+    if ((!e->spine && !e->sprite)) // TODO: || (e->sprite && !e->isAnimatedSprite))
+        return;
+
+    e->talk_counter -= elapsed_s;
+    e->lip_sync_start_time += elapsed_s;
+
+    if (e->talk_counter > 0.0f || e->no_talk_anim)
+        return;
+
+    if (!e->lip_sync_data) {
+        e->talk_counter = 0.1f; // Nouvelle frame toutes les 100ms
+        state->rand_seed = state->rand_seed * 0x343fd + 0x269ec3; // Générateur pseudo-aléatoire LCG
+        int32_t randomFrame = ((state->rand_seed >> 16) % 5) + 1;
+
+        obj_set_talk_frame(e, randomFrame);
+        return;
+    }
+
+    const ng_lip_sync_data_t* entry = e->lip_sync_data;
+    int32_t currentPhoneme = 'A';
+
+    while (entry->mouth != 0) {
+        if (e->lip_sync_start_time <= entry->time) {
+            int32_t frame = 1;
+
+            switch (currentPhoneme) {
+                case 'B':
+                case 'G':
+                    frame = 2;
+                    break;
+                case 'C':
+                case 'H':
+                    frame = 3;
+                    break;
+                case 'D':
+                    frame = 4;
+                    break;
+                case 'E':
+                    frame = 5;
+                    break;
+                case 'F':
+                    frame = 6;
+                    break;
+                case 'A':
+                default:
+                    frame = 1;
+                    break;
+            }
+
+            e->talk_counter = 0.0f;
+            obj_set_talk_frame(e, frame);
+            return;
+        }
+
+        currentPhoneme = entry->mouth;
+        entry++;
+    }
+
+    obj_set_talk_frame(e, 1);
+}
+
+static void room_update_render_entity(ng_room* room, entity_t* e) {
+    if(e->layer) return;
+    // TODO: put the entity back into the room's render list
+}
+
+static void obj_update_zsort(entity_t* e) {
+    if (!e->zsort_fixed)
+        e->zsort = (int)e->pos.y;
+
+        if (!obj_is_in_current_room(e))
+            return;
+
+    return room_update_render_entity(state->scene.room, e);
+}
+
+static void obj_check_triggers(entity_t* e, uint8_t do_callback) {
+    if (!e->room)
+        return;
+    // TODO: obj_check_triggers
+}
+
+static void obj_update(entity_t* entity, float elapsed_s) {
+    if(entity->sprite && !entity->deleted) {
+        img_update(entity->sprite, elapsed_s);
+    }
+    if(entity->offset_motor.enabled) {
+        ng_motor_update(&entity->offset_motor, elapsed_s);
+        entity->offset = entity->offset_motor.point_value;
+    }
+    if(entity->scale_motor.enabled) {
+        ng_motor_update(&entity->scale_motor, elapsed_s);
+        entity->scale = entity->scale_motor.point_value;
+    }
+    // if(entity->alpha_motor.enabled) {
+    //     ng_motor_update(&entity->alpha_motor, elapsed_s);
+    //     entity->color.a = entity->alpha_motor.float_value;
+    // }
+    // if(entity->rotate_motor.enabled) {
+    //     ng_motor_update(&entity->rotate_motor, elapsed_s);
+    //     entity->rotation = entity->rotate_motor.float_value;
+    // }
+
+    if (entity->talking_flag == 1) {
+        if (entity->talkie_sid) {
+            audio_update_position(entity->talkie_sid, entity->pos.x, entity->pos.y, 0.0f);
+        }
+        obj_update_talking(entity, elapsed_s);
+    }
+
+    if (entity->fast_walk_stop_timer != 0.0f) {
+        entity->fast_walk_stop_timer -= elapsed_s;
+        if (entity->fast_walk_stop_timer <= 0.0f) {
+            obj_fast_walk(entity, false);
+        }
+    }
+
+    if (entity->turn_timer == 0.0f && entity->walking_flag) {
+        if (entity->room) {
+            float roomScaleAtPos = room_scale_at_pos(entity->room, entity->pos);
+
+            if (!entity->fake_walk) {
+                const float FAST_WALK_SPEED = 2.0f; // TODO: Replace with settings.FAST_WALK_SPEED
+                const float WALK_SPEED = 1.0f;      // TODO: Replace with settings.WALK_SPEED
+                float speed = entity->fast_walk ? FAST_WALK_SPEED : WALK_SPEED;
+
+                float stepX = entity->walk_step.x * speed * elapsed_s * entity->room->room_scale * roomScaleAtPos;
+                float stepY = entity->walk_step.y * speed * elapsed_s * entity->room->room_scale * roomScaleAtPos;
+
+                if (entity->walk_step.x != 0.0f || entity->walk_step.y != 0.0f) {
+                    float dirX = entity->pos.x - entity->walk_dest.x;
+                    float dirY = entity->pos.y - entity->walk_dest.y;
+
+                    float stepDistance = sqrtf(stepX * stepX + stepY * stepY);
+                    float targetDistance = sqrtf(dirX * dirX + dirY * dirY);
+
+                    if (stepDistance >= targetDistance) {
+                        entity->pos.x = entity->walk_dest.x;
+                        entity->pos.y = entity->walk_dest.y;
+                        _obj_arrived(entity);
+                    } else {
+                        entity->pos.x += stepX;
+                        entity->pos.y += stepY;
+                    }
+                } else {
+                    entity->pos.x = entity->walk_dest.x;
+                    entity->pos.y = entity->walk_dest.y;
+                    _obj_arrived(entity);
+                }
+            }
+
+            float currentScale = entity->room ? room_scale_at_pos(entity->room, entity->pos) : 1.0f;
+            entity->scale.x = currentScale;
+            entity->scale.y = currentScale;
+
+            obj_update_zsort(entity);
+            obj_check_triggers(entity, true);
+        }
+    }
+    
+    if(entity->sprite && entity->sprite->type == IMG_SPINE) {
+        spine_update(&entity->sprite->spine, elapsed_s);
     }
 }
