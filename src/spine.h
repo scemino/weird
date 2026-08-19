@@ -47,20 +47,89 @@ static ng_spine_triggered_event_info_t* _spine_next_triggered_event_info(ng_spin
     return 0;
 }
 
+static void _spine_trigger_actor_anim(entity_t* actor, const char* anim_name) {
+    ng_spine_t* instance = &actor->sprite->spine;
+    ng_spine_triggered_event_info_t* info = _spine_next_triggered_event_info(instance);
+    if (info) {
+        strncpy(info->name.cstr, anim_name, NG_SPINE_MAX_STRING_SIZE);
+        info->name.cstr[NG_SPINE_MAX_STRING_SIZE - 1] = '\0';
+        info->name.len = (uint8_t)strnlen(info->name.cstr, NG_SPINE_MAX_STRING_SIZE);
+        info->name.truncated = (info->name.len == NG_SPINE_MAX_STRING_SIZE - 1);
+    }
+}
+
 static void _spine_event_listener(spAnimationState* sp_anim_state, spEventType sp_event_type, spTrackEntry* sp_track_entry, spEvent* sp_event) {
-    if (sp_event_type == SP_ANIMATION_EVENT) {
-        SOKOL_ASSERT(sp_anim_state && sp_track_entry && sp_event); (void)sp_track_entry;
-        SOKOL_ASSERT(sp_event->data && sp_event->data->name);
-        ng_spine_t* instance = ((ng_spine_t*)(uintptr_t)sp_anim_state->userData);
-        if (instance) {
-            ng_spine_triggered_event_info_t* info = _spine_next_triggered_event_info(instance);
-            if (info) {
-                strncpy(info->name.cstr, sp_event->data->name, NG_SPINE_MAX_STRING_SIZE);
-                info->name.cstr[NG_SPINE_MAX_STRING_SIZE - 1] = '\0';
-                info->name.len = (uint8_t)strnlen(info->name.cstr, NG_SPINE_MAX_STRING_SIZE);
-                info->name.truncated = (info->name.len == NG_SPINE_MAX_STRING_SIZE - 1);
-            }
+    ng_spine_t* spine = (ng_spine_t*)sp_anim_state->userData;
+    entity_t* actor = spine->actor;
+    if (!actor)
+        return;
+
+    bool enable_logging = 0;
+    spAnimation* animation = sp_track_entry ? sp_track_entry->animation : NULL;
+    const char* anim_name = (sp_track_entry && animation) ? animation->name : "";
+    int32_t trackIndex = sp_track_entry ? sp_track_entry->trackIndex : 0;
+
+    switch (sp_event_type) {
+    case SP_ANIMATION_START: {
+        if (trackIndex == 0 && enable_logging) {
+            printf("Start: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, trackIndex);
         }
+        break;
+    }
+
+    case SP_ANIMATION_INTERRUPT: {
+        // ??
+        break;
+    }
+
+    case SP_ANIMATION_END: {
+        if (trackIndex == 0 && enable_logging) {
+            printf("End: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, trackIndex);
+        }
+        break;
+    }
+
+    case SP_ANIMATION_COMPLETE: {
+        if (trackIndex != 0)
+            break;
+
+        _spine_trigger_actor_anim(actor, anim_name);
+
+        // TODO: if a pool of randomized follow-up animations exists, pick one and transition
+        // auto* randomAnims = userData->randomNextAnimations;
+        // if (randomAnims && !randomAnims->empty()) {
+        //     // Standard MSVC LCG pseudo-random generator
+        //     state->rand_seed = state->rand_seed * 0x343fd + 0x269ec3;
+        //     size_t randIndex = static_cast<size_t>((state->rand_seed >> 16) % randomAnims->size());
+
+        //     GGString* nextAnimString = (*randomAnims)[randIndex];
+        //     if (nextAnimString) {
+        //         const char* nextAnimName = nextAnimString->c_str();
+        //         spine::String spineAnimName(nextAnimName);
+
+        //         state->setAnimation(0, &spineAnimName, false);
+        //         state->update(0.0f);
+        //         state->apply(userData->skeleton);
+        //     }
+        // }
+        break;
+    }
+
+    case SP_ANIMATION_EVENT: {
+        if (!sp_event || !sp_event->data || !sp_event->data->name) {
+            break;
+
+            const char* eventName = sp_event->data->name;
+            if (enable_logging) {
+                printf("Event: %.*s %s (%f)\n", (int)actor->key.size, actor->key.data, eventName, sp_event->time);
+            }
+
+            _spine_trigger_actor_anim(actor, anim_name);
+            break;
+        }
+    }
+    default:
+        break;
     }
 }
 

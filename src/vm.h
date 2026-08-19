@@ -1661,6 +1661,12 @@ static void vm_run_threads(float frame_time_s) {
             thread->break_kind = BK_NONE;
             thread->state = RUNNING;
           }
+        } else if(thread->break_kind == BK_WALKING) {
+          entity_t * e = vm_entity_from_value(thread->break_object);
+          if(e && !e->walking_flag) {
+            thread->break_kind = BK_NONE;
+            thread->state = RUNNING;
+          }
         } else if(thread->break_kind == BK_UNTIL_EVENT) {
           thread->break_time -= frame_time_s;
           if(thread->break_time <= 0.0f) {

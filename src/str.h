@@ -320,6 +320,13 @@ static char* str_to_cstr(arena_t* arena, ng_string_t str) {
   return slot_key;
 }
 
+static uint8_t str_starts_with(ng_string_t str, ng_string_t prefix) {
+  if (str.size < prefix.size) {
+    return 0;
+  }
+  return memcmp(str.data, prefix.data, prefix.size) == 0;
+}
+
 static uint8_t str_ends_with(ng_string_t str, ng_string_t suffix) {
   if (str.size < suffix.size) {
     return 0;

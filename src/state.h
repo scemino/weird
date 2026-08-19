@@ -590,6 +590,7 @@ typedef struct ng_spine_triggered_event_info_t {
 
 
 typedef struct ng_spine_t {
+	entity_t* actor;
 	spAtlas* sp_atlas;
 	spSkeletonData* sp_skel_data;
 	spAnimationStateData* sp_anim_data;

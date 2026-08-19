@@ -436,30 +436,25 @@ static void scene_event_triggered(entity_t* actor, ng_string_t event_name) {
         return;
     }
 
-    ng_string_t clean_event_name = event_name;
+    // printf("Event triggered: %.*s\n", (int)event_name.size, event_name.data);
 
-    static ng_string_t prefixes[] = {
-        NG_STRING("front/"),
-        NG_STRING("back/"),
-        NG_STRING("right/"),
-        NG_STRING("left/")
-    };
-
-    for (int i = 0; i < NG_ARRAY_SIZE(prefixes); ++i) {
-        uint32_t len = prefixes[i].size;
-        if (event_name.size >= len && str_equals((ng_string_t){event_name.data, len}, prefixes[i])) {
-            clean_event_name = (ng_string_t){event_name.data + len, event_name.size - len};
+    static const char* const prefixes[] = { "front/", "back/", "right/", "left/" };
+    for (uint32_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
+        const char* prefix = prefixes[i];
+        size_t len = strlen(prefix);
+        if (str_starts_with(event_name, NG_STRING(prefix))) {
+            event_name = (ng_string_t){event_name.data + len, event_name.size - len};
             break;
         }
     }
 
     for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
         dink_thread_t* thread = &state->vm.vm->threads.data[i];
-        if(thread->state == PAUSED && thread->break_kind != BK_UNTIL_EVENT) continue;
-        if(thread->break_object2.type != NGNull || vm_entity_from_value(thread->break_object2) != actor) continue;
+        if(thread->state != PAUSED || thread->break_kind != BK_UNTIL_EVENT) continue;
+        if(thread->break_object2.type != NGNull && vm_entity_from_value(thread->break_object2) != actor) continue;
 
         ng_string_t break_event_name = ng_str(thread->break_object);
-        if (str_equals(clean_event_name, break_event_name)) {
+        if (str_equals(event_name, break_event_name)) {
             thread->break_time = 0.0f;
         }
     }

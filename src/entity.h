@@ -1,9 +1,10 @@
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
 enum Direction {
-    DIR_WEST  = 1, // 90°  (Right / West)
-    DIR_EAST  = 2, // 270° (Left / East)
-    DIR_NORTH = 4, // 180° (Up / North)
-    DIR_SOUTH = 8  // 0° / 360° (Down / South)
+    DIR_NONE  = 0,
+    DIR_RIGHT = 1,
+    DIR_LEFT  = 2,
+    DIR_FRONT = 4,
+    DIR_BACK  = 8
 };
 
 static void img_update(ng_game_image* img, float elapsed_s);
@@ -353,6 +354,7 @@ static void obj_play_stand(entity_t* e, uint8_t dir) {
     if (!dir)
         dir = e->facing_dir;
 
+    e->facing_dir = dir;
     obj_fast_walk(e, 0);
     if(!obj_play_anim(e, 0, NG_STRING("stand"), 0x100, 0.f, 1.f, 0.f) && e->talking_flag) {
         obj_start_talking_animation(e, 1);
@@ -469,6 +471,7 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
 
   // create atlas from file data
   entity->sprite = ARENA_ALLOC(arena, ng_game_image);
+  entity->sprite->spine.actor = entity;
   entity->sprite->type = IMG_SPINE;
   entity->sprite->spine.sp_atlas = spine_make_atlas(arena, atlas_data);
 
@@ -922,36 +925,29 @@ static void obj_turn_update(entity_t* self) {
     uint8_t turn_to = self->turn_to_dir;
 
     if (facing == turn_to) {
-        self->turn_to_dir = 0;
+        self->turn_to_dir = DIR_NONE;
         self->turn_timer = 0.0f;
         return;
     }
 
-    if (!turn_to)
+    if (turn_to == DIR_NONE)
         return;
 
-    bool is_opposite_turn = false;
-
-    if ((facing == 4 && turn_to == 8) || (facing == 8 && turn_to == 4)) {
+    if ((facing == DIR_FRONT && turn_to == DIR_BACK) || (facing == DIR_BACK && turn_to == DIR_FRONT)) {
         uint8_t intermediate_dir = rnd_choose(1, 2);
         obj_play_stand(self, intermediate_dir);
-        is_opposite_turn = true;
-    } else if ((facing == 1 && turn_to == 2) || (facing == 2 && turn_to == 1)) {
-        obj_play_stand(self, 4);
-        is_opposite_turn = true;
-    }
-
-    if (!is_opposite_turn) {
-        if (!self->walking_flag) {
-            obj_play_stand(self, turn_to);
-        } else {
-            obj_play_walk(self, turn_to);
-        }
+    } else if ((facing == DIR_LEFT && turn_to == DIR_RIGHT) || (facing == DIR_RIGHT && turn_to == DIR_LEFT)) {
+        obj_play_stand(self, DIR_FRONT);
+    } else {
+        if (!self->walking_flag)
+            obj_play_stand(self, self->turn_to_dir);
+        else
+            obj_play_walk(self, self->turn_to_dir);
     }
 
     self->turn_timer = self->turn_time;
     if (self->facing_dir == self->turn_to_dir) {
-        self->turn_to_dir = 0;
+        self->turn_to_dir = DIR_NONE;
         self->turn_timer = 0.0f;
     }
 }
@@ -959,7 +955,7 @@ static void obj_turn_update(entity_t* self) {
 static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
     int32_t target_dir = dir;
 
-    if (!dir) {
+    if (dir == DIR_NONE) {
         return obj_stop_walking(e);
     }
 
@@ -967,10 +963,10 @@ static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
         uint8_t current_dir = e->turn_to_dir ? e->turn_to_dir : e->facing_dir;
 
         switch (current_dir) {
-            case 1:  target_dir = 2; break; // Ex: Front -> Back
-            case 2:  target_dir = 1; break;
-            case 4:  target_dir = 8; break; // Ex: Right -> Left
-            default: target_dir = 4; break;
+            case DIR_RIGHT:  target_dir = DIR_LEFT; break;
+            case DIR_FRONT:  target_dir = DIR_BACK; break;
+            case DIR_LEFT:  target_dir = DIR_RIGHT; break;
+            default: target_dir = DIR_LEFT; break;
         }
     }
 
@@ -984,7 +980,7 @@ static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
         obj_turn_update(e);
     } else {
         e->facing_dir = target_dir;
-        e->turn_to_dir = 0;
+        e->turn_to_dir = DIR_NONE;
         e->turn_timer = 0.0f;
 
         if (!e->walking_flag) {
@@ -1348,65 +1344,60 @@ static int32_t dir_from_angle(int32_t angle) {
 // using hysteresis (side_cone) to prevent rapid direction flickering near sector boundaries.
 static int32_t dir_from_angle2(int32_t angle, int32_t current_dir, int32_t side_cone) {
     // ------------------------------------------------------------------
-    // Sector 1: [45° .. 135°] (around 90° - WEST)
+    // Sector 1: [45° .. 135°] (around 90° - RIGHT)
     // ------------------------------------------------------------------
-    if ((uint32_t)(angle - 45) <= 90)
-    {
-        if (angle >= (90 - side_cone) || !(current_dir & DIR_SOUTH))
-        {
+    if ((uint32_t)(angle - 45) <= 90) {
+        if (angle >= (90 - side_cone) || !(current_dir & DIR_BACK)) {
             if (angle <= (90 + side_cone))
-                return DIR_WEST;
+                return DIR_RIGHT;
 
-            if (current_dir & DIR_NORTH)
-                return DIR_NORTH;
+            if (current_dir & DIR_FRONT)
+                return DIR_FRONT;
 
-            return DIR_WEST;
+            return DIR_RIGHT;
         }
-        return DIR_SOUTH;
+        return DIR_BACK;
     }
 
     // ------------------------------------------------------------------
-    // Sector 2: [135° .. 225°] (around 180° - NORTH)
+    // Sector 2: [135° .. 225°] (around 180° - FRONT)
     // ------------------------------------------------------------------
-    if ((uint32_t)(angle - 135) <= 90)
-    {
-        if (angle >= (180 - side_cone) || !(current_dir & DIR_WEST))
-        {
+    if ((uint32_t)(angle - 135) <= 90) {
+        if (angle >= (180 - side_cone) || !(current_dir & DIR_RIGHT)) {
             if (angle <= (180 + side_cone))
-                return DIR_NORTH;
+                return DIR_FRONT;
 
-            if (current_dir & DIR_EAST)
-                return DIR_EAST;
+            if (current_dir & DIR_LEFT)
+                return DIR_LEFT;
 
-            return DIR_NORTH;
+            return DIR_FRONT;
         }
-        return DIR_WEST;
+        return DIR_RIGHT;
     }
 
     // ------------------------------------------------------------------
-    // Sector 4: [< 45° or > 315°] (around 0°/360° - SOUTH)
+    // Sector 4: [< 45° or > 315°] (around 0°/360° - BACK)
     // ------------------------------------------------------------------
-    if ((uint32_t)(angle - 225) > 90)
-    {
-        if (angle > 315 && angle < (360 - side_cone) && (current_dir & DIR_EAST))
-            return DIR_EAST;
+    if ((uint32_t)(angle - 225) > 90) {
+        if (angle > 315 && angle < (360 - side_cone) && (current_dir & DIR_LEFT))
+            return DIR_LEFT;
 
-        if (angle <= side_cone || angle >= 45 || !(current_dir & DIR_WEST))
-            return DIR_SOUTH;
+        if (angle <= side_cone || angle >= 45 || !(current_dir & DIR_RIGHT))
+            return DIR_BACK;
 
-        return DIR_WEST;
+        return DIR_RIGHT;
     }
 
     // ------------------------------------------------------------------
-    // Sector 3: [225° .. 315°] (around 270° - EAST)
+    // Sector 3: [225° .. 315°] (around 270° - LEFT)
     // ------------------------------------------------------------------
-    if (angle < (270 - side_cone) && (current_dir & DIR_NORTH))
-        return DIR_NORTH;
+    if (angle < (270 - side_cone) && (current_dir & DIR_BACK))
+        return DIR_BACK;
 
-    if (angle <= (270 + side_cone) || !(current_dir & DIR_SOUTH))
-        return DIR_EAST;
+    if (angle <= (270 + side_cone) || !(current_dir & DIR_FRONT))
+        return DIR_LEFT;
 
-    return DIR_SOUTH;
+    return DIR_FRONT;
 }
 
 static void obj_lock_facing(entity_t* self, uint8_t dir) {
@@ -1552,30 +1543,21 @@ static ng_point_t obj_use_pos_from(entity_t* e, ng_point_t for_talking, uint8_t 
 // Handles waypoint progression when an entity reaches its current step/destination.
 // Advances to the next node in the walk path or completes the arrival sequence.
 static void _obj_arrived(entity_t* this) {
-    this->has_arrived = 1;
-    if (this->walk_dest_dir) {
-        obj_face_dir(this, this->walk_dest_dir, 1);
-        this->turn_to_dir = 0;
+    // if there is no active path remaining, finalize arrival
+    //if (!this->walk_path) 
+    {
+        this->has_arrived = 1;
+
+      //  this->full_walk_path = 0;
+
+        if (this->walk_dest_dir) {
+            obj_face_dir(this, this->walk_dest_dir, 1);
+            this->turn_to_dir = 0;
+        }
+
+        obj_stop_walking(this);
+        return;
     }
-
-    obj_stop_walking(this);
-    return;
-
-    // TODO: _obj_arrived
-    // // if there is no active path remaining, finalize arrival
-    // if (!this->walk_path) {
-    //     this->has_arrived = 1;
-
-    //     this->full_walk_path = 0;
-
-    //     if (this->walk_dest_dir) {
-    //         obj_face_dir(this, this->walk_dest_dir, 1);
-    //         this->turn_to_dir = 0;
-    //     }
-
-    //     obj_stop_walking(this);
-    //     return;
-    // }
 
     // ng_point_t next_waypoint;
     // this->walk_path->removeFirstPoint(&next_waypoint);
@@ -1612,7 +1594,7 @@ static void _obj_walk_to(entity_t* e, ng_point_t dest_pos, int32_t final_dir) {
     int32_t move_dir = dir_from_angle2((int32_t)angle_deg, e->facing_dir, 0x25);
 
     // select movement speed based on orientation (Vertical [North=4, South=8] vs Horizontal)
-    float speed = (move_dir == 4 || move_dir == 8) ? e->walk_speed.y : e->walk_speed.x;
+    float speed = (move_dir == DIR_FRONT || move_dir == DIR_BACK) ? e->walk_speed.y : e->walk_speed.x;
 
     // compute per-frame movement velocity vector (_walk_step)
     float angle_rad = angle_deg * 0.0174532924f; // Degrees to radians (PI / 180)
@@ -1771,53 +1753,45 @@ static void obj_reset_animation_state(entity_t* e) {
 
     // std::lock_guard<std::recursive_mutex> lock(_mutex);
 
-    // if (!(e->_flags & 0x08))
-    //     return;
+    if (!(e->flags & 0x08))
+        return;
 
-    // e->_flags &= ~0x08; // Reinitialisation du bit
+    e->flags &= ~0x08; // Reinitialisation du bit
 
-    // // Sauvegarde du TimeScale actuel
-    // float time_scale = e->_animation_state ? e->_animation_state->getTimeScale() : 1.0f;
+    float time_scale = e->sprite->spine.sp_anim_state ? e->sprite->spine.sp_anim_state->timeScale : 1.0f;
 
-    // if (e->_animation_state) {
-    //     e->_animation_state->_user_data = NULL;
-    // }
+    if (e->sprite->spine.sp_anim_state) {
+        e->sprite->spine.sp_anim_state->userData = NULL;
+    }
 
-    // // Destruction du clipper
     // delete e->_clipper;
     // e->_clipper = NULL;
 
-    // // Liberation des drawables Spine
     // for (GGSpineDrawable* drawable : e->_spine_drawables) {
     //     GGRelease(drawable);
     // }
     // e->_spine_drawables.clear();
 
-    // // Reinitialisation de la liste de rendu
     // e->_render_list.clear();
 
-    // // Destruction des anciens objets Spine
-    // delete e->_animation_state;
-    // delete e->_skeleton;
-    // delete e->_animation_state_data;
+    spAnimationState_dispose(e->sprite->spine.sp_anim_state);
+    spSkeleton_dispose(e->sprite->spine.sp_skel);
+    spAnimationStateData_dispose(e->sprite->spine.sp_anim_data);
 
-    // // Re-creation des objets Spine et re-allocation du squelette
-    // e->_animation_state_data = new spine::AnimationStateData(e->_skeleton_data);
-    // e->_animation_state_data->setDefaultMix(0.0f);
+    e->sprite->spine.sp_anim_data = spAnimationStateData_create(e->sprite->spine.sp_skel_data);
+    e->sprite->spine.sp_anim_data->defaultMix = 0.0f;
 
-    // e->_skeleton = new spine::Skeleton(e->_skeleton_data);
-    // e->_skeleton->setX(0.0f);
-    // e->_skeleton->setY(0.0f);
+    e->sprite->spine.sp_skel = spSkeleton_create(e->sprite->spine.sp_skel_data);
+    e->sprite->spine.sp_skel->x = 0.0f;
+    e->sprite->spine.sp_skel->y = 0.0f;
 
-    // e->_animation_state = new spine::AnimationState(e->_animation_state_data);
-    // e->_animation_state->setListener(GGSpineSprite::callback);
-    // e->_animation_state->_user_data = e;
-    // e->_animation_state->setTimeScale(time_scale);
+    e->sprite->spine.sp_anim_state = spAnimationState_create(e->sprite->spine.sp_anim_data);
+    e->sprite->spine.sp_anim_state->listener = _spine_event_listener;
+    e->sprite->spine.sp_anim_state->userData = (void*)(uintptr_t)&e->sprite->spine;
+    e->sprite->spine.sp_anim_state->timeScale = time_scale;
 
-    // // Application du nom de skin (priorite au skin dedie, sinon nom de l'objet)
-    // GGString* skin_name = e->_skin_name ? e->_skin_name : e->_name;
-    // e->_setSkinName(skin_name);
-    // e->_applyBlends();
+    obj_set_skin_name(e->sprite, e->spine_skin.size ? e->spine_skin : e->key);
+    // TODO: obj_apply_blends(e);
 }
 
 static void obj_reset_animation(entity_t* e) {
@@ -1998,6 +1972,14 @@ static void obj_update(entity_t* entity, float elapsed_s) {
 
             obj_update_zsort(entity);
             obj_check_triggers(entity, true);
+        }
+    }
+
+    if (entity->turn_timer > 0.0f) {
+        entity->turn_timer -= elapsed_s;
+        if (entity->turn_timer <= 0.0f) {
+            entity->turn_timer = 0.0f;
+            obj_turn_update(entity);
         }
     }
     
