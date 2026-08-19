@@ -82,33 +82,33 @@ Then build executable
 ### [ ] VMlib
 
 * [ ] trace
+* [ ] threadpause
+* [ ] threadpauselocal
+* [ ] threadpauseable
+* [ ] addconsolebutton
+* [ ] breakwhilesound
+* [ ] breakwhileinputoff
+* [ ] breakwhileyacking
+* [ ] gameprop
+* [ ] _restartgame
 * [x] startthread
 * [x] startglobalthread
 * [x] stopthread
 * [x] threadid
-* [ ] threadpause
 * [x] threadpauseglobal
-* [ ] threadpauselocal
-* [ ] threadpauseable
 * [x] threadrunning
 * [x] breakhere
 * [x] breaktime
 * [x] printlog
-* [ ] addconsolebutton
 * [x] breakwhilerunning
-* [ ] breakwhilesound
 * [x] breakwhiletalking
 * [x] breakwhileyacking
-* [ ] breakwhilewalking
-* [ ] breakwhileinputoff
-* [ ] breakwhileyacking
+* [x] breakwhilewalking
 * [x] breakwhilecutscene
 * [x] breakwhileanimating
-* [ ] breakwhilecamera
+* [x] breakwhilecamera
 * [x] breakuntilevent
-* [ ] gameprop
 * [x] quitgame
-* [ ] _restartgame
 ~~* [ ] loglevel~~
 ~~* [ ] watchvar~~
 ~~* [ ] compilestring~~
@@ -118,23 +118,31 @@ Then build executable
 ### [] Stdlib
 
 * [ ] hash
-* [x] random
 * [ ] randomodds
+* [ ] angle
+* [ ] motor
+* [ ] chr
+* [ ] strfindi
+* [ ] arrayadd
+* [ ] arrayinsertbefore
+* [ ] arrayinsertafter
+* [ ] arraylast
+* [ ] arrayfilter
+* [ ] arrayrsort
+* [ ] appendfile
+* [x] random
 * [x] randomseed
 * [x] randomfrom
 * [x] distance
 * [x] normalize
-* [ ] angle
 * [x] min
 * [x] max
 * [x] lerp
-* [ ] motor
 * [x] clamp
 * [x] sin
 * [x] cos
 * [x] abs
 * [x] pow
-* [ ] chr
 * [x] as_int
 * [x] as_float
 * [x] as_string
@@ -142,7 +150,6 @@ Then build executable
 * [x] regexcapture
 * [x] strreplace
 * [x] strfind
-* [ ] strfindi
 * [x] strsplit
 * [x] strlast
 * [x] strhash
@@ -156,21 +163,15 @@ Then build executable
 * [x] strtrim
 * [x] arrayappend
 * [x] arrayprepend
-* [ ] arrayadd
 * [x] arrayresize
 * [x] arrayfind
 * [x] arrayremoveindex
 * [x] arrayfindremove
-* [ ] arrayinsertbefore
-* [ ] arrayinsertafter
 * [x] arrayshuffle
-* [ ] arraylast
 * [x] arrayremovefirst
 * [x] arrayremovelast
-* [ ] arrayfilter
 * [x] arraycount
 * [x] arraysort
-* [ ] arrayrsort
 * [x] is_table
 * [x] is_array
 * [x] is_int
@@ -179,7 +180,6 @@ Then build executable
 * [x] is_number
 * [x] is_function
 * [x] is_point
-* [ ] appendfile
 * [x] gametime
 * [x] frametime
 * [x] systemtime
@@ -217,11 +217,6 @@ Then build executable
 
 ### [ ] GameLib
 
-* [x] translate
-* [x] setLanguage
-* [x] setLanguageVO
-* [x] getLanguage
-* [x] getLanguageVO
 * [ ] reloadLanguage
 * [ ] iskeydown
 * [ ] joystickPosition
@@ -231,29 +226,20 @@ Then build executable
 * [ ] overlayLightning
 * [ ] overlayColor
 * [ ] overlayColorTo
-* [x] roomFadeout
 * [ ] screenFadeout
-* [x] roomFadein
-* [x] createFont
-* [x] fontAddImage
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
 * [ ] roomForID
 * [ ] refreshUI
-* [x] inputState
 * [ ] startYack
 * [ ] endYack
 * [ ] pauseYack
 * [ ] yackChoice
-* [x] cutscene
-* [x] inCutscene
 * [ ] inYack
-* [x] cutsceneDoOverride
 * [ ] yackDoOverride
 * [ ] freezeGame
 * [ ] pauseGame
 * [ ] gameFullscreen
-* [x] stringToKey
 * [ ] keyToString
 * [ ] quickMessage
 * [ ] cameraShake
@@ -271,6 +257,20 @@ Then build executable
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] translate
+* [x] setLanguage
+* [x] setLanguageVO
+* [x] getLanguage
+* [x] getLanguageVO
+* [x] roomFadeout
+* [x] roomFadein
+* [x] createFont
+* [x] fontAddImage
+* [x] inputState
+* [x] cutscene
+* [x] inCutscene
+* [x] cutsceneDoOverride
+* [x] stringToKey
 ~~* [ ] screenFadein~~
 ~~* [ ] objectForID~~
 ~~* [ ] actorForID~~
@@ -288,14 +288,6 @@ Then build executable
 
 ### [ ] RoomLib
 
-* [x] defineRoom
-* [x] enterRoom
-* [x] roomToScreen
-* [x] screenToRoom
-* [x] cameraFollow
-* [x] cameraAt
-* [x] cameraZoomFromTo
-* [x] cameraZoom
 * [ ] cameraRotateFromTo
 * [ ] cameraRotate
 * [ ] cameraOffset
@@ -310,10 +302,8 @@ Then build executable
 * [ ] enableTrigger
 * [ ] findObjectsAround
 * [ ] findActorObjectAt
-* [x] findAllObjects
 * [ ] findAllActors
 * [ ] roomSize
-* [x] findRoom
 * [ ] roomLayer
 * [ ] walkboxHidden
 * [ ] ambientLight
@@ -321,36 +311,48 @@ Then build executable
 * [ ] roomLightEnable
 * [ ] clampInWalkbox
 * [ ] cameraMagnetEnabled
-* [x] roomprop
 * [ ] preloadRoom
 * [ ] preloadSheet
 * [ ] roomWindAngle
 * [ ] roomWindSpeed
+* [x] defineRoom
+* [x] enterRoom
+* [x] roomToScreen
+* [x] screenToRoom
+* [x] cameraFollow
+* [x] cameraAt
+* [x] cameraZoomFromTo
+* [x] cameraZoom
+* [x] findAllObjects
+* [x] findRoom
+* [x] roomprop
 ~~* [ ] findObjectAt~~
 ~~* [ ] findActorAt~~
 
 ### [ ] ImageLib
 
+* [ ] imageName
+* [ ] imageTextOutline
+* [ ] imageAlign
+* [ ] imageOffsetNoise
+* [ ] findButtonAt
+* [ ] buttonAdjust
 * [x] createImage
 * [x] createTextImage
 * [x] createRectImage
 * [x] createLineImage
-* [ ] imageName
 * [x] imageReplaceText
 * [x] deleteImage
 * [x] imageScale
 * [x] imageScaleFromTo
-* [ ] imageTextOutline
 * [x] imageRotate
 * [x] imageSize
 * [x] imageAt
 * [x] imageMoveFromTo
-* [ ] imageAlign
 * [x] imageAlpha
 * [x] imageAlphaFromTo
 * [x] imageColor
 * [x] imageWiggle
-* [ ] imageOffsetNoise
 * [x] imageSort
 * [x] imageHide
 * [x] imageTouchable
@@ -358,9 +360,7 @@ Then build executable
 * [x] imageParentChild
 * [x] imagePushPopFrozen
 * [x] isImageValid
-* [ ] findButtonAt
 * [x] createButton
-* [ ] buttonAdjust
 ~~* [ ] detachImage~~
 ~~* [ ] deleteImagesChildren~~
 ~~* [ ] imageQuickPop~~
@@ -501,54 +501,37 @@ Then build executable
 
 ### [ ] SoundLib
 
+* [ ] soundListenerAt
+* [ ] flushLoadingSounds
 * [x] defineSound
-~~* [ ] validateSound~~
-~~* [ ] loadSoundBank~~
 * [x] soundVolume
 * [x] soundMute
 * [x] playTalkie
 * [x] playTalkieAt
 * [x] playSound
 * [x] playSoundAt
-~~* [ ] playSoundVolume~~
 * [x] stopSound
 * [x] stopLocalSounds
 * [x] stopAllSounds
 * [x] pauseAllSounds
 * [x] soundParam
-* [ ] soundListenerAt
 * [x] isSoundPlaying
 * [x] flushSounds
-* [ ] flushLoadingSounds
+~~* [ ] validateSound~~
+~~* [ ] loadSoundBank~~
+~~* [ ] playSoundVolume~~
 
 ### Callbacks
 
 * [ ] _receiveKeyDown
 * [ ] _receiveKeyUp
 * [ ] _receiveRefreshPrefs
-* [x] _receiveEnterRoom
-* [x] _receiveExitRoom
-* [x] _receiveEnterActor
-* [x] _receiveExitActor
-* [x] _receiveEnterObject
-* [x] _receiveExitObject
-* [x] _receiveClickedDownAt
-* [x] _hoverObject
-* [x] _receiveClickedUpAt
 * [ ] _receiveClickedUpOffButton
 * [ ] _receiveClickedBlocked
 * [ ] _receiveClickedDragAt
 * [ ] _receiveTouchCanceled
 * [ ] _receiveMouseMoved
-* [ ] _receiveCameraMoved
-* [x] _startSayline
-* [x] _doneSayline
-* [x] _receiveActorWalkTo
-* [x] _receiveActorWalkToAbort
 * [ ] _receivePauseAllSounds
-* [ ] _receiveActorArrived
-* [ ] _sayingLine
-* [x] _selectedActorChanged
 * [ ] _triggerCallback
 * [ ] _receiveStartYack
 * [ ] _receiveEndYack
@@ -558,14 +541,9 @@ Then build executable
 * [ ] _receiveEndYackChoices
 * [ ] _receiveYackSayLine
 * [ ] _receiveYackChoice
-* [x] receiveStateChange
-* [x] _startCutscene
-* [x] _endCutscene
-* [x] _overrideCutscene
 * [ ] _triggerEvent
 * [ ] _receivePauseGame
 * [ ] _receiveCanPauseGame
-* [x] _receiveGameFocus
 * [ ] _quitGame
 * [ ] _receiveMouseWheel
 * [ ] _receiveAnimatonViewer
@@ -582,11 +560,33 @@ Then build executable
 * [ ] _receiveSaveUI2
 * [ ] _receiveStartedAnimation
 * [ ] _receiveControllerPos
-* [ ] receiveAppLayoutDidChange
 * [ ] _receiveChangeLanguage
-* [ ] receiveCreatedSpine
 * [ ] _receiveSwipe
-* [ ] _receiveDebugSetting
+* [x] receiveCreatedSpine
+* [x] receiveAppLayoutDidChange
+* [x] _sayingLine
+* [x] _receiveActorArrived
+* [x] _receiveEnterRoom
+* [x] _receiveExitRoom
+* [x] _receiveEnterActor
+* [x] _receiveExitActor
+* [x] _receiveEnterObject
+* [x] _receiveExitObject
+* [x] _receiveClickedDownAt
+* [x] _hoverObject
+* [x] _receiveClickedUpAt
+* [x] _receiveCameraMoved
+* [x] _startSayline
+* [x] _doneSayline
+* [x] _receiveActorWalkTo
+* [x] _receiveActorWalkToAbort
+* [x] _selectedActorChanged
+* [x] receiveStateChange
+* [x] _startCutscene
+* [x] _endCutscene
+* [x] _overrideCutscene
+* [x] _receiveGameFocus
+~~* [ ] _receiveDebugSetting~~
 ~~_receiveKeyPress~~
 ~~_receiveScancodePress~~
 ~~_receiveIsOnStartScreen~~

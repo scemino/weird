@@ -664,10 +664,96 @@ static void img_update(ng_game_image* img, float elapsed_s) {
 static void ng_room_update(ng_room* room, float elapsed_s) {
   if(!room)
     return;
+
+  // TODO:
+  // uint8_t walkboxes_dirty = self->_walkboxes_dirty;
+  // if (walkboxes_dirty) {
+  //   room_rebuild_walkbox_graph(room, 0);
+  // }
+  // walkboxes_update(&room->walkboxes, delta);
+
+  // Update dynamic room lighting using Perlin noise interpolation (15 iterations)
+  // struct GGColor* light = &self->_lights[0].color2;
+  // for (int i = 16; i > 1; --i) {
+  //     float noise_frequency = *(float*)((char*)light + 0x18);
+
+  //     /* Process light color calculation if frequency is a valid positive float */
+  //     if (noise_frequency != 0.0f) {
+  //         /* Calculate noise input based on global time and current color configuration */
+  //         float noise_input = (1.0f / noise_frequency) * g_gameTime;
+  //         float perlin_val = GGPerlinNoiseEx(noise_input, 0.5f);
+          
+  //         /* Normalized target factor */
+  //         float target_factor = (perlin_val * 0.5f) + 0.5f;
+
+  //         /* Extract base and target light colors from memory offsets */
+  //         struct GGColor target_color = *(struct GGColor*)((char*)light + 0x1548);
+  //         struct GGColor base_color = *light;
+
+  //         /* Linear interpolation (lerp) for RGBA components */
+  //         struct GGColor final_color;
+  //         if (target_factor <= 0.0f) {
+  //             final_color = target_color;
+  //         } else if (target_factor < 1.0f) {
+  //             final_color.red   = (1.0f - target_factor) * target_color.red   + base_color.red   * target_factor;
+  //             final_color.green = (1.0f - target_factor) * target_color.green + base_color.green * target_factor;
+  //             final_color.blue  = (1.0f - target_factor) * target_color.blue  + base_color.blue  * target_factor;
+  //             final_color.alpha = (1.0f - target_factor) * target_color.alpha + base_color.alpha * target_factor;
+  //         } else {
+  //             final_color = base_color;
+  //         }
+
+  //         /* Apply calculated lighting color back to internal buffer */
+  //         *(struct GGColor*)((char*)light + 0x1538) = final_color;
+  //     }
+
+  //     /* Advance to next light array entry */
+  //     light = (struct GGColor*)((char*)light + sizeof(struct GGColor) * 6);
+  // }
+
+  ng_room* room_snapshot = state->scene.room;
+
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* entity = room->layer_entities.data[i];
-    if(entity->screen_space) continue;
+    if(entity->type == ENTITY_TYPE_ACTOR) continue;
     obj_update(entity, elapsed_s);
+    if (room_snapshot != state->scene.room) {
+      return;
+    }
+  }
+
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    entity_t* entity = room->layer_entities.data[i];
+    if(entity->type != ENTITY_TYPE_ACTOR) continue;
+    // if (walkboxes_dirty) {
+    //   obj_rebuilt_walkboxes(entity);
+    // }
+    if (!entity->screen_space) {
+        obj_update(entity, elapsed_s);
+    }
+    if (room_snapshot != state->scene.room) {
+      return;
+    }
+  }
+
+  while (room_snapshot == state->scene.room) {
+      entity_t* arrived_actor = NULL;
+
+      for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+        entity_t* entity = room->layer_entities.data[i];
+        if(entity->type != ENTITY_TYPE_ACTOR) continue;
+        if (entity->has_arrived) {
+            arrived_actor = entity;
+            break;
+        }
+      }
+
+      if (!arrived_actor) {
+          return;
+      }
+
+      arrived_actor->has_arrived = 0;
+      vm_run_with_args2(NG_STRING("_receiveActorArrived"), state->vm.vm->root_table, arrived_actor->table, 0);
   }
 }
 
