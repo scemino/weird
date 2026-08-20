@@ -114,5 +114,6 @@
 #include "lexer.h"
 #include "parser.h"
 #include "compiler.h"
+#include "settings.h"
 #include "debug.h"
 #include "app.h"

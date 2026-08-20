@@ -205,8 +205,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
   }
 
   // Text mode
-  static const int SAYLINE_MODE = 2;
-  if (id == 0 || (SAYLINE_MODE & 2) == 0) { // TODO: settings.SAYLINE_MODE
+  if (id == 0 || (state->settings.SAYLINE_MODE & 2) == 0) {
     obj_lip_sync_data(actor, ng_null()); // reset lipsync
     ng_value_t time_v = vm_run_func_with_args(NG_STRING("_startSayline"), 
         state->vm.vm->root_table,
@@ -266,7 +265,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
     obj_lip_sync_data(actor, lip_lines);
     state->sayline_time = state->game.game_time;
 
-    if (SAYLINE_MODE == 2) { // TODO: settings.SAYLINE_MODE
+    if (state->settings.SAYLINE_MODE == 2) {
         flags |= 0x10000;
     }
 

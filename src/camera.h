@@ -1,5 +1,3 @@
-#define CAMERA_SPEED 4.0f
-
 static void adjust_camera_magnets(ng_room* self, entity_t* actor);
 static ng_point_t* obj_room_position(const entity_t* e, ng_point_t* out_point);
 static ng_point_t obj_camera_offset(entity_t* e);
@@ -324,8 +322,7 @@ static void camera_update(float delta) {
     }
 
     // Smooth interpolation factor based on delta time and CAMERA_SPEED
-    // TODO: settings.CAMERA_SPEED
-    float t = exp2f(-CAMERA_SPEED * delta);
+    float t = exp2f(-state->settings.CAMERA_SPEED * delta);
     
     if (t > 0.0f) {
         if (t < 1.0f) {
@@ -414,7 +411,7 @@ static void camera_shake(float trama, float decay) {
     }
 
     // use the global setting to scale the trauma value, allowing users to reduce or disable screen shake effects.
-    trama *= 1.5f; // TODO: settings.CAMERA_SHAKE;
+    trama *= state->settings.CAMERA_SHAKE;
 
     float currentTrama = state->scene.camera_trama;
 

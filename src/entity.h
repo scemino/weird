@@ -1995,8 +1995,8 @@ static void obj_update(entity_t* entity, float elapsed_s) {
             float roomScaleAtPos = room_scale_at_pos(entity->room, entity->pos);
 
             if (!entity->fake_walk) {
-                const float FAST_WALK_SPEED = 2.0f; // TODO: Replace with settings.FAST_WALK_SPEED
-                const float WALK_SPEED = 1.0f;      // TODO: Replace with settings.WALK_SPEED
+                const float FAST_WALK_SPEED = state->settings.FAST_WALK_SPEED;
+                const float WALK_SPEED = state->settings.WALK_SPEED;
                 float speed = entity->fast_walk ? FAST_WALK_SPEED : WALK_SPEED;
 
                 float stepX = entity->walk_step.x * speed * elapsed_s * entity->room->room_scale * roomScaleAtPos;

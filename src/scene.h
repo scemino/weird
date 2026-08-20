@@ -643,8 +643,8 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 
     // TODO: int32_t expired_actor_count = obj_expire_actors();
     static int CACHE_KEEP_GENERATIONS = 3;
-    int32_t keep_generations = CACHE_KEEP_GENERATIONS; // settings.CACHE_KEEP_GENERATIONS
-    float keep_time = 0; // settings.CACHE_KEEP_TIME
+    int32_t keep_generations = state->settings.CACHE_KEEP_GENERATIONS;
+    float keep_time = state->settings.CACHE_KEEP_TIME;
 
     // TODO:
     // if (keep_generations > 0 || (keep_time > (float)expired_actor_count)) {

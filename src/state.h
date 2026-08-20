@@ -1039,6 +1039,63 @@ typedef struct programmer_sound_map_item_t {
 	const char* value;
 } programmer_sound_map_item_t;
 
+typedef struct ng_settings_t {
+	float TIME_SCALE;
+	uint8_t TESTER_PICKUP;
+	uint8_t TESTER_JUMP;
+	uint8_t TESTER_GLOBALS;
+	float CAMERA_SHAKE;
+	float CAMERA_SHAKE_DECAY;
+	ng_point_t SAFE_SAYLINE_MARGIN;
+	uint8_t RUN_NO_FOCUS;
+	uint8_t RIGHT_CLICK_SKIPS_DIALOG;
+	uint8_t DISPLAY_WARNINGS;
+	int32_t INPUT_ON_DELAY;
+	int32_t CACHE_KEEP_GENERATIONS;
+	float CACHE_KEEP_TIME;
+	int32_t CACHE_SPRITE_TRANSITIONS;
+	int32_t CACHE_VERBOSE;
+	uint8_t NO_ACHIEVEMENTS;
+	float ADHOCALYTICS;
+	uint8_t PRELOADING;
+	uint8_t TESTER;
+	uint8_t CURSOR_IN_SCREENSHOT;
+	float SAYLINE_SKIP_DELAY;
+	int32_t SAYLINE_MODE;
+	float SAFE_AREA_SIZE;
+	ng_point_t SAFE_AREA_OFFSET;
+	int32_t PAUSE_WHEN_IDLE;
+	float LONG_HOLD_TIME;
+	uint8_t LOCAL_ACHIEVEMENTS;
+	uint8_t SHOW_ACHIEVEMENTS;
+	float TOUCH_SCALE_UP;
+	float TOUCH_SCALE_DOWN;
+	float TOUCH_HIT_EPSILON;
+	float GARBAGE_COLLECT_TIME;
+	float GARBAGE_COLLECT_LEVEL;
+	int32_t SHOW_FPS;
+	int32_t SHOW_TEXTURES;
+	int32_t SHOW_SOUNDS;
+	uint8_t DISABLE_CONTROLLER;
+	uint8_t FORCE_TOUCH;
+	uint8_t FORCE_CONTROLLER;
+	int32_t TOUCH_MOVED_SLOP;
+	int32_t TOUCH_SWIPE_DISTANCE;
+	int32_t TOUCH_SWIPE_LATERAL_LIMIT;
+	float WALK_SPEED;
+	float FAST_WALK_SPEED;
+	float WHEEL_SPEED;
+	float INPUT_MODE_CHANGE_DELAY;
+	uint8_t INIT_STEAM;
+	float CAMERA_SPEED;
+	ng_point_t CONTROLLER_SPEED;
+	float SAYLINE_SPEED;
+	float DOUBLE_CLICK_TIME;
+	float SWIPE_TIME;
+	uint8_t WATERMARK_DOTS;
+	uint8_t ENFORCE_VERSION;
+} ng_settings_t;
+
 typedef struct app_state_t{
 	uint64_t last_time;
 	arena_t* arena;
@@ -1194,6 +1251,8 @@ typedef struct app_state_t{
 
 	dialog_t dialog;
 	ng_motor room_fade_color_motor;
+
+	ng_settings_t settings;
 
 } app_state_t;
 

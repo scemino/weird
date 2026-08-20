@@ -124,6 +124,7 @@ static void app_init(void) {
     dink_vm_t *vm = vm_init(state->arena, dink);
 
     state->default_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Prefs.json"));
+    settings_init_once();
     // TODO: activate private prefs
     //state->private_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Save.dat"));
     state->private_prefs.data = ng_dictionary(state->arena);
