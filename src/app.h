@@ -29,7 +29,6 @@ static void app_state_init(arena_t *arena) {
 		exit(1);
 	}
     state->game.game_speed = 1.0f; 
-    state->game.input_state = INPUT_ON; 
     state->game.language = NG_STRING("en");
     state->game.language_vo = NG_STRING("en");
     state->vm.thread_id = (ng_id){0x2710, 0x7fffffff, 0x2710};

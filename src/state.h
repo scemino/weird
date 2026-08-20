@@ -15,7 +15,7 @@
 #define MAX_NAT_FUNCS                 (300)
 #define MAX_THREADS                   (100)
 #define MAX_CALLSTACK                 (100)
-#define MAX_INPUT_STATES              (16)
+#define MAX_INPUT_STATES              (9)
 #define MAX_ANIMS                     (254)
 #define MAX_ANIMS_BY_OBJ              (32)
 #define MAX_ROOMS                     (300)
@@ -1195,6 +1195,7 @@ typedef struct app_state_t{
 		uint8_t skip_render;
 		uint8_t entered_room;
 		ng_motor master_fade_color_motor;
+		int32_t input_on_delay;
 	} scene;
 
 	struct {

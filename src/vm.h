@@ -808,6 +808,7 @@ static void vm_die_thread(dink_thread_t* t) {
   t->state = DEAD;
   if (t->id == state->game.cutscene_id) {
     state->game.cutscene_id = 0;
+    vm_run_with_args2(NG_STRING("_endCutscene"), state->vm.vm->root_table, 0);
   }
 }
 

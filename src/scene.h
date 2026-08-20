@@ -207,6 +207,18 @@ static void scene_img_push_pop_frozen(int32_t delta) {
 
 static void scene_update(float elapsed_s) {
     ng_motor_update(&state->room_fade_color_motor, elapsed_s);
+
+    if (state->scene.input_on_delay > 0) {
+        state->scene.input_on_delay--;
+
+        if (state->scene.input_on_delay <= 0) {
+            state->scene.input_on_delay = 0;
+            vm_run_with_args2(NG_STRING("_receiveInputStateChange"), state->vm.vm->root_table, ng_integer(state->game.input_state), 0);
+
+            printf("Input Delayed: OFF");
+        }
+    }
+
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         if(!state->gfx.images.data[i]->deleted && !state->gfx.images.data[i]->frozen) {
             ng_game_image* img = state->gfx.images.data[i];

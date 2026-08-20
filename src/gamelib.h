@@ -56,15 +56,45 @@ static int32_t cmdGetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
    if(num_params == 1) {
       int input_state = ng_int(vm_get(thread, 0));
-      if((input_state & INPUT_PUSH)) {
-         NG_ASSERT(state->game.input_states.count < MAX_INPUT_STATES);
-         state->game.input_states.data[state->game.input_states.count++] = state->game.input_state;
-         state->game.input_state = input_state & 0xFF;
-      } else if((input_state & INPUT_POP)) {
+      uint32_t old_state = state->game.input_state;
+      
+      if(input_state & INPUT_POP) {
          NG_ASSERT(state->game.input_states.count > 0);
          state->game.input_state = state->game.input_states.data[--state->game.input_states.count];
+
+         printf("Pop Input: %u [%d]\n", state->game.input_state, state->game.input_states.count);
+
+        if (old_state == INPUT_OFF && state->game.input_state != old_state) {
+            state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
+            return 0;
+        }
+
+        vm_run_with_args2(NG_STRING("_receiveInputStateChange"), state->vm.vm->root_table, ng_integer(state->game.input_state), 0);
+        return 0;
+      }
+
+      uint32_t new_state = input_state & 0x3FF;
+
+      if(input_state & INPUT_PUSH) {
+         NG_ASSERT(state->game.input_states.count < MAX_INPUT_STATES);
+         state->game.input_states.data[state->game.input_states.count++] = old_state;
+         state->game.input_state = new_state;
+         if (old_state != INPUT_OFF || new_state == old_state) {
+            vm_run_with_args2(NG_STRING("_receiveInputStateChange"), state->vm.vm->root_table, ng_integer(state->game.input_state), 0);
+         } else {
+            state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
+         }
+         printf("Push Input: %u [%d]\n", state->game.input_state, state->game.input_states.count);
       } else {
-         state->game.input_state = input_state & 0xFF;
+         state->game.input_state = new_state;
+         state->game.input_states.count = 0;
+
+         if (old_state != INPUT_OFF || new_state == old_state) {
+            vm_run_with_args2(NG_STRING("_receiveInputStateChange"), state->vm.vm->root_table, ng_integer(new_state), 0);
+         } else {
+            state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
+         }
+         printf("Set Input: %u [%d]\n", state->game.input_state, state->game.input_states.count);
       }
       return 0;
    } else if(num_params == 0) {
