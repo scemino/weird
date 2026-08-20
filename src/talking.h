@@ -15,10 +15,6 @@
 
 static void _say_line(entity_t* actor, ng_string_t text);
 
-static void lipsync_data(entity_t* actor, uint32_t data) {
-  // TODO: lipsync data
-}
-
 static ng_string_t _parse_until(ng_string_t text, uint8_t c) {
   for (uint32_t i = 0; i < text.size; i++) {
     if(text.data[i] == c) {
@@ -210,7 +206,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
   // Text mode
   static const int SAYLINE_MODE = 2;
   if (id == 0 || (SAYLINE_MODE & 2) == 0) { // TODO: settings.SAYLINE_MODE
-    lipsync_data(actor, 0); // reset lipsync
+    obj_lip_sync_data(actor, ng_null()); // reset lipsync
     ng_value_t time_v = vm_run_func_with_args(NG_STRING("_startSayline"), 
         state->vm.vm->root_table,
         actor->table,
@@ -264,7 +260,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
     ng_string_t lip_path = str_format(state->arena, "%.*s_%d_%s.lip", (int)talkie_symbol.size, talkie_symbol.data, id, "en"); // use the chosen language code
     ng_value_t lip_lines = (ng_value_t){0};
     if(ng_packs_entry(lip_path).len) {
-        lip_lines = load_lines(state->arena, ng_packs_read_raw(lip_path));
+        lip_lines = load_lines(state->arena, ng_packs_read(lip_path));
     }
     obj_lip_sync_data(actor, lip_lines);
     state->sayline_time = state->game.game_time;

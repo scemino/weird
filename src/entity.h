@@ -11,7 +11,6 @@ static void img_update(ng_game_image* img, float elapsed_s);
 static ng_value_t vm_run_func_with_args(ng_string_t name, ...);
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration);
 static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name);
-static void obj_set_skin_name(ng_game_image* sprite, ng_string_t skin_name);
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
 static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, uint8_t flip_x);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
@@ -30,6 +29,7 @@ static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim);
 static void spine_set_animation_ex(ng_spine_t* instance, int anim_index, int track_index, bool loop, float start_time, float end_time, float mix_duration);
 static float room_scale_at_pos(ng_room* room, ng_point_t pos);
 static void stop_talking(entity_t* actor);
+static void obj_set_skin(entity_t *e, ng_string_t skin);
 
 static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
@@ -87,8 +87,9 @@ static void obj_create_sprite(entity_t* this) {
 
             // Apply skin if specified
             if (this->spine_skin.size) {
-                obj_set_skin_name(this->sprite, this->spine_skin);
+                obj_set_skin(this, this->spine_skin);
             }
+            this->flags &= 0xfffeffff;
 
             // Check if Spine asset contains an "empty" utility animation
             ng_string_t emptyAnimName = NG_STRING("empty");
@@ -198,6 +199,29 @@ static void obj_set_attachment(entity_t* this, const char* slot, const char* nam
     spSkeleton_setAttachment(this->sprite->spine.sp_skel, slotName, attachmentName);
 }
 
+static uint8_t obj_set_mouth_frames(entity_t* this, const char* mouth) {
+    if (!mouth || !mouth[0]) {
+        return false;
+    }
+
+    strcpy(this->mouth_prefix, mouth);
+    this->mouth_prefix_offset = strlen(mouth) - 1;
+
+    if (spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "FRONT_MOUTH", this->mouth_prefix)) {
+        this->flags |= 0x100; // Bit 8: Front mouth attachment exists
+    }
+
+    if (spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "BACK_MOUTH", this->mouth_prefix)) {
+        this->flags |= 0x200; // Bit 9: Back mouth attachment exists
+    }
+
+    if (spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "SIDE_MOUTH", this->mouth_prefix)) {
+        this->flags |= 0x400; // Bit 10: Side mouth attachment exists
+    }
+
+    return true; // Success (s = 0)
+}
+
 static void obj_set_mouth(entity_t* this, int32_t frame) {
     // Bitmask 0x700 checks if any mouth slot is enabled (Front: 0x100, Back: 0x200, Side: 0x400)
     uint32_t MOUTH_SLOT_MASK = 0x700;
@@ -246,13 +270,13 @@ static void obj_show_layer1(entity_t* this, int32_t layerFlag, bool state) {
 static void obj_set_talk_frame(entity_t* this, int32_t frame) {
     int32_t talkFrame = frame;
 
-    // Path 1: Entity uses Spine skeletal animation
-    if (!this->sprite) {
+    // entity uses Spine skeletal animation
+    if (this->spine) {
         if (talkFrame != this->talk_frame) {
             this->talk_frame = talkFrame;
 
-            // Check flag 0x800 (bit 11): Use explicit named animation tracks for mouths
-            if ((this->flags & (1 << 11)) != 0) {
+            // check flag 0x800 (bit 11): Use explicit named animation tracks for mouths
+            if (NG_TEST_BIT(this->flags, 11)) {
                 ng_string_t mouthAnimName = str_format(state->arena, "mouths/%d", talkFrame);
                 ng_string_t realAnimName = obj_get_animation_real_name(this, mouthAnimName);
 
@@ -261,22 +285,22 @@ static void obj_set_talk_frame(entity_t* this, int32_t frame) {
                 return;
             }
 
-            // Standard Spine mouth slot update
+            // standard Spine mouth slot update
             obj_set_mouth(this, talkFrame);
         }
         return;
     }
 
-    // Path 2: Entity uses classic 2D frame-based GGAnimatedSprite
+    // entity uses classic 2D frame-based GGAnimatedSprite
     int32_t targetFrame = 1;
     obj_show_layer1(this, 1, false);
 
-    // If frame is 0, reuse previous talk frame
+    // if frame is 0, reuse previous talk frame
     if (talkFrame == 0) {
         talkFrame = this->talk_frame;
     }
 
-    // Frames 1 through 6 map to specific head/mouth layers (GGSTR_head1 .. GGSTR_head6)
+    // frames 1 through 6 map to specific head/mouth layers (GGSTR_head1 .. GGSTR_head6)
     if (talkFrame >= 1 && talkFrame <= 6) {
         obj_show_layer(this, NG_STRING("head"), true, false);
         targetFrame = talkFrame;
@@ -288,7 +312,7 @@ static void obj_set_talk_frame(entity_t* this, int32_t frame) {
 
         obj_show_layer(this, NG_STRING(HEAD_LAYERS[talkFrame - 1]), true, false);
     } else {
-        // Default / Out-of-bounds fallback frame
+        // default / Out-of-bounds fallback frame
         obj_show_layer(this, NG_STRING("head"), true, false);
         obj_show_layer(this, NG_STRING("head1"), true, false);
     }
@@ -445,18 +469,6 @@ static entity_t* obj_from_id(uint32_t id) {
     return 0;
 }
 
-static void obj_set_skin_name(ng_game_image* sprite, ng_string_t skin_name) {
-    if (!sprite || sprite->type != IMG_SPINE) return;
-    int skin = spine_skin_by_name(&sprite->spine, skin_name);
-    if (skin >= 0) {
-        spine_set_skin(&sprite->spine, skin);
-    } else {
-        spSkeleton_setSkin(sprite->spine.sp_skel, 0);
-        spSkeleton_setSlotsToSetupPose(sprite->spine.sp_skel);
-        spAnimationState_apply(sprite->spine.sp_anim_state, sprite->spine.sp_skel);
-    }
-}
-
 static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity) {
   entity->spine = 1;
   str_find_result_t res = str_find(spine_file, ':');
@@ -483,7 +495,7 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   // create a skeleton instance
   spine_make_instance(&entity->sprite->spine);
 
-  obj_set_skin_name(entity->sprite, skin_name);
+  obj_set_skin(entity, skin_name);
 
   // load 1st animation if any
   spine_set_anim_index(&entity->sprite->spine, 0, 0, 1);
@@ -1026,6 +1038,7 @@ static void obj_create_images(arena_t* arena, entity_t* entity) {
     int is_spine = ng_dict_int(ng_dict(entity->j_dict), NG_STRING("spine"));
     int is_emitter = ng_dict_int(ng_dict(entity->j_dict), NG_STRING("emitter"));
     if (is_spine) {
+        entity->flags &= 0xfffeffff;
         ng_string_t spine_file = ng_dict_str(ng_dict(entity->j_dict), NG_STRING("spinefile"));
         obj_load_spine(arena, spine_file, entity);
     } else if(!is_emitter) {
@@ -1252,6 +1265,52 @@ static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheet
     }
 }
 
+static void obj_find_mouth(entity_t* this) {
+    // Clear mouth-related bitflags (bits 8-11: 0xFFFFF0FF)
+    this->flags &= 0xFFFFF0FF;
+
+    if (obj_has_animation(this, NG_STRING("front/mouths/1")) || 
+        obj_has_animation(this, NG_STRING("back/mouths/1"))  || 
+        obj_has_animation(this, NG_STRING("right/mouths/1"))) {
+        this->flags |= 0x800; // Flag bit 11: Uses animated mouth clips
+        return;
+    }
+
+    bool hasMissingAttachment = false;
+
+    obj_set_mouth_frames(this, "MOUTH1");
+
+    // Check if FRONT_MOUTH attachments 1 through 6 exist
+    bool hasFrontMouth1 = (spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "FRONT_MOUTH", "MOUTH1") != NULL);
+    if (hasFrontMouth1) {
+        for (int i = 2; i <= 6; ++i) {
+            char mouthName[16];
+            snprintf(mouthName, sizeof(mouthName), "MOUTH%d", i);
+            if (!spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "FRONT_MOUTH", mouthName)) {
+                fprintf(stderr, "%.*s missing FRONT_MOUTH:%s\n", (int)this->spine_skin.size, this->spine_skin.data, mouthName);
+                hasMissingAttachment = true;
+            }
+        }
+
+        if (!hasMissingAttachment) {
+            this->flags |= 0x100; // Flag bit 8: Valid complete front mouth set
+        }
+    }
+
+    // Check if SIDE_MOUTH attachments 1 through 5 (or 6) exist
+    bool hasSideMouth1 = (spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "SIDE_MOUTH", "MOUTH1") != NULL);
+    if (hasSideMouth1) {
+        for (int i = 2; i <= 6; ++i) {
+            char mouthName[16];
+            snprintf(mouthName, sizeof(mouthName), "MOUTH%d", i);
+            if (!spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "SIDE_MOUTH", mouthName)) {
+                fprintf(stderr, "%.*s missing SIDE_MOUTH:%s\n", (int)this->spine_skin.size, this->spine_skin.data, mouthName);
+                hasMissingAttachment = true;
+            }
+        }
+    }
+}
+
 static void obj_set_skin(entity_t *e, ng_string_t skin) {
     e->spine_skin = skin;
     spSkin* sp_skin = spine_get_skin_by_name(&e->sprite->spine, skin);
@@ -1262,9 +1321,8 @@ static void obj_set_skin(entity_t *e, ng_string_t skin) {
         spAnimationState_apply(e->sprite->spine.sp_anim_state, e->sprite->spine.sp_skel);
     }
 
-    // TODO: Refresh sprite sub-components and visual attachments
-    // this->_findMouth();
-    // this->_init_drawables();
+    obj_find_mouth(e);
+    // TODO: this->_init_drawables();
 
     // TODO: Look up specific transform constraint for head pivot adjustments
     // spine::String constraintName("PUTRA_FRONT_HEAD_PIVOT_ADJ");
@@ -1706,7 +1764,6 @@ static void obj_lip_sync_data(entity_t* e, ng_value_t data) {
         int32_t frac = 0;
         char viseme_char = 0;
 
-        // Découpage du format "1.25\tA"
         if (sscanf((char*)ng_arr_str(arr, i).data, "%d.%d\t%c", &sec, &frac, &viseme_char) == 3) {
             float time_in_sec = (float)sec + ((float)frac / 100.0f);
 
@@ -1791,7 +1848,7 @@ static void obj_reset_animation_state(entity_t* e) {
     e->sprite->spine.sp_anim_state->userData = (void*)(uintptr_t)&e->sprite->spine;
     e->sprite->spine.sp_anim_state->timeScale = time_scale;
 
-    obj_set_skin_name(e->sprite, e->spine_skin.size ? e->spine_skin : e->key);
+    obj_set_skin(e, e->spine_skin.size ? e->spine_skin : e->key);
     // TODO: obj_apply_blends(e);
 }
 
