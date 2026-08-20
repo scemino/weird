@@ -326,6 +326,7 @@ static void obj_stop_talking_animation(entity_t* this) {
         return;
 
     // Reset talking state and audio handle
+    this->talking_flag = 0;
     this->talk_counter = 0.0f;
     this->talkie_id = 0;
 
@@ -340,8 +341,7 @@ static void obj_stop_talking_animation(entity_t* this) {
         return;
 
     // If entity relies on explicit "empty" animation pose, blend into track 1
-    if (this->has_empty_anim)
-    {
+    if (this->has_empty_anim) {
         obj_play_anim(this, 1, NG_STRING("empty"), 0, 1.0f, 0, 0.5f);
         return;
     }

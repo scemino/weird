@@ -117,10 +117,10 @@ static void sayline_stop(entity_t* actor) {
 }
 
 static void done_talking(entity_t* actor) {
-  actor->talking_flag = 0;
   if(ng_arrlen(actor->sayline_queue) > 0) {
     ng_string_t next_line = actor->sayline_queue[0];
-    ng_arrdel(actor->sayline_queue, 0);
+    memmove(actor->sayline_queue, actor->sayline_queue + 1, (ng_arrlen(actor->sayline_queue) - 1) * sizeof(ng_string_t));
+    ng_arrsetlen(actor->sayline_queue, ng_arrlen(actor->sayline_queue) - 1);
     _say_line(actor, next_line);
   } else {
     obj_stop_talking_animation(actor);
@@ -137,15 +137,16 @@ static void _sayline_done(int32_t id) {
       slot->actor->table,
       0);
 
+  uint32_t sid = slot->sid = 0;
+
   entity_t* actor = slot->actor;
   slot->is_talking = 0;
   slot->actor = 0;
   slot->flags = 0;
   slot->time_left = 0.0f;
-
-  actor->talking_flag = 0;
-  // TODO: stop_event(slot->sid);
   slot->sid = 0;
+
+  audio_stop_event(sid);
   done_talking(actor);
 }
 

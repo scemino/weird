@@ -819,8 +819,8 @@ static void ng_room_render(ng_room* room) {
           float sw = ss->sourceSize.x;
           float sh = ss->sourceSize.y;
           // fit:"x": stretch the layer to the full width.
-          //float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (aw / sw) : 1.0f;
-          float scale_x = 1.0f;
+          float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (aw / sw) : 1.0f;
+          // float scale_x = 1.0f;
           float cx = tile_origin_x * scale_x + sw * scale_x * 0.5f;
           float cy = ah - sh * 0.5f;
           sgl_translate(cx, cy, 0);
