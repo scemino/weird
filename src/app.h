@@ -39,10 +39,10 @@ static void app_state_init(arena_t *arena) {
     state->audio.id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
     state->audio.instance_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
     state->scene.device_scale = 1;
-    state->scene.effective_max_aspect = MAX_ASPECT_RATIO;
-    state->scene.virtual_screen_size = (ng_point_t){320, 240};
-    state->scene.camera_position = (ng_point_t){160, 120};
-    state->scene.camera_pos_dest = (ng_point_t){160, 120};
+    state->scene.effective_max_aspect = sapp_widthf() / sapp_heightf();
+    state->scene.virtual_screen_size = (ng_point_t){SCREEN_WIDTH, SCREEN_HEIGHT};
+    state->scene.camera_position = (ng_point_t){SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2};
+    state->scene.camera_pos_dest = (ng_point_t){SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2};
     state->scene.camera_base_zoom = 1.0f;
     state->scene.camera_base_zoom_dest = 1.0f;
     state->scene.camera_zoom_motor.float_value = 1.0f;

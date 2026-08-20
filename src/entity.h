@@ -29,6 +29,7 @@ static ng_point_t* room_parallax_offset(const entity_t* entity, ng_point_t* out_
 static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim);
 static void spine_set_animation_ex(ng_spine_t* instance, int anim_index, int track_index, bool loop, float start_time, float end_time, float mix_duration);
 static float room_scale_at_pos(ng_room* room, ng_point_t pos);
+static void stop_talking(entity_t* actor);
 
 static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
@@ -1734,7 +1735,7 @@ static void obj_exit_room(entity_t* e) {
     e->last_triggers_mask = 0;
     obj_stop_all_motors(e);
     obj_stop_walking(e);
-    // TODO: obj_stop_talking(e);
+    stop_talking(e);
     // TODO: obj_delete_all_attachments(e);
 
     ng_value_t entity_table = e->table;

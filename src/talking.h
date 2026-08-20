@@ -104,23 +104,18 @@ static void sayline_stop(entity_t* actor) {
     entity_t* slot_actor = slot->actor;
 
     if (slot_actor) {
-      vm_run_with_args2(NG_STRING("_doneSayline"),
-          state->vm.vm->root_table,
-          slot_actor->table,
-          0);
+      vm_run_with_args2(NG_STRING("_doneSayline"), state->vm.vm->root_table, slot_actor->table, 0);
     }
 
     slot->is_talking = 0;
     slot->time_left = 0.0f;
     slot->actor = 0;
 
-    // TODO: GGSoundFMOD::stopEvent(slot->sid) équivalent
+    audio_stop_event(slot->sid);
     slot->sid = 0;
 
     if (slot_actor) {
-      slot_actor->talking_flag = 0;
-      // TODO: stopTalking(slot_actor) — arrête l'animation de bouche côté Entity
-      slot->actor = 0;
+      stop_talking(slot_actor);
     }
   }
 }
@@ -132,7 +127,7 @@ static void done_talking(entity_t* actor) {
     ng_arrdel(actor->sayline_queue, 0);
     _say_line(actor, next_line);
   } else {
-    // TODO: stop_talking_animation(actor);
+    obj_stop_talking_animation(actor);
   }
 }
 
@@ -175,7 +170,7 @@ static void stop_talking(entity_t* actor) {
   actor->in_stop_talking = 1;
 
   sayline_stop(actor);
-  // TODO: stop_talking_animation(actor);
+  obj_stop_talking_animation(actor);
   actor->sayline_queue = ng_arrfree(actor->sayline_queue);
 
   actor->in_stop_talking = 0;
@@ -327,10 +322,6 @@ static void say_lines(entity_t* actor, ng_string_t text) {
   }
 }
 
-static uint8_t is_event_playing(uint32_t event_id) {
-  return 0; // TODO: implement event checking
-}
-
 static void sayline_update(float dt) {
   int slot_index = 0;
   do {
@@ -343,7 +334,7 @@ static void sayline_update(float dt) {
           _sayline_done(slot_index);
         }
       } else {
-        if (!is_event_playing(slot->sid)) {
+        if (!audio_is_event_playing(slot->sid)) {
           slot->time_left = 0;
           _sayline_done(slot_index);
         }
