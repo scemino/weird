@@ -338,16 +338,16 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
     obj->windfactor = ng_dict_point_or(ng_dict(j_entt), NG_STRING("windfactor"), (ng_point_t){0.0f, 0.0f});
     obj->rotate_motor.float_value = ng_dict_float_or(ng_dict(j_entt), NG_STRING("rotation"), 0.0f);
     obj->timescale = ng_dict_float_or(ng_dict(j_entt), NG_STRING("timescale"), 1.0f);
-    obj->use_pos = ng_dict_point_or(ng_dict(j_entt), NG_STRING("use_pos"), (ng_point_t){0.0f, 0.0f});
-    obj->use_dir = ng_dict_int_or(ng_dict(j_entt), NG_STRING("use_dir"), 0);
-    obj->use_pos2 = ng_dict_point_or(ng_dict(j_entt), NG_STRING("use_pos2"), (ng_point_t){0.0f, 0.0f});
-    obj->use_dir2 = ng_dict_int_or(ng_dict(j_entt), NG_STRING("use_dir2"), 0);
+    obj->use_pos = ng_dict_point_or(ng_dict(j_entt), NG_STRING("usepos"), (ng_point_t){0.0f, 0.0f});
+    obj->use_dir = ng_dict_dir_or(ng_dict(j_entt), NG_STRING("usedir"), 0);
+    obj->use_pos2 = ng_dict_point_or(ng_dict(j_entt), NG_STRING("usepos2"), (ng_point_t){0.0f, 0.0f});
+    obj->use_dir2 = ng_dict_dir_or(ng_dict(j_entt), NG_STRING("usedir2"), 0);
     obj->hotspot = ng_dict_quad_or(ng_dict(j_entt), NG_STRING("hotspot"), (ng_quad_t){{0, 0}, {0, 0}, {0, 0}, {0, 0}});
     obj->layer = ng_dict_int_or(ng_dict(j_entt), NG_STRING("layer"), 0);
     obj->alpha_motor.float_value = ng_dict_float_or(ng_dict(j_entt), NG_STRING("alpha"), 0.0f);
     obj->hidden = 0;
     // TODO: obj->use_lighting = ng_dict_int_or(ng_dict(j_entt), NG_STRING("lighting"), 0);
-    TODO: obj->render_group = ng_dict_int_or(ng_dict(j_entt), NG_STRING("render_group"), 0);
+    TODO: obj->render_group = ng_dict_int_or(ng_dict(j_entt), NG_STRING("renderGroup"), 0);
 
     ng_string_t tmp_key = ng_dict_str(ng_dict(obj_table), NG_STRING("_key"));
     ng_log("Creating object 0x%x %.*s (%.*s) in layer %d\n", obj->id, (int)key.size, key.data, (int)tmp_key.size, tmp_key.data, layer);

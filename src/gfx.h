@@ -144,6 +144,8 @@ static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, ui
         sp_skeleton->color.a = color.a;
         if(flip_x && sp_skeleton->scaleX > 0) {
             sp_skeleton->scaleX = -sp_skeleton->scaleX;
+        } else if(!flip_x && sp_skeleton->scaleX < 0) {
+            sp_skeleton->scaleX = -sp_skeleton->scaleX;
         }
         spine_draw_layer(&img->spine);
     } else {

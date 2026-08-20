@@ -415,6 +415,23 @@ static ng_point_t ng_dict_point_or(ng_dictionary_t *dict, ng_string_t key, ng_po
   return default_value;
 }
 
+static int ng_dict_dir_or(ng_dictionary_t *dict, ng_string_t key, int default_value) {
+  ng_value_t value = ng_dict_get(dict, key);
+  if (value.type == NGString) {
+    if(str_cequals(*value.value.string, "DIR_RIGHT")) {
+      return 1;
+    } else if(str_cequals(*value.value.string, "DIR_DOWN")) {
+      return 8;
+    } else if(str_cequals(*value.value.string, "DIR_LEFT")) {
+      return 2;
+    } else if(str_cequals(*value.value.string, "DIR_UP")) {
+      return 4;
+    }
+    return 1;
+  }
+  return default_value;
+}
+
 static ng_rect_t ng_dict_rect_or(ng_dictionary_t *dict, ng_string_t key, ng_rect_t default_value) {
   ng_value_t value = ng_dict_get(dict, key);
   if (value.type == NGRect) {
