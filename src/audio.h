@@ -125,15 +125,6 @@ static uint32_t audio_play_event_by_name(const char* name) {
     return id;
 }
 
-static uint32_t audio_play_event_by_id(uint32_t id, uint8_t is_global) {
-    event_id_map_item* item = ng_hmgetp_null(state->audio.event_id_map, id);
-    if(item) {
-        // TODO:
-        return audio_play_event_by_name(to_cstr(item->value));
-    }
-    return 0;
-}
-
 static void audio_stop_event(uint32_t id) {
     active_event_id_map_item* item = ng_hmgetp_null(state->audio.active_event_instance_map, id);
     if(item) {
@@ -717,8 +708,7 @@ static void audio_stop_all_sounds(ng_string_t bus_name, uint8_t fadeout) {
 
     ng_arrfree(state->audio.local_sounds);
     ng_hmfree(state->audio.active_event_instance_map);
-
-    // TODO: clearProgrammerSounds();
+    ng_hmfree(state->audio.programmer_sound_map);
 }
 
 static void audio_update_position(uint32_t instance_id, float x, float y, float z) {
@@ -745,4 +735,43 @@ static void audio_update_position(uint32_t instance_id, float x, float y, float 
 
         FMOD_Studio_EventInstance_Set3DAttributes(instance, &attributes);
     }
+}
+
+static uint32_t audio_play_event_with_volume(uint32_t id, float volume, uint8_t is_global) {
+    FMOD_STUDIO_EVENTDESCRIPTION* eventDesc = _audio_get_fmod_event(id);
+    if (!eventDesc) {
+        ng_string_t event_name = audio_find_event_name(id);
+        fprintf(stderr, "Can't load FMOD event %.*s\n", (int)event_name.size, event_name.data);
+        return 0;
+    }
+
+    FMOD_STUDIO_EVENTINSTANCE* eventInstance = NULL;
+    FMOD_RESULT result = FMOD_Studio_EventDescription_CreateInstance(eventDesc, &eventInstance);
+
+    if (FMOD_ERROR(result, NULL) != 0) {
+        return 0;
+    }
+
+    if (volume != -1.0f) {
+        FMOD_Studio_EventInstance_SetVolume(eventInstance, volume);
+    }
+
+    bool startSuccess   = (FMOD_ERROR(FMOD_Studio_EventInstance_Start(eventInstance), NULL) == 0);
+    bool releaseSuccess = (FMOD_ERROR(FMOD_Studio_EventInstance_Release(eventInstance), NULL) == 0);
+
+    if (startSuccess && releaseSuccess) {
+        int32_t soundId = _audio_track_event_instance(eventInstance);
+
+        if (!is_global) {
+            _audio_add_local_sound(soundId);
+        }
+
+        return soundId;
+    }
+
+    return 0;
+}
+
+static uint32_t audio_play_event_by_id(uint32_t id, uint8_t is_global) {
+    return audio_play_event_with_volume(id, -1.0f, is_global);
 }
