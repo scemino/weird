@@ -1987,7 +1987,7 @@ static void obj_check_triggers(entity_t* self, uint8_t do_callback) {
                     trigger->executing = 1;
                     NG_SET_BIT(self->last_triggers_mask, slot);
 
-                    vm_run_with_args2(NG_STRING("triggerCallback"), state->vm.vm->root_table, trigger->object->table, self->table, trigger->callback, ng_integer(2), 0);
+                    vm_run_with_args2(NG_STRING("_triggerCallback"), state->vm.vm->root_table, trigger->object->table, self->table, trigger->callback, ng_integer(2), 0);
                     trigger->executing = 0;
                 }
             }
@@ -1995,7 +1995,7 @@ static void obj_check_triggers(entity_t* self, uint8_t do_callback) {
                 trigger->executing = 1;
                 NG_CLEAR_BIT(self->last_triggers_mask, slot);
 
-                vm_run_with_args2(NG_STRING("triggerCallback"), state->vm.vm->root_table, trigger->object->table, self->table, trigger->callback, ng_integer(4), 0);
+                vm_run_with_args2(NG_STRING("_triggerCallback"), state->vm.vm->root_table, trigger->object->table, self->table, trigger->callback, ng_integer(4), 0);
                 trigger->executing = 0;
             }
         }
