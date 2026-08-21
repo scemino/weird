@@ -1288,6 +1288,12 @@ typedef struct ng_settings_t {
 	uint8_t ENFORCE_VERSION;
 } ng_settings_t;
 
+typedef struct saveload_cache_entry_t {
+    ng_value_t dict;
+    ng_pack_data image;
+    uint8_t valid;
+} saveload_cache_entry_t;
+
 typedef struct app_state_t{
 	uint64_t last_time;
 	arena_t* arena;
@@ -1448,6 +1454,7 @@ typedef struct app_state_t{
 	ng_motor room_fade_color_motor;
 
 	ng_settings_t settings;
+	saveload_cache_entry_t save_load_cache[10];
 
 } app_state_t;
 

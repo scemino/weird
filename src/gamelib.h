@@ -335,9 +335,10 @@ static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdIsSavegame(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdIsSavegame
-  fprintf(stderr, "TODO: isSavegame\n");
-  return 0;
+   int32_t slot = to_int(vm_get(thread, 0));
+   bool exists = savegame_does_load_game_exist(NG_STRING("Savegame"), slot);
+   vm_push(thread, ng_integer(exists));
+   return 1;
 }
 
 static int32_t cmdQuickMessage(dink_thread_t *thread, uint32_t num_params) {
@@ -359,6 +360,21 @@ static int32_t cmdCutsceneDoOverride(dink_thread_t *thread, uint32_t num_params)
   scene_skip_cutscene();
   vm_push(thread, ng_integer(1));
   return 1;
+}
+
+static int32_t cmdLoadGame(dink_thread_t *thread, uint32_t num_params) {
+    int32_t slot = to_int(vm_get(thread, 0));
+
+    if (slot < 0) {
+      ng_string_t str = NG_STRING("Slot out of range.");
+      vm_push(thread, ng_string(state->arena, str.data, str.size));
+      return 1;
+    }
+
+    savegame_load_from_slot(slot);
+    
+    vm_push_null(thread);
+    return 1;
 }
 
 static void gamelib_init(void) {
@@ -385,6 +401,7 @@ static void gamelib_init(void) {
     vm_add_native_func("roomFadeout", 1, 1, cmdRoomFadeout);
     vm_add_native_func("cutscene", 1, 2, cmdCutscene);
     vm_add_native_func("isSavegame", 1, 1, cmdIsSavegame);
+    vm_add_native_func("loadGame", 1, 1, cmdLoadGame);
     vm_add_native_func("quickMessage", 1, 2, cmdQuickMessage);
     vm_add_native_func("iskeydown", 1, 1, cmdIsKeyDown);
     vm_add_native_func("cutsceneDoOverride", 0, 0, cmdCutsceneDoOverride);

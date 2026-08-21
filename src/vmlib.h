@@ -86,6 +86,13 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
     return 1;  
   }
   if(str_equals(key, NG_STRING("savegame_info"))) {
+    int32_t slot = ng_int(v2);
+    bool just_check = str_cequals(key, "savegame_exists");
+    ng_value_t dict = savegame_get_savegame_info(slot, just_check);
+    if (dict.type != NGNull) {
+        vm_push(thread, dict);
+        return 1;
+    }
     vm_push_null(thread);
     return 1;
   }

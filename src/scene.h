@@ -710,3 +710,8 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
         scene_master_fade_color_to(transparent_overlay, 1.0f);
     }
 }
+
+static void scene_preload(void) {
+    // TODO: scene_preload
+    fprintf(stderr, "scene_preload not implemented\n");
+}

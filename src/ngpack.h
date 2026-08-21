@@ -46,7 +46,9 @@ static ng_pack_data ng_packs_read_raw(ng_string_t entry);
 static ng_pack_data ng_packs_read_raw_buf(ng_string_t entry, ng_pack_data buffer);
 static void ng_packs_uninit(void);
 static ng_pack_iter ng_packs_iter(void);
+#if 0
 static char* ng_packs_next(ng_pack_iter* iter);
+#endif
 
 static _ng_pack ng_pack_intern_init(arena_t *arena, uint8_t *data, size_t length) {
   uint32_t signature = *(uint32_t *)data;
@@ -278,6 +280,13 @@ static ng_value_t ng_pack_read_dict(ng_pack *pack, ng_string_t entry, ng_pack_da
   ng_pack_xor((void *)buf.data, info.len);
 
   _ng_pack pack_intern = ng_pack_intern_init(pack->arena, (void *)buf.data, info.len);
+  ng_value_t jPack = ng_pack_read_value(&pack_intern);
+
+  return jPack;
+}
+
+static ng_value_t ng_pack_read_dict_from_data(ng_pack_data data) {
+  _ng_pack pack_intern = ng_pack_intern_init(state->arena, (void *)data.data, data.size);
   ng_value_t jPack = ng_pack_read_value(&pack_intern);
 
   return jPack;

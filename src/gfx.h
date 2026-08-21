@@ -62,15 +62,32 @@ static void gfx_draw_sprite(ng_image* sprite, color_t color) {
   sg_image img = sg_query_view_image(sprite->view);
   sg_image_desc desc = sg_query_image_desc(img);
   ng_spritesheet_image* ss_img = sprite->ss_img;
-  float tx0 = (float)(ss_img->frame.x1) / desc.width;
-  float ty0 = (float)(ss_img->frame.y1) / desc.height;
-  float tx1 = (float)(ss_img->frame.x2) / desc.width;
-  float ty1 = (float)(ss_img->frame.y2) / desc.height;
 
-  float px0 = ss_img->spriteSourceSize.x1 - ss_img->sourceSize.x * 0.5f;
-  float py0 = ss_img->spriteSourceSize.y1 - ss_img->sourceSize.y * 0.5f;
-  float px1 = px0 + rect_width(ss_img->spriteSourceSize);
-  float py1 = py0 + rect_height(ss_img->spriteSourceSize);
+    float tx0, ty0, tx1, ty1;
+    float px0, py0, px1, py1;
+
+    if(ss_img) {
+        tx0 = (float)(ss_img->frame.x1) / desc.width;
+        ty0 = (float)(ss_img->frame.y1) / desc.height;
+        tx1 = (float)(ss_img->frame.x2) / desc.width;
+        ty1 = (float)(ss_img->frame.y2) / desc.height;
+
+        px0 = ss_img->spriteSourceSize.x1 - ss_img->sourceSize.x * 0.5f;
+        py0 = ss_img->spriteSourceSize.y1 - ss_img->sourceSize.y * 0.5f;
+        px1 = px0 + rect_width(ss_img->spriteSourceSize);
+        py1 = py0 + rect_height(ss_img->spriteSourceSize);
+    } else {
+        tx0 = 0.0f;
+        ty0 = 0.0f;
+        tx1 = 1.0f;
+        ty1 = 1.0f;
+        float w = sg_query_image_width(img);
+        float h = sg_query_image_height(img);
+        px0 = -w * 0.5f;
+        py0 = -h * 0.5f;
+        px1 = w * 0.5f;
+        py1 = h * 0.5f;
+    }
   
   sgl_begin_quads();
   sgl_c4f(color.r, color.g, color.b, color.a);
@@ -132,7 +149,7 @@ static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, ui
         sgl_v2f(p1.x - n.x, p1.y - n.y);
         sgl_end();
     } else if(img->type == IMG_IMAGE) {
-        if(img->image.image && img->image.image->ss_img) {
+        if(img->image.image) {
             gfx_draw_sprite(img->image.image, color);
         }
     } else if(img->type == IMG_SPINE) {

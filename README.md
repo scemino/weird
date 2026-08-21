@@ -246,7 +246,6 @@ Then build executable
 * [ ] saveGame
 * [ ] loadGame
 * [ ] copyGame
-* [ ] isSavegame
 * [ ] emitterProp
 * [ ] lightingFilter
 * [ ] distortionFilter
@@ -257,6 +256,7 @@ Then build executable
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] isSavegame
 * [x] translate
 * [x] setLanguage
 * [x] setLanguageVO
@@ -532,7 +532,6 @@ Then build executable
 * [ ] _receiveTouchCanceled
 * [ ] _receiveMouseMoved
 * [ ] _receivePauseAllSounds
-* [ ] _triggerCallback
 * [ ] _receiveStartYack
 * [ ] _receiveEndYack
 * [ ] _receiveBeginYackChoices
@@ -548,10 +547,8 @@ Then build executable
 * [ ] _receiveMouseWheel
 * [ ] _receiveAnimatonViewer
 * [ ] receivePreSaveGame
-* [ ] receivePreLoadGame
 * [ ] receivePostLoadGame
 * [ ] _receivePreSaveGame
-* [ ] _receivePreLoadGame
 * [ ] _receivePostLoadGame
 * [ ] _receiveLoadCheck
 * [ ] _receiveSaveCheck
@@ -562,6 +559,9 @@ Then build executable
 * [ ] _receiveControllerPos
 * [ ] _receiveChangeLanguage
 * [ ] _receiveSwipe
+* [x] _triggerCallback
+* [x] receivePreLoadGame
+* [x] _receivePreLoadGame
 * [x] receiveCreatedSpine
 * [x] receiveAppLayoutDidChange
 * [x] _sayingLine

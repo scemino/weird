@@ -102,6 +102,7 @@
 #include "corelib.h"
 #include "talking.h"
 #include "dialog.h"
+#include "savegame.h"
 #include "gamelib.h"
 #include "stdlib.h"
 #include "roomlib.h"

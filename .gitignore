@@ -19,3 +19,5 @@ packs/
 unpacked/
 testdata/
 dinky
+Savegame*.*
+*.dylib
