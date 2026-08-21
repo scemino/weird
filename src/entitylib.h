@@ -336,11 +336,11 @@ static int32_t cmdIsActorInRoom(dink_thread_t *thread, uint32_t num_params) {
       return 1;
     }
 
-    entity_t* selected_actor = state->actor;
+    entity_t* selected_actor = state->scene.actor;
 
     if (num_params >= 1) {
         if (vm_get_type(thread, 0)) {
-            entity_t* e = vm_get_entity(thread, 1);
+            entity_t* e = vm_get_entity(thread, 0);
             selected_actor = e;
         } else {
             selected_actor = 0;
@@ -597,8 +597,6 @@ static int32_t cmdObjectPosition(dink_thread_t *thread, uint32_t num_params) {
     } else if(p.type == NGDictionary) {
       entity_t* e2 = vm_get_entity(thread, 1);
       e->pos = e2->pos;
-    } else {
-      NG_ASSERT(0);
     }
   }
   return 0;
@@ -882,6 +880,7 @@ static void entitylib_init(void) {
     vm_add_native_func("actorMasterScale", 2, 2, cmdActorMasterScale);
     vm_add_native_func("actorRemapAnimation", 2, 3, cmdActorRemapAnimation);
     vm_add_native_func("actorUsePos", 1, 3, cmdEntityUsePos);
+    vm_add_native_func("objectUsePos", 1, 3, cmdEntityUsePos);
     vm_add_native_func("actorAt", 2, 3, cmdEntityAt);
     vm_add_native_func("actorSpineCostume", 2, 3, cmdActorSpineCostume);
     vm_add_native_func("actorCameraOffset", 1, 2, cmdActorCameraOffset);
@@ -922,6 +921,7 @@ static void entitylib_init(void) {
     vm_add_native_func("actorDetachImage", 2, 2, cmdActorDetachImage);
     vm_add_native_func("actorRoom", 1, 1, cmdActorRoom);
     vm_add_native_func("actorFastWalk", 1, 1, cmdActorFastWalk);
+    vm_add_native_func("actorFacing", 1, 1, cmdActorFacing);
 
     vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);
 }

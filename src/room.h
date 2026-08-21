@@ -6,6 +6,7 @@
 static void ng_room_exit(arena_t *arena, ng_room* room);
 static entity_t* scene_get_actor(void);
 static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect);
+static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
 
 static ng_id* ng_room_next_id(void) {
     return &state->next_room_id;
@@ -1002,4 +1003,26 @@ static float room_scale_at_pos(ng_room* room, ng_point_t pos) {
     }
 
     return scaleTable[yIndex];
+}
+
+static entity_t* room_find_actor_at(ng_room* room, ng_point_t room_pos, entity_t* exclude_actor, bool ignore_touchable, float epsilon) {
+    for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+        entity_t* e = room->layer_entities.data[i];
+        if(e->deleted || e->type != ENTITY_TYPE_ACTOR) continue;
+
+        if (e == exclude_actor) {
+            continue;
+        }
+
+        if (!e->untouchable || ignore_touchable) {
+            ng_quad_t hotspotQuad;
+            obj_hotspot(e, &hotspotQuad);
+
+            if (quad_contains_point(&hotspotQuad, room_pos, epsilon)) {
+                return e;
+            }
+        }
+    }
+
+    return NULL;
 }

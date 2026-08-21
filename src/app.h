@@ -80,7 +80,10 @@ static void app_update_hover(void) {
     ng_room* room = state->scene.room;
     if(room) {
         ng_point_t room_pos = screen_to_room(state->cursor.pos);
-        entity_t* e = find_object_at(room_pos);
+        entity_t* e = room_find_actor_at(room, room_pos, state->actor, 0, 0.0f);
+        if(!e) {
+            e = find_object_at(room_pos);
+        }
         if(state->hover_entity != e) {
             if(state->hover_entity) {
                 // mouse leave
@@ -284,16 +287,16 @@ static void app_event(const sapp_event* event) {
             
             // _receiveClickedDownAt
             ng_point_t room_pos = screen_to_room(state->cursor.pos);
-            entity_t* e = find_object_at(room_pos);
-            if(e) {
-                vm_run_with_args2(NG_STRING("_receiveClickedDownAt"),
-                    state->vm.vm->root_table, 
-                    ng_point(state->cursor.pos.x, state->cursor.pos.y),
-                    e->table,
-                    ng_integer(BUTTON_MOUSE_LEFT), 0);
-                app_update_hover();
-                
+            entity_t* e = room_find_actor_at(state->scene.room, room_pos, state->actor, 0, 0.0f);
+            if(!e) {
+                e = find_object_at(room_pos);
             }
+            vm_run_with_args2(NG_STRING("_receiveClickedDownAt"),
+                state->vm.vm->root_table, 
+                ng_point(state->cursor.pos.x, state->cursor.pos.y),
+                e ? e->table : ng_null(),
+                ng_integer(BUTTON_MOUSE_LEFT), 0);
+            app_update_hover();
 
             if(state->game.input_state & INPUT_BUTTONS) {
                 if(state->hover_button && !state->hover_button->is_pressed) {
@@ -327,15 +330,16 @@ static void app_event(const sapp_event* event) {
             }
             // _receiveClickedUpAt
             ng_point_t room_pos = screen_to_room(state->cursor.pos);
-            entity_t* e = find_object_at(room_pos);
-            if(e) {
-                vm_run_with_args2(NG_STRING("_receiveClickedUpAt"),
+            entity_t* e = room_find_actor_at(state->scene.room, room_pos, state->actor, 0, 0.0f);
+            if(!e) {
+                e = find_object_at(room_pos);
+            }
+            vm_run_with_args2(NG_STRING("_receiveClickedUpAt"),
                     state->vm.vm->root_table, 
                     ng_point(state->cursor.pos.x, state->cursor.pos.y),
-                    e->table,
+                    e ? e->table : ng_null(),
                     ng_integer(BUTTON_MOUSE_LEFT), 0);
                 app_update_hover();
-            }
             break;
         }
         case SAPP_EVENTTYPE_KEY_DOWN:

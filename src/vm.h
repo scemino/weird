@@ -1676,6 +1676,11 @@ static void vm_run_threads(float frame_time_s) {
             thread->break_time = 0.f;
             thread->state = RUNNING;
           }
+        } else if(thread->break_kind == BK_INPUT_OFF) {
+          if(state->game.input_state & 2) {
+            thread->break_kind = BK_NONE;
+            thread->state = RUNNING;
+          }
         } else if(!thread->paused) {
           thread->break_kind = BK_NONE;
           thread->state = RUNNING;

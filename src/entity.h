@@ -1750,7 +1750,7 @@ static void obj_lip_sync_data(entity_t* e, ng_value_t data) {
     e->talk_counter = 0.0f;
 
     if (data.type != NGArray) {
-        NG_ASSERT(0 && "Lip sync data is null");
+        return;
     }
 
     ng_array_t* arr = ng_arr(data);

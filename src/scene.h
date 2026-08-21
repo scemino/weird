@@ -329,22 +329,58 @@ ng_point_t room_to_screen_opts(ng_point_t pos, uint32_t options) {
     return (ng_point_t){screen_x, screen_y};
 }
 
+static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance) {
+    ng_point_t p1 = quad->p1;
+    ng_point_t p2 = quad->p2;
+    ng_point_t p3 = quad->p3;
+    ng_point_t p4 = quad->p4;
+
+    float min_x = NG_MIN(NG_MIN(p1.x, p2.x), NG_MIN(p3.x, p4.x)) - tolerance;
+    float max_x = NG_MAX(NG_MAX(p1.x, p2.x), NG_MAX(p3.x, p4.x)) + tolerance;
+    float min_y = NG_MIN(NG_MIN(p1.y, p2.y), NG_MIN(p3.y, p4.y)) - tolerance;
+    float max_y = NG_MAX(NG_MAX(p1.y, p2.y), NG_MAX(p3.y, p4.y)) + tolerance;
+
+    return (point.x >= min_x && point.x <= max_x && point.y >= min_y && point.y <= max_y);
+}
+
 static entity_t* find_object_at(ng_point_t room_pos) {
     ng_room* room = state->scene.room;
     int zsort = INT_MAX;
     entity_t* result = 0;
     if(!room) return 0;
-    for (int layer = MAX_LAYERS; layer >= 0; layer--) {
-        for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-            entity_t* e = room->layer_entities.data[i];
-            if(e->layer != layer || e->deleted || e->hidden || e->untouchable || e->type != ENTITY_TYPE_OBJECT) continue;
-            ng_point_t size = img_size(e->sprite);
-            uint8_t is_hover = is_hover_image(e->sprite, (ng_point_t){room_pos.x - (e->pos.x - size.x * 0.5f), SCREEN_HEIGHT - (room_pos.y - (e->pos.y - size.y * 0.5f))});
-            if(is_hover) {
-                if(e->zsort < zsort) {
-                    result = e;
-                    zsort = e->zsort;
-                }
+    for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+        entity_t* e = room->layer_entities.data[i];
+        if(e->deleted || e->hidden || e->untouchable || e->type != ENTITY_TYPE_OBJECT) continue;
+        
+        ng_quad_t hotspotQuad;
+        obj_hotspot(e, &hotspotQuad);
+
+        if (e->layer != 0) {
+            ng_point_t centerOffset = (ng_point_t){
+                state->scene.camera_position.x - (state->scene.room->room_source_size.x * 0.5f),
+                state->scene.camera_position.y - (state->scene.room->room_source_size.y * 0.5f)
+            };
+
+            ng_point_t parallaxFactor = (ng_point_t){
+                state->scene.room->layer_parallax[5 + e->layer].x - 1.0f,
+                state->scene.room->layer_parallax[5 + e->layer].y - 1.0f
+            };
+
+            ng_point_t layerOffset = (ng_point_t){
+                -centerOffset.x * parallaxFactor.x,
+                -centerOffset.y * parallaxFactor.y
+            };
+
+            hotspotQuad.p1.x += layerOffset.x;  hotspotQuad.p1.y += layerOffset.y;
+            hotspotQuad.p2.x += layerOffset.x;  hotspotQuad.p2.y += layerOffset.y;
+            hotspotQuad.p3.x += layerOffset.x;  hotspotQuad.p3.y += layerOffset.y;
+            hotspotQuad.p4.x += layerOffset.x;  hotspotQuad.p4.y += layerOffset.y;
+        }
+
+        if (quad_contains_point(&hotspotQuad, room_pos, 0)) {
+            if(e->zsort < zsort) {
+                result = e;
+                zsort = e->zsort;
             }
         }
     }

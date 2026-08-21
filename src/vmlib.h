@@ -237,6 +237,17 @@ static int32_t cmdBreakUntilEvent(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdBreakWhileInputOff(dink_thread_t *thread, uint32_t num_params) {
+  if(thread->state != DEAD) {
+    thread->state = PAUSED;
+    thread->break_kind = BK_INPUT_OFF;
+    thread->break_time = 0;
+    thread->break_frames = 0;
+    return -1;
+  }
+  return 0;
+}
+
 static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
   int tid = ng_int(vm_get(thread, 0));
   int alive = 0;
@@ -299,6 +310,7 @@ static void vmlib_init(void) {
     vm_add_native_func("breakwhilewalking", 1, 1, cmdBreakWhileWalking);
     vm_add_native_func("breakwhilecamera", 0, 0, cmdBreakWhileCamera);
     vm_add_native_func("breakuntilevent", 1, 3, cmdBreakUntilEvent);
+    vm_add_native_func("breakwhileinputoff", 0, 0, cmdBreakWhileInputOff);
     vm_add_native_func("threadrunning", 1, 1, cmdThreadrunning);
     vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadpauseglobal);
     vm_add_native_func("threadid", 0, 0, cmdThreadId);

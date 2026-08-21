@@ -722,6 +722,7 @@ typedef enum break_kind_t {
 	BK_CUTSCENE,
 	BK_WALKING,
 	BK_UNTIL_EVENT,
+	BK_INPUT_OFF,
 	BK_CAMERA,
 } break_kind_t;
 
