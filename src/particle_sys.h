@@ -160,7 +160,7 @@ static emitter_template_t* ps_new_emitter_template(arena_t* arena, ng_dictionary
     return e;
 }
 
-static emitter_template_t** ps_load_templates(ng_dictionary_t* j_templates) {
+static emitter_template_t** ps_load_templates_dict(ng_dictionary_t* j_templates) {
     ng_array_t *j_emitters = ng_dict_arr(j_templates, NG_STRING("emitters"));
     uint32_t emitter_count = ng_arr_count(j_emitters);
     emitter_template_t** templates = ARENA_ALLOC_ARRAY(state->vm.vm->arena, emitter_template_t*, emitter_count);
@@ -172,7 +172,12 @@ static emitter_template_t** ps_load_templates(ng_dictionary_t* j_templates) {
     return templates;
 }
 
-static void setup_arrays(particle_emitter_t* e) {
+static emitter_template_t** ps_load_templates(ng_string_t name) {
+    ng_dictionary_t* j_templates = ng_dict(ng_packs_read_dict(name));
+    return ps_load_templates_dict(j_templates);
+}
+
+static void particle_emitter_setup_arrays(particle_emitter_t* e) {
     NG_ASSERT(e->particle_count < MAX_PARTICLES);
     e->particle_count = e->max_particles;
     e->emit_counter = 0.0f;
@@ -200,9 +205,7 @@ static void setup_arrays(particle_emitter_t* e) {
     // tmpl->texture_frame_coords.y = tex_coords.p2.y / (float)(rows);
 }
 
-
-
-static void sp_load_template(particle_emitter_t* e, emitter_template_t* template)  {
+static void ps_load_template(particle_emitter_t* e, emitter_template_t* template)  {
     if (!template) {
         NG_ASSERT(0 && "Template is null");
         return;
@@ -288,5 +291,195 @@ static void sp_load_template(particle_emitter_t* e, emitter_template_t* template
     // e->renderMatrix.bind("modelViewProj", e->drawable);
     // e->renderColor.bind("color", e->drawable);
 
-    setup_arrays(e);
+    particle_emitter_setup_arrays(e);
+}
+
+static particle_system_t* ps_new_with_name(ng_string_t name, uint8_t no_cache) {
+    ng_string_t emitterName = str_append(state->arena, name, NG_STRING(".emitter"));
+
+    // TODO: cache
+    emitter_template_t** templates = ps_load_templates(emitterName);
+
+    particle_system_t* system = ARENA_ALLOC(state->arena, particle_system_t);
+
+    if (templates) {
+        for(uint32_t i = 0; i < ng_arrlenu(templates); i++) {
+            emitter_template_t* template = templates[i];
+            particle_emitter_t* emitter = ARENA_ALLOC(state->arena, particle_emitter_t);
+            ps_load_template(emitter, template);
+            ng_arrpush(system->emitters, emitter);
+        }
+    }
+
+    return system;
+}
+
+static void ps_particle_system_position(particle_system_t* self, ng_point_t pos, ng_point_t scale, float angle) {
+    for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
+        particle_emitter_t* emitter = self->emitters[i];
+        if (!emitter) {
+            continue;
+        }
+
+        emitter->emission_angle = angle;
+        emitter->emission_offset = pos;
+        emitter->emission_scale  = scale;
+    }
+}
+
+static void ps_particle_system_wind(particle_system_t* self, ng_point_t wind) {
+    for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
+        particle_emitter_t* emitter = self->emitters[i];
+        if (!emitter) {
+            continue;
+        }
+
+        emitter->wind_factor = wind;
+    }
+}
+
+static uint8_t ps_particle_emitter_is_stopped(particle_emitter_t* self) {
+    // int lockResult = mtx_lock(&self->_mutex);
+    // if (lockResult != 0) {
+    //     std_Throw_C_error(lockResult);
+    // }
+
+    bool isStopped = true;
+
+    if (self->active) {
+        float duration = self->duration;
+
+        if (duration <= 0.0f || self->elapsed_time <= duration || self->particle_count > 0) {
+            isStopped = false;
+        }
+    }
+
+    // mtx_unlock(&self->_mutex);
+
+    return (uint8_t)isStopped;
+}
+
+static uint8_t ps_particle_system_is_stopped(particle_system_t* self) {
+    for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
+        particle_emitter_t* emitter = self->emitters[i];
+        if (emitter && !ps_particle_emitter_is_stopped(emitter)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void attached_emitter_free(attached_emitter_t* self) {
+    self->emitter = NULL;
+}
+
+static void ps_particle_system_die(particle_system_t* self, uint8_t state) {
+    for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
+        particle_emitter_t* emitter = self->emitters[i];
+        if (!emitter) {
+            continue;
+        }
+
+        emitter->die = state;
+    }
+}
+
+static uint8_t particle_emitter_update_particles(particle_emitter_t* self, float delta) {
+    // TODO:
+    // particle_emitter_template_t* template = self->emitter_template;
+
+    // if (template && template->texture) {
+        
+    //     GGGraphicsDevice* device = GGGraphics_SharedObject()->_device;
+    //     GGGraphicsDevice_waitForTasks(device, self->_taskGroup);
+    //     self->_taskGroup = 0;
+
+    //     // int lockResult = mtx_lock(&self->_mutex);
+    //     // if (lockResult != 0) {
+    //     //     std_Throw_C_error(lockResult);
+    //     // }
+
+    //     // Only process simulation step if not paused
+    //     if (!self->paused) {
+    //         self->delta_time += delta;
+
+    //         if (!self->async_step_enabled) {
+    //             // Synchronous step on current thread
+    //             GGParticleEmitter_stepParticlesAsync(self);
+    //         } else {
+    //             // Asynchronous step dispatched to worker thread
+    //             GGRetain(self);
+    //             self->task_group = GGGraphicsDevice_runAsync(
+    //                 device, 
+    //                 GGParticleEmitter_stepParticlesAsyncProc, 
+    //                 self
+    //             );
+    //         }
+    //     }
+
+    //     // mtx_unlock(&self->_mutex);
+    // }
+
+    return 0;
+}
+
+static void ps_particle_system_update(particle_system_t* self, float delta) {
+   for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
+        particle_emitter_t* emitter = self->emitters[i];
+        if (!emitter) {
+            continue;
+        }
+
+        if (!ps_particle_emitter_is_stopped(emitter)) {
+            particle_emitter_update_particles(emitter, delta);
+        }
+    }
+}
+
+static void particle_emitter_restart(particle_emitter_t* self) {
+    // int lockResult = mtx_lock(&self->_mutex);
+    // if (lockResult != 0) {
+    //     std_Throw_C_error(lockResult);
+    // }
+
+    float averageLifespan = (self->particle_lifespan.y + self->particle_lifespan.x) * 0.5f;
+    self->emission_rate = (float)self->max_particles / averageLifespan;
+
+    particle_emitter_setup_arrays(self);
+
+    self->delta_time = 0.0f;
+
+    // mtx_unlock(&self->_mutex);
+}
+
+static void particle_emitter_fast_forward(particle_emitter_t* self, float seconds) {
+    // int lockResult = mtx_lock(&self->_mutex);
+    // if (lockResult != 0) {
+    //     std_Throw_C_error(lockResult);
+    // }
+
+    if (!self->paused) {
+        int32_t additionalTicks = (int32_t)floorf(seconds / 0.1f);
+        int32_t totalTicks = self->fast_forward + additionalTicks; 
+
+        const int32_t MAX_FAST_FORWARD_TICKS = 300; // 0x12C
+        if (totalTicks > MAX_FAST_FORWARD_TICKS) {
+            totalTicks = MAX_FAST_FORWARD_TICKS;
+        }
+
+        self->fast_forward = totalTicks;
+    }
+
+    // mtx_unlock(&self->_mutex);
+}
+
+static void particle_system_fast_forward(particle_system_t* self, float seconds) {
+    for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
+        particle_emitter_t* emitter = self->emitters[i];
+        if (!emitter) {
+            continue;
+        }
+
+        particle_emitter_fast_forward(emitter, seconds);
+    }
 }

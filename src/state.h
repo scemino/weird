@@ -241,9 +241,11 @@ typedef struct ng_emitter_data_t {
     float lifetime_factor;
 } ng_emitter_data_t;
 
+typedef struct particle_system_t particle_system_t;
+
 typedef struct attached_emitter_t {
     ng_string_t name;
-    //ng_particle_system* emitter;
+    particle_system_t* emitter;
     ng_string_t attach_point;
     ng_point_t offset;
     float size;
@@ -335,6 +337,11 @@ typedef struct particle_data_t {
     uint32_t texture_frame_start;
 } particle_data_t;
 
+typedef struct ng_line_t {
+	ng_point_t p1;
+	ng_point_t p2;
+} ng_line_t;
+
 typedef struct particle_emitter_t {
 	emitter_template_t* emitter_template;
 	ng_string_t name;
@@ -355,6 +362,7 @@ typedef struct particle_emitter_t {
 	ng_point_t particle_lifespan_base;
 	ng_point_t emission_scale;
 	ng_point_t emission_offset;
+	float emission_angle;
 	color_t start_color1;
     color_t start_color2;
     color_t end_color1;
@@ -381,12 +389,20 @@ typedef struct particle_emitter_t {
     float duration;
 	float emission_rate;
 	float delta_time;
-	// ng_line_t line_position;
+	ng_line_t line_position;
 	particle_data_t particles[MAX_PARTICLES];
 	uint32_t particle_count;
 	float emit_counter;
 	uint8_t active;
+	uint8_t paused;
+	float elapsed_time;
+	uint8_t die;
+	int32_t fast_forward;
 } particle_emitter_t;
+
+typedef struct particle_system_t {
+	particle_emitter_t** emitters;
+} particle_system_t;
 
 typedef struct ng_lip_sync_data_t {
     float time;
@@ -482,6 +498,7 @@ typedef struct entity_t {
 	float lip_sync_start_time;
 	uint64_t last_triggers_mask;
 	uint8_t fake_walk;
+	ng_point_t room_windfactor;
 } entity_t;
 
 typedef struct ng_entities_t {
@@ -546,6 +563,8 @@ typedef struct ng_room {
 	float* actor_scale_lookup[5];
 	ng_scaling_zone_t scaling_zones[5];
 	ng_trigger_t triggers[MAX_TRIGGERS];
+	float wind_angle;
+	float wind_speed;
 } ng_room;
 
 typedef struct ng_id {

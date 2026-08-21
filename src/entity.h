@@ -1,4 +1,6 @@
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
+#define DEG_TO_RAD                  (0.0174532924f)
+
 enum Direction {
     DIR_NONE  = 0,
     DIR_RIGHT = 1,
@@ -31,6 +33,16 @@ static float room_scale_at_pos(ng_room* room, ng_point_t pos);
 static void stop_talking(entity_t* actor);
 static void obj_set_skin(entity_t *e, ng_string_t skin);
 static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
+static particle_system_t* ps_new_with_name(ng_string_t name, uint8_t no_cache);
+static float room_wind_rotation(const ng_room* self, const ng_point_t* factor);
+static void ps_particle_system_position(particle_system_t* self, ng_point_t pos, ng_point_t scale, float angle);
+static void ps_particle_system_wind(particle_system_t* self, ng_point_t wind);
+static uint8_t ps_particle_system_is_stopped(particle_system_t* self);
+static void attached_emitter_free(attached_emitter_t* self);
+static void ps_particle_system_die(particle_system_t* self, uint8_t state);
+static void ps_particle_system_update(particle_system_t* self, float delta);
+static void particle_emitter_restart(particle_emitter_t* self);
+static void particle_system_fast_forward(particle_system_t* self, float seconds);
 
 static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
@@ -650,7 +662,7 @@ static uint32_t obj_find_attachment_types(entity_t* e) {
     // }
 
     // TODO: Aggregate flags from active attached particle emitters
-    // for (size_t i = 0; i < 5; ++i) {
+    // for (size_t i = 0; i < MAX_ATTACHED_EMITTERS; ++i) {
     //     if (e->attached_emitters[i].emitter) {
     //         flags |= e->attached_emitters[i].flags;
     //     }
@@ -1011,37 +1023,275 @@ static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
     }
 }
 
+static float* obj_attach_matrix(entity_t* self, float* outMatrix) {
+    // Compute absolute translation position in world space
+    float posX = (self->render_offset.x + self->offset.x) + self->pos.x;
+    float posY = (self->offset.y + self->render_offset.y) * self->scale.y + self->pos.y;
+
+    // Retrieve wind influence on rotation if room context exists
+    float windAngle = 0.0f;
+    if (self->room) {
+        windAngle = room_wind_rotation(self->room, &self->room_windfactor);
+    }
+
+    // Compute total combined rotation angle in radians
+    float totalRotationDeg = self->rotate_motor.float_value + self->room_rotation + windAngle;
+    float rotationRad = totalRotationDeg * DEG_TO_RAD;
+
+    // Compute combined horizontal scale (apply X flipping sign bit if flag is set)
+    float scaleX = self->scale.x;
+    if (self->entity_flipped_x) {
+        scaleX = -scaleX;
+    }
+    scaleX *= self->room_scale.x * self->master_scale.x;
+
+    // Compute combined vertical scale
+    float scaleY = self->scale.y * self->room_scale.y * self->master_scale.y;
+
+    float cosA = cosf(rotationRad);
+    float sinA = sinf(rotationRad);
+
+    outMatrix[0]  = scaleX * cosA;
+    outMatrix[1]  = scaleX * sinA;
+    outMatrix[2]  = 0.0f;
+    outMatrix[3]  = 0.0f;
+
+    outMatrix[4]  = -scaleY * sinA;
+    outMatrix[5]  = scaleY * cosA;
+    outMatrix[6]  = 0.0f;
+    outMatrix[7]  = 0.0f;
+
+    outMatrix[8]  = 0.0f;
+    outMatrix[9]  = 0.0f;
+    outMatrix[10] = 1.0f;
+    outMatrix[11] = 0.0f;
+
+    outMatrix[12] = posX;
+    outMatrix[13] = posY;
+    outMatrix[14] = 0.0f;
+    outMatrix[15] = 1.0f;
+
+    return outMatrix;
+}
+
+static uint8_t obj_sprite_spine_sprite_attach_position(ng_spine_t* self, ng_string_t name, ng_point_t* outPos) {
+    // TODO:
+    if (!name.size) {
+        outPos->x = 0.0f;
+        outPos->y = 0.0f;
+        return 0;
+    }
+
+    // int lockResult = mtx_lock(&self->_mutex);
+    // if (lockResult != 0) {
+    //     std_Throw_C_error(lockResult);
+    // }
+
+    uint8_t success = 0;
+    // GGDictionary* attachPointsDict = self->_ggspine_data ? self->_ggspine_data->_attach_points : NULL;
+    // GGObject* attachEntry = NULL;
+
+    // if (attachPointsDict) {
+    //     attachEntry = GGDictionary_objectForKey(attachPointsDict, name, NULL);
+    // }
+
+    // if (!attachPointsDict || !attachEntry) {
+    //     success = GGSpineSprite_slotPos(self, name, outPos, false);
+    // } 
+    // else if (GGObject_baseType(attachEntry->_objectType) == 3) {
+    //     GGObject** iter = *(GGObject***)((char*)attachEntry + 0x18); // Array begin
+    //     GGObject** end  = *(GGObject***)((char*)attachEntry + 0x20); // Array end
+
+    //     while (iter != end) {
+    //         GGObject* item = *iter;
+    //         int32_t itemType = GGObject_baseType(item->_objectType);
+
+    //         // Item is String (Type 1) or Name/Symbol (Type 2)
+    //         if (itemType == 1 || itemType == 2) {
+    //             if (GGSpineSprite_slotPos(self, (GGString*)item, outPos, false)) {
+    //                 success = 1;
+    //                 break;
+    //             }
+    //         } 
+    //         // Item is Dictionary definition (Type 4) with extended properties
+    //         else if (itemType == 4) {
+    //             GGString* slotName = GGDictionary_stringForKey(item, "slot", NULL);
+    //             bool alwaysVisible = GGDictionary_boolForKey(item, "alwaysVisible", false);
+
+    //             if (GGSpineSprite_slotPos(self, slotName, outPos, alwaysVisible)) {
+    //                 // Apply offset specified in dictionary entry
+    //                 GGPoint offset = { 0.0f, 0.0f };
+    //                 GGPoint zeroDefault = { 0.0f, 0.0f };
+    //                 GGDictionary_pointForKey(item, &offset, "offset", zeroDefault);
+
+    //                 outPos->x += offset.x;
+    //                 outPos->y += offset.y;
+    //                 success = 1;
+    //                 break;
+    //             }
+    //         } 
+    //         else {
+    //             break;
+    //         }
+
+    //         iter++;
+    //     }
+
+    //     // If array iteration ended without finding a valid slot fallback
+    //     if (iter == end && !success) {
+    //         success = GGSpineSprite_slotPos(self, name, outPos, false);
+    //     }
+    // } else {
+    //     fprintf(stderr, "GGSpineSprite: Invalid attachments for '%.*s'\n", name.size, name.data);
+    //     outPos->x = 0.0f;
+    //     outPos->y = 0.0f;
+    //     success = 0;
+    // }
+
+    // Unlock thread mutex
+    // mtx_unlock(&self->_mutex);
+
+    return success;
+}
+
+static void ps_attached_emitter_position(attached_emitter_t* self, ng_point_t pos, ng_point_t scale, float rotation) {
+    particle_system_t* emitter = self->emitter;
+    if (!emitter) {
+        return;
+    }
+
+    ng_point_t effectiveScale;
+    effectiveScale.x = scale.x * self->size;
+    effectiveScale.y = scale.y * self->size;
+
+    float effectiveRotation = rotation + self->angle;
+
+    ng_point_t finalPos;
+    finalPos.x = pos.x + (self->offset.x * effectiveScale.x);
+    finalPos.y = pos.y + (self->offset.y * effectiveScale.y);
+
+    ps_particle_system_position(emitter, finalPos, effectiveScale, effectiveRotation);
+}
+
+static void attached_emitter_wind(attached_emitter_t* this, ng_point_t wind) {
+    particle_system_t* emitter = this->emitter;
+    if (emitter)
+        ps_particle_system_wind(emitter, wind);
+}
+
+
+static ng_point_t* obj_attach_position(entity_t* self, ng_point_t* outPos, ng_string_t attachPoint, const float* matrix, uint8_t* attachPointActive) {
+    outPos->x = self->pos.x;
+    outPos->y = self->pos.y;
+    
+    bool isActive = true;
+
+    if (self->sprite && self->spine && attachPoint.size) {
+        ng_point_t localPos = (ng_point_t){ 0.0f, 0.0f };
+        
+        isActive = obj_sprite_spine_sprite_attach_position(&self->sprite->spine, attachPoint, &localPos);
+
+        if (isActive) {
+            outPos->x = (localPos.x * matrix[0]) + (localPos.y * matrix[4]) + matrix[12];
+            outPos->y = (localPos.x * matrix[1]) + (localPos.y * matrix[5]) + matrix[13];
+        }
+    }
+
+    if (attachPointActive) {
+        *attachPointActive = (uint8_t)isActive;
+    }
+
+    return outPos;
+}
+
+static void attached_emitter_update(attached_emitter_t* self, float delta, uint8_t alive) {
+    particle_system_t* emitter = self->emitter;
+    if (!emitter) {
+        return;
+    }
+
+    if (ps_particle_system_is_stopped(emitter)) {
+        attached_emitter_free(self);
+        return;
+    }
+
+    ps_particle_system_die(self->emitter, !alive);
+    ps_particle_system_update(self->emitter, delta);
+}
+
+static void obj_update_emitter_with_matrix(entity_t* self, int32_t slot, float delta, const float* matrix, ng_point_t wind) {
+    attached_emitter_t* attachedEmitter = &self->attached_emitters[slot];
+
+    if (!attachedEmitter->emitter)
+        return;
+
+    ng_point_t attachPos;
+    uint8_t isVisible;
+    obj_attach_position(self, &attachPos, attachedEmitter->attach_point, matrix, &isVisible);
+
+    ng_point_t combinedScale;
+    combinedScale.x = self->room_scale.x * self->scale.x;
+    combinedScale.y = self->room_scale.y * self->scale.y;
+
+    float roomRotation = self->room_rotation;
+    ps_attached_emitter_position(attachedEmitter, attachPos, combinedScale, roomRotation);
+    attached_emitter_wind(attachedEmitter, wind);
+    attached_emitter_update(attachedEmitter, delta, isVisible);
+}
+
+static void obj_update_emitter(entity_t* self, int32_t slot, float delta) {
+    if (!self->attached_emitters[slot].emitter) {
+        return;
+    }
+
+    float transformMatrix[16];
+    obj_attach_matrix(self, transformMatrix);
+
+    ng_point_t wind = (ng_point_t){ 0.0f, 0.0f };
+
+    if (self->room) {
+        float windAngleRad = self->room->wind_angle * DEG_TO_RAD;
+        float windSpeed    = self->room->wind_speed;
+
+        wind.x = cosf(windAngleRad) * windSpeed * self->room_windfactor.x;
+        wind.y = sinf(windAngleRad) * windSpeed * self->room_windfactor.y;
+    }
+
+    obj_update_emitter_with_matrix(self, slot, delta, transformMatrix, wind);
+}
+
 static void obj_create_emitter(entity_t* e, uint32_t slot) {
     // TODO: obj_create_emitter
     fprintf(stderr, "TODO: obj_create_emitter\n");
-    // if (e->attached_emitters[slot].emitter) {
-    //     return;
-    // }
+    if (e->attached_emitters[slot].emitter) {
+        return;
+    }
 
-    // ps_particle_system* particle_system = ps_new_with_name(data->name, NULL);
-    // e->attached_emitters[slot].emitter = particle_system;
+    particle_system_t* particle_system = ps_new_with_name(e->emitter_data.name, 0);
+    e->attached_emitters[slot].emitter = particle_system;
 
-    // ps_render_group(particle_system, e->render_group);
-    // ps_emitter_type(particle_system, data->type);
+    // TODO: ps_render_group(particle_system, e->render_group);
+    // TODO: ps_emitter_type(particle_system, e->emitter_data.type);
 
-    // size_t emitter_count = particle_system->_emitters.size();
-    // for (size_t i = 0; i < emitter_count; ++i)  {
-    //     GGParticleEmitter* emitter = ps_get_emitter(particle_system, i);
-    //     if (!emitter) continue;
+    uint32_t emitter_count = ng_arrlenu(particle_system->emitters);
+    for (uint32_t i = 0; i < emitter_count; ++i)  {
+        particle_emitter_t* emitter = particle_system->emitters[i];
+        if (!emitter) continue;
 
-    //     emitter->_linePosition = e->_hotspot;
+        emitter->line_position.p1 = e->hotspot.p1;
+        emitter->line_position.p2 = e->hotspot.p2;
 
-    //     emitter->_maxParticles = (float)(emitter->_maxParticles) * data->countFactor;
+        emitter->max_particles = (float)(emitter->max_particles) * e->emitter_data.count_factor;
 
-    //     emitter->_particleLifespan.x *= data->lifetimeFactor; // Min lifespan
-    //     emitter->_particleLifespan.y *= data->lifetimeFactor; // Max lifespan
-    // }
+        emitter->particle_lifespan.x *= e->emitter_data.lifetime_factor;
+        emitter->particle_lifespan.y *= e->emitter_data.lifetime_factor;
+    }
 
-    // e->attached_emitters[slot].flags = 0x1000;
-    // e->attached_emitters[slot].scale = 1.0f;
-    // e->attachment_types |= 0x1000;
+    e->attached_emitters[slot].flags = 0x1000;
+    e->attached_emitters[slot].size = 1.0f;
+    e->attachment_types |= 0x1000;
 
-    // obj_update_emitter(e, slot, 0);
+    obj_update_emitter(e, slot, 0);
 }
 
 static void obj_start_emitter(entity_t* e) {
@@ -1050,19 +1300,18 @@ static void obj_start_emitter(entity_t* e) {
     }
 
     // TODO: obj_start_emitter
-    fprintf(stderr, "TODO: obj_start_emitter\n");
-    // for (uint32_t slot = 0; slot < MAX_ATTACHED_EMITTERS; ++slot) {
-    //     attached_emitter_t* attached = &e->attached_emitters[slot];
-    //     if (!attached->emitter) {
-    //         obj_create_emitter(e, slot);
-    //         if (attached->emitter) {
-    //             attached->flags = 0x1000;
-    //             ps_restart(attached->emitter);
-    //             ps_fast_forward(attached->emitter, e->emitter_data->prime);
-    //             break;
-    //         }
-    //     }
-    // }
+    for (uint32_t slot = 0; slot < MAX_ATTACHED_EMITTERS; ++slot) {
+        attached_emitter_t* attached = &e->attached_emitters[slot];
+        if (!attached->emitter) {
+            obj_create_emitter(e, slot);
+            if (attached->emitter) {
+                attached->flags = 0x1000;
+                particle_emitter_restart(attached->emitter);
+                particle_system_fast_forward(attached->emitter, e->emitter_data.prime);
+                break;
+            }
+        }
+    }
 }
 
 static ng_point_t* obj_room_position(const entity_t* e, ng_point_t* out_point) {
@@ -1119,11 +1368,9 @@ static void obj_create_images(arena_t* arena, entity_t* entity) {
 }
 
 static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_color) {
-    // 1. Early exit if invisible or attachment type bitmask doesn't match
     if (e->hidden || !(e->attachment_types & type))
         return;
 
-    // 2. Push world transform matrices
     sgl_push_matrix();
     sgl_push_matrix();
 
@@ -1144,7 +1391,7 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
     sgl_scale(total_scale.x, total_scale.y, 1.0f);
 
     // -------------------------------------------------------------------------
-    // TODO: 3. Render Attached Sprites (Render Nodes)
+    // TODO: Render Attached Sprites (Render Nodes)
     // -------------------------------------------------------------------------
     // for (int i = 0; i < 4; ++i)  {
     //     AttachedSprite* att = &e->attached_sprites[i];
@@ -1171,30 +1418,28 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
     sgl_pop_matrix();
 
     // -------------------------------------------------------------------------
-    // TODO: 4. Render Attached Particle Emitters
+    // TODO: Render Attached Particle Emitters
     // -------------------------------------------------------------------------
-    // for (int i = 0; i < 4; ++i)  {
-    //     AttachedEmitter* att = &e->attached_emitters[i];
-    //     if (att->emitter && (att->flags & type)) 
-    //     {
+    // for (int i = 0; i < MAX_ATTACHED_EMITTERS; ++i)  {
+    //     attached_emitter_t* att = &e->attached_emitters[i];
+    //     if (att->emitter && (att->flags & type))  {
     //         sgl_push_matrix();
 
-    //         // Clamp room color channels to valid [0.0, 1.0] float range
-    //         GGColor color;
-    //         color.red   = clamp(room_color.red,   0.0f, 1.0f);
-    //         color.green = clamp(room_color.green, 0.0f, 1.0f);
-    //         color.blue  = clamp(room_color.blue,  0.0f, 1.0f);
-    //         color.alpha = clamp(e->entity_color.alpha, 0.0f, 1.0f);
+    //         color_t color;
+    //         color.r = clamp(room_color.r, 0.0f, 1.0f);
+    //         color.g = clamp(room_color.g, 0.0f, 1.0f);
+    //         color.b = clamp(room_color.b, 0.0f, 1.0f);
+    //         color.a = clamp(e->color.a,   0.0f, 1.0f);
 
-    //         j_GGParticleSystem::color(att->emitter, &color);
-    //         j_GGParticleSystem::render(att->emitter, att->offset);
+    //         particle_system_color(att->emitter, &color);
+    //         particle_system_render(att->emitter, att->offset);
 
     //         sgl_pop_matrix();
     //     }
     // }
 
     // -------------------------------------------------------------------------
-    // 5. Render Attached UI / Speech Images (GameImage)
+    // Render Attached UI / Speech Images (GameImage)
     // -------------------------------------------------------------------------
     ng_point_t scr_size;
     screen_size(&scr_size, LAYOUT_POINTS);

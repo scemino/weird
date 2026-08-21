@@ -528,10 +528,6 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
 
   state->hover_entity = 0;
 
-  if(current_room) {
-    ng_room_exit(arena, current_room);
-  }
-
   if(scene_get_actor()) {
     // TODO: reset_animation(state->scene.actor);
   }
@@ -1092,4 +1088,23 @@ static void room_enable_trigger(ng_room* self, uint32_t id, int32_t state) {
             trigger->enabled = target_state;
         }
     }
+}
+
+static float room_wind_rotation(const ng_room* self, const ng_point_t* factor) {
+    float windAngleRad = self->wind_angle * DEG_TO_RAD;
+    float windSpeed    = self->wind_speed;
+
+    float windXComponent = cosf(windAngleRad) * windSpeed * (factor->x * factor->x);
+    float windYComponent = sinf(windAngleRad) * windSpeed * (factor->y * factor->y);
+
+    float rotationOffset = windXComponent + windYComponent;
+
+    if (rotationOffset < -90.0f) {
+        return -90.0f;
+    }
+    if (rotationOffset > 90.0f) {
+        return 90.0f;
+    }
+
+    return rotationOffset;
 }
