@@ -88,7 +88,7 @@ static void audio_load_bank(const char* bank_name) {
     char buf[128];
     snprintf(buf, sizeof(buf), "%s.bank", bank_name);
     FMOD_System_SetFileSystem(state->audio.system, _audio_open, _audio_close, _audio_read, _audio_seek, 0, 0, 0xFFFFFFFF);
-    NG_ASSERT(state->audio.bank_count < NG_MAX_BANKS);
+    NG_ASSERT(state->audio.bank_count < MAX_BANKS);
     FMOD_STUDIO_BANK** bank = &state->audio.banks[state->audio.bank_count++];
     FMOD_RESULT result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
     if (result == FMOD_OK) {

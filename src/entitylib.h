@@ -322,10 +322,8 @@ static int32_t cmdActorSpineSkin(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdIsActorWalking(dink_thread_t *thread, uint32_t num_params) {
-  // entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdIsActorWalking
-  fprintf(stderr, "TODO: isActorWalking\n");
-  vm_push_null(thread);
+  entity_t* e = vm_get_entity(thread, 0);
+  vm_push(thread, ng_integer(e->walking_flag));
   return 1;
 }
 

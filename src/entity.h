@@ -30,6 +30,7 @@ static void spine_set_animation_ex(ng_spine_t* instance, int anim_index, int tra
 static float room_scale_at_pos(ng_room* room, ng_point_t pos);
 static void stop_talking(entity_t* actor);
 static void obj_set_skin(entity_t *e, ng_string_t skin);
+static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
 
 static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
@@ -1949,10 +1950,60 @@ static void obj_update_zsort(entity_t* e) {
     return room_update_render_entity(state->scene.room, e);
 }
 
-static void obj_check_triggers(entity_t* e, uint8_t do_callback) {
-    if (!e->room)
+static uint8_t room_is_in_trigger(ng_room* room, int32_t trigger_slot, ng_point_t pos, uint32_t check_exec) {
+    if (!room || trigger_slot < 0 || trigger_slot >= MAX_TRIGGERS)
+        return 0;
+
+    ng_trigger_t* trigger = &room->triggers[trigger_slot];
+    if (!trigger || trigger->id == 0)
+        return 0;
+
+    if (trigger->id != 0 &&  trigger->enabled != 0 && (check_exec != 0 || trigger->executing == (uint8_t)check_exec))  {
+        if (quad_contains_point(&trigger->quad, pos, 0)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void obj_check_triggers(entity_t* self, uint8_t do_callback) {
+    ng_room* initial_room = state->scene.room;
+
+    if (!obj_is_in_current_room(self) || state->scene.room_running_enter_code || state->scene.room_running_exit_code || self->type != ENTITY_TYPE_ACTOR) {
+        self->last_triggers_mask = 0;
         return;
-    // TODO: obj_check_triggers
+    }
+
+    for (int32_t slot = 0; slot < 64; slot++) {
+        ng_room* current_room = state->scene.room;
+        ng_trigger_t* trigger = &current_room->triggers[slot];
+
+        if (trigger != NULL && trigger->id != 0) {
+            ng_point_t entity_pos = self->pos;
+
+            bool is_inside = room_is_in_trigger(current_room, slot, entity_pos, 0);
+            if (!(NG_TEST_BIT(self->last_triggers_mask, slot))) {
+                if (is_inside && do_callback && (trigger->enabled & 0x02)) {
+                    trigger->executing = 1;
+                    NG_SET_BIT(self->last_triggers_mask, slot);
+
+                    vm_run_with_args2(NG_STRING("triggerCallback"), state->vm.vm->root_table, trigger->object->table, self->table, trigger->callback, ng_integer(2), 0);
+                    trigger->executing = 0;
+                }
+            }
+            else if (!is_inside && do_callback && (trigger->enabled & 0x04)) {
+                trigger->executing = 1;
+                NG_CLEAR_BIT(self->last_triggers_mask, slot);
+
+                vm_run_with_args2(NG_STRING("triggerCallback"), state->vm.vm->root_table, trigger->object->table, self->table, trigger->callback, ng_integer(4), 0);
+                trigger->executing = 0;
+            }
+        }
+
+        if (initial_room != state->scene.room) {
+            break;
+        }
+    }
 }
 
 static void obj_update(entity_t* entity, float elapsed_s) {

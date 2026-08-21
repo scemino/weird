@@ -41,7 +41,7 @@ static void spine_make_skeleton(ng_spine_t* spine, arena_t* arena, ng_string_t s
 }
 
 static ng_spine_triggered_event_info_t* _spine_next_triggered_event_info(ng_spine_t* instance) {
-    if (instance->cur_triggered_event_index < NG_SPINE_MAX_TRIGGERED_EVENTS) {
+    if (instance->cur_triggered_event_index < SPINE_MAX_TRIGGERED_EVENTS) {
         return &instance->triggered_events[instance->cur_triggered_event_index++];
     }
     return 0;
@@ -51,10 +51,10 @@ static void _spine_trigger_actor_anim(entity_t* actor, const char* anim_name) {
     ng_spine_t* instance = &actor->sprite->spine;
     ng_spine_triggered_event_info_t* info = _spine_next_triggered_event_info(instance);
     if (info) {
-        strncpy(info->name.cstr, anim_name, NG_SPINE_MAX_STRING_SIZE);
-        info->name.cstr[NG_SPINE_MAX_STRING_SIZE - 1] = '\0';
-        info->name.len = (uint8_t)strnlen(info->name.cstr, NG_SPINE_MAX_STRING_SIZE);
-        info->name.truncated = (info->name.len == NG_SPINE_MAX_STRING_SIZE - 1);
+        strncpy(info->name.cstr, anim_name, SPINE_MAX_STRING_SIZE);
+        info->name.cstr[SPINE_MAX_STRING_SIZE - 1] = '\0';
+        info->name.len = (uint8_t)strnlen(info->name.cstr, SPINE_MAX_STRING_SIZE);
+        info->name.truncated = (info->name.len == SPINE_MAX_STRING_SIZE - 1);
     }
 }
 

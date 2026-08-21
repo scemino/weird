@@ -228,7 +228,7 @@ static void yack_parse(ng_pack_data data, yack_t *yack) {
   uint32_t count = read_uint32(&s);
   NG_ASSERT(count < NG_MAX_STRINGS);
   for (uint32_t i = 0; i < count; i++) {
-    NG_ASSERT(yack->num_strings < NG_YACK_MAX_STRINGS);
+    NG_ASSERT(yack->num_strings < YACK_MAX_STRINGS);
     yack->strings[yack->num_strings] = read_string(&s);
     yack->num_strings++;
   }
@@ -241,7 +241,7 @@ static void yack_parse(ng_pack_data data, yack_t *yack) {
     uint32_t unk = read_uint32(&s);
     uint8_t cond_flag = read_uint8(&s);
     int num_parameters = 2 + cond_flag;
-    NG_ASSERT(yack->num_statements < NG_YACK_MAX_STATEMENTS);
+    NG_ASSERT(yack->num_statements < YACK_MAX_STATEMENTS);
     yack->statements[yack->num_statements] =
         (yack_statement_t){.opcode = opcode,
                            .line = line,

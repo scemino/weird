@@ -22,12 +22,13 @@
 #define MAX_FONTS                     (64)
 #define MAX_SAY_LINES                 (7)
 #define MAX_ATTACHED_IMAGES           (5)
-#define NG_YACK_MAX_STRINGS           (1200)
-#define NG_YACK_MAX_STATEMENTS        (2048)
-#define NG_MAX_BANKS                  (10)
-#define NG_SPINE_MAX_TRIGGERED_EVENTS (16)
-#define NG_SPINE_MAX_STRING_SIZE      (61)
-#define NG_MAX_SCREEN_ENTITIES_COUNT  (64)
+#define YACK_MAX_STRINGS              (1200)
+#define YACK_MAX_STATEMENTS           (2048)
+#define MAX_BANKS                     (10)
+#define SPINE_MAX_TRIGGERED_EVENTS    (16)
+#define SPINE_MAX_STRING_SIZE         (61)
+#define MAX_SCREEN_ENTITIES_COUNT     (64)
+#define MAX_TRIGGERS                  (64)
 
 
 typedef struct ng_value_t ng_value_t;
@@ -348,6 +349,15 @@ typedef struct ng_scaling_zone_t {
     ng_rect_t rect;
 } ng_scaling_zone_t;
 
+typedef struct ng_trigger_t {
+    uint32_t id;
+    int32_t enabled;
+    uint8_t executing;
+    ng_quad_t quad;
+    ng_value_t callback;
+    entity_t* object;
+} ng_trigger_t;
+
 typedef struct ng_room {
 	uint32_t id;
 	ng_string_t key;
@@ -374,6 +384,7 @@ typedef struct ng_room {
 	ng_rect_t camera_bounds_original;
 	float* actor_scale_lookup[5];
 	ng_scaling_zone_t scaling_zones[5];
+	ng_trigger_t triggers[MAX_TRIGGERS];
 } ng_room;
 
 typedef struct ng_id {
@@ -581,7 +592,7 @@ typedef struct ng_text_t {
 typedef struct ng_spine_string {
     bool truncated;
     uint8_t len;
-    char cstr[NG_SPINE_MAX_STRING_SIZE];
+    char cstr[SPINE_MAX_STRING_SIZE];
 } ng_spine_string;
 
 typedef struct ng_spine_triggered_event_info_t {
@@ -599,7 +610,7 @@ typedef struct ng_spine_t {
 	spSkeletonClipping* sp_clip;
 	spFloatArray *vertices;
 	int cur_triggered_event_index;
-    ng_spine_triggered_event_info_t triggered_events[NG_SPINE_MAX_TRIGGERED_EVENTS];
+    ng_spine_triggered_event_info_t triggered_events[SPINE_MAX_TRIGGERED_EVENTS];
 } ng_spine_t;
 
 typedef struct ng_game_image {
@@ -815,9 +826,9 @@ typedef struct yack_statement_t {
 
 typedef struct yack_t {
     stream_t stream;
-    const char* strings[NG_YACK_MAX_STRINGS];
+    const char* strings[YACK_MAX_STRINGS];
     size_t num_strings;
-    yack_statement_t statements[NG_YACK_MAX_STATEMENTS];
+    yack_statement_t statements[YACK_MAX_STATEMENTS];
     size_t num_statements;
 } yack_t;
 
@@ -1190,13 +1201,15 @@ typedef struct app_state_t{
 		ng_motor camera_offset_motor;
 		entity_t* camera_following_actor;
 		int32_t set_camera;
-		entity_t* screen_entities[NG_MAX_SCREEN_ENTITIES_COUNT];
+		entity_t* screen_entities[MAX_SCREEN_ENTITIES_COUNT];
 		uint32_t screen_entities_count;
 		uint8_t distortion_enabled;
 		uint8_t skip_render;
 		uint8_t entered_room;
 		ng_motor master_fade_color_motor;
 		int32_t input_on_delay;
+		uint32_t room_running_enter_code;
+		uint32_t room_running_exit_code;
 	} scene;
 
 	struct {
@@ -1238,7 +1251,7 @@ typedef struct app_state_t{
 	struct {
 		FMOD_SYSTEM * system;
 		FMOD_STUDIO_SYSTEM *studio_system;
-        FMOD_STUDIO_BANK* banks[NG_MAX_BANKS];
+        FMOD_STUDIO_BANK* banks[MAX_BANKS];
         uint8_t bank_count;
         FMOD_STUDIO_EVENTINSTANCE* instance;
 		ng_id id;

@@ -7,6 +7,7 @@ static void ng_room_exit(arena_t *arena, ng_room* room);
 static entity_t* scene_get_actor(void);
 static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect);
 static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
+static void room_remove_all_triggers(ng_room* self);
 
 static ng_id* ng_room_next_id(void) {
     return &state->next_room_id;
@@ -365,6 +366,7 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
     } else if(ng_int(ng_dict_get(j_object, NG_STRING("emitter")))) {
       obj->type = ENTITY_TYPE_EMITTER;
     }
+    ng_dict_set(state->vm.vm->arena, ng_dict(obj->table), NG_STRING("_type"), ng_integer((int)obj->type));
 
     if(obj->type != ENTITY_TYPE_SPOT) {
       // normalize hotspot
@@ -531,29 +533,27 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
 
   state->scene.room = room;
 
-  // TODO: remove all triggers
+  room_remove_all_triggers(room);
   ng_room_create_images(arena, room);
   // TODO: build walkboxgraph
 
   // for each actor: set room pos + reset animation
 
-  // call receiveEnterRoom(1)
   ng_log("Entering room stage 1\n");
   vm_run_with_args2(NG_STRING("_receiveEnterRoom"), room->table, room->table, ng_integer(1), 0);
 
   ng_point_t center_pos = (ng_point_t){ room->room_size.x * .5f, room->room_size.y * .5f };
   camera_at(center_pos);
 
-  // create images for all objects
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities.data[i]->key.size, room->layer_entities.data[i]->key.data, room->layer_entities.data[i]->id);
-    // dump(room->layer_entities[layer].data[i]->table);
-    // ng_log("\n");
     obj_create_images(arena, room->layer_entities.data[i]);
   }
 
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    ng_entity_enter_room(room->layer_entities.data[i]);
+    entity_t* e = room->layer_entities.data[i];
+    if(e->type == ENTITY_TYPE_ACTOR) continue;
+    ng_entity_enter_room(e);
   }
 
   ng_log("Entering room stage 2\n");
@@ -562,23 +562,16 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
   // TODO: create images for all actors
   for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
     for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-      ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities.data[i]->key.size, room->layer_entities.data[i]->key.data, room->layer_entities.data[i]->id);
-      // dump(room->layer_entities.data[i]->table);
-      // ng_log("\n");
-      obj_create_sprite(room->layer_entities.data[i]);
+      entity_t* e = room->layer_entities.data[i];
+      if(e->type != ENTITY_TYPE_ACTOR) continue;
+      ng_entity_enter_room(e);
+      e->last_triggers_mask = 0;
+      obj_check_triggers(e, 1);
+      obj_create_sprite(e);
     }
   }
 
-  // for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
-  //   for (uint32_t i = 0; i < room->layer_entities[layer].count; i++) {
-  //         ng_entity_enter_room(room->layer_entities[layer].data[i]);
-  //   }
-  // }
-
-  // TODO: actors
   vm_run_with_args2(NG_STRING("_receiveEnterRoom"), room->table, room->table, ng_integer(3), 0);
-  
-  // TODO: ...
 }
 
 static void stop_local_threads(void) {
@@ -1024,5 +1017,71 @@ static entity_t* room_find_actor_at(ng_room* room, ng_point_t room_pos, entity_t
         }
     }
 
-    return NULL;
+    return 0;
+}
+
+static void room_remove_all_triggers(ng_room* self) {
+  for (uint32_t i = 0; i < MAX_TRIGGERS; i++) {
+      ng_trigger_t* trigger = &self->triggers[i];
+
+      trigger->object = 0;
+      trigger->id = 0;
+      trigger->enabled = 0;
+      trigger->executing = 0;
+      trigger->callback = ng_null();
+  }
+}
+
+static uint32_t room_add_trigger(ng_room* self, entity_t* object, ng_value_t code) {
+    if (!object) {
+        return 0;
+    }
+
+    for (int32_t slot = 0; slot < MAX_TRIGGERS; slot++) {
+        ng_trigger_t* trigger = &self->triggers[slot];
+
+        if (trigger->id == 0) {
+            ng_quad_t hotspot_quad;
+            obj_hotspot(object, &hotspot_quad);
+
+            trigger->quad = hotspot_quad;
+
+            if (code.type != NGNull) {
+                trigger->callback = code;
+            }
+
+            trigger->id = object->id;
+            // Set default trigger flags to 6 (0x02 Enter + 0x04 Exit enabled)
+            trigger->enabled = 0x06;
+            trigger->object = object;
+            return trigger->id;
+        }
+    }
+
+    return 0;
+}
+
+static void room_remove_trigger(ng_room* self, int32_t id) {
+  for (int32_t slot = 0; slot < MAX_TRIGGERS; slot++) {
+    ng_trigger_t* trigger = &self->triggers[slot];
+    if (trigger->id == id) {
+        trigger->object = 0;
+        trigger->id = 0;
+        trigger->enabled = 0;
+        trigger->executing = 0;
+        trigger->callback = ng_null();
+        return;
+    }
+  }
+}
+
+static void room_enable_trigger(ng_room* self, uint32_t id, int32_t state) {
+    uint8_t target_state = (state == 1) ? 6 : (uint8_t)state;
+
+    for (int32_t slot = 0; slot < MAX_TRIGGERS; slot++) {
+        ng_trigger_t* trigger = &self->triggers[slot];
+        if (trigger->id == id) {
+            trigger->enabled = target_state;
+        }
+    }
 }

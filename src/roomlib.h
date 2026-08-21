@@ -265,6 +265,49 @@ static int32_t cmdCameraShake(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdAddTrigger(dink_thread_t *thread, uint32_t num_params) {
+    if (!state->scene.room) {
+        return 0;
+    }
+
+    entity_t* entity = vm_get_entity(thread, 0);
+    ng_value_t callback_code = ng_null();
+
+    if (num_params == 2) {
+      callback_code = vm_get(thread, 1);
+    }
+
+    int32_t trigger_id = room_add_trigger(state->scene.room, entity, callback_code);
+    vm_push(thread, ng_integer(trigger_id));
+    return 1;
+}
+
+static int32_t cmdRemoveTrigger(dink_thread_t *thread, uint32_t num_params) {
+    if (state->scene.room) {
+        int32_t trigger_id = to_int(vm_get(thread, 0));
+        room_remove_trigger(state->scene.room, trigger_id);
+    }
+    return 0;
+}
+
+static int32_t cmdEnableTrigger(dink_thread_t* th, uint32_t num_params) {
+  if (state->scene.room != NULL) {
+    int32_t entity_id = 0;
+
+    if (vm_get_type(th, 0) != NGDictionary) {
+        entity_id = to_int(vm_get(th, 0));
+    } else {
+        entity_t* entity = vm_get_entity(th, 0);
+        entity_id = entity->id;
+    }
+
+    int32_t trigger_state = to_int(vm_get(th, 1));
+    room_enable_trigger(state->scene.room, entity_id, trigger_state);
+  }
+
+  return 0;
+}
+
 static void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 1, cmdEnterRoom);
@@ -282,4 +325,7 @@ static void roomlib_init(void) {
     vm_add_native_func("walkboxHidden", 2, 2, cmdWalkboxHidden);
     vm_add_native_func("cameraAt", 0, 1, cmdCameraAt);
     vm_add_native_func("roomprop", 1, 2, cmdRoomProp);
+    vm_add_native_func("addTrigger", 1, 2, cmdAddTrigger);
+    vm_add_native_func("removeTrigger", 1, 1, cmdRemoveTrigger);
+    vm_add_native_func("enableTrigger", 2, 2, cmdEnableTrigger);
 }
