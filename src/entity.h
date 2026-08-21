@@ -1011,6 +1011,60 @@ static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
     }
 }
 
+static void obj_create_emitter(entity_t* e, uint32_t slot) {
+    // TODO: obj_create_emitter
+    fprintf(stderr, "TODO: obj_create_emitter\n");
+    // if (e->attached_emitters[slot].emitter) {
+    //     return;
+    // }
+
+    // ps_particle_system* particle_system = ps_new_with_name(data->name, NULL);
+    // e->attached_emitters[slot].emitter = particle_system;
+
+    // ps_render_group(particle_system, e->render_group);
+    // ps_emitter_type(particle_system, data->type);
+
+    // size_t emitter_count = particle_system->_emitters.size();
+    // for (size_t i = 0; i < emitter_count; ++i)  {
+    //     GGParticleEmitter* emitter = ps_get_emitter(particle_system, i);
+    //     if (!emitter) continue;
+
+    //     emitter->_linePosition = e->_hotspot;
+
+    //     emitter->_maxParticles = (float)(emitter->_maxParticles) * data->countFactor;
+
+    //     emitter->_particleLifespan.x *= data->lifetimeFactor; // Min lifespan
+    //     emitter->_particleLifespan.y *= data->lifetimeFactor; // Max lifespan
+    // }
+
+    // e->attached_emitters[slot].flags = 0x1000;
+    // e->attached_emitters[slot].scale = 1.0f;
+    // e->attachment_types |= 0x1000;
+
+    // obj_update_emitter(e, slot, 0);
+}
+
+static void obj_start_emitter(entity_t* e) {
+    if (e->type != ENTITY_TYPE_EMITTER) {
+        return;
+    }
+
+    // TODO: obj_start_emitter
+    fprintf(stderr, "TODO: obj_start_emitter\n");
+    // for (uint32_t slot = 0; slot < MAX_ATTACHED_EMITTERS; ++slot) {
+    //     attached_emitter_t* attached = &e->attached_emitters[slot];
+    //     if (!attached->emitter) {
+    //         obj_create_emitter(e, slot);
+    //         if (attached->emitter) {
+    //             attached->flags = 0x1000;
+    //             ps_restart(attached->emitter);
+    //             ps_fast_forward(attached->emitter, e->emitter_data->prime);
+    //             break;
+    //         }
+    //     }
+    // }
+}
+
 static ng_point_t* obj_room_position(const entity_t* e, ng_point_t* out_point) {
     if (!e || !out_point) return NULL;
 

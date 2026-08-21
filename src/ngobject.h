@@ -461,6 +461,20 @@ static float ng_dict_float_or(ng_dictionary_t *dict, ng_string_t key, float defa
   return to_float(value);
 }
 
+static color_t ng_dict_color_or(ng_dictionary_t *dict, ng_string_t key, color_t default_value) {
+  ng_value_t value = ng_dict_get(dict, key);
+  if (value.type != NGString) {
+    return default_value;
+  }
+  return str_parse_color(*value.value.string);
+}
+
+static uint8_t ng_dict_has_key(ng_dictionary_t *dict, ng_string_t key) {
+  if(!dict) return 0;
+  ng_map_t* t = ng_shgetp_null(dict->map, key);
+  return t != 0;
+}
+
 static ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
     return (ng_dict_iter_t){dict, 0};
 }

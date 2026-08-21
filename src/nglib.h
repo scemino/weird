@@ -111,6 +111,7 @@
 #include "vmlib.h"
 #include "rwdict.h"
 #include "stream.h"
+#include "particle_sys.h"
 #include "lexer.h"
 #include "parser.h"
 #include "compiler.h"

@@ -29,6 +29,9 @@
 #define SPINE_MAX_STRING_SIZE         (61)
 #define MAX_SCREEN_ENTITIES_COUNT     (64)
 #define MAX_TRIGGERS                  (64)
+#define MAX_CURVE_POINTS              (16)
+#define MAX_PARTICLES                 (1000)
+#define MAX_ATTACHED_EMITTERS         (5)
 
 
 typedef struct ng_value_t ng_value_t;
@@ -162,13 +165,13 @@ typedef struct ng_button {
 } ng_button;
 
 typedef enum entity_type_t {
-		ENTITY_TYPE_ACTOR = 1,
-		ENTITY_TYPE_OBJECT = 2,
-		ENTITY_TYPE_PROP = 3,
-		ENTITY_TYPE_SPOT = 4,
-		ENTITY_TYPE_TRIGGER = 5,
-		ENTITY_TYPE_CODE = 6,
-		ENTITY_TYPE_EMITTER = 7,
+	ENTITY_TYPE_ACTOR = 1,
+	ENTITY_TYPE_OBJECT = 2,
+	ENTITY_TYPE_PROP = 3,
+	ENTITY_TYPE_SPOT = 4,
+	ENTITY_TYPE_TRIGGER = 5,
+	ENTITY_TYPE_CODE = 6,
+	ENTITY_TYPE_EMITTER = 7,
 } entity_type_t;
 
 typedef enum fit_type_t {
@@ -198,10 +201,10 @@ typedef enum ng_motor_easing {
 } ng_motor_easing;
 
 typedef struct color_t {
-		float r;
-		float g;
-		float b;
-		float a;
+	float r;
+	float g;
+	float b;
+	float a;
 } color_t;
 
 typedef struct ng_motor {
@@ -228,6 +231,162 @@ typedef struct attached_image_t {
 	ng_point_t offset;
 	uint32_t flags;
 } attached_image_t;
+
+typedef struct ng_emitter_data_t {
+    ng_string_t name;
+    uint32_t type;
+    uint8_t autostart;
+    float prime;
+    float count_factor;
+    float lifetime_factor;
+} ng_emitter_data_t;
+
+typedef struct attached_emitter_t {
+    ng_string_t name;
+    //ng_particle_system* emitter;
+    ng_string_t attach_point;
+    ng_point_t offset;
+    float size;
+    float angle;
+    uint32_t flags;
+} attached_emitter_t;
+
+typedef struct particle_curve_t {
+    uint32_t type;
+    float start_value1;
+    float start_value2;
+    uint32_t user_value;
+    uint8_t has_curve;
+    float curve_min;
+    float curve_max;
+    uint32_t count1;
+    uint32_t count2;
+    ng_point_t curve1[MAX_CURVE_POINTS];
+    ng_point_t curve2[MAX_CURVE_POINTS];
+} particle_curve_t;
+
+typedef struct emitter_template_t {
+    ng_string_t name;
+    ng_string_t texture_name;
+	sg_view texture;
+    //class _shader_descriptor;
+    uint32_t particle_type;
+    uint8_t mipmapped;
+    uint8_t burst;
+    uint32_t emitter_type;
+    uint32_t render_group;
+    ng_point_t position;
+    ng_point_t position_variance;
+    ng_point_t offset;
+    ng_point_t gravity;
+    ng_point_t wind_factor;
+    ng_point_t particle_lifespan;
+    color_t start_color1;
+    color_t start_color2;
+    color_t end_color1;
+    color_t end_color2;
+    uint8_t has_end_color;
+    uint32_t max_particles;
+    float min_emission_factor;
+    float max_emission_factor;
+    float duration;
+    uint8_t rotate_to_direction;
+    int32_t texture_animation_type;
+    uint32_t texture_frame_width;
+    uint32_t texture_frame_height;
+    int32_t texture_frame_rate;
+    ng_point_t texture_frame_anchor;
+    int32_t texture_frame_anchor_type;
+    // ng_line_t line_position;
+    ng_rect_t rect_position;
+    uint8_t absolute_angle;
+    uint8_t size_split_axis;
+    particle_curve_t size_x_curve;
+    particle_curve_t size_y_curve;
+    particle_curve_t alpha_curve;
+    particle_curve_t color_curve;
+    particle_curve_t angle_curve;
+    particle_curve_t speed_curve;
+    particle_curve_t rotation_curve;
+    particle_curve_t gravity_curve;
+    particle_curve_t wind_factor_curve;
+} emitter_template_t;
+
+typedef struct particle_data_t {
+    ng_point_t position;
+    ng_point_t scale;
+    ng_point_t gravity;
+    color_t start_color;
+    color_t end_color;
+    color_t color;
+    float start_angle;
+    float angle;
+    float start_speed;
+    float speed;
+    ng_point_t start_size;
+    ng_point_t size;
+    uint8_t particle_size_split_axis;
+    uint8_t rotate_to_direction;
+    float start_rotation;
+    float rotation;
+    float time_to_live;
+    float total_life_time;
+    float percent_alive;
+    uint32_t texture_frame_start;
+} particle_data_t;
+
+typedef struct particle_emitter_t {
+	emitter_template_t* emitter_template;
+	ng_string_t name;
+	ng_string_t texture_name;
+	int32_t texture_animation_type;
+    uint32_t texture_frame_width;
+    uint32_t texture_frame_height;
+    int32_t texture_frame_rate;
+	ng_point_t texture_frame_anchor;
+    int32_t texture_frame_anchor_type;
+	uint8_t mipmapped;
+	uint8_t burst;
+	uint32_t particle_type;
+	uint32_t emitter_type;
+	ng_point_t position;
+	ng_point_t position_variance;
+	ng_point_t particle_lifespan;
+	ng_point_t particle_lifespan_base;
+	ng_point_t emission_scale;
+	ng_point_t emission_offset;
+	color_t start_color1;
+    color_t start_color2;
+    color_t end_color1;
+    color_t end_color2;
+	uint8_t has_end_color;
+	ng_point_t gravity;
+	ng_point_t wind_factor;
+	uint8_t size_split_axis;
+	particle_curve_t size_x_curve;
+    particle_curve_t size_y_curve;
+	uint8_t rotate_to_direction;
+	uint8_t absolute_angle;
+	particle_curve_t angle_curve;
+    particle_curve_t speed_curve;
+    particle_curve_t rotation_curve;
+	particle_curve_t alpha_curve;
+    particle_curve_t color_curve;
+	particle_curve_t gravity_curve;
+	particle_curve_t wind_factor_curve;
+	uint32_t max_particles;
+	uint32_t max_particles_base;
+	float min_emission_factor;
+    float max_emission_factor;
+    float duration;
+	float emission_rate;
+	float delta_time;
+	// ng_line_t line_position;
+	particle_data_t particles[MAX_PARTICLES];
+	uint32_t particle_count;
+	float emit_counter;
+	uint8_t active;
+} particle_emitter_t;
 
 typedef struct ng_lip_sync_data_t {
     float time;
@@ -305,6 +464,8 @@ typedef struct entity_t {
 	uint8_t lock_facing_dir;
 	uint8_t entity_flipped_x;
 	uint8_t no_flip;
+	ng_emitter_data_t emitter_data;
+	attached_emitter_t attached_emitters[MAX_ATTACHED_EMITTERS];
 	uint8_t has_empty_anim;
 	ng_value_t blend_dict;
 	float talk_counter;
@@ -388,9 +549,9 @@ typedef struct ng_room {
 } ng_room;
 
 typedef struct ng_id {
-		uint32_t start;
-		uint32_t end;
-		uint32_t next_id;
+	uint32_t start;
+	uint32_t end;
+	uint32_t next_id;
 } ng_id;
 
 typedef struct ng_font_image_t {
@@ -405,21 +566,21 @@ typedef struct ng_font_image_entry_t {
 } ng_font_image_entry_t;
 
 typedef struct ng_font {
-		ng_string_t name;
-		int font;
-		float size;
-		ng_font_image_entry_t* images;
+	ng_string_t name;
+	int font;
+	float size;
+	ng_font_image_entry_t* images;
 } ng_font;
 
 typedef struct ng_image {
-		sg_view view;
-		ng_spritesheet_image* ss_img;
-		struct ng_image* next;
+	sg_view view;
+	ng_spritesheet_image* ss_img;
+	struct ng_image* next;
 } ng_image;
 
 typedef struct ng_game_images {
-		ng_game_image* data[1024];
-		uint32_t count;
+	ng_game_image* data[1024];
+	uint32_t count;
 } ng_game_images;
 
 typedef enum dink_opcode_t {
@@ -490,9 +651,9 @@ typedef struct strings_t {
 } strings_t;
 
 typedef struct line_info_t {
-		uint32_t line;
-		uint32_t from;
-		uint32_t to;
+	uint32_t line;
+	uint32_t from;
+	uint32_t to;
 } line_info_t;
 
 typedef struct line_infos_t {
@@ -653,13 +814,13 @@ typedef struct ng_game_image {
 } ng_game_image;
 
 typedef struct ng_dict_iter_t {
-		ng_dictionary_t* dictionary;
-		size_t index;
+	ng_dictionary_t* dictionary;
+	size_t index;
 } ng_dict_iter_t;
 
 typedef struct ng_pack_file_info {
-		uint32_t offset;
-		uint32_t len;
+	uint32_t offset;
+	uint32_t len;
 } ng_pack_file_info;
 
 typedef struct map_ng_pack_file_info_t {
@@ -668,15 +829,15 @@ typedef struct map_ng_pack_file_info_t {
 } map_ng_pack_file_info_t;
 
 typedef struct ng_pack {
-		arena_t* arena;
-		FILE* file;
-		map_ng_pack_file_info_t* files;
+	arena_t* arena;
+	FILE* file;
+	map_ng_pack_file_info_t* files;
 } ng_pack;
 
 static struct ng_packs {
-		ng_pack packs[NG_MAX_PACKS];
-		int num_packs;
-		arena_t *arena;
+	ng_pack packs[NG_MAX_PACKS];
+	int num_packs;
+	arena_t *arena;
 } ng_packs;
 
 typedef struct ng_game_buttons {

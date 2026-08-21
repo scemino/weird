@@ -259,6 +259,8 @@ static void ng_room_create_images(arena_t *arena, ng_room *room) {
     room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), NG_STRING("hidden"));
     if(ng_dict_get(ng_dict(j_layer), NG_STRING("parallax")).type != NGNull) {
       room->layer_parallax[zsort+5] = _ng_read_parallax(ng_dict(j_layer));
+    } else {
+      room->layer_parallax[zsort+5] = (ng_point_t){1.0f, 1.0f};
     }
     ng_image *layer_image = room_get_image(arena, room->sheet, layer_name);
     if(!layer_image)
@@ -365,6 +367,12 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
       obj->type = ENTITY_TYPE_TRIGGER;
     } else if(ng_int(ng_dict_get(j_object, NG_STRING("emitter")))) {
       obj->type = ENTITY_TYPE_EMITTER;
+      obj->emitter_data.type = ng_dict_int_or(ng_dict(j_entt), NG_STRING("emitterType"), 0);
+      obj->emitter_data.autostart = ng_dict_int_or(ng_dict(j_entt), NG_STRING("emitterAutostart"), 1);
+      obj->emitter_data.count_factor = ng_dict_float_or(ng_dict(j_entt), NG_STRING("emitterCountFactor"), 1.0f);
+      obj->emitter_data.lifetime_factor = ng_dict_float_or(ng_dict(j_entt), NG_STRING("emitterLifetimeFactor"), 1.0f);
+      obj->emitter_data.name = ng_dict_str(ng_dict(j_entt), NG_STRING("emitterName"));
+      obj->emitter_data.prime = ng_dict_float_or(ng_dict(j_entt), NG_STRING("emitterPrime"), 0.f);
     }
     ng_dict_set(state->vm.vm->arena, ng_dict(obj->table), NG_STRING("_type"), ng_integer((int)obj->type));
 

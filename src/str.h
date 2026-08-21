@@ -288,6 +288,14 @@ static ng_quad_t str_parse_quad(ng_string_t str) {
   return (ng_quad_t){{x1, y1}, {x2, y2}, {x3, y3}, {x4, y4}};
 }
 
+static color_t str_parse_color(ng_string_t str) {
+  if (!str.size)
+    return (color_t){0, 0, 0, 0};
+  float r, g, b, a;
+  sscanf(to_cstr(str), "{%f,%f,%f,%f}", &r, &g, &b, &a);
+  return (color_t){.r = r, .g = g, .b = b, .a = a};
+}
+
 static ng_string_t str_format(arena_t* arena, const char* format, ...) {
     va_list args;
     va_start(args, format);
@@ -313,6 +321,21 @@ static int str_equals(ng_string_t a, ng_string_t b) {
   return memcmp(a.data, b.data, a.size) == 0;
 }
 
+static uint8_t str_ends_with(ng_string_t s, ng_string_t suffix) {
+  if (s.size < suffix.size) {
+    return 0;
+  }
+  return memcmp(s.data + s.size - suffix.size, suffix.data, suffix.size) == 0;
+}
+
+static ng_string_t str_substr(ng_string_t s, uint32_t offset, uint32_t len) {
+  if (offset >= s.size) {
+    return (ng_string_t){0,0};
+  }
+  len = NG_MIN(len, s.size - offset);
+  return (ng_string_t){s.data + offset, len};
+}
+
 static char* str_to_cstr(arena_t* arena, ng_string_t str) {
   char* slot_key = ARENA_ALLOC_ARRAY(arena, char, str.size + 1);
   memcpy(slot_key, str.data, str.size);
@@ -325,11 +348,4 @@ static uint8_t str_starts_with(ng_string_t str, ng_string_t prefix) {
     return 0;
   }
   return memcmp(str.data, prefix.data, prefix.size) == 0;
-}
-
-static uint8_t str_ends_with(ng_string_t str, ng_string_t suffix) {
-  if (str.size < suffix.size) {
-    return 0;
-  }
-  return memcmp(str.data + str.size - suffix.size, suffix.data, suffix.size) == 0;
 }
