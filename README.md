@@ -555,10 +555,10 @@ Then build executable
 * [ ] _receiveLoadUI
 * [ ] _receiveSaveUI
 * [ ] _receiveSaveUI2
-* [ ] _receiveStartedAnimation
 * [ ] _receiveControllerPos
 * [ ] _receiveChangeLanguage
 * [ ] _receiveSwipe
+* [x] _receiveStartedAnimation
 * [x] _triggerCallback
 * [x] receivePreLoadGame
 * [x] _receivePreLoadGame

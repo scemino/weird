@@ -371,3 +371,8 @@ static spSkin* spine_get_skin_by_name(ng_spine_t* instance, ng_string_t name) {
     }
     return 0;
 }
+
+static void spine_update_state(ng_spine_t* instance) {
+    spAnimationState_update(instance->sp_anim_state, 0);
+    spAnimationState_apply(instance->sp_anim_state, instance->sp_skel);
+}

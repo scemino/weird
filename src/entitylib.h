@@ -77,47 +77,44 @@ static int32_t cmdSayLine(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
-static int _test_flags(int state, int bit) {
-  return state & (1 << bit);
-}
-
 static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
   // TODO: object state
   entity_t* e = vm_get_entity(thread, 0);
+  
   if(num_params == 1) {
     vm_push(thread, ng_integer(e->state));
     return 1;
-  } else {
-    ng_value_t state_value = vm_get(thread, 1);
-    if(state_value.type == NGInteger || state_value.type == NGFloat) {
-      int state_i = to_int(state_value);
-      set_anim_index(thread->vm->arena, e, state_i);
-      e->zsort_id = ++state->game.zsort_id;
-      printf("%s:%d Set anim %d for entity %.*s\n", thread->closure->func->name, thread->closure->pc, state_i, (int)e->key.size, e->key.data);
-      // TODO:
-    } else if(state_value.type == NGString) {
-      // TODO:
-      vm_set(thread->vm->arena, e->table, NG_STRING("state"), state_value);
-      e->zsort_id = ++state->game.zsort_id;
-      set_anim(thread->vm->arena, e, ng_str(state_value));
-      printf("%s:%d Set anim %.*s for entity %.*s\n", thread->closure->func->name, thread->closure->pc, (int)ng_str(state_value).size, ng_str(state_value).data, (int)e->key.size, e->key.data);
+  }
+  
+  ng_value_t state_value = vm_get(thread, 1);
+  if(state_value.type == NGInteger || state_value.type == NGFloat) {
+    int state_i = to_int(state_value);
+    set_anim_index(thread->vm->arena, e, state_i);
+    e->zsort_id = ++state->game.zsort_id;
+    printf("%s:%d Set anim %d for entity %.*s\n", thread->closure->func->name, thread->closure->pc, state_i, (int)e->key.size, e->key.data);
+    // TODO:
+  } else if(state_value.type == NGString) {
+    // TODO:
+    vm_set(thread->vm->arena, e->table, NG_STRING("state"), state_value);
+    e->zsort_id = ++state->game.zsort_id;
+    set_anim(thread->vm->arena, e, ng_str(state_value));
+    printf("%s:%d Set anim %.*s for entity %.*s\n", thread->closure->func->name, thread->closure->pc, (int)ng_str(state_value).size, ng_str(state_value).data, (int)e->key.size, e->key.data);
+  }
+  if(num_params == 3) {
+    int flags = ng_int(vm_get(thread, 2));
+    if(NG_TEST_BIT(flags, 0xb)) {
+      e->untouchable = 0;
     }
-    if(num_params == 3) {
-      int flags = ng_int(vm_get(thread, 2));
-      if(_test_flags(flags, 0xb)) {
-        e->untouchable = 0;
-      }
-      if(_test_flags(flags, 0xc)) {
-        e->untouchable = 1;
-      }
-      if(_test_flags(flags, 0x9)) {
-        e->hidden = 1;
-      }
-      if(_test_flags(flags, 0xa)) {
-        e->hidden = 0;
-      }
-      vm_run_with_args2(NG_STRING("receiveStateChange"), e->table, ng_integer(_test_flags(flags, 0xd) ? 1 : 0), 0);
+    if(NG_TEST_BIT(flags, 0xc)) {
+      e->untouchable = 1;
     }
+    if(NG_TEST_BIT(flags, 0x9)) {
+      e->hidden = 1;
+    }
+    if(NG_TEST_BIT(flags, 0xa)) {
+      e->hidden = 0;
+    }
+    vm_run_with_args2(NG_STRING("receiveStateChange"), e->table, ng_integer(NG_TEST_BIT(flags, 0xd) ? 1 : 0), 0);
   }
   return 0;
 }
@@ -519,7 +516,7 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
   }
   if(anim_value.type == NGString) {
     ng_string_t anim = ng_str(anim_value);
-    obj_play_anim(e, 0, anim, flags, start_frac, end_frac, 0.f);
+    obj_play_anim(e, anim, flags, start_frac, end_frac, 0.f);
   } else if(anim_value.type == NGArray) {
     ng_array_t* anims = ng_arr(anim_value);
     obj_play_anims(thread->vm->arena, e, anims, flags, start_frac, end_frac, 0.f);

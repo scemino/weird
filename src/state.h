@@ -499,6 +499,8 @@ typedef struct entity_t {
 	uint64_t last_triggers_mask;
 	uint8_t fake_walk;
 	ng_point_t room_windfactor;
+	ng_value_t state_loop_dict;
+	ng_string_t last_anim;
 } entity_t;
 
 typedef struct ng_entities_t {
