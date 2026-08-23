@@ -386,29 +386,17 @@ Then build executable
 * [ ] actorWalkForward
 * [ ] actorDistanceTo
 * [ ] actorScaledWalkSpeed
-* [ ] actorUseWalkboxSet
 * [ ] objectHotspot
-* [ ] actorHotspot
 * [ ] objectCenterPos
 * [ ] actorUsePos2
 * [ ] objectUsePos2
 * [ ] objectUseLighting
 * [ ] actorUseLighting
-* [ ] objectPosition
-* [ ] actorPosition
 * [ ] actorPos
-* [ ] actorZSort
-* [ ] objectZSort
 * [ ] isActor
-* [ ] isActorWalking
 * [ ] isActorInTrigger
-* [ ] actorRenderOffset
 * [ ] actorSkew
-* [ ] objectOffset
 * [ ] objectOffsetTo
-* [ ] objectOffsetFromTo
-* [ ] actorOffset
-* [ ] actorOffsetTo
 * [ ] objectAttachToLayer
 * [ ] actorColor
 * [ ] createObject
@@ -421,9 +409,21 @@ Then build executable
 * [ ] entityAttachSprite
 * [ ] entityDetachSprite
 * [ ] objectEmitter
-* [ ] actorSetScreenSpace
 * [ ] actorAnimationTimeScale
 * [ ] actorAnimationInterlaced
+* [ ] actorOffsetTo
+* [x] actorUseWalkboxSet
+* [x] objectZSort
+* [x] actorZSort
+* [x] actorHotspot
+* [x] isActorWalking
+* [x] objectOffset
+* [x] objectOffsetFromTo
+* [x] actorOffset
+* [x] actorRenderOffset
+* [x] objectPosition
+* [x] actorPosition
+* [x] actorSetScreenSpace
 * [x] objectUseDir
 * [x] objectUseDir2
 * [x] playAnimation
