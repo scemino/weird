@@ -375,6 +375,7 @@ static void ng_room_create_objects(arena_t *arena, ng_room *room) {
       obj->emitter_data.prime = ng_dict_float_or(ng_dict(j_entt), NG_STRING("emitterPrime"), 0.f);
     }
     ng_dict_set(state->vm.vm->arena, ng_dict(obj->table), NG_STRING("_type"), ng_integer((int)obj->type));
+    ng_dict_set(state->vm.vm->arena, ng_dict(obj->table), NG_STRING("_room_id"), ng_integer(room->id));
 
     if(obj->type != ENTITY_TYPE_SPOT) {
       // normalize hotspot
@@ -541,7 +542,13 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
   ng_room_create_images(arena, room);
   // TODO: build walkboxgraph
 
-  // for each actor: set room pos + reset animation
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    entity_t* e = room->layer_entities.data[i];
+    if(e->type != ENTITY_TYPE_ACTOR) continue;
+    ng_point_t pos = (ng_point_t){0, 0};
+    obj_set_room_position(e, *obj_room_position(e, &pos), 0);
+    obj_reset_animation(e);
+  }
 
   ng_log("Entering room stage 1\n");
   vm_run_with_args2(NG_STRING("_receiveEnterRoom"), room->table, room->table, ng_integer(1), 0);
@@ -563,7 +570,6 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
   ng_log("Entering room stage 2\n");
   vm_run_with_args2(NG_STRING("_receiveEnterRoom"), room->table, room->table, ng_integer(2), 0);
 
-  // TODO: create images for all actors
   for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
     for (uint32_t i = 0; i < room->layer_entities.count; i++) {
       entity_t* e = room->layer_entities.data[i];
@@ -1107,4 +1113,59 @@ static float room_wind_rotation(const ng_room* self, const ng_point_t* factor) {
     }
 
     return rotationOffset;
+}
+
+static void room_detach_from_layer(ng_room* this, entity_t* e) {
+  if (e->layer < 0 || e->layer >= MAX_LAYERS) {
+      fprintf(stderr, "Entity %.*s has invalid layer %d\n", (int)e->key.size, e->key.data, e->layer);
+      return;
+  }
+
+  if (e->type == ENTITY_TYPE_ACTOR) {
+      e->layer = 0;
+  }
+}
+
+static void room_remove_actor(ng_room* this, entity_t* actor) {
+  if (actor->type != ENTITY_TYPE_ACTOR) {
+      fprintf(stderr, "Removing non-actor %.*s from a room.\n", (int)actor->key.size, actor->key.data);
+      return;
+  }
+
+  for (uint32_t i = 0; i < this->layer_entities.count; i++) {
+      if (this->layer_entities.data[i] == actor) {
+          this->layer_entities.data[i] = this->layer_entities.data[this->layer_entities.count - 1];
+          this->layer_entities.count--;
+          break;
+      }
+  }
+  room_detach_from_layer(this, actor);
+  obj_set_room(actor, NULL);
+  obj_delete_all_attachments(actor);
+}
+
+static void room_add_actor(ng_room* this, entity_t* actor) {
+  if (!actor) {
+    return;
+  }
+
+  if (actor->type != ENTITY_TYPE_ACTOR) {
+    fprintf(stderr, "Adding non-actor %.*s to a room.\n", (int)actor->key.size, actor->key.data);
+    return;
+  }
+
+  ng_room* current_room = actor->room;
+  if (current_room != this) {
+    if (current_room) {
+      room_remove_actor(current_room, actor);
+    }
+
+    obj_set_room(actor, this);
+    if (obj_is_in_current_room(actor)) {
+      obj_create_sprite(actor);
+    }
+
+    this->layer_entities.data[this->layer_entities.count++] = actor;
+    // TODO: room_add_sorted_object(this, actor, &this->_actor_list);
+  }
 }

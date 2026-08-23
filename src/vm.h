@@ -4,6 +4,7 @@ static ng_value_t* find_value(ng_value_t table, ng_string_t ckey);
 static uint8_t is_talking(entity_t* actor);
 static ng_pack_data compile_script_to_bytecode(arena_t* arena, ng_string_t filename, ng_pack_data script);
 static uint8_t scene_is_camera_moving(void);
+static entity_t* vm_get_entity_by_id(uint32_t id);
 
 static float to_float(ng_value_t value) {
   switch(value.type) {
@@ -203,6 +204,63 @@ static ng_point_t vm_get_point(dink_thread_t *thread, int32_t idx) {
     return e->pos;
   }
   return to_point(value);
+}
+
+static uint8_t vm_get_point_ex(dink_thread_t *thread, int32_t index, ng_point_t* out_point, int32_t* out_dir, entity_t** out_entity) {
+    if (!out_point) {
+      return 1;
+    }
+
+    ng_value_t val = vm_get(thread, index);
+    if (val.type == NGPoint) {
+      *out_point = to_point(val);
+      return 1;
+    }
+
+    if (val.type != NGDictionary) return 0;
+
+    ng_dictionary_t* tbl = ng_dict(val);
+    ng_value_t point_val = ng_dict_get(tbl, NG_STRING("point"));
+
+    if (point_val.type != NGNull) {
+      if (out_dir) {
+        ng_value_t dir_val = ng_dict_get(tbl, NG_STRING("dir"));
+        if (dir_val.type != NGNull) {
+          *out_dir = to_int(dir_val);
+        }
+      }
+
+      if (point_val.type == NGPoint) {
+          *out_point = ng_pt(point_val);
+      } else {
+          *out_point = (ng_point_t){ 0, 0 };
+      }
+
+      return 1;
+  }
+
+  ng_value_t id_val = ng_dict_get(tbl, NG_STRING("_id"));
+  if (id_val.type != NGNull) {
+    int32_t entity_id = to_int(id_val);
+
+    if (entity_id != 0) {
+      entity_t* target_entity = vm_get_entity_by_id(entity_id);
+      if (target_entity) {
+        *out_point = obj_use_pos(target_entity);
+
+        if (out_dir) {
+            *out_dir = target_entity->use_dir;
+        }
+        if (out_entity) {
+            *out_entity = target_entity;
+        }
+
+        return 1;
+      }
+    }
+  }
+
+  return 0;
 }
 
 static ng_value_t _vm_pop(dink_thread_t *thread) {
@@ -738,8 +796,8 @@ static void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t* a, ng
       }
     break;
     case '|': // or
-      if(a->type == NGInteger && b->type == NGInteger) {
-        vm_push(thread, ng_integer(a->value.integer |= b->value.integer));
+      if(a->type == NGInteger) {
+        vm_push(thread, ng_integer(a->value.integer |= to_int(*b)));
       } else {
         NG_ASSERT(0 && "Invalid types for OR");
       }

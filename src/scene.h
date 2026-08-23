@@ -671,8 +671,8 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 
     if (focus_object) {
         if (state->scene.set_camera == initial_set_camera_id) {
-            color_t dummy_color;
-            ng_quad_t* hotspot_quad = obj_hotspot(focus_object, &dummy_color);
+            ng_quad_t dummy_quad;
+            ng_quad_t* hotspot_quad = obj_hotspot(focus_object, &dummy_quad);
 
             ng_point_t target_pos = {
                 .x = (hotspot_quad->p1.x + hotspot_quad->p2.x + hotspot_quad->p3.x + hotspot_quad->p4.x) * 0.25f,

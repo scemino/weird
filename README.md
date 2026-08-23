@@ -229,7 +229,6 @@ Then build executable
 * [ ] screenFadeout
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
-* [ ] roomForID
 * [ ] refreshUI
 * [ ] startYack
 * [ ] endYack
@@ -256,6 +255,7 @@ Then build executable
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] roomForID
 * [x] isSavegame
 * [x] translate
 * [x] setLanguage
@@ -293,7 +293,6 @@ Then build executable
 * [ ] cameraOffset
 * [ ] cameraOffsetFromTo
 * [ ] cameraMoveTo
-* [ ] isCameraMoving
 * [ ] cameraShipMotion
 * [ ] cameraStopShipMotion
 * [ ] cameraBounds
@@ -312,6 +311,7 @@ Then build executable
 * [ ] preloadSheet
 * [ ] roomWindAngle
 * [ ] roomWindSpeed
+* [x] isCameraMoving
 * [x] enableTrigger
 * [x] addTrigger
 * [x] removeTrigger
@@ -389,8 +389,6 @@ Then build executable
 * [ ] actorUseWalkboxSet
 * [ ] objectHotspot
 * [ ] actorHotspot
-* [ ] objectUseDir
-* [ ] objectUseDir2
 * [ ] objectCenterPos
 * [ ] actorUsePos2
 * [ ] objectUsePos2
@@ -426,6 +424,8 @@ Then build executable
 * [ ] actorSetScreenSpace
 * [ ] actorAnimationTimeScale
 * [ ] actorAnimationInterlaced
+* [x] objectUseDir
+* [x] objectUseDir2
 * [x] playAnimation
 * [x] actorAnimationPlaying
 * [x] actorHasAnimation

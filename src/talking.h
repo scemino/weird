@@ -223,7 +223,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
     sayline_slot_t* slot = &state->say_lines[index];
     slot->flags = flags; 
     slot->is_talking = 1; 
-    slot->time_left = NG_TEST_BIT(flags, 10) ? time_left : DEFAULT_SAYLINE_DURATION;
+    slot->time_left = !NG_TEST_BIT(flags, 10) ? time_left : DEFAULT_SAYLINE_DURATION;
     slot->actor = actor; 
     slot->sid = 0;
     state->sayline_time = state->game.game_time;

@@ -1,6 +1,7 @@
 static ng_game_image* to_image(ng_value_t value);
 static ng_string_t spine_get_track(ng_spine_t* instance, int track_index);
 static ng_string_t _dbg_img_name(ng_game_image* image);
+static void obj_check_triggers(entity_t* self, uint8_t do_callback);
 
 static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 2) {
@@ -209,37 +210,76 @@ static int32_t cmdEntityUsePos(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: check this method
-  entity_t* e = vm_get_entity(thread, 0);
-  ng_room *room = 0;
-  if(num_params == 2) {
-    room = vm_get_room(thread, 1);
-    if(!room) {
-      e->pos = vm_get_point(thread, 1);
-      return 0;
-    }
-  } else if(num_params == 3) {
-    room = vm_get_room(thread, 1);
-    e->pos = vm_get_point(thread, 2);
-  } else {
-    NG_ASSERT(0 && "Invalid number parameters");
+  ng_point_t out_point = { 0, 0 };
+  int32_t facing_dir = 4;
+
+  entity_t* entity = vm_get_entity(thread, 0);
+  if (!entity) {
+    NG_ASSERT(0 && "Invalid entity");
   }
 
-  if(e->type == ENTITY_TYPE_ACTOR && e->room != room) {
-    if(e->room) {
-      room_remove_entity(e->room, 5, e);
+  if (entity->type == ENTITY_TYPE_OBJECT) {
+    if (num_params == 2) {
+        out_point = vm_get_point(thread, 1);
+        obj_set_room_position(entity, out_point, 0);
+        return 0;
     }
-    vm_run_with_args2(NG_STRING("_receiveExitActor"), state->vm.vm->root_table, e->table, 0);
-    if(room) {
-      room_add_entity(room, 5, e);
+
+    NG_ASSERT(0 && "Invalid number parameters for objectAt");
+  }
+
+  bool is_void_room = false;
+  ng_room* room = NULL;
+
+  if (num_params == 3) {
+    room = vm_get_room(thread, 1);
+    if (!room) {
+        NG_ASSERT(0 && "Invalid target room");
     }
-    if(room == state->scene.room) {
-      obj_create_sprite(e);
-      vm_run_with_args2(NG_STRING("_receiveEnterActor"), state->vm.vm->root_table, e->table, 0);
+
+    ng_point_t point = vm_get_point(thread, 2);
+    out_point = point;
+  } else if (num_params == 2) {
+    entity_t* target_entity = NULL;
+
+    if (vm_get_type(thread, 1) == NGPoint) {
+      vm_get_point_ex(thread, 1, &out_point, &facing_dir, &target_entity);
+    } else {
+      vm_get_point_ex(thread, 1, &out_point, &facing_dir, &target_entity);
+
+      if (!target_entity) {
+        room = vm_get_room(thread, 1);
+        if (!room || str_cequals(room->key, "Void")) {
+            is_void_room = true;
+        }
+      } else {
+          room = target_entity->room;
+      }
+    }
+  } 
+  else {
+    NG_ASSERT(0 && "Invalid number parameters for actorAt");
+  }
+
+  if (room && entity->room_id != room->id) {
+    if (entity->room_id != 0) {
+      ng_room* old_room = ng_room_by_id(entity->room_id);
+      if (old_room) {
+        vm_run_with_args2(NG_STRING("_receiveExitActor"), state->vm.vm->root_table, entity->table, 0);
+        room_remove_actor(old_room, entity);
+      }
+    }
+
+    room_add_actor(room, entity);
+
+    if (room == state->scene.room) {
+        vm_run_with_args2(NG_STRING("_receiveEnterActor"), state->vm.vm->root_table, entity->table, 0);
     }
   }
-  e->room = room;
-  e->room_id = room->id;
+
+  if (!is_void_room) {
+    obj_put_at(entity, out_point, facing_dir);
+  }
 
   return 0;
 }
@@ -573,25 +613,16 @@ static int32_t cmdEntityPos(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdObjectPosition(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdObjectPosition
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    if (e->type == ENTITY_TYPE_SPOT) {
-      ng_point_t center;
-      obj_room_position(e, &center);
-      vm_push(thread, ng_point(center.x, center.y));
-    } else {
-      vm_push(thread, ng_point(e->pos.x, e->pos.y));
-    }
+    ng_point_t pos;
+    obj_room_position(e, &pos);
+    vm_push(thread, ng_point(pos.x, pos.y));
     return 1;
   } else if(num_params == 2) {
-    ng_value_t p = vm_get(thread, 1);
-    if(p.type == NGPoint) {
-      ng_point_t pos = ng_pt(p);
-      e->pos = pos;
-    } else if(p.type == NGDictionary) {
-      entity_t* e2 = vm_get_entity(thread, 1);
-      e->pos = e2->pos;
+    ng_point_t pos = (ng_point_t){0, 0};
+    if(vm_get_point_ex(thread, 1, &pos, NULL, NULL)) {
+      obj_set_room_position(e, pos, 0);
     }
   }
   return 0;
@@ -840,6 +871,18 @@ static int32_t cmdActorFastWalk(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdEntityUseDir(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  vm_push(thread, ng_integer(e->use_dir));
+  return 1;
+}
+
+static int32_t cmdEntityUseDir2(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  vm_push(thread, ng_integer(e->use_dir2));
+  return 1;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -864,6 +907,8 @@ static void entitylib_init(void) {
     vm_add_native_func("objectRotate", 1, 2, cmdObjectRotate);
     vm_add_native_func("objectRotateTo", 4, 4, cmdObjectRotate);
     vm_add_native_func("objectAttachEmitter", 3, 3, cmdEntityAttachEmitter);
+    vm_add_native_func("objectUseDir", 1, 1, cmdEntityUseDir);
+    vm_add_native_func("objectUseDir2", 1, 1, cmdEntityUseDir2);
     
     vm_add_native_func("actorRotate", 2, 2, cmdObjectRotate);
     vm_add_native_func("actorRotateTo", 4, 4, cmdObjectRotate);

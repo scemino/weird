@@ -55,7 +55,12 @@ static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
     room_id = room->id;
 
     if (num_params == 2) {
+      if(vm_get_type(thread, 1) == NGInteger) {
         entity_id = to_int(vm_get(thread, 1));
+      } else {
+        entity_t* entity = vm_get_entity(thread, 1);
+        entity_id = entity ? entity->id : 0;
+      }
     }
   }
 
@@ -308,9 +313,15 @@ static int32_t cmdEnableTrigger(dink_thread_t* th, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdIsCameraMoving(dink_thread_t* th, uint32_t num_params) {
+  int32_t moving = scene_is_camera_moving();
+  vm_push(th, ng_integer(moving));
+  return 1;
+}
+
 static void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
-    vm_add_native_func("enterRoom", 1, 1, cmdEnterRoom);
+    vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
     vm_add_native_func("cameraFollow", 1, 2, cmdCameraFollow);
     vm_add_native_func("findRoom", 1, 1, cmdFindRoom);
     vm_add_native_func("findAllObjects", 1, 1, cmdFindAllObjects);
@@ -328,4 +339,5 @@ static void roomlib_init(void) {
     vm_add_native_func("addTrigger", 1, 2, cmdAddTrigger);
     vm_add_native_func("removeTrigger", 1, 1, cmdRemoveTrigger);
     vm_add_native_func("enableTrigger", 2, 2, cmdEnableTrigger);
+    vm_add_native_func("isCameraMoving", 0, 0, cmdIsCameraMoving);
 }

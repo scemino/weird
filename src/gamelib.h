@@ -377,6 +377,17 @@ static int32_t cmdLoadGame(dink_thread_t *thread, uint32_t num_params) {
     return 1;
 }
 
+static int32_t cmdRoomForID(dink_thread_t *thread, uint32_t num_params) {
+  int32_t id = to_int(vm_get(thread, 0));
+  ng_room* room = ng_room_by_id(id);
+  if(room) {
+    vm_push(thread, room->table);
+  } else {
+    vm_push_null(thread);
+  }
+  return 1;
+}
+
 static void gamelib_init(void) {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
@@ -405,4 +416,5 @@ static void gamelib_init(void) {
     vm_add_native_func("quickMessage", 1, 2, cmdQuickMessage);
     vm_add_native_func("iskeydown", 1, 1, cmdIsKeyDown);
     vm_add_native_func("cutsceneDoOverride", 0, 0, cmdCutsceneDoOverride);
+    vm_add_native_func("roomForID", 1, 1, cmdRoomForID);
 }

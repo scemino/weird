@@ -44,6 +44,8 @@ static void ps_particle_system_update(particle_system_t* self, float delta);
 static void particle_emitter_restart(particle_emitter_t* self);
 static void particle_system_fast_forward(particle_system_t* self, float seconds);
 static uint8_t obj_play_spine_anim(entity_t* e, int track_index, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration);
+static void obj_update_zsort(entity_t* e);
+static void obj_check_triggers(entity_t* self, uint8_t do_callback);
 
 static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
@@ -408,7 +410,7 @@ static void obj_play_walk(entity_t* e, uint8_t dir) {
         dir = e->facing_dir;
 
     e->facing_dir = dir;
-    if(!obj_play_spine_anim(e, 0, NG_STRING("walk"), 0x100, 0.f, 1.f, 0.f) && e->talking_flag) {
+    if(!obj_play_anim(e, NG_STRING("walk"), 0x100, 0.f, 1.f, 0.f) && e->talking_flag) {
         obj_start_talking_animation(e, 1);
     }
 }
@@ -978,6 +980,7 @@ static void obj_stop_walking(entity_t* self) {
 }
 
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration) {
+    if(!e->sprite) return;
     spAnimationState_setEmptyAnimation(e->sprite->spine.sp_anim_state, track_index, mix_duration);
 }
 
@@ -1347,6 +1350,33 @@ static void obj_start_emitter(entity_t* e) {
             }
         }
     }
+}
+
+static void obj_set_room_position(entity_t* this, ng_point_t new_pos, uint8_t skip_scale_and_triggers) {
+    this->pos = new_pos;
+
+    if (skip_scale_and_triggers) {
+        return;
+    }
+
+    if (this->type == ENTITY_TYPE_ACTOR) {
+        float current_scale = 1.0f;
+
+        if (this->room) {
+            current_scale = room_scale_at_pos(this->room, new_pos);
+        }
+
+        if (current_scale <= 0.0f) {
+            current_scale = 1.0f;
+        }
+
+        this->scale.x = current_scale;
+        this->scale.y = current_scale;
+
+        obj_check_triggers(this, true);
+    }
+
+    obj_update_zsort(this);
 }
 
 static ng_point_t* obj_room_position(const entity_t* e, ng_point_t* out_point) {
@@ -2444,4 +2474,35 @@ static void obj_update(entity_t* entity, float elapsed_s) {
     if(entity->sprite && entity->sprite->type == IMG_SPINE) {
         spine_update(&entity->sprite->spine, elapsed_s);
     }
+}
+
+static void obj_delete_all_attachments(entity_t* e) {
+    // TODO: obj_delete_all_attachments
+}
+
+static void obj_put_at(entity_t* this, ng_point_t pos, int32_t dir) {
+    if (this->screen_space) {
+        this->pos = pos;
+        obj_face_dir(this, dir, true);
+        return;
+    }
+
+    ng_point_t final_pos = pos;
+    if (this->room_id != 0 && this->use_walkbox_set != 0) {
+        if (this->room) {
+            ng_point_t clamped_point = (ng_point_t){ 0.0f, 0.0f };
+            // TODO: room_find_walk_point(
+            //     this->room, 
+            //     &clamped_point,
+            //     this->use_walkbox_set, 
+            //     pos
+            // );
+            // final_pos = clamped_point;
+        }
+    }
+
+    obj_stop_walking(this);
+    obj_set_room_position(this, final_pos, 0);
+    obj_face_dir(this, dir, true);
+    this->turn_to_dir = 0;
 }
