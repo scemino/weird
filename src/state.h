@@ -6,6 +6,7 @@
 #define MAX_STRINGS                   (512)
 #define MAX_INST_SEGMENTS             (4096)
 #define MAX_CONSTS                    (512)
+#define MAX_LOCALS                    (256)
 #define MAX_INSTS                     (4096)
 #define MAX_PARAM_DEFAULTS            (8)
 #define NG_MAX_PACKS                  (12)
@@ -13,7 +14,7 @@
 #define MAX_SPRITESHEET_IMAGES        (512)
 #define MAX_STACK                     (256*30)
 #define MAX_NAT_FUNCS                 (300)
-#define MAX_THREADS                   (100)
+#define MAX_THREADS                   (1000)
 #define MAX_CALLSTACK                 (100)
 #define MAX_INPUT_STATES              (9)
 #define MAX_ANIMS                     (254)
@@ -723,8 +724,13 @@ typedef struct dink_func_t {
 	dink_param_defaults_t param_defaults;
 } dink_func_t;
 
+typedef struct dink_locals_t {
+	ng_value_t data[MAX_LOCALS];
+	uint32_t count;
+} dink_locals_t;
+
 typedef struct dink_func_closure_t {
-	dink_consts_t locals;
+	dink_locals_t locals;
 	uint32_t expect_return;
 	dink_func_t* func;
 	dink_func_closure_t* parent_closure;
@@ -899,9 +905,11 @@ typedef struct dink_nat_func_t {
 } dink_nat_func_t;
 
 typedef enum dink_thread_state_t {
-	DEAD,
-	RUNNING,
-	PAUSED
+	THREAD_DEAD = 0,
+	THREAD_RUNNING = 0xcb,
+	THREAD_EXCEPTION = 0xce,
+	THREAD_EXIT = 0xcc,
+	THREAD_PAUSED = 0xca,
 } dink_thread_state_t;
 
 typedef enum break_kind_t {

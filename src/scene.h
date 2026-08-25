@@ -213,7 +213,7 @@ static void scene_update(float elapsed_s) {
 
         if (state->scene.input_on_delay <= 0) {
             state->scene.input_on_delay = 0;
-            vm_run_with_args2(NG_STRING("_receiveInputStateChange"), state->vm.vm->root_table, ng_integer(state->game.input_state), 0);
+            vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
 
             printf("Input Delayed: OFF");
         }
@@ -395,7 +395,7 @@ static void scene_set_actor(entity_t* e) {
     if(state->scene.actor == e)
         return;
     state->scene.actor = e;
-    vm_run_with_args2(NG_STRING("_selectedActorChanged"), state->vm.vm->root_table, e ? e->table : ng_null(), 0);
+    vm_call_root_func(NG_STRING("_selectedActorChanged"), e ? e->table : ng_null(), 0);
 }
 
 static ng_button* scene_find_button_at(ng_point_t pos) {
@@ -431,7 +431,7 @@ static ng_game_image* scene_find_image_at(ng_point_t pos) {
 static void scene_skip_cutscene(void) {
     NG_ASSERT(state->game.cutscene_id  && !state->game.doing_override && state->game.cutscene_override_code.type != NGNull);
     state->game.doing_override = 1;
-    vm_run_with_args2(NG_STRING("_overrideCutscene"), state->vm.vm->root_table, ng_integer(1), 0);
+    vm_call_root_func(NG_STRING("_overrideCutscene"), ng_integer(1), 0);
     vm_get_thread(state->game.cutscene_id)->dying = 1;
 
     // TODO: share this code
@@ -440,7 +440,7 @@ static void scene_skip_cutscene(void) {
     t->global = 1;
     dink_func_closure_t* func = clone_closure(state->vm.vm->arena, ng_func(state->game.cutscene_override_code));
     func->locals.data[0] = t->vm->root_table;
-    vm_run_function(state->vm.vm->arena, t, func);
+    vm_exec(t, func);
     state->game.cutscene_id = t->id;
 }
 
@@ -498,7 +498,7 @@ static void scene_event_triggered(entity_t* actor, ng_string_t event_name) {
 
     for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
         dink_thread_t* thread = &state->vm.vm->threads.data[i];
-        if(thread->state != PAUSED || thread->break_kind != BK_UNTIL_EVENT) continue;
+        if(thread->state != THREAD_PAUSED || thread->break_kind != BK_UNTIL_EVENT) continue;
         if(thread->break_object2.type != NGNull && vm_entity_from_value(thread->break_object2) != actor) continue;
 
         ng_string_t break_event_name = ng_str(thread->break_object);

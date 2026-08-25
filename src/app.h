@@ -62,18 +62,30 @@ static void app_update_hover(void) {
             // mouse leave
             if(state->hover_button) {
                 dink_func_closure_t* closure = ng_func(state->hover_button->code);
-                vm_run_with_args(closure, state->vm.vm->root_table, state->hover_button->id, ng_integer(BUTTON_EVENT_LEAVE), 0);
+                dink_thread_t* thread = vm_new_thread();
+                vm_push(thread, state->hover_button->id);
+                vm_push(thread, ng_integer(BUTTON_EVENT_LEAVE));
+                vm_call_closure(thread, ng_null(), closure, 2, 0);
+                thread->state = THREAD_DEAD;
             }
 
             // mouse enter
             if(hover_button) {
                 dink_func_closure_t* closure = ng_func(hover_button->code);
-                vm_run_with_args(closure, state->vm.vm->root_table, hover_button->id, ng_integer(BUTTON_EVENT_ENTER), 0);
+                dink_thread_t* thread = vm_new_thread();
+                vm_push(thread, hover_button->id);
+                vm_push(thread, ng_integer(BUTTON_EVENT_ENTER));
+                vm_call_closure(thread, ng_null(), closure, 2, 0);
+                thread->state = THREAD_DEAD;
             }
             state->hover_button = hover_button;
         } else if(hover_button) {
             dink_func_closure_t* closure = ng_func(hover_button->code);
-            vm_run_with_args(closure, state->vm.vm->root_table, hover_button->id, ng_integer(BUTTON_EVENT_LOITER), 0);
+            dink_thread_t* thread = vm_new_thread();
+            vm_push(thread, state->hover_button->id);
+            vm_push(thread, ng_integer(BUTTON_EVENT_LOITER));
+            vm_call_closure(thread, ng_null(), closure, 2, 0);
+            thread->state = THREAD_DEAD;
         }
     }
 
@@ -87,23 +99,20 @@ static void app_update_hover(void) {
         if(state->hover_entity != e) {
             if(state->hover_entity) {
                 // mouse leave
-                vm_run_with_args2(NG_STRING("_hoverObject"), 
-                    state->vm.vm->root_table,
+                vm_call_root_func(NG_STRING("_hoverObject"), 
                     ng_integer(HOVER_LEAVE),
                     state->hover_entity->table,
                     ng_point(room_pos.x, room_pos.y), 0);
             }
             if(e) {
                 // mouse enter  
-                vm_run_with_args2(NG_STRING("_hoverObject"), 
-                    state->vm.vm->root_table,
+                vm_call_root_func(NG_STRING("_hoverObject"), 
                     ng_integer(HOVER_ENTER),
                     e->table,
                     ng_point(room_pos.x, room_pos.y), 0);
             }
         } else if(e) {
-            vm_run_with_args2(NG_STRING("_hoverObject"), 
-                state->vm.vm->root_table,
+            vm_call_root_func(NG_STRING("_hoverObject"), 
                 ng_integer(HOVER_LOITER),
                 e->table,
                 ng_point(room_pos.x, room_pos.y), 0);
@@ -122,7 +131,6 @@ static void app_init(void) {
     double ns = timespec_diff_ns(t1, t0);
     printf("Δt = %f ms\n", ns/1000000.0);
 
-    dink_func_t *boot_root = dink_get_func(dink, "Boot.dinky", "$root$", 0);
     dink_vm_t *vm = vm_init(state->arena, dink);
 
     state->default_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Prefs.json"));
@@ -211,23 +219,15 @@ static void app_init(void) {
     
 
     // run boot scripts
-    dink_thread_t *thread = vm_new_thread();
-    thread->state = RUNNING;
-    for (uint32_t i = 0; i < dink->funcs.count; i++) {
-        if (strcmp(dink->funcs.data[i].script_name, "Boot.dinky") && !strcmp(dink->funcs.data[i].name, "$root$")) {
-            ng_log("*** Execute script: %s\n", dink->funcs.data[i].script_name);
+    dink_func_t *boot_root = &dink->funcs.data[0];
+    for (uint32_t i = 1; i < dink->funcs.count; i++) {
+        if (!strcmp(dink->funcs.data[i].name, "$root$")) {
             dink_func_t* f =  &dink->funcs.data[i];
-            thread->state = RUNNING;
-            vm_run_function(state->arena, thread, vm_closure(state->arena, f, 0, thread->vm->root_table));
-            if(thread->state != DEAD) {
-                NG_ASSERT(0);
-            }
+            vm_run_function(f, 0, 0);
         }
     }
-    
-    thread->state = RUNNING;
-    vm_run_function(state->arena, thread, vm_closure(state->arena, boot_root, 0, thread->vm->root_table));
-    state->thread = thread;
+
+    state->thread = vm_run_function(boot_root, 0, 0);
 
     // enable all debug flags
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_abundant_collectables"), ng_integer(1));
@@ -249,8 +249,8 @@ static void app_init(void) {
 
     _dbg_add_var(NG_STRING("Root table"), state->vm.vm->root_table);
 
-    state->thread->state = RUNNING;
-    vm_run_with_args2(NG_STRING("_main"), state->thread->vm->root_table, 0);
+    dink_func_t* f_main = dink_get_func(dink, 0, "_main", (ng_string_t){0, 0});
+    vm_run_function(f_main, 0, 0);
 }
 
 static void app_event(const sapp_event* event) {
@@ -261,8 +261,7 @@ static void app_event(const sapp_event* event) {
         case SAPP_EVENTTYPE_FOCUSED:
         case SAPP_EVENTTYPE_UNFOCUSED: {
             int focus_state = event->type == SAPP_EVENTTYPE_FOCUSED;
-            vm_run_with_args2(NG_STRING("_receiveGameFocus"), 
-                state->vm.vm->root_table, 
+            vm_call_root_func(NG_STRING("_receiveGameFocus"), 
                 ng_integer(focus_state), 0);
             // scene_pause_game(state ^ 1, 0x100);
             break;
@@ -291,8 +290,7 @@ static void app_event(const sapp_event* event) {
             if(!e) {
                 e = find_object_at(room_pos);
             }
-            vm_run_with_args2(NG_STRING("_receiveClickedDownAt"),
-                state->vm.vm->root_table, 
+            vm_call_root_func(NG_STRING("_receiveClickedDownAt"),
                 ng_point(state->cursor.pos.x, state->cursor.pos.y),
                 e ? e->table : ng_null(),
                 ng_integer(BUTTON_MOUSE_LEFT), 0);
@@ -301,13 +299,13 @@ static void app_event(const sapp_event* event) {
             if(state->game.input_state & INPUT_BUTTONS) {
                 if(state->hover_button && !state->hover_button->is_pressed) {
                     dink_func_closure_t* closure = ng_func(state->hover_button->code);
-                    vm_run_with_args(closure,
-                        closure->table,
-                        state->hover_button->id, // button id
-                        ng_integer(BUTTON_EVENT_DOWN), // event
-                        ng_point(state->cursor.pos.x, state->cursor.pos.y), // pos
-                        ng_integer(BUTTON_MOUSE_LEFT), // flags
-                        0);
+                    dink_thread_t* thread = vm_new_thread();
+                    vm_push(thread, state->hover_button->id);
+                    vm_push(thread, ng_integer(BUTTON_EVENT_DOWN));
+                    vm_push(thread, ng_point(state->cursor.pos.x, state->cursor.pos.y));
+                    vm_push(thread, ng_integer(BUTTON_MOUSE_LEFT));
+                    vm_call_closure(thread, ng_null(), closure, 4, 0);
+                    thread->state = THREAD_DEAD;
                     state->hover_button->is_pressed = 1;
                 }
             }
@@ -318,13 +316,13 @@ static void app_event(const sapp_event* event) {
             if(state->game.input_state & INPUT_BUTTONS) {
                 if(state->hover_button && state->hover_button->is_pressed) {
                     dink_func_closure_t* closure = ng_func(state->hover_button->code);
-                    vm_run_with_args(closure,
-                        closure->table,
-                        state->hover_button->id, // button id
-                        ng_integer(BUTTON_EVENT_UP), // event
-                        ng_point(state->cursor.pos.x, state->cursor.pos.y), // pos
-                        ng_integer(BUTTON_MOUSE_LEFT), // flags
-                        0);
+                    dink_thread_t* thread = vm_new_thread();
+                    vm_push(thread, state->hover_button->id);
+                    vm_push(thread, ng_integer(BUTTON_EVENT_UP));
+                    vm_push(thread, ng_point(state->cursor.pos.x, state->cursor.pos.y));
+                    vm_push(thread, ng_integer(BUTTON_MOUSE_LEFT));
+                    vm_call_closure(thread, ng_null(), closure, 4, 0);
+                    thread->state = THREAD_DEAD;
                     state->hover_button->is_pressed = 0;
                 }
             }
@@ -334,8 +332,7 @@ static void app_event(const sapp_event* event) {
             if(!e) {
                 e = find_object_at(room_pos);
             }
-            vm_run_with_args2(NG_STRING("_receiveClickedUpAt"),
-                    state->vm.vm->root_table, 
+            vm_call_root_func(NG_STRING("_receiveClickedUpAt"),
                     ng_point(state->cursor.pos.x, state->cursor.pos.y),
                     e ? e->table : ng_null(),
                     ng_integer(BUTTON_MOUSE_LEFT), 0);
@@ -356,7 +353,7 @@ static void app_event(const sapp_event* event) {
         }
         case SAPP_EVENTTYPE_RESIZED: {
             ng_room* room = state->scene.room;
-            vm_run_with_args2(NG_STRING("receiveAppLayoutDidChange"), room ? room->table : state->thread->vm->root_table, 0);
+            vm_call_root_func(NG_STRING("receiveAppLayoutDidChange"), 0);
             break;
         }
         default:

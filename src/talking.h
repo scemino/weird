@@ -100,7 +100,7 @@ static void sayline_stop(entity_t* actor) {
     entity_t* slot_actor = slot->actor;
 
     if (slot_actor) {
-      vm_run_with_args2(NG_STRING("_doneSayline"), state->vm.vm->root_table, slot_actor->table, 0);
+      vm_call_root_func(NG_STRING("_doneSayline"), slot_actor->table, 0);
     }
 
     slot->is_talking = 0;
@@ -132,10 +132,7 @@ static void _sayline_done(int32_t id) {
   sayline_slot_t* slot = &state->say_lines[id];
   if(!slot->actor) return;
 
-  vm_run_with_args2(NG_STRING("_doneSayline"),
-      state->vm.vm->root_table,
-      slot->actor->table,
-      0);
+  vm_call_root_func(NG_STRING("_doneSayline"), slot->actor->table, 0);
 
   uint32_t sid = slot->sid = 0;
 
@@ -207,8 +204,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
   // Text mode
   if (id == 0 || (state->settings.SAYLINE_MODE & 2) == 0) {
     obj_lip_sync_data(actor, ng_null()); // reset lipsync
-    ng_value_t time_v = vm_run_func_with_args(NG_STRING("_startSayline"), 
-        state->vm.vm->root_table,
+    ng_value_t time_v = vm_call_root_func(NG_STRING("_startSayline"), 
         actor->table,
         ng_string(state->vm.vm->arena, text.data, text.size),
         ng_integer(flags), 
@@ -269,7 +265,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
         flags |= 0x10000;
     }
 
-    vm_run_with_args2(NG_STRING("_startSayline"), state->vm.vm->root_table, actor->table, ng_string(state->arena, text.data, (int)text.size), ng_integer(flags), ng_integer(0), ng_integer(id), 0);
+    vm_call_root_func(NG_STRING("_startSayline"), actor->table, ng_string(state->arena, text.data, (int)text.size), ng_integer(flags), ng_integer(0), ng_integer(id), 0);
   }
 
   return DISPATCH_RESULT_OK;
@@ -284,7 +280,7 @@ static void _say_line(entity_t* actor, ng_string_t text) {
   }
 
   sayline_t line = parse_sayline(text);
-  ng_value_t script_result = vm_run_func_with_args(NG_STRING("_sayingLine"), state->vm.vm->root_table, actor->table, ng_string(state->arena, line.text.data, line.text.size), 0);
+  ng_value_t script_result = vm_call_root_func(NG_STRING("_sayingLine"), actor->table, ng_string(state->arena, line.text.data, line.text.size), 0);
   if(script_result.type == NGString) {
     ng_string_t new_text = ng_str(script_result);
     if(new_text.size > 0) {

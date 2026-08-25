@@ -512,9 +512,9 @@ static void ng_entity_enter_room(entity_t* e) {
     return;
 
   if(e->type == ENTITY_TYPE_ACTOR) {
-    vm_run_with_args2(NG_STRING("_receiveEnterActor"), state->vm.vm->root_table, e->table, 0);
+    vm_call_table_func(state->vm.vm->root_table, NG_STRING("_receiveEnterActor"), e->table, 0);
   } else {
-    vm_run_with_args2(NG_STRING("_receiveEnterObject"), state->vm.vm->root_table, e->table, 0);
+    vm_call_table_func(state->vm.vm->root_table, NG_STRING("_receiveEnterObject"), e->table, 0);
   }
   if(e->type != ENTITY_TYPE_TRIGGER) {
     // TODO: play default state animation
@@ -551,7 +551,7 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
   }
 
   ng_log("Entering room stage 1\n");
-  vm_run_with_args2(NG_STRING("_receiveEnterRoom"), room->table, room->table, ng_integer(1), 0);
+  vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(1), 0);
 
   ng_point_t center_pos = (ng_point_t){ room->room_size.x * .5f, room->room_size.y * .5f };
   camera_at(center_pos);
@@ -568,7 +568,7 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
   }
 
   ng_log("Entering room stage 2\n");
-  vm_run_with_args2(NG_STRING("_receiveEnterRoom"), room->table, room->table, ng_integer(2), 0);
+  vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(2), 0);
 
   for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
     for (uint32_t i = 0; i < room->layer_entities.count; i++) {
@@ -581,7 +581,7 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
     }
   }
 
-  vm_run_with_args2(NG_STRING("_receiveEnterRoom"), room->table, room->table, ng_integer(3), 0);
+  vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(3), 0);
 }
 
 static void stop_local_threads(void) {
@@ -603,7 +603,7 @@ static void ng_room_exit(arena_t *arena, ng_room* room) {
   }
 
   ng_log("Exiting room stage 1\n");
-  vm_run_with_args2(NG_STRING("_receiveExitRoom"), state->vm.vm->root_table, room->table, ng_integer(1), 0);
+  vm_call_root_func(NG_STRING("_receiveExitRoom"), room->table, ng_integer(1), 0);
 
   // for all objects:
   // - stop emitter if any
@@ -634,7 +634,7 @@ static void ng_room_exit(arena_t *arena, ng_room* room) {
     obj_exit_room(e);
   }
 
-  vm_run_with_args2(NG_STRING("_receiveExitObject"), state->vm.vm->root_table, room->table, ng_integer(2), 0);
+  vm_call_root_func(NG_STRING("_receiveExitObject"), room->table, ng_integer(2), 0);
 
   // TODO: clear render queue ?
 
@@ -757,7 +757,7 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
       }
 
       arrived_actor->has_arrived = 0;
-      vm_run_with_args2(NG_STRING("_receiveActorArrived"), state->vm.vm->root_table, arrived_actor->table, 0);
+      vm_call_root_func(NG_STRING("_receiveActorArrived"), arrived_actor->table, 0);
   }
 }
 

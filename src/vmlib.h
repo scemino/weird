@@ -11,7 +11,7 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
     func = ng_func(vm_get(thread, 1));
     start_args = 2;
   } else {
-    this_table = thread->closure->locals.data[0];
+    this_table = ng_null();
     func = ng_func(v);
     start_args = 1;
   }
@@ -21,10 +21,16 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
   for (uint32_t i = 0; i < num_params - start_args; i++) {
     func->locals.data[i + 1] = vm_get(thread, i + start_args);
   }
-  vm_run_function(thread->vm->arena, new_thread, func);
-  ng_log("%*sT#%uBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->id, thread->closure->func->script_name, thread->closure->func->name, thread->closure->pc);
-  vm_push(thread, ng_integer(new_thread->state == DEAD ? 0 : new_thread->id));
-  return 1;
+    for (uint32_t i=1; i <= num_params; i++) {
+        vm_push(new_thread, func->locals.data[i]);
+    }
+    if(vm_call_closure(new_thread, this_table, func, num_params, 0) == 0xca) {
+        vm_push(thread, ng_integer(new_thread->state == THREAD_DEAD ? 0 : new_thread->id));
+    } else {
+        new_thread->dying = 1;
+        vm_push(thread, ng_integer(0));
+    }
+    return 1;
 }
 
 static int32_t cmdStartThread(dink_thread_t *thread, uint32_t num_params) {
@@ -53,7 +59,7 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
     float to = to_float(vm_get(thread, 1));
     time = rnd_random_rngf(from, to);
   }
-  thread->state = PAUSED;
+  thread->state = THREAD_PAUSED;
   thread->break_kind = BK_TIME;
   thread->break_time = time;
   return 0;
@@ -119,8 +125,8 @@ static int32_t cmdBreakHere(dink_thread_t *thread, uint32_t num_params) {
   if(num_params==1) {
     frames = (int)to_float(vm_get(thread, 0));
   }
-  if(thread->state != DEAD) {
-    thread->state = PAUSED;
+  if(thread->state != THREAD_DEAD) {
+    thread->state = THREAD_PAUSED;
     thread->break_kind = BK_FRAMES;
     thread->break_time = 0;
     thread->break_frames = frames;
@@ -131,8 +137,8 @@ static int32_t cmdBreakHere(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) {
   int id = ng_int(vm_get(thread, 0));
-  if(thread->state != DEAD) {
-    thread->state = PAUSED;
+  if(thread->state != THREAD_DEAD) {
+    thread->state = THREAD_PAUSED;
     thread->break_time = 0;
     thread->break_frames = 0;
     thread->break_id = id;
@@ -143,8 +149,8 @@ static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params) {
-  if(thread->state != DEAD) {
-    thread->state = PAUSED;
+  if(thread->state != THREAD_DEAD) {
+    thread->state = THREAD_PAUSED;
     thread->break_kind = BK_ANIMATING;
     thread->break_time = 0;
     thread->break_frames = 0;
@@ -156,8 +162,8 @@ static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params
 }
 
 static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) {
-  if(thread->state != DEAD) {
-    thread->state = PAUSED;
+  if(thread->state != THREAD_DEAD) {
+    thread->state = THREAD_PAUSED;
     thread->break_kind = BK_YACKING;
     thread->break_time = 0;
     thread->break_frames = 0;
@@ -167,8 +173,8 @@ static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdBreakWhileTalking(dink_thread_t *thread, uint32_t num_params) {
-  if(thread->state != DEAD) {
-    thread->state = PAUSED;
+  if(thread->state != THREAD_DEAD) {
+    thread->state = THREAD_PAUSED;
     thread->break_kind = BK_TALKING;
     thread->break_frames = 0;
     thread->break_time = 0;
@@ -181,8 +187,8 @@ static int32_t cmdBreakWhileTalking(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdBreakWhileCutscene(dink_thread_t *thread, uint32_t num_params) {
-  if(thread->state != DEAD) {
-    thread->state = PAUSED;
+  if(thread->state != THREAD_DEAD) {
+    thread->state = THREAD_PAUSED;
     thread->break_kind = BK_CUTSCENE;
     thread->break_frames = 0;
     thread->break_time = 0;
@@ -192,8 +198,8 @@ static int32_t cmdBreakWhileCutscene(dink_thread_t *thread, uint32_t num_params)
 }
 
 static int32_t cmdBreakWhileWalking(dink_thread_t *thread, uint32_t num_params) {
-  if(thread->state != DEAD) {
-    thread->state = PAUSED;
+  if(thread->state != THREAD_DEAD) {
+    thread->state = THREAD_PAUSED;
     thread->break_kind = BK_WALKING;
     thread->break_object = vm_get(thread, 0);
     thread->break_time = 0;
@@ -204,8 +210,8 @@ static int32_t cmdBreakWhileWalking(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdBreakWhileCamera(dink_thread_t *thread, uint32_t num_params) {
-  if(thread->state != DEAD) {
-    thread->state = PAUSED;
+  if(thread->state != THREAD_DEAD) {
+    thread->state = THREAD_PAUSED;
     thread->break_kind = BK_CAMERA;
     thread->break_time = 0;
     thread->break_frames = 0;
@@ -215,7 +221,7 @@ static int32_t cmdBreakWhileCamera(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdBreakUntilEvent(dink_thread_t *thread, uint32_t num_params) {
-  if(thread->state != DEAD) {
+  if(thread->state != THREAD_DEAD) {
     float timeout = 10.0f;
     ng_value_t event_name = {0};
     ng_value_t entity = ng_null();
@@ -234,7 +240,7 @@ static int32_t cmdBreakUntilEvent(dink_thread_t *thread, uint32_t num_params) {
       event_name = vm_get(thread, 1);
       timeout = to_float(vm_get(thread, 2));
     }
-    thread->state = PAUSED;
+    thread->state = THREAD_PAUSED;
     thread->break_kind = BK_UNTIL_EVENT;
     thread->break_object = event_name;
     thread->break_object2 = entity;
@@ -245,8 +251,8 @@ static int32_t cmdBreakUntilEvent(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdBreakWhileInputOff(dink_thread_t *thread, uint32_t num_params) {
-  if(thread->state != DEAD) {
-    thread->state = PAUSED;
+  if(thread->state != THREAD_DEAD) {
+    thread->state = THREAD_PAUSED;
     thread->break_kind = BK_INPUT_OFF;
     thread->break_time = 0;
     thread->break_frames = 0;
@@ -259,7 +265,7 @@ static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
   int tid = ng_int(vm_get(thread, 0));
   int alive = 0;
   for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
-    if(state->vm.vm->threads.data[i].id == tid && state->vm.vm->threads.data[i].state != DEAD) {
+    if(state->vm.vm->threads.data[i].id == tid && state->vm.vm->threads.data[i].state != THREAD_DEAD) {
       alive = 1;
       break;
     }
@@ -273,7 +279,7 @@ static int32_t cmdThreadpauseglobal(dink_thread_t *thread, uint32_t num_params) 
   int count = 0;
   for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
     dink_thread_t* t = &state->vm.vm->threads.data[i];
-    if(t->state != DEAD && t->global && t->pauseable) {
+    if(t->state != THREAD_DEAD && t->global && t->pauseable) {
       count++;
       t->paused += pause;
     }

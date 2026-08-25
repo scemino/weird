@@ -115,7 +115,7 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
     if(NG_TEST_BIT(flags, 0xa)) {
       e->hidden = 0;
     }
-    vm_run_with_args2(NG_STRING("receiveStateChange"), e->table, ng_integer(NG_TEST_BIT(flags, 0xd) ? 1 : 0), 0);
+    vm_call_table_func(e->table, NG_STRING("receiveStateChange"), ng_integer(NG_TEST_BIT(flags, 0xd) ? 1 : 0), 0);
   }
   return 0;
 }
@@ -265,7 +265,7 @@ static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
     if (entity->room_id != 0) {
       ng_room* old_room = ng_room_by_id(entity->room_id);
       if (old_room) {
-        vm_run_with_args2(NG_STRING("_receiveExitActor"), state->vm.vm->root_table, entity->table, 0);
+        vm_call_root_func(NG_STRING("_receiveExitActor"), entity->table, 0);
         room_remove_actor(old_room, entity);
       }
     }
@@ -273,7 +273,7 @@ static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
     room_add_actor(room, entity);
 
     if (room == state->scene.room) {
-        vm_run_with_args2(NG_STRING("_receiveEnterActor"), state->vm.vm->root_table, entity->table, 0);
+        vm_call_root_func(NG_STRING("_receiveEnterActor"), entity->table, 0);
     }
   }
 

@@ -69,7 +69,7 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
             return 0;
         }
 
-        vm_run_with_args2(NG_STRING("_receiveInputStateChange"), state->vm.vm->root_table, ng_integer(state->game.input_state), 0);
+        vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
         return 0;
       }
 
@@ -80,7 +80,7 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
          state->game.input_states.data[state->game.input_states.count++] = old_state;
          state->game.input_state = new_state;
          if (old_state != INPUT_OFF || new_state == old_state) {
-            vm_run_with_args2(NG_STRING("_receiveInputStateChange"), state->vm.vm->root_table, ng_integer(state->game.input_state), 0);
+            vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
          } else {
             state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
          }
@@ -90,7 +90,7 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
          state->game.input_states.count = 0;
 
          if (old_state != INPUT_OFF || new_state == old_state) {
-            vm_run_with_args2(NG_STRING("_receiveInputStateChange"), state->vm.vm->root_table, ng_integer(new_state), 0);
+            vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(new_state), 0);
          } else {
             state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
          }
@@ -319,7 +319,7 @@ static int32_t cmdRoomFadeout(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
   dink_func_closure_t* main = ng_func(vm_get(thread, 0));
   ng_value_t override = num_params == 2 ? vm_get(thread, 1): ng_null();
-  vm_run_with_args2(NG_STRING("_startCutscene"), state->vm.vm->root_table, 0);
+  vm_call_root_func(NG_STRING("_startCutscene"), 0);
   
   dink_thread_t *new_thread = vm_new_thread();
   new_thread->vm = thread->vm;
@@ -328,8 +328,8 @@ static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
   state->game.cutscene_id = new_thread->id;
   state->game.cutscene_override_code = override;
   state->game.doing_override = 0;
-  vm_run_function(thread->vm->arena, new_thread, main);
-  new_thread->state = RUNNING;
+  vm_exec(new_thread, main);
+  new_thread->state = THREAD_RUNNING;
 
   return 0;
 }

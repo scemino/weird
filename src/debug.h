@@ -331,6 +331,8 @@ static const char* _dbg_get_entity_type_str(entity_type_t type) {
 static void dbg_objects(void) {
   static bool objects_open = true;
   static int hidden = 2;
+    
+    if(!state->scene.room) return;
 
   // sort objects
   sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*state->scene.room->layer_entities.count);
@@ -744,7 +746,7 @@ static void dbg_threads(void) {
       igTableHeadersRow();
       for (size_t i = 0; i < state->vm.vm->threads.count; i++) {
           dink_thread_t* thread = &state->vm.vm->threads.data[i];
-          if(thread->state == DEAD) continue;
+          if(thread->state == THREAD_DEAD || !thread->closure) continue;
           igTableNextRow();
           igTableNextColumn();
           igText("%s", thread->global ? "global" : "local");

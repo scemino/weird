@@ -1,6 +1,6 @@
 #define NG_PARAM1(inst)  (inst>>7)
-#define NG_PARAM2(inst) ((inst>>0x0F) & 0xFF)
-#define NG_PARAM3(inst) (inst>>0x17)
+#define NG_PARAM2(inst)  (inst>>0x0F)
+#define NG_PARAM3(inst)  (inst>>0x17)
 #define NG_OP(inst) ((enum dink_opcode_t)(inst & 0x3F))
 
 static stream_t stream_init(ng_pack_data data) {

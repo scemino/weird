@@ -10,7 +10,6 @@ enum Direction {
 };
 
 static void img_update(ng_game_image* img, float elapsed_s);
-static ng_value_t vm_run_func_with_args(ng_string_t name, ...);
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration);
 static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name);
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
@@ -21,7 +20,8 @@ static void ng_load_png(ng_string_t entry, sg_view view);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
 static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
-static void vm_run_with_args2(ng_string_t name, ...);
+static ng_value_t vm_call_root_func(ng_string_t name, ...);
+static ng_value_t vm_call_table_func(ng_value_t table, ng_string_t name, ...);
 static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration);
 static void obj_play_stand(entity_t* e, uint8_t dir);
 static void dump(ng_value_t value, int type);
@@ -97,17 +97,14 @@ static void obj_create_sprite(entity_t* this) {
         //     obj_play_stand(this, 0);
         // }
     } else {
-        // MODE 2: Skeletal Spine Sprite
         if (!this->sprite && this->costume_name.size) {
             obj_load_spine(state->vm.vm->arena, this->costume_name, this);
 
-            // Apply skin if specified
             if (this->spine_skin.size) {
                 obj_set_skin(this, this->spine_skin);
             }
             this->flags &= 0xfffeffff;
 
-            // Check if Spine asset contains an "empty" utility animation
             ng_string_t emptyAnimName = NG_STRING("empty");
             this->has_empty_anim = obj_has_animation(this->sprite, emptyAnimName);
             if (this->has_empty_anim) {
@@ -123,10 +120,8 @@ static void obj_create_sprite(entity_t* this) {
                 );
             }
 
-            // Trigger script VM event callback (receiveCreatedSpine)
-            vm_run_with_args2(NG_STRING("receiveCreatedSpine"), this->table, 0);
+            vm_call_table_func(this->table, NG_STRING("receiveCreatedSpine"), 0);
 
-            // Start default standing animation
             obj_play_stand(this, 0);
         }
     }
@@ -883,7 +878,7 @@ static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, floa
   if(img->type == IMG_IMAGE) {
     img->image.image = room_get_image(state->arena, e->room->sheet, anim_name);
   } else if(img->type == IMG_SPINE) {
-    ng_value_t adjusted_start = vm_run_func_with_args(NG_STRING("_receiveStartedAnimation"), e->table, ng_string(state->arena, anim_name.data, anim_name.size), 0);
+    ng_value_t adjusted_start = vm_call_root_func(NG_STRING("_receiveStartedAnimation"), e->table, ng_string(state->arena, anim_name.data, anim_name.size), 0);
     result = obj_play_spine_anim(e, 0, anim_name, flags, to_float(adjusted_start), end_frac, mix_duration);
     spine_update_state(&img->spine);
   }
@@ -2056,18 +2051,13 @@ static void _obj_walk_to(entity_t* e, ng_point_t dest_pos, int32_t final_dir) {
 }
 
 static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir) {
-    // entity must be placed in a room to walk
     if (!this->room) {
         return;
     }
 
-    // prepare parameters to trigger Dinky script callback '_receiveActorWalkTo'
-    // Invoke script hook to verify if actor movement is allowed/handled
-    ng_value_t script_result = vm_run_func_with_args(NG_STRING("_receiveActorWalkTo"), state->vm.vm->root_table, this->table, ng_point(target_pos.x, target_pos.y), 0);
-
+    ng_value_t script_result = vm_call_root_func(NG_STRING("_receiveActorWalkTo"), this->table, ng_point(target_pos.x, target_pos.y), 0);
     int32_t walk_allowed = to_int(script_result);
 
-    // if script returned non-zero, proceed with movement
     if (walk_allowed) {
         if (this->use_walkbox_set) {
             // TODO: Pathfinding mode: Calculate path through the room's walkbox mesh
@@ -2108,7 +2098,7 @@ static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir)
     } 
     else {
         // script denied/aborted the walk request
-        vm_run_with_args2(NG_STRING("_receiveActorWalkToAbort"), state->vm.vm->root_table, this->table, 0);
+        vm_call_root_func(NG_STRING("_receiveActorWalkToAbort"), 0);
     }
 }
 
@@ -2181,7 +2171,7 @@ static void obj_exit_room(entity_t* e) {
     }
 
     ng_string_t event_name = (e->type == ENTITY_TYPE_ACTOR) ? NG_STRING("_receiveExitActor") : NG_STRING("_receiveExitObject");
-    vm_run_with_args2(event_name, state->vm.vm->root_table, entity_table, 0);
+    vm_call_root_func(event_name, state->vm.vm->root_table, entity_table, 0);
 }
 
 static void obj_reset_animation_state(entity_t* e) {
@@ -2366,7 +2356,7 @@ static void obj_check_triggers(entity_t* self, uint8_t do_callback) {
                     trigger->executing = 1;
                     NG_SET_BIT(self->last_triggers_mask, slot);
 
-                    vm_run_with_args2(NG_STRING("_triggerCallback"), state->vm.vm->root_table, trigger->object->table, self->table, trigger->callback, ng_integer(2), 0);
+                    vm_call_root_func(NG_STRING("_triggerCallback"), trigger->object->table, self->table, trigger->callback, ng_integer(2), 0);
                     trigger->executing = 0;
                 }
             }
@@ -2374,7 +2364,7 @@ static void obj_check_triggers(entity_t* self, uint8_t do_callback) {
                 trigger->executing = 1;
                 NG_CLEAR_BIT(self->last_triggers_mask, slot);
 
-                vm_run_with_args2(NG_STRING("_triggerCallback"), state->vm.vm->root_table, trigger->object->table, self->table, trigger->callback, ng_integer(4), 0);
+                vm_call_root_func(NG_STRING("_triggerCallback"), trigger->object->table, self->table, trigger->callback, ng_integer(4), 0);
                 trigger->executing = 0;
             }
         }

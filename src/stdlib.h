@@ -197,12 +197,12 @@ static int ng_arr_sort_func_ex(const void* v1, const void* v2) {
   dink_func_closure_t* closure = clone_closure(state->vm.vm->arena, ng_func(_default_func));
   closure->locals.data[0] = state->vm.vm->root_table;
   closure->locals.data[1] = *a;
-  vm_run_function(state->vm.vm->arena, t, closure);
+  vm_exec(t, closure);
   ng_value_t a_field = t->stack.data[t->stack.count - 1];
   closure->locals.data[0] = state->vm.vm->root_table;
   closure->locals.data[1] = *b;
-  t->state = RUNNING;
-  vm_run_function(state->vm.vm->arena, t, closure);
+  t->state = THREAD_RUNNING;
+  vm_exec(t, closure);
   ng_value_t b_field = t->stack.data[t->stack.count - 1];
 
   return ng_compare(a_field, b_field);

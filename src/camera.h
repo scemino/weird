@@ -2,7 +2,6 @@ static void adjust_camera_magnets(ng_room* self, entity_t* actor);
 static ng_point_t* obj_room_position(const entity_t* e, ng_point_t* out_point);
 static ng_point_t obj_camera_offset(entity_t* e);
 static ng_point_t room_to_screen_opts(ng_point_t pos, uint32_t options);
-static void vm_run_with_args2(ng_string_t name, ...);
 
 typedef enum ng_layout_units_t {
     LAYOUT_POINTS = 0x0,
@@ -346,7 +345,7 @@ static void camera_update(float delta) {
         // } else 
         {
             ng_point_t screen_pos = room_to_screen_opts(state->cursor.pos, 0x31);
-            vm_run_with_args2(NG_STRING("_receiveCameraMoved"), state->vm.vm->root_table, ng_point(screen_pos.x, screen_pos.y), 0);
+            vm_call_root_func(NG_STRING("_receiveCameraMoved"), ng_point(screen_pos.x, screen_pos.y), 0);
         }
     }
 

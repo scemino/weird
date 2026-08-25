@@ -490,7 +490,7 @@ static uint8_t ng_dict_next(ng_dict_iter_t* iter, ng_string_t* key) {
     }
     *key = iter->dictionary->map[iter->index].key;
     iter->index++;
-    return key->size;
+    return 1;
 }
 
 uint32_t ng_dict_count(ng_dictionary_t *dict) {
