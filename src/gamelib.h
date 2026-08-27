@@ -317,20 +317,16 @@ static int32_t cmdRoomFadeout(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
+  NG_ASSERT(state->game.cutscene_id == 0 && "cutscene called while another cutscene is running");
+
   dink_func_closure_t* main = ng_func(vm_get(thread, 0));
   ng_value_t override = num_params == 2 ? vm_get(thread, 1): ng_null();
   vm_call_root_func(NG_STRING("_startCutscene"), 0);
   
-  dink_thread_t *new_thread = vm_new_thread();
-  new_thread->vm = thread->vm;
-  new_thread->global = 1;
-  new_thread->pauseable = 0;
-  state->game.cutscene_id = new_thread->id;
   state->game.cutscene_override_code = override;
   state->game.doing_override = 0;
-  vm_exec(new_thread, main);
-  new_thread->state = THREAD_RUNNING;
-
+  state->game.cutscene_id = vm_start_thread(main);
+  
   return 0;
 }
 
@@ -362,6 +358,13 @@ static int32_t cmdCutsceneDoOverride(dink_thread_t *thread, uint32_t num_params)
   return 1;
 }
 
+static int32_t cmdSaveGame(dink_thread_t *thread, uint32_t num_params) {
+    int32_t slot = to_int(vm_get(thread, 0));
+    fprintf(stderr, "TODO: saveGame slot=%d\n", slot);
+    vm_push_null(thread);
+    return 1;
+}
+
 static int32_t cmdLoadGame(dink_thread_t *thread, uint32_t num_params) {
     int32_t slot = to_int(vm_get(thread, 0));
 
@@ -385,6 +388,13 @@ static int32_t cmdRoomForID(dink_thread_t *thread, uint32_t num_params) {
   } else {
     vm_push_null(thread);
   }
+  return 1;
+}
+
+static int32_t cmdJoystickPosition(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: cmdJoyStickPosition
+  fprintf(stderr, "TODO: joystickPosition\n");
+  vm_push(thread, ng_point(0, 0));
   return 1;
 }
 
@@ -412,9 +422,11 @@ static void gamelib_init(void) {
     vm_add_native_func("roomFadeout", 1, 1, cmdRoomFadeout);
     vm_add_native_func("cutscene", 1, 2, cmdCutscene);
     vm_add_native_func("isSavegame", 1, 1, cmdIsSavegame);
+    vm_add_native_func("saveGame", 1, 1, cmdSaveGame);
     vm_add_native_func("loadGame", 1, 1, cmdLoadGame);
     vm_add_native_func("quickMessage", 1, 2, cmdQuickMessage);
     vm_add_native_func("iskeydown", 1, 1, cmdIsKeyDown);
     vm_add_native_func("cutsceneDoOverride", 0, 0, cmdCutsceneDoOverride);
     vm_add_native_func("roomForID", 1, 1, cmdRoomForID);
+    vm_add_native_func("joystickPosition", 1, 1, cmdJoystickPosition);
 }

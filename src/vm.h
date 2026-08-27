@@ -498,12 +498,20 @@ static void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_valu
       memcpy(data, a.value.string->data, a.value.string->size);
       memcpy(data + a.value.string->size, b.value.string->data, b.value.string->size);
       vm_push(thread, ng_string(thread->vm->arena, data, size));
-    } else if(a.type == NGString && b.type == NGInteger) {
-      uint32_t size = a.value.string->size + 11;
-      uint8_t* data = ARENA_ALLOC_ARRAY(thread->vm->arena, uint8_t, size);
-      int len = snprintf((char*)data + a.value.string->size, 11, "%d", b.value.integer);
-      memcpy(data, a.value.string->data, a.value.string->size);
-      vm_push(thread, ng_string(thread->vm->arena, data, a.value.string->size + (uint32_t)len));
+    } else if(a.type == NGString) {
+        if(b.type == NGInteger) {
+            uint32_t size = a.value.string->size + 11;
+            uint8_t* data = ARENA_ALLOC_ARRAY(thread->vm->arena, uint8_t, size);
+            int len = snprintf((char*)data + a.value.string->size, 11, "%d", b.value.integer);
+            memcpy(data, a.value.string->data, a.value.string->size);
+            vm_push(thread, ng_string(thread->vm->arena, data, a.value.string->size + (uint32_t)len));
+        } else if(b.type == NGNull) {
+            ng_string_t str_a = ng_str(a);
+            ng_string_t result = str_format(state->arena, "%.*s(null)", (int)str_a.size, str_a.data);
+            vm_push(thread, ng_string(state->arena, result.data, result.size));
+        } else {
+            NG_ASSERT(0);
+        }
     } else if(a.type == NGFloat || b.type == NGFloat) {
       float af = to_float(a);
       float bf = to_float(b);
@@ -840,12 +848,16 @@ static ng_value_t* find_raw_value(ng_value_t table, ng_string_t key) {
   return 0;
 }
 
-static void vm_die_thread(dink_thread_t* t) {
-  t->state = THREAD_DEAD;
-  if (t->id == state->game.cutscene_id) {
+static void vm_thread_ended(uint32_t tid) {
+  if (tid == state->game.cutscene_id) {
     state->game.cutscene_id = 0;
     vm_call_root_func(NG_STRING("_endCutscene"), 0);
   }
+}
+
+static void vm_die_thread(dink_thread_t* t) {
+  t->state = THREAD_DEAD;
+  vm_thread_ended(t->id);
 }
 
 static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
@@ -860,7 +872,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
   ng_value_t pending_parent_table = this_table;
   
   while (true) {
-    if (thread->state == THREAD_DEAD) return 0xca;
+    if (thread->state == THREAD_PAUSED) return THREAD_PAUSED;
 
     NG_ASSERT(closure->pc < closure->func->insts.count);
     uint32_t inst = closure->func->insts.data[closure->pc++];
@@ -877,6 +889,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     }
     case OP_PUSH_VAR: {
       ng_string_t var_name = ng_str(_vm_get_const(closure->func, NG_PARAM3(inst)));
+      
       // HACK: we should include define.dinky and preprocess code
       if(str_cequals(var_name, "NO") || str_cequals(var_name, "false")) {
         vm_push(thread, ng_integer(0));
@@ -1153,7 +1166,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       } else {
           _vm_pop_n(thread, -missing);
       }
-      return 0xcc;
+      return THREAD_EXIT;
     }
     case OP_POP: {
       _vm_pop_n(thread, NG_PARAM3(inst));
@@ -1213,8 +1226,6 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
           if ((flags & 4) && value.type == NGDictionary)
             pending_parent_table = value;
           vm_push(thread, *val);
-          break;
-
       } else if (value.type == NGDictionary && index.type == NGNull) {
           vm_push_null(thread);
       } else if (value.type == NGArray && index.type == NGInteger) {
@@ -1242,8 +1253,6 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
           } else {
               NG_ASSERT(0 && "Invalid key for POINT");
           }
-      } else if (value.type == NGNull) {
-          vm_push(thread, value);
       } else {
         if(!opt) {
           fprintf(stderr, "Invalid types for INDEX: %d and %d\n", value.type, index.type);
@@ -1442,26 +1451,26 @@ static int32_t vm_resume(dink_thread_t *self, uint32_t exit_stack_top) {
 
     while (true) {
         if (self->callstack.count == 0) {
-            return 0xc9;
+            return THREAD_DEAD;
         }
 
         dink_func_closure_t* closure = self->callstack.data[self->callstack.count-1];
         self->closure = closure;
         int32_t result = vm_exec(self, closure);
         // Handle yield or pause states
-        if (result == 0xca) {
-            self->state = 0xca;
-            return 0xca;
+        if (result == THREAD_PAUSED) {
+            self->state = THREAD_PAUSED;
+            return THREAD_PAUSED;
         }
 
         // Handle error or exception states
-        if (result == 0xce) {
-            self->state = 0xce;
-            return 0xce;
+        if (result == THREAD_ERROR) {
+            self->state = THREAD_ERROR;
+            return THREAD_ERROR;
         }
 
         // Handle frame exit / return
-        if (result == 0xcc) {
+        if (result == THREAD_EXIT) {
             // Stop execution if we reached the target stack frame boundary
             if (self->callstack.count == exit_stack_top) {
                 break;
@@ -1469,14 +1478,14 @@ static int32_t vm_resume(dink_thread_t *self, uint32_t exit_stack_top) {
             
             self->callstack.count--;
             
-        // If result is 0xCD, continue the execution loop without unwinding the stack pointer
-        } else if(result != 0xcd) {
+        // If result is THREAD_READY, continue the execution loop without unwinding the stack pointer
+        } else if(result != THREAD_READY) {
           // Unhandled return code, forward directly to caller
           return result;
         }
     }
 
-    return 0xcc;
+    return THREAD_EXIT;
 }
 
 static uint32_t _vm_thread_slot(void) {
@@ -1510,7 +1519,7 @@ int32_t vm_call_closure(dink_thread_t* self, ng_value_t this_table, dink_func_cl
 
     if (status >= 0) {
         if (status == 0xcd) {
-            status = vm_resume(self, self->callstack.count);
+            status = vm_resume(self, self->callstack.count-1);
         }
 
         switch (status) {
@@ -1615,7 +1624,10 @@ static void vm_run_threads(float frame_time_s) {
           thread->state = THREAD_RUNNING;
         }
     } else if(thread->state == THREAD_RUNNING) {
-        vm_resume(thread, 0);
+        int32_t status = vm_resume(thread, 0);
+        if(status == 0xc9) {
+            thread->dying = 1;
+        }
     }
   }
 }
@@ -1853,4 +1865,16 @@ static ng_value_t vm_call_root_func(ng_string_t name, ...) {
   }
 
   return ng_null();
+}
+
+static uint32_t vm_start_thread(dink_func_closure_t* closure) {
+  dink_thread_t *new_thread = vm_new_thread();
+  new_thread->global = 1;
+  new_thread->pauseable = 0;
+  uint32_t tid = new_thread->id;
+  
+  if(vm_call_closure(new_thread, ng_null(), closure, 0, 0) != THREAD_PAUSED) {
+    tid = 0;
+  }
+  return tid;
 }

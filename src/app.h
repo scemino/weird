@@ -66,7 +66,6 @@ static void app_update_hover(void) {
                 vm_push(thread, state->hover_button->id);
                 vm_push(thread, ng_integer(BUTTON_EVENT_LEAVE));
                 vm_call_closure(thread, ng_null(), closure, 2, 0);
-                thread->state = THREAD_DEAD;
             }
 
             // mouse enter
@@ -76,7 +75,6 @@ static void app_update_hover(void) {
                 vm_push(thread, hover_button->id);
                 vm_push(thread, ng_integer(BUTTON_EVENT_ENTER));
                 vm_call_closure(thread, ng_null(), closure, 2, 0);
-                thread->state = THREAD_DEAD;
             }
             state->hover_button = hover_button;
         } else if(hover_button) {
@@ -85,7 +83,6 @@ static void app_update_hover(void) {
             vm_push(thread, state->hover_button->id);
             vm_push(thread, ng_integer(BUTTON_EVENT_LOITER));
             vm_call_closure(thread, ng_null(), closure, 2, 0);
-            thread->state = THREAD_DEAD;
         }
     }
 
@@ -305,7 +302,6 @@ static void app_event(const sapp_event* event) {
                     vm_push(thread, ng_point(state->cursor.pos.x, state->cursor.pos.y));
                     vm_push(thread, ng_integer(BUTTON_MOUSE_LEFT));
                     vm_call_closure(thread, ng_null(), closure, 4, 0);
-                    thread->state = THREAD_DEAD;
                     state->hover_button->is_pressed = 1;
                 }
             }
@@ -322,7 +318,6 @@ static void app_event(const sapp_event* event) {
                     vm_push(thread, ng_point(state->cursor.pos.x, state->cursor.pos.y));
                     vm_push(thread, ng_integer(BUTTON_MOUSE_LEFT));
                     vm_call_closure(thread, ng_null(), closure, 4, 0);
-                    thread->state = THREAD_DEAD;
                     state->hover_button->is_pressed = 0;
                 }
             }

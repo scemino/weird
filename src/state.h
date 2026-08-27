@@ -12,7 +12,7 @@
 #define NG_MAX_PACKS                  (12)
 #define MAX_SPRITESHEETS              (120)
 #define MAX_SPRITESHEET_IMAGES        (512)
-#define MAX_STACK                     (256*30)
+#define MAX_STACK                     (256)
 #define MAX_NAT_FUNCS                 (300)
 #define MAX_THREADS                   (1000)
 #define MAX_CALLSTACK                 (100)
@@ -905,10 +905,11 @@ typedef struct dink_nat_func_t {
 } dink_nat_func_t;
 
 typedef enum dink_thread_state_t {
-	THREAD_DEAD = 0,
+	THREAD_DEAD = 0xc9,
 	THREAD_RUNNING = 0xcb,
-	THREAD_EXCEPTION = 0xce,
+	THREAD_ERROR = 0xce,
 	THREAD_EXIT = 0xcc,
+	THREAD_READY = 0xcd,
 	THREAD_PAUSED = 0xca,
 } dink_thread_state_t;
 

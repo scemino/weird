@@ -434,14 +434,11 @@ static void scene_skip_cutscene(void) {
     vm_call_root_func(NG_STRING("_overrideCutscene"), ng_integer(1), 0);
     vm_get_thread(state->game.cutscene_id)->dying = 1;
 
-    // TODO: share this code
-    dink_thread_t *t = vm_new_thread();
-    t->vm = state->vm.vm;
-    t->global = 1;
-    dink_func_closure_t* func = clone_closure(state->vm.vm->arena, ng_func(state->game.cutscene_override_code));
-    func->locals.data[0] = t->vm->root_table;
-    vm_exec(t, func);
-    state->game.cutscene_id = t->id;
+    uint32_t tid = vm_start_thread(ng_func(state->game.cutscene_override_code));
+    if(!tid) {
+        vm_thread_ended(state->game.cutscene_id);
+    }
+    state->game.cutscene_id = tid;
 }
 
 static void scene_fade_color_to(color_t color, float duration) {

@@ -440,6 +440,8 @@ static uint32_t audio_play_talkie(int32_t slot, ng_string_t talkie_id) {
 
 static uint32_t audio_play_talkie_event_at(int32_t slot, ng_string_t talkie_id, float x, float y, float z) {
     if(slot > 6) return 0;
+    // TODO:
+    return 0;
     uint32_t instance_id = state->audio.instance_id.next_id++;
     char event_path[128];
     snprintf(event_path, sizeof(event_path), "event:/vo%d_spatialized", slot);

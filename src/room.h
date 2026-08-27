@@ -634,7 +634,7 @@ static void ng_room_exit(arena_t *arena, ng_room* room) {
     obj_exit_room(e);
   }
 
-  vm_call_root_func(NG_STRING("_receiveExitObject"), room->table, ng_integer(2), 0);
+  vm_call_root_func(NG_STRING("_receiveExitRoom"), room->table, ng_integer(2), 0);
 
   // TODO: clear render queue ?
 

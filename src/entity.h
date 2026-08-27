@@ -281,6 +281,8 @@ static void obj_show_layer1(entity_t* this, int32_t layerFlag, bool state) {
 static void obj_set_talk_frame(entity_t* this, int32_t frame) {
     int32_t talkFrame = frame;
 
+    if(!this->sprite) return;
+
     // entity uses Spine skeletal animation
     if (this->spine) {
         if (talkFrame != this->talk_frame) {

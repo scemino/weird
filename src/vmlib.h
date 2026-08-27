@@ -4,33 +4,31 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
   new_thread->global = global;
   ng_value_t v = vm_get(thread, 0);
   ng_value_t this_table;
-  dink_func_closure_t * func;
+  
+  dink_func_closure_t* closure;
   uint32_t start_args;
   if(v.type == NGDictionary) {
     this_table = v;
-    func = ng_func(vm_get(thread, 1));
+    closure = ng_func(vm_get(thread, 1));
     start_args = 2;
   } else {
     this_table = ng_null();
-    func = ng_func(v);
+    closure = ng_func(v);
     start_args = 1;
   }
-  
-  func = clone_closure(thread->vm->arena, func);
-  func->locals.data[0] = this_table;
-  for (uint32_t i = 0; i < num_params - start_args; i++) {
-    func->locals.data[i + 1] = vm_get(thread, i + start_args);
+    
+  for(uint32_t i = start_args; i < num_params; i++) {
+      ng_value_t arg = vm_get(thread, i);
+      vm_push(new_thread, arg);
   }
-    for (uint32_t i=1; i <= num_params; i++) {
-        vm_push(new_thread, func->locals.data[i]);
-    }
-    if(vm_call_closure(new_thread, this_table, func, num_params, 0) == 0xca) {
-        vm_push(thread, ng_integer(new_thread->state == THREAD_DEAD ? 0 : new_thread->id));
-    } else {
-        new_thread->dying = 1;
-        vm_push(thread, ng_integer(0));
-    }
-    return 1;
+    
+  if(vm_call_closure(new_thread, this_table, closure, num_params - start_args, 0) == 0xca) {
+      vm_push(thread, ng_integer(new_thread->id));
+  } else {
+      new_thread->dying = 1;
+      vm_push(thread, ng_integer(0));
+  }
+  return 1;
 }
 
 static int32_t cmdStartThread(dink_thread_t *thread, uint32_t num_params) {
@@ -130,7 +128,6 @@ static int32_t cmdBreakHere(dink_thread_t *thread, uint32_t num_params) {
     thread->break_kind = BK_FRAMES;
     thread->break_time = 0;
     thread->break_frames = frames;
-    return -1;
   }
   return 0;
 }
@@ -143,7 +140,6 @@ static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) 
     thread->break_frames = 0;
     thread->break_id = id;
     thread->break_kind = BK_RUNNING;
-    return -1;
   }
   return 0;
 }
@@ -156,7 +152,6 @@ static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params
     thread->break_frames = 0;
     thread->break_object = vm_get(thread, 0);
     thread->break_object2 = vm_get(thread, 1); // animation
-    return -1;
   }
   return 0;
 }
@@ -167,7 +162,6 @@ static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) 
     thread->break_kind = BK_YACKING;
     thread->break_time = 0;
     thread->break_frames = 0;
-    return -1;
   }
   return 0;
 }
@@ -181,7 +175,6 @@ static int32_t cmdBreakWhileTalking(dink_thread_t *thread, uint32_t num_params) 
     if(num_params == 1) {
       thread->break_object = vm_get(thread, 0);
     }
-    return -1;
   }
   return 0;
 }
@@ -192,7 +185,6 @@ static int32_t cmdBreakWhileCutscene(dink_thread_t *thread, uint32_t num_params)
     thread->break_kind = BK_CUTSCENE;
     thread->break_frames = 0;
     thread->break_time = 0;
-    return -1;
   }
   return 0;
 }
@@ -204,7 +196,6 @@ static int32_t cmdBreakWhileWalking(dink_thread_t *thread, uint32_t num_params) 
     thread->break_object = vm_get(thread, 0);
     thread->break_time = 0;
     thread->break_frames = 0;
-    return -1;
   }
   return 0;
 }
@@ -215,7 +206,6 @@ static int32_t cmdBreakWhileCamera(dink_thread_t *thread, uint32_t num_params) {
     thread->break_kind = BK_CAMERA;
     thread->break_time = 0;
     thread->break_frames = 0;
-    return -1;
   }
   return 0;
 }
@@ -245,7 +235,6 @@ static int32_t cmdBreakUntilEvent(dink_thread_t *thread, uint32_t num_params) {
     thread->break_object = event_name;
     thread->break_object2 = entity;
     thread->break_time = timeout;
-    return -1;
   }
   return 0;
 }
@@ -256,7 +245,6 @@ static int32_t cmdBreakWhileInputOff(dink_thread_t *thread, uint32_t num_params)
     thread->break_kind = BK_INPUT_OFF;
     thread->break_time = 0;
     thread->break_frames = 0;
-    return -1;
   }
   return 0;
 }
