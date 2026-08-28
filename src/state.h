@@ -737,6 +737,7 @@ typedef struct dink_func_closure_t {
 	uint32_t pc;
 	ng_value_t table; /// the environment object
 	ng_value_t enclosing_table;
+    uint8_t is_clone;
 } dink_func_closure_t;
 
 typedef struct dink_funcs_t {

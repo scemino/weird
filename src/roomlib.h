@@ -65,7 +65,6 @@ static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
   }
 
   scene_enter_room(room_id, entity_id);
-  ng_log("%*sBack to function %s %s (pc: %u)\n", thread->callstack.count, "", thread->closure->func->script_name, thread->closure->func->name, thread->closure->pc);
   return 0;
 }
 

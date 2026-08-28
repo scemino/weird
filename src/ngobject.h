@@ -550,48 +550,115 @@ static int ng_compare(ng_value_t a, ng_value_t b) {
   int result = b.type - a.type;
   if (result != 0) {
     if(a.type == NGInteger && b.type == NGFloat) {
-      if(to_float(a) == ng_flt(b) ) { return 0; }
-      else if( to_float(a) < ng_flt(b) ) { return -1; }
-      else { return 1; }
+      return to_float(a) == ng_flt(b) ? 1: 0;
     } else if(a.type == NGFloat && b.type == NGInteger) {
-      if( ng_flt(a) == to_float(b) ) { return 0; }
-      else if( ng_flt(a) < to_float(b) ) { return -1; }
-      else { return 1; }
-    } else if(a.type == NGNull) { 
-      return -1; 
-    } else if(b.type == NGNull) { 
-      return 1; 
-    } else { 
-      NG_ASSERT(0 && "Invalid types for comparison"); 
-      return false; 
+      return ng_flt(a) == to_float(b) ? 1: 0;
+    } else {
+      return 0; 
     }
   }
   switch (a.type) {
     case NGNull:
-      return 0;
+      return 1;
     case NGInteger:
-      if(a.value.integer == b.value.integer) return 0;
-      return a.value.integer < b.value.integer ? -1 : 1;
+      return (a.value.integer == b.value.integer) ? 1 : 0;
     case NGFloat:
-    if(a.value.fvalue == b.value.fvalue) return 0;
-      return a.value.fvalue < b.value.fvalue ? -1 : 1;
+      if(a.value.fvalue == b.value.fvalue) return 1;
+      double diff = fabs(a.value.fvalue - b.value.fvalue);
+      return (diff < 0.0001) ? 1 : 0;
     case NGString:
-      if (b.value.string->size == a.value.string->size) {
-        return memcmp(a.value.string->data, b.value.string->data, a.value.string->size);
-      }
-      return a.value.string->size < b.value.string->size ? -1 : 1;
-    case NGDictionary:
-      if (a.value.dictionary == b.value.dictionary) return 0;
-      return a.value.dictionary < b.value.dictionary ? -1 : 1;
-    case NGArray:
-      if (a.value.array == b.value.array) return 0;
-      return a.value.array < b.value.array ? -1 : 1;
+      if (b.value.string->size != a.value.string->size)  return 0;
+      return memcmp(a.value.string->data, b.value.string->data, a.value.string->size) == 0 ? 1 : 0;
+    case NGPoint:
+      if(a.value.point.x != b.value.point.x) return 0;
+      if(a.value.point.y != b.value.point.y) return 0;
+      return 1;
     default:
-      NG_ASSERT(0 && "Compare not implemented for this type");
       return 0;
   }
 }
 
+static int ng_lower(ng_value_t a, ng_value_t b) {
+  if (a.type != b.type) {
+    if(a.type == NGInteger && b.type == NGFloat) {
+      return to_float(a) < ng_flt(b) ? 1: 0;
+    } else if(a.type == NGFloat && b.type == NGInteger) {
+      return ng_flt(a) < to_float(b) ? 1: 0;
+    } else {
+      return 0; 
+    }
+  }
+  switch (a.type) {
+    case NGInteger:
+      return (a.value.integer < b.value.integer) ? 1 : 0;
+    case NGFloat:
+      return a.value.fvalue < b.value.fvalue ? 1 : 0;
+    default:
+      return 0;
+  }
+}
+
+static int ng_lower_or_equals(ng_value_t a, ng_value_t b) {
+  if (a.type != b.type) {
+    if(a.type == NGInteger && b.type == NGFloat) {
+      return to_float(a) <= ng_flt(b) ? 1: 0;
+    } else if(a.type == NGFloat && b.type == NGInteger) {
+      return ng_flt(a) <= to_float(b) ? 1: 0;
+    } else {
+      return 0; 
+    }
+  }
+  switch (a.type) {
+    case NGInteger:
+      return (a.value.integer <= b.value.integer) ? 1 : 0;
+    case NGFloat:
+      return a.value.fvalue <= b.value.fvalue ? 1 : 0;
+    default:
+      return 0;
+  }
+}
+
+static int ng_greater_or_equals(ng_value_t a, ng_value_t b) {
+  if (a.type != b.type) {
+    if(a.type == NGInteger && b.type == NGFloat) {
+      return to_float(a) >= ng_flt(b) ? 1: 0;
+    } else if(a.type == NGFloat && b.type == NGInteger) {
+      return ng_flt(a) >= to_float(b) ? 1: 0;
+    } else {
+      return 0; 
+    }
+  }
+  switch (a.type) {
+    case NGInteger:
+      return (a.value.integer >= b.value.integer) ? 1 : 0;
+    case NGFloat:
+      return a.value.fvalue >= b.value.fvalue ? 1 : 0;
+    default:
+      return 0;
+  }
+}
+
+static int ng_greater(ng_value_t a, ng_value_t b) {
+  if (a.type != b.type) {
+    if(a.type == NGInteger && b.type == NGFloat) {
+      return to_float(a) > ng_flt(b) ? 1: 0;
+    } else if(a.type == NGFloat && b.type == NGInteger) {
+      return ng_flt(a) > to_float(b) ? 1: 0;
+    } else {
+      return 0; 
+    }
+  }
+  switch (a.type) {
+    case NGInteger:
+      return (a.value.integer > b.value.integer) ? 1 : 0;
+    case NGFloat:
+      return a.value.fvalue > b.value.fvalue ? 1 : 0;
+    default:
+      return 0;
+  }
+}
+
+// TODO: rename it ng_closure()
 static ng_value_t ng_function(dink_func_closure_t* func) {
   NG_ASSERT(func && "Function must not be NULL");
   ng_value_t new_value;

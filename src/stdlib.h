@@ -67,11 +67,9 @@ static int32_t cmdFrametime(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
-  // ng_log( "ArrayAppend called\n");
   ng_value_t v_arr = vm_get(thread, 0);
   ng_value_t v = vm_get(thread, 1);
   if(v_arr.type != NGArray) {
-    dump(thread->vm->root_table, 0);
     NG_ASSERT(0 && "First parameter must be an array");
   }
   ng_array_t *arr = ng_arr(v_arr);
@@ -187,25 +185,25 @@ static int32_t cmdArrayPrepend(dink_thread_t *thread, uint32_t num_params) {
 static int ng_arr_sort_func(const void* v1, const void* v2) {
   const ng_value_t* a = (const ng_value_t*)v1;
   const ng_value_t* b = (const ng_value_t*)v2;
-  return ng_compare(*a, *b);
+  return ng_lower(*a, *b);
 }
 
 static int ng_arr_sort_func_ex(const void* v1, const void* v2) {
   const ng_value_t* a = (const ng_value_t*)v1;
   const ng_value_t* b = (const ng_value_t*)v2;
   dink_thread_t* t = vm_new_thread();
-  dink_func_closure_t* closure = clone_closure(state->vm.vm->arena, ng_func(_default_func));
+  dink_func_closure_t* closure = ng_func(_default_func);
   closure->locals.data[0] = state->vm.vm->root_table;
   closure->locals.data[1] = *a;
-  vm_exec(t, closure);
-  ng_value_t a_field = t->stack.data[t->stack.count - 1];
+  vm_call_closure(t, ng_null(), closure, 1, 1);
+  ng_value_t a_field = _vm_pop(t);
   closure->locals.data[0] = state->vm.vm->root_table;
   closure->locals.data[1] = *b;
   t->state = THREAD_RUNNING;
-  vm_exec(t, closure);
-  ng_value_t b_field = t->stack.data[t->stack.count - 1];
+  vm_call_closure(t, ng_null(), closure, 1, 1);
+  ng_value_t b_field = _vm_pop(t);
 
-  return ng_compare(a_field, b_field);
+  return ng_lower(a_field, b_field);
 }
 
 static int32_t cmdArraySort(dink_thread_t *thread, uint32_t num_params) {
