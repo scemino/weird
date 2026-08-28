@@ -34,7 +34,7 @@ static ng_font* font_create(arena_t* arena, ng_string_t name, float size) {
 	font->font = font_normal;
 	font->size = size;
 	font->name = name;
-	arena_restore(arena, pos);
+	// TODO: arena_restore(arena, pos);
 	return font;
 }
 
