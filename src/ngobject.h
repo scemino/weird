@@ -573,6 +573,16 @@ static int ng_compare(ng_value_t a, ng_value_t b) {
       if(a.value.point.x != b.value.point.x) return 0;
       if(a.value.point.y != b.value.point.y) return 0;
       return 1;
+    case NGDictionary:
+      return a.value.dictionary == b.value.dictionary ? 1 : 0;
+    case NGArray:
+      return a.value.array == b.value.array ? 1 : 0;
+    case NGClosure:
+      return a.value.function == b.value.function ? 1 : 0;
+    case NGNatFunction:
+      return a.value.integer == b.value.integer ? 1 : 0;
+    case NGNatPtr:
+      return a.value.nat_ptr == b.value.nat_ptr ? 1 : 0;
     default:
       return 0;
   }
