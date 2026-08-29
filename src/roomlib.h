@@ -148,7 +148,7 @@ static int32_t cmdRoomToScreen(dink_thread_t *thread, uint32_t num_params) {
   if(room) {
     ng_point_t room_pos = ng_pt(vm_get(thread, 0));
     ng_point_t screen_pos = room_to_screen(room_pos);
-    vm_push(thread, ng_point(screen_pos.x, SCREEN_HEIGHT - screen_pos.y));
+    vm_push(thread, ng_point(screen_pos.x, screen_pos.y));
     return 1;
   }
   return 0;
@@ -158,7 +158,6 @@ static int32_t cmdScreenToRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_room* room = state->scene.room;
   if(room) {
     ng_point_t screen_pos = ng_pt(vm_get(thread, 0));
-    screen_pos.y = SCREEN_HEIGHT - screen_pos.y;
     ng_point_t room_pos = screen_to_room(screen_pos);
     vm_push(thread, ng_point(room_pos.x, room_pos.y));
     return 1;
