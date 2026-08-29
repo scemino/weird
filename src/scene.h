@@ -618,7 +618,7 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
     }
 
     if (state->scene.room) {
-        ng_room_exit(state->arena, state->scene.room);
+        room_exit(state->arena, state->scene.room);
     }
 
     if (state->scene.actor) {
@@ -661,7 +661,7 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
     camera_at(initial_cam_pos);
 
     int32_t initial_set_camera_id = state->scene.set_camera;
-    ng_room_enter(state->arena, target_room);
+    room_enter(state->arena, target_room);
 
     entity_t* focus_object = vm_get_entity_by_id(object_id);
     state->scene.snap_camera = true;

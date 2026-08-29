@@ -1447,6 +1447,7 @@ typedef struct app_state_t{
 	} game;
 
 	struct {
+		arena_t* arena;
 		FMOD_SYSTEM * system;
 		FMOD_STUDIO_SYSTEM *studio_system;
         FMOD_STUDIO_BANK* banks[MAX_BANKS];

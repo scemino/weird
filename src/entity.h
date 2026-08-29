@@ -2173,7 +2173,7 @@ static void obj_exit_room(entity_t* e) {
     }
 
     ng_string_t event_name = (e->type == ENTITY_TYPE_ACTOR) ? NG_STRING("_receiveExitActor") : NG_STRING("_receiveExitObject");
-    vm_call_root_func(event_name, state->vm.vm->root_table, entity_table, 0);
+    vm_call_root_func(event_name, entity_table, 0);
 }
 
 static void obj_reset_animation_state(entity_t* e) {
@@ -2497,4 +2497,22 @@ static void obj_put_at(entity_t* this, ng_point_t pos, int32_t dir) {
     obj_set_room_position(this, final_pos, 0);
     obj_face_dir(this, dir, true);
     this->turn_to_dir = 0;
+}
+
+static void obj_enter_room(entity_t* e) {
+  if (e->type == ENTITY_TYPE_SPOT)
+    return;
+
+  if(e->type == ENTITY_TYPE_ACTOR) {
+    vm_call_root_func(NG_STRING("_receiveEnterActor"), e->table, 0);
+  } else {
+    vm_call_root_func(NG_STRING("_receiveEnterObject"), e->table, 0);
+  }
+  if(e->type != ENTITY_TYPE_TRIGGER) {
+    // TODO: play default state animation
+  }
+}
+
+static void obj_release_images(entity_t* e) {
+    e->sprite = 0;
 }

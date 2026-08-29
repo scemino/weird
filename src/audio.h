@@ -6,6 +6,7 @@ static const char* BUS_MUSIC = "music";
 static const char* BUS_VOICE = "voice";
 
 typedef struct _audio_handle_t {
+    const char* name;
     ng_pack_data data;
     uint64_t pos;
 } _audio_handle_t;
@@ -57,6 +58,7 @@ static void show_sound_text(ng_string_t text, entity_t* obj) {
 static FMOD_RESULT _audio_open(const char *name, unsigned int *filesize, void **handle, void *userdata) {
     ng_pack_data data = ng_packs_read_raw(NG_STRING(name));
     _audio_handle_t* h = malloc(sizeof(_audio_handle_t));
+    h->name = name;
     h->data = data;
     h->pos = 0;
     *filesize = data.size;
@@ -139,7 +141,7 @@ static void audio_set_event_volume(int32_t instance_id, float volume) {
     }
 }
 
-int32_t FMOD_ERROR(enum FMOD_RESULT result, const char* info) {
+static int32_t FMOD_ERROR(enum FMOD_RESULT result, const char* info) {
     if (result) {
         uint64_t result_id = (uint64_t)result;
         if (info) {
@@ -218,7 +220,7 @@ static FMOD_STUDIO_EVENTDESCRIPTION* _audio_get_fmod_event(uint32_t event_id) {
         return NULL;
     }
 
-    char* event_name = to_cstr(event_name_obj);
+    char* event_name = str_to_cstr(state->audio.arena, event_name_obj);
 
     FMOD_STUDIO_EVENTDESCRIPTION* event_desc = NULL;
     
@@ -402,7 +404,7 @@ static FMOD_RESULT _audio_programmer_sound_callback(uint32_t type, FMOD_STUDIO_E
 static uint32_t audio_play_talkie(int32_t slot, ng_string_t talkie_id) {
     if (slot > 6) return 0;
 
-    char* talk = to_cstr(talkie_id);
+    char* talk = str_to_cstr(state->audio.arena, talkie_id);
     uint32_t next_id = state->audio.instance_id.next_id++;
 
     char eventPath[256];
@@ -440,8 +442,7 @@ static uint32_t audio_play_talkie(int32_t slot, ng_string_t talkie_id) {
 
 static uint32_t audio_play_talkie_event_at(int32_t slot, ng_string_t talkie_id, float x, float y, float z) {
     if(slot > 6) return 0;
-    // TODO:
-    return 0;
+    
     uint32_t instance_id = state->audio.instance_id.next_id++;
     char event_path[128];
     snprintf(event_path, sizeof(event_path), "event:/vo%d_spatialized", slot);
@@ -493,7 +494,7 @@ static uint32_t audio_play_talkie_event_at(int32_t slot, ng_string_t talkie_id, 
         uint32_t key_id = (uint32_t)instance_id;
         ng_hmput(state->audio.active_event_instance_map, key_id, event_inst);
 
-        ng_hmput(state->audio.programmer_sound_map, key_id, to_cstr(talkie_id));
+        ng_hmput(state->audio.programmer_sound_map, key_id, str_to_cstr(state->audio.arena, talkie_id));
 
         // j_Mtx_unlock(&GGSoundFMOD__callback_mutex);
 
@@ -618,7 +619,7 @@ static void audio_stop_all_local_sounds(void) {
     ng_arrfree(state->audio.local_sounds);
 }
 
-float audio_set_volume(const char* name, float volume) {
+static float audio_set_volume(const char* name, float volume) {
     char vca_path[256];
 
     if (name != NULL) {
@@ -657,7 +658,7 @@ static void audio_set_bus_volume(ng_string_t bus, float volume) {
         target_volume = bus_volume * 2.0f;
     }
 
-    float applied_volume = audio_set_volume(to_cstr(bus), target_volume);
+    float applied_volume = audio_set_volume(str_to_cstr(state->audio.arena, bus), target_volume);
     if (is_music_bus) {
         audio_set_volume("paused", applied_volume);
     }

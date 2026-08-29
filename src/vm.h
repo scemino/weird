@@ -432,9 +432,6 @@ static int32_t vm_call_func(dink_thread_t *thread, ng_value_t table, dink_func_c
 }
 
 static dink_func_closure_t* vm_closure(arena_t *arena, dink_func_t* func, dink_func_closure_t* parent_closure, ng_value_t table) {
-    if(strncmp(func->uid, "YXWOLPXOVKBVPBPR", 16)==0) {
-        int tmp=42;
-    }
   dink_func_closure_t* closure = ARENA_ALLOC(arena, dink_func_closure_t);
   closure->is_clone = 0;
   closure->func = func;
@@ -1160,9 +1157,6 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
           ng_value_t* val = opt ? find_raw_value(value, key): find_value(value, key);
           if(!val) {
               if (opt) {
-                  if(str_cequals(key, "page1")) {
-                      int tmp=42;
-                  }
                 vm_push_null(thread); break;
               }
               fprintf(stderr, "Can't find index %.*s.\n", key.size, key.data);

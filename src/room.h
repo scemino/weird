@@ -3,7 +3,7 @@
 #define CAMERAFLAG_SHAKE  0x40
 #define CAMERAFLAG_ROTATE 0x10
 
-static void ng_room_exit(arena_t *arena, ng_room* room);
+static void room_exit(arena_t *arena, ng_room* room);
 static entity_t* scene_get_actor(void);
 static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect);
 static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
@@ -507,21 +507,7 @@ static ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   return room;
 }
 
-static void ng_entity_enter_room(entity_t* e) {
-  if (e->type == ENTITY_TYPE_SPOT)
-    return;
-
-  if(e->type == ENTITY_TYPE_ACTOR) {
-    vm_call_table_func(state->vm.vm->root_table, NG_STRING("_receiveEnterActor"), e->table, 0);
-  } else {
-    vm_call_table_func(state->vm.vm->root_table, NG_STRING("_receiveEnterObject"), e->table, 0);
-  }
-  if(e->type != ENTITY_TYPE_TRIGGER) {
-    // TODO: play default state animation
-  }
-}
-
-static void ng_room_enter(arena_t *arena, ng_room* room) {
+static void room_enter(arena_t *arena, ng_room* room) {
   room->hide_render = 0;
   ng_room* current_room = state->scene.room;
   if(current_room == room)
@@ -559,12 +545,13 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities.data[i]->key.size, room->layer_entities.data[i]->key.data, room->layer_entities.data[i]->id);
     obj_create_images(arena, room->layer_entities.data[i]);
+    room->layer_entities.data[i]->deleted = 0;
   }
 
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* e = room->layer_entities.data[i];
     if(e->type == ENTITY_TYPE_ACTOR) continue;
-    ng_entity_enter_room(e);
+    obj_enter_room(e);
   }
 
   ng_log("Entering room stage 2\n");
@@ -574,7 +561,7 @@ static void ng_room_enter(arena_t *arena, ng_room* room) {
     for (uint32_t i = 0; i < room->layer_entities.count; i++) {
       entity_t* e = room->layer_entities.data[i];
       if(e->type != ENTITY_TYPE_ACTOR) continue;
-      ng_entity_enter_room(e);
+      obj_enter_room(e);
       e->last_triggers_mask = 0;
       obj_check_triggers(e, 1);
       obj_create_sprite(e);
@@ -593,14 +580,22 @@ static void stop_local_threads(void) {
   }
 }
 
-static void ng_room_exit(arena_t *arena, ng_room* room) {
-  // stop local threads
-  stop_local_threads();
-
-  // release images
+static void room_release_images(ng_room* room) {
   for (size_t i = 0; i < MAX_LAYERS; i++) {
+    ng_image* img = room->layer_images[i];
+    while(img) {
+      ng_image* next = img->next;
+      img->next = 0;
+      img = next;
+    }
     room->layer_images[i] = 0;
   }
+}
+
+static void room_exit(arena_t *arena, ng_room* room) {
+  stop_local_threads();
+
+  room_release_images(room);
 
   ng_log("Exiting room stage 1\n");
   vm_call_root_func(NG_STRING("_receiveExitRoom"), room->table, ng_integer(1), 0);
@@ -618,7 +613,7 @@ static void ng_room_exit(arena_t *arena, ng_room* room) {
     // obj_stop_emitter(e);
     //}
     // TODO: room_attach_to_layer(room, e, 0xFFFFFC19); ?
-    // TODO: obj_release_images(e);
+    obj_release_images(e);
     obj_exit_room(e);
   }
   

@@ -10,6 +10,8 @@ int main(int argc, char **argv) {
     arena_t *arena = arena_init(MB(512));
     app_state_init(arena);
     state->arena = arena;
+    arena_t *audio_arena = arena_init(MB(1));
+    state->audio.arena = audio_arena;
     state->pack_path = NG_STRING(argv[1]);
     sokol_main(argc, argv);
     sapp_desc desc = {

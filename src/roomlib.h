@@ -73,7 +73,7 @@ static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
   int32_t initial_camera_version = state->scene.set_camera;
 
   if (!state->scene.room || e->room_id != state->scene.room->id) {
-    ng_room_enter(thread->vm->arena, e->room);
+    room_enter(thread->vm->arena, e->room);
   }
 
   bool instant = false;
