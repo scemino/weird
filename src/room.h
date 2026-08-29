@@ -464,7 +464,6 @@ static ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   ng_room *room = &state->rooms.data[state->rooms.count++];
   room->key = room_name;
   room->sheet = room_name;
-  state->room = room;
 
   if(room_name.size == 4 && !strncmp((char*)room_name.data, "Void", 4))
     return room;

@@ -1318,7 +1318,6 @@ typedef struct app_state_t{
 	ng_button* hover_button;
 	ng_game_image* hover_image;
 	uint32_t rand_seed;
-	ng_room* room;
 	ng_id next_room_id;
 	ng_rooms rooms;
 	float ignore_next_click_time;

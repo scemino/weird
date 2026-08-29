@@ -365,7 +365,7 @@ static int32_t cmdIsActorWalking(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdIsActorInRoom(dink_thread_t *thread, uint32_t num_params) {
-  ng_room* current_room = state->room;
+  ng_room* current_room = state->scene.room;
     if (!current_room) {
       vm_push(thread, ng_integer(0));
       return 1;
