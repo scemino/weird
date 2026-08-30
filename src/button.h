@@ -1,13 +1,7 @@
 static ng_point_t img_pos(ng_game_image* img) {
     ng_point_t pos = (ng_point_t){0, 0};
     while(img) {
-        if(!img->parent && img->is_scene_root) {
-            pos = ng_add(pos, (ng_point_t){img->pos.x, state->scene.screen_height - img->pos.y});
-        } else if(img->parent) {
-            pos = ng_add(pos, (ng_point_t){img->pos.x, -img->pos.y});
-        } else {
-            pos = ng_add(pos, img->pos);
-        }
+        pos = ng_add(pos, img->pos);
         img = img->parent;
     }
     return pos;
@@ -76,18 +70,24 @@ static ng_point_t img_size(ng_game_image* img) {
 }
 
 static void btn_bounds(ng_button* button, float* bounds) {
-    // for each image where button->img is the parent, get the bounds and union them
-    _img_bounds(button->img, bounds);
-    for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-        if(state->gfx.images.data[i]->parent == button->img && !state->gfx.images.data[i]->deleted) {
-            float img_bnds[4] = {0.f};
-            _img_bounds(state->gfx.images.data[i], img_bnds);
-            if(img_bnds[0] < bounds[0]) bounds[0] = img_bnds[0];
-            if(img_bnds[1] < bounds[1]) bounds[1] = img_bnds[1];
-            if(img_bnds[2] > bounds[2]) bounds[2] = img_bnds[2];
-            if(img_bnds[3] > bounds[3]) bounds[3] = img_bnds[3];
-        }
+    float parent_x = 0.f, parent_y = 0.f, outer_scale = 1.0f;
+    ng_game_image* p = button->parent;
+    while (p) {
+        parent_x += p->pos.x;
+        parent_y += p->pos.y;
+        outer_scale = p->scale.x ? p->scale.x : 1.0f;
+        p = p->parent;
     }
+
+    if (!button->img) { bounds[0]=bounds[1]=bounds[2]=bounds[3]=0.f; return; }
+
+    float local[4];
+    img_bounds(button->img, local);
+
+    bounds[0] = parent_x + (button->img->pos.x + local[0]) * outer_scale;
+    bounds[2] = parent_x + (button->img->pos.x + local[2]) * outer_scale;
+    bounds[1] = parent_y + (button->img->pos.y + local[1]) * outer_scale;
+    bounds[3] = parent_y + (button->img->pos.y + local[3]) * outer_scale;
 }
 
 static uint8_t img_is_ui_root_chain(ng_game_image* img) {
@@ -97,9 +97,6 @@ static uint8_t img_is_ui_root_chain(ng_game_image* img) {
 
 static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
     if(!button->img) return 0;
-    if(!img_is_ui_root_chain(button->img)) {
-        cursor_pos.y = SCREEN_HEIGHT - cursor_pos.y;
-    }
     float bounds[4] = {0.f};
     btn_bounds(button, bounds);
     if(cursor_pos.x >= (bounds[0]) && cursor_pos.x <= (bounds[2]) &&
@@ -111,9 +108,6 @@ static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
 
 static uint8_t is_hover_image(ng_game_image* image, ng_point_t cursor_pos) {
     if(!image || !image->image.image || (image->type != IMG_IMAGE && image->type != IMG_TEXT)) return 0;
-    if(!img_is_ui_root_chain(image)) {
-        cursor_pos.y = SCREEN_HEIGHT - cursor_pos.y;
-    }
     float bounds[4] = {0.f};
     _img_bounds(image, bounds);
     if(cursor_pos.x >= (bounds[0]) && cursor_pos.x <= (bounds[2]) &&

@@ -17,7 +17,7 @@ static void font_init(float dpi_scale) {
 	FONScontext* fons_context = sfons_create(&(sfons_desc_t){
 		.width = atlas_dim,
 		.height = atlas_dim,
-		.mode = SFONS_ZERO_BOTTOMLEFT,
+		.mode = SFONS_ZERO_TOPLEFT,
 	});
 	state->font.fons = fons_context;
 }
@@ -27,7 +27,6 @@ static ng_font* font_create(arena_t* arena, ng_string_t name, float size) {
 	ng_pack_data font_data = ng_packs_read(name);
 	uint64_t pos = arena_pos(arena);
 	char* n = str_to_cstr(arena, name);
-	// int font_normal = fonsAddFontSdfMem(font_state->fons, name, (void*)font_data.data, (int)font_data.size, 0, (FONSsdfSettings){1, 180, 5.0f, 36.0f});
 	int font_normal = fonsAddFontMem(state->font.fons, n, (void*)font_data.data, (int)font_data.size, 0);
 	NG_ASSERT(state->fonts.count < MAX_FONTS);
 	ng_font* font = &state->fonts.data[state->fonts.count++];

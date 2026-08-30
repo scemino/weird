@@ -13,7 +13,7 @@ static void img_update(ng_game_image* img, float elapsed_s);
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration);
 static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name);
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
-static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, uint8_t flip_x);
+static void gfx_draw_image(ng_game_image* img, uint8_t flip_x);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static void ng_load_ktx(ng_string_t entry, sg_view view);
 static void ng_load_png(ng_string_t entry, sg_view view);
@@ -1519,7 +1519,7 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
     // Render Attached UI / Speech Images (GameImage)
     // -------------------------------------------------------------------------
     ng_point_t scr_size;
-    screen_size(&scr_size, LAYOUT_POINTS);
+    scene_screen_size(&scr_size, LAYOUT_POINTS);
 
     for (int i = 0; i < MAX_ATTACHED_IMAGES; ++i) {
         attached_image_t* att = &e->attached_images[i];
@@ -1530,7 +1530,7 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
             img_pos.y = e->offset.y + e->pos.y + e->render_offset.y + (att->offset.y * e->scale.y);
 
             // Project to screen space
-            ng_point_t screen_pos = room_to_screen_opts(img_pos, 0x20);
+            ng_point_t screen_pos = room_to_screen(img_pos, CAM_OPT_TRANSLATE);
 
             // Clamp position inside safe sayline margins if flag 0x100000 is active
             if (att->flags & FLAG_CLAMP_SAYLINE_MARGIN) {
@@ -1551,7 +1551,7 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
             sgl_push_matrix();
             sgl_load_identity();
             sgl_translate(screen_pos.x + att->offset.x, screen_pos.y + att->offset.y, 0.0f);
-            gfx_draw_image(att->image, 0, 0, e->entity_flipped_x);
+            gfx_draw_image(att->image, e->entity_flipped_x);
             sgl_pop_matrix();
         }
     }
@@ -1723,7 +1723,7 @@ static void obj_render(entity_t* entity, float ah, float hd_scale) {
     sgl_push_matrix();
     sgl_translate(art_x, art_y, 0);
     sgl_scale(sx, sy, 1.0f);
-    gfx_draw_image(entity->sprite, 0, 0, entity->entity_flipped_x);
+    gfx_draw_image(entity->sprite, entity->entity_flipped_x);
     sgl_pop_matrix();
 
     // TODO: use room_color

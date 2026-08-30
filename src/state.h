@@ -1306,6 +1306,11 @@ typedef struct saveload_cache_entry_t {
     uint8_t valid;
 } saveload_cache_entry_t;
 
+typedef enum ng_layout_units_t {
+    LAYOUT_POINTS = 0x0,
+    LAYOUT_PIXELS = 0x1
+} ng_layout_units_t;
+
 typedef struct app_state_t{
 	uint64_t last_time;
 	arena_t* arena;
@@ -1372,6 +1377,17 @@ typedef struct app_state_t{
 		float device_scale;
 		float effective_max_aspect;
 		ng_point_t virtual_screen_size;
+		ng_point_t reference_screen_size;
+		ng_point_t emulated_screen_size;
+		ng_point_t device_aspect_ratio;
+		ng_point_t window_size;
+		ng_rect_t window_margins;
+		ng_rect_t screen_frame;
+		ng_point_t safe_area_offset;
+		float emulated_aspect_ratio;
+		float safe_area_size;
+		float min_aspect_ratio;
+		float max_aspect_ratio;
 
 		uint8_t camera_detached;
 		uint8_t camera_paused;
@@ -1414,6 +1430,7 @@ typedef struct app_state_t{
 		FILE* log_file;
 		ng_id thread_id;
 		exec_code_cache_t* exec_code;
+		uint8_t booted;
 	} vm;
 
 	struct {

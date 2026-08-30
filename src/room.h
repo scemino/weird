@@ -820,7 +820,7 @@ static void ng_room_render(ng_room* room) {
           float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (aw / sw) : 1.0f;
           // float scale_x = 1.0f;
           float cx = tile_origin_x * scale_x + sw * scale_x * 0.5f;
-          float cy = ah - sh * 0.5f;
+          float cy = sh * 0.5f;
           sgl_translate(cx, cy, 0);
           if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
           gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});

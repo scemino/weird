@@ -115,35 +115,6 @@ static void scene_add_button(ng_button* button) {
     state->scene.buttons.data[i] = button;
 }
 
-static void scene_update_screen(void) {
-    float dpi = sapp_dpi_scale();
-    ng_point_t screen = scene_aspect_size(sapp_widthf(), sapp_heightf(), SCREEN_WIDTH, SCREEN_HEIGHT,
-                                 MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
-    float vw = screen.x * dpi;
-    float vh = screen.y * dpi;
-
-    sgl_matrix_mode_projection();
-    sgl_load_identity();
-    sgl_ortho(0.0f, vw, vh, 0.0f, -1.0f, +1.0f);
-
-    state->scene.screen_left = 0;
-    state->scene.screen_right = vw;
-    state->scene.screen_top = vh;
-    state->scene.screen_bottom = 0;
-    state->scene.screen_width = vw;
-    state->scene.screen_height = vh;
-
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_LEFT"), ng_integer(state->scene.screen_left));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_TOP"), ng_integer(state->scene.screen_top));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_BOTTOM"), ng_integer(state->scene.screen_bottom));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_RIGHT"), ng_integer(state->scene.screen_right));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_WIDTH"), ng_integer(state->scene.screen_width));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_HEIGHT"), ng_integer(state->scene.screen_height));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_CENTER_X"), ng_integer(state->scene.screen_width * 0.5f));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_CENTER_Y"), ng_integer(state->scene.screen_height * 0.5f));
-    ng_dict_set(state->arena, ng_dict(state->vm.vm->root_table), NG_STRING("SCREEN_CENTER"), ng_point(state->scene.screen_width * 0.5f, state->scene.screen_height * 0.5f));
-}
-
 static void scene_render_saylines(void) {
     if (!state->scene.room)
         return;
@@ -170,27 +141,27 @@ static void scene_render_screen_entities(void) {
             continue;
 
         obj_render_attachments(entity, 0x8000, default_color);
-        obj_render(entity, SCREEN_HEIGHT, 1.0f);
+        obj_render(entity, state->scene.virtual_screen_size.y, 1.0f);
         obj_render_attachments(entity, 0x1000, default_color);
     }
 }
 
 static void scene_render(void) {
-    scene_update_screen();
+    sgl_matrix_mode_projection();
+    sgl_load_identity();
+    sgl_ortho(0.0f, state->scene.virtual_screen_size.x, 0.0f, state->scene.virtual_screen_size.y, -1.0f, +1.0f);
 
     sgl_matrix_mode_modelview();
     sgl_load_identity();
 
     scene_render_screen_entities();
 
-    sfons_set_flags(state->font.fons, SFONS_ZERO_TOPLEFT);
-
     // render images
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         ng_game_image* img = state->gfx.images.data[i];
         if(!img->parent && !img->deleted && !img->hidden) {
             sgl_push_matrix();
-            gfx_draw_image(img, 1, state->scene.screen_height, 0);
+            gfx_draw_image(img, 0);
             sgl_pop_matrix();
         }
     }
@@ -235,79 +206,27 @@ static void scene_update(float elapsed_s) {
     
 }
 
-static ng_point_t window_to_screen(ng_point_t pos) {
-    float dpi = sapp_dpi_scale();
-    float dw = sapp_widthf();
-    float dh = sapp_heightf();
+static ng_point_t screen_to_room(ng_point_t pos, uint32_t options) {
+    if (!state->scene.room) {
+        return (ng_point_t){0, 0};
+    }
 
-    ng_rect_t  viewport = scene_game_viewport(dw, dh, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
+    float m[16], inv[16];
+    camera_matrix(m, options);
+    camera_matrix_affine_inverse(m, inv);
 
-    float screen_w, screen_h;
-    ng_point_t screen = scene_aspect_size(dw, dh, SCREEN_WIDTH, SCREEN_HEIGHT,
-                                 MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
-    screen_w = screen.x;
-    screen_h = screen.y;
+    float room_x = pos.x * inv[0] + pos.y * inv[4] + inv[12];
+    float room_y = pos.x * inv[1] + pos.y * inv[5] + inv[13];
 
-    return (ng_point_t){
-        screen_w * dpi * (pos.x - viewport.x1) / rect_width(viewport),
-        screen_h * dpi * (pos.y - viewport.y1) / rect_height(viewport)
-    };
+    if (options & CAM_OPT_CLAMP) {
+        room_x = NG_CLAMP(room_x, 0.0f, state->scene.room->room_source_size.x);
+        room_y = NG_CLAMP(room_y, 0.0f, state->scene.room->room_source_size.y);
+    }
+
+    return (ng_point_t){room_x, room_y};
 }
 
-static ng_point_t screen_to_room(ng_point_t pos) {
-    ng_room* room = state->scene.room;
-    if(!room) return (ng_point_t){0, 0};
-
-    float aw = room->room_source_size.x;
-    float ah = room->room_source_size.y;
-    float dh = room->room_size.y > 0.f ? room->room_size.y : 1.f;
-    float hd_scale = ah / dh;
-
-    float screen_w = state->scene.screen_width;
-    float screen_h = state->scene.screen_height;
-
-    float cam_tl_x = state->scene.camera_position.x * hd_scale - aw * 0.5f;
-    float cam_tl_y = (ah - state->scene.camera_position.y * hd_scale) - ah * 0.5f;
-
-    float zoom = state->scene.camera_zoom_motor.float_value <= 0.f ? 1.0f : state->scene.camera_zoom_motor.float_value;
-    float flipped_y = screen_h - pos.y;
-
-    float art_x = (pos.x    / screen_w) * (aw / zoom) + cam_tl_x;
-    float art_y = (flipped_y / screen_h) * (ah / zoom) + cam_tl_y;
-
-    float design_x = art_x / hd_scale;
-    float design_y = art_y / hd_scale;
-
-    return (ng_point_t){design_x, design_y};
-}
-
-static ng_point_t room_to_screen(ng_point_t pos) {
-    ng_room* room = state->scene.room;
-    if(!room) return (ng_point_t){0, 0};
-
-    float aw = room->room_source_size.x;
-    float ah = room->room_source_size.y;
-    float dh = room->room_size.y > 0.f ? room->room_size.y : 1.f;
-    float hd_scale = ah / dh;
-
-    float screen_w = state->scene.screen_width;
-    float screen_h = state->scene.screen_height;
-
-    float cam_tl_x = state->scene.camera_position.x * hd_scale - aw * 0.5f;
-    float cam_tl_y = (ah - state->scene.camera_position.y * hd_scale) - ah * 0.5f;
-
-    float zoom = state->scene.camera_zoom_motor.float_value <= 0.f ? 1.0f : state->scene.camera_zoom_motor.float_value;
-
-    // Design (Y-up) → art (Y-down).
-    float art_x = pos.x * hd_scale;
-    float art_y = pos.y * hd_scale;
-    float screen_x = (art_x - cam_tl_x) * zoom * screen_w / aw;
-    float screen_y = screen_h - (art_y - cam_tl_y) * zoom * screen_h / ah;
-
-    return (ng_point_t){screen_x, screen_y};
-}
-
-ng_point_t room_to_screen_opts(ng_point_t pos, uint32_t options) {
+ng_point_t room_to_screen(ng_point_t pos, uint32_t options) {
     if (!state->scene.room) {
         return (ng_point_t){0, 0};
     }
@@ -318,12 +237,12 @@ ng_point_t room_to_screen_opts(ng_point_t pos, uint32_t options) {
     float screen_x = pos.x * camera_mat[0] + pos.y * camera_mat[4] + camera_mat[12];
     float screen_y = pos.x * camera_mat[1] + pos.y * camera_mat[5] + camera_mat[13];
 
-    if (options & 1) { // OPTION_CLAMP_TO_SCREEN 
-        ng_point_t screenSize;
-        screen_size(&screenSize, LAYOUT_POINTS);
+    if (options & CAM_OPT_CLAMP) {
+        ng_point_t screen_size;
+        scene_screen_size(&screen_size, LAYOUT_POINTS);
 
-        screen_x = NG_CLAMP(screen_x, 0.0f, screenSize.x);
-        screen_y = NG_CLAMP(screen_y, 0.0f, screenSize.y);
+        screen_x = NG_CLAMP(screen_x, 0.0f, screen_size.x);
+        screen_y = NG_CLAMP(screen_y, 0.0f, screen_size.y);
     }
 
     return (ng_point_t){screen_x, screen_y};
@@ -457,12 +376,12 @@ static void scene_render_overlays(void) {
     
     sgl_matrix_mode_projection();
     sgl_load_identity();
-    sgl_ortho(0.0f, SCREEN_WIDTH, 0.0f, SCREEN_HEIGHT, -1.0f, +1.0f);
+    sgl_ortho(0.0f, state->scene.virtual_screen_size.x, 0.0f, state->scene.virtual_screen_size.y, -1.0f, +1.0f);
 
     sgl_matrix_mode_modelview();
     sgl_load_identity();
     
-    ng_rect_t fullscreen = { 0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT };
+    ng_rect_t fullscreen = { 0.0f, 0.0f, state->scene.virtual_screen_size.x, state->scene.virtual_screen_size.y };
     // if (state->room_overlay_color.a != 0.0f) {
     //     gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->room_overlay_color);
     // }
@@ -711,4 +630,182 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 static void scene_preload(void) {
     // TODO: scene_preload
     fprintf(stderr, "scene_preload not implemented\n");
+}
+
+static void scene_on_layout_changed(void) {
+    if (!state->vm.booted) {
+        return;
+    }
+
+    ng_point_t screen_size;
+    scene_screen_size(&screen_size, LAYOUT_POINTS);
+
+    int32_t width  = (int32_t)screen_size.x;
+    int32_t height = (int32_t)screen_size.y;
+    int32_t center_x = width / 2;
+    int32_t center_y = height / 2;
+
+    ng_value_t root_table = state->vm.vm->root_table;
+    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_LEFT"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_RIGHT"), ng_integer(width));
+    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_TOP"), ng_integer(height));
+    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_BOTTOM"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_WIDTH"), ng_integer(width));
+    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_HEIGHT"), ng_integer(height));
+    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_CENTER_X"), ng_integer(center_x));
+    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_CENTER_Y"), ng_integer(center_y));
+    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_CENTER"), ng_point((float)center_x, (float)center_y));
+
+    vm_call_root_func(NG_STRING("receiveAppLayoutDidChange"), 0);
+}
+
+static void scene_set_layout(ng_point_t window_size, ng_rect_t margins, ng_point_t reference_screen_size) {
+    state->scene.window_margins       = margins;
+    state->scene.window_size          = window_size;
+    state->scene.reference_screen_size = reference_screen_size;
+
+    float usable_w = window_size.x - margins.x1 - margins.x2;
+    float usable_h = window_size.y - margins.y1 - margins.y2;
+
+    float safe_w = ceilf(state->scene.safe_area_size * usable_w);
+    float safe_h = ceilf(state->scene.safe_area_size * usable_h);
+    float safe_x = floorf((usable_w - safe_w) * 0.5f + state->scene.safe_area_offset.x * usable_w);
+    float safe_y = floorf((usable_h - safe_h) * 0.5f + state->scene.safe_area_offset.y * usable_h);
+
+    float target_aspect;
+    if (state->scene.emulated_screen_size.x > 0.f && state->scene.emulated_screen_size.y > 0.f) {
+        target_aspect = state->scene.emulated_screen_size.x / state->scene.emulated_screen_size.y;
+    } else if (state->scene.emulated_aspect_ratio > 0.f) {
+        target_aspect = state->scene.emulated_aspect_ratio;
+    } else {
+        target_aspect = usable_w / usable_h;
+    }
+    float clamped_aspect = target_aspect;
+    if (clamped_aspect < state->scene.min_aspect_ratio) clamped_aspect = state->scene.min_aspect_ratio;
+    else if (clamped_aspect > state->scene.max_aspect_ratio) clamped_aspect = state->scene.max_aspect_ratio;
+
+    ng_point_t virtual_size = reference_screen_size;
+    if (reference_screen_size.x / reference_screen_size.y < clamped_aspect) {
+        virtual_size.x = ceilf(reference_screen_size.y * clamped_aspect);
+    } else {
+        virtual_size.y = ceilf(virtual_size.x / clamped_aspect);
+    }
+    state->scene.virtual_screen_size = virtual_size;
+
+    float safe_origin_x  = margins.x1 + safe_x;
+    float safe_origin_y  = margins.y1 + safe_y;
+    float virtual_aspect = virtual_size.x / virtual_size.y;
+
+    if (usable_w / usable_h <= virtual_aspect) {
+        float bar = (safe_h - safe_w / virtual_aspect) * 0.5f;
+        state->scene.screen_frame.x1 = safe_origin_x;
+        state->scene.screen_frame.y1 = ceilf(bar) + safe_origin_y;
+        state->scene.screen_frame.x2 = safe_origin_x + safe_w - margins.x2;
+        state->scene.screen_frame.y2 = safe_origin_y + safe_h - margins.y2 - floorf(bar);
+    } else {
+        float bar = (safe_w - virtual_aspect * safe_h) * 0.5f;
+        state->scene.screen_frame.x1 = ceilf(bar) + safe_origin_x;
+        state->scene.screen_frame.y1 = safe_origin_y;
+        state->scene.screen_frame.x2 = safe_origin_x + safe_w - margins.x2 - floorf(bar);
+        state->scene.screen_frame.y2 = safe_origin_y + safe_h - margins.y2;
+    }
+
+    scene_on_layout_changed();
+}
+
+ng_rect_t* scene_screen_frame(ng_rect_t* out_rect, ng_layout_units_t units) {
+    if (units == LAYOUT_PIXELS) {
+        out_rect->x1 = state->scene.screen_frame.x1 * state->scene.device_scale;
+        out_rect->y1 = state->scene.screen_frame.y1 * state->scene.device_scale;
+        out_rect->x2 = state->scene.screen_frame.x2 * state->scene.device_scale;
+        out_rect->y2 = state->scene.screen_frame.y2 * state->scene.device_scale;
+    } else {
+        *out_rect = (ng_rect_t){
+            .x1 = state->scene.screen_frame.x1,
+            .y1 = state->scene.screen_frame.y1,
+            .x2 = state->scene.screen_frame.x2,
+            .y2 = state->scene.screen_frame.y2
+        };
+    }
+
+    return out_rect;
+}
+
+static ng_point_t* scene_screen_size(ng_point_t* outSize, ng_layout_units_t units) {
+    if (!outSize) {
+        return NULL;
+    }
+
+    if (units == LAYOUT_PIXELS) {
+        outSize->x = state->scene.virtual_screen_size.x * state->scene.device_scale;
+        outSize->y = state->scene.virtual_screen_size.y * state->scene.device_scale;
+    } else {
+        outSize->x = state->scene.virtual_screen_size.x;
+        outSize->y = state->scene.virtual_screen_size.y;
+    }
+
+    return outSize;
+}
+
+static ng_point_t* scene_window_size(ng_point_t* outSize, ng_layout_units_t units) {
+    if (units == LAYOUT_PIXELS) {
+        outSize->x = state->scene.window_size.x * state->scene.device_scale;
+        outSize->y = state->scene.window_size.y * state->scene.device_scale;
+    } else {
+        *outSize = state->scene.window_size;
+    }
+
+    return outSize;
+}
+
+static ng_point_t* scene_screen_to_window(ng_point_t* out_point, ng_point_t p, uint8_t invertYAxis) {
+    ng_point_t windowSize;
+    scene_window_size(&windowSize, LAYOUT_POINTS);
+
+    ng_point_t screenSize;
+    scene_screen_size(&screenSize, LAYOUT_POINTS);
+
+    ng_rect_t screenFrame;
+    scene_screen_frame(&screenFrame, LAYOUT_POINTS);
+
+    float frameWidth  = fabsf(screenFrame.x2 - screenFrame.x1);
+    float frameHeight = fabsf(screenFrame.y2 - screenFrame.y1);
+
+    float normalizedX = p.x / screenSize.x;
+    float normalizedY = p.y / screenSize.y;
+
+    out_point->x = screenFrame.x1 + (frameWidth  * normalizedX);
+    out_point->y = screenFrame.y1 + (frameHeight * normalizedY);
+
+    if (invertYAxis) {
+        out_point->y = windowSize.y - out_point->y;
+    }
+
+    return out_point;
+}
+
+static ng_point_t* scene_window_to_screen(ng_point_t* out_point, ng_point_t p, uint8_t invert_y_axis) {
+    ng_point_t window_size;
+    scene_window_size(&window_size, LAYOUT_POINTS);
+
+    ng_point_t screen_size;
+    scene_screen_size(&screen_size, LAYOUT_POINTS);
+
+    ng_rect_t screen_frame;
+    scene_screen_frame(&screen_frame, LAYOUT_POINTS);
+
+    float frameWidth  = fabsf(screen_frame.x2 - screen_frame.x1);
+    float frameHeight = fabsf(screen_frame.y2 - screen_frame.y1);
+
+    float inputY = invert_y_axis ? (window_size.y - p.y) : p.y;
+
+    out_point->x = ((p.x - screen_frame.x1) / frameWidth)  * screen_size.x;
+    out_point->y = ((inputY - screen_frame.y1) / frameHeight) * screen_size.y;
+
+    return out_point;
+}
+
+ng_point_t scene_translate_touch_location(ng_point_t location) {
+    ng_point_t point;
+    return *scene_window_to_screen(&point, location, true);
 }

@@ -1,12 +1,13 @@
+#define CAM_OPT_CLAMP           0x01
+#define CAM_OPT_ROTATE          0x10
+#define CAM_OPT_TRANSLATE       0x20
+#define CAM_OPT_SHAKE           0x40
+
 static void adjust_camera_magnets(ng_room* self, entity_t* actor);
 static ng_point_t* obj_room_position(const entity_t* e, ng_point_t* out_point);
 static ng_point_t obj_camera_offset(entity_t* e);
-static ng_point_t room_to_screen_opts(ng_point_t pos, uint32_t options);
-
-typedef enum ng_layout_units_t {
-    LAYOUT_POINTS = 0x0,
-    LAYOUT_PIXELS = 0x1
-} ng_layout_units_t;
+static ng_point_t room_to_screen(ng_point_t pos, uint32_t options);
+static ng_point_t* scene_screen_size(ng_point_t* outSize, ng_layout_units_t units);
 
 static void refresh_ui(uint8_t state) {
     // TODO: refresh_ui
@@ -46,28 +47,12 @@ static float mat_mult(const float* a, const float* m2, float* out) {
     return result;
 }
 
-static ng_point_t* screen_size(ng_point_t* outSize, ng_layout_units_t units) {
-    if (!outSize) {
-        return NULL;
-    }
-
-    if (units == LAYOUT_PIXELS) {
-        outSize->x = state->scene.virtual_screen_size.x * state->scene.device_scale;
-        outSize->y = state->scene.virtual_screen_size.y * state->scene.device_scale;
-    } else {
-        outSize->x = state->scene.virtual_screen_size.x;
-        outSize->y = state->scene.virtual_screen_size.y;
-    }
-
-    return outSize;
-}
-
 static float clamped_camera_zoom(void) {
     float target_zoom = state->scene.camera_base_zoom * state->scene.camera_zoom_motor.float_value;
 
     if (target_zoom < 1.0f) {
         ng_point_t screenSize;
-        screen_size(&screenSize, LAYOUT_POINTS);
+        scene_screen_size(&screenSize, LAYOUT_POINTS);
 
         ng_rect_t bounds = state->scene.room->camera_bounds;
 
@@ -101,7 +86,7 @@ static ng_point_t* clamp_camera(ng_point_t* outPoint, ng_point_t pos) {
     ng_rect_t bounds = state->scene.room->camera_bounds;
 
     ng_point_t screenSize;
-    screen_size(&screenSize, LAYOUT_POINTS);
+    scene_screen_size(&screenSize, LAYOUT_POINTS);
 
     float zoom = clamped_camera_zoom();
     float inv_zoom = 1.0f / zoom;
@@ -154,42 +139,35 @@ static ng_point_t clamped_camera_translation(ng_point_t* outPoint, uint32_t opti
         return (ng_point_t){0, 0};
     }
 
-    // 1. Start with the base camera position
-    float targetX = state->scene.camera_position.x;
-    float targetY = state->scene.camera_position.y;
+    float target_x = state->scene.camera_position.x;
+    float target_y = state->scene.camera_position.y;
 
-    // 2. Add the base camera off   set (standard offset)
-    targetX += state->scene.camera_offset_value.x;
-    targetY += state->scene.camera_offset_value.y;
+    target_x += state->scene.camera_offset_value.x;
+    target_y += state->scene.camera_offset_value.y;
 
-    // 3. Option 0x10: Add the rotation-related offset if the flag is active
-    if (options & 0x10) {
-        targetX += state->scene.camera_rotate_offset_value.x;
-        targetY += state->scene.camera_rotate_offset_value.y;
+    if (options & CAM_OPT_ROTATE) {
+        target_x += state->scene.camera_rotate_offset_value.x;
+        target_y += state->scene.camera_rotate_offset_value.y;
     }
 
-    // 4. Clamp the obtained position to stay within the allowed limits
-    // (Adjust targetX/targetY to the room/scene boundaries)
-    ng_point_t inputPos = { targetX, targetY };
-    clamp_camera(outPoint, inputPos);
+    ng_point_t pos = { target_x, target_y };
+    clamp_camera(outPoint, pos);
 
     return *outPoint;
 }
 
-static float* camera_matrix(float* outMatrix, int32_t options) {
+static float* camera_matrix(float* out_matrix, int32_t options) {
     ng_point_t scr_size;
-    screen_size(&scr_size, LAYOUT_POINTS);
+    scene_screen_size(&scr_size, LAYOUT_POINTS);
     
     float center_x = scr_size.x * 0.5f;
     float center_y = scr_size.y * 0.5f;
 
-    // Option 0x40 : Add the "camera shake" to the center
-    if (options & 0x40) {
+    if (options & CAM_OPT_SHAKE) {
         center_x += state->scene.camera_shake_offset.x;
         center_y += state->scene.camera_shake_offset.y;
     }
 
-    // 2. Calculate the global scale (camera zoom * room scale)
     float zoom = clamped_camera_zoom();
     if (state->scene.room) {
         zoom *= state->scene.room->room_scale;
@@ -200,7 +178,6 @@ static float* camera_matrix(float* outMatrix, int32_t options) {
         zoom = 1.0f;
     }
 
-    // 3. Base transformation matrix (Scale + Center translation)
     // This is a 4x4 matrix (equivalent to a 'zoom' scale positioned at (centerX, centerY))
     float current_matrix[16] = {
         zoom,  0.0f,  0.0f,  0.0f,
@@ -209,8 +186,8 @@ static float* camera_matrix(float* outMatrix, int32_t options) {
      center_x, center_y, 0.0f, 1.0f
     };
 
-    // Option 0x10 : Apply rotation
-    if (options & 0x10) {
+    // Option CAM_OPT_ROTATE : Apply rotation
+    if (options & CAM_OPT_ROTATE) {
         // Convert the angle from degrees to radians (0.0174532924f ≈ π / 180)
         float rad = state->scene.camera_rotate_angle_value * 0.0174532924f;
         float cosA = cosf(rad);
@@ -224,14 +201,13 @@ static float* camera_matrix(float* outMatrix, int32_t options) {
              0.0f,  0.0f, 0.0f, 1.0f
         };
 
-        // Multiply the current matrix by the rotation matrix
         float tempMatrix[16];
-        mat_mult(current_matrix, rot_matrix, &tempMatrix);
+        mat_mult(current_matrix, rot_matrix, tempMatrix);
         for (int i = 0; i < 16; i++) current_matrix[i] = tempMatrix[i];
     }
 
-    // Option 0x20 : Apply the camera offset (translation)
-    if (options & 0x20) {
+    // Option CAM_OPT_TRANSLATE : Apply the camera offset (translation)
+    if (options & CAM_OPT_TRANSLATE) {
         ng_point_t camTrans;
         clamped_camera_translation(&camTrans, options);
 
@@ -249,12 +225,11 @@ static float* camera_matrix(float* outMatrix, int32_t options) {
         for (int i = 0; i < 16; i++) current_matrix[i] = tempMatrix[i];
     }
 
-    // 4. Copy the result into the return pointer
-    if (outMatrix) {
-        memcpy(outMatrix, current_matrix, sizeof(float) * 16);
+    if (out_matrix) {
+        memcpy(out_matrix, current_matrix, sizeof(float) * 16);
     }
 
-    return outMatrix;
+    return out_matrix;
 }
 
 static void camera_update(float delta) {
@@ -344,7 +319,7 @@ static void camera_update(float delta) {
         //     self->vtable_57(self, state->cursor.pos.x, 0x200);
         // } else 
         {
-            ng_point_t screen_pos = room_to_screen_opts(state->cursor.pos, 0x31);
+            ng_point_t screen_pos = room_to_screen(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
             vm_call_root_func(NG_STRING("_receiveCameraMoved"), ng_point(screen_pos.x, screen_pos.y), 0);
         }
     }
@@ -427,4 +402,18 @@ static void camera_shake(float trama, float decay) {
     // record the new shake constants
     state->scene.camera_trama_decay = decayRate;
     state->scene.camera_trama = newTrama;
+}
+
+static void camera_matrix_affine_inverse(const float* m, float* inv) {
+    float det = m[0] * m[5] - m[4] * m[1];
+    float inv_det = 1.0f / det;
+
+    inv[0] =  m[5] * inv_det;
+    inv[4] = -m[4] * inv_det;
+    inv[1] = -m[1] * inv_det;
+    inv[5] =  m[0] * inv_det;
+    inv[10] = 1.0f;
+    inv[15] = 1.0f;
+    inv[12] = -(m[12] * inv[0] + m[13] * inv[4]);
+    inv[13] = -(m[12] * inv[1] + m[13] * inv[5]);
 }

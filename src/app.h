@@ -39,7 +39,15 @@ static void app_state_init(arena_t *arena) {
     state->audio.instance_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
     state->scene.device_scale = 1;
     state->scene.effective_max_aspect = sapp_widthf() / sapp_heightf();
-    state->scene.virtual_screen_size = (ng_point_t){SCREEN_WIDTH, SCREEN_HEIGHT};
+    state->scene.virtual_screen_size = (ng_point_t){320, 240};
+    state->scene.reference_screen_size = (ng_point_t){1280, 720};
+    state->scene.device_aspect_ratio = (ng_point_t){16, 9};
+    state->scene.window_size = (ng_point_t){sapp_width(), sapp_height()};
+    state->scene.screen_frame = (ng_rect_t){0, 0, 320, 240};
+    state->scene.safe_area_size = 1.0f;
+    state->scene.min_aspect_ratio = 1.33333337f;
+    state->scene.max_aspect_ratio = 2.16666675f;
+    
     state->scene.camera_position = (ng_point_t){SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2};
     state->scene.camera_pos_dest = (ng_point_t){SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2};
     state->scene.camera_base_zoom = 1.0f;
@@ -88,7 +96,7 @@ static void app_update_hover(void) {
 
     ng_room* room = state->scene.room;
     if(room) {
-        ng_point_t room_pos = screen_to_room(state->cursor.pos);
+        ng_point_t room_pos = screen_to_room(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
         entity_t* e = room_find_actor_at(room, room_pos, state->actor, 0, 0.0f);
         if(!e) {
             e = find_object_at(room_pos);
@@ -223,7 +231,6 @@ static void app_init(void) {
             vm_run_function(f, 0, 0);
         }
     }
-
     state->thread = vm_run_function(boot_root, 0, 0);
 
     // enable all debug flags
@@ -242,6 +249,7 @@ static void app_init(void) {
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_unframed_pics_in_inventory"), ng_integer(1));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_hint_system"), ng_integer(1));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_disable_walkbox_filtering"), ng_integer(1));
+    state->vm.booted = 1;
     printf("Game booted!\n");
 
     _dbg_add_var(NG_STRING("Root table"), state->vm.vm->root_table);
@@ -271,8 +279,13 @@ static void app_event(const sapp_event* event) {
                                                 state->scene.camera_position.y - delta.y};
                 state->pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
-            state->cursor.pos = window_to_screen((ng_point_t){event->mouse_x, event->mouse_y});
+            state->cursor.pos = scene_translate_touch_location((ng_point_t){event->mouse_x, event->mouse_y});
             app_update_hover();
+            printf("mouse=(%.1f,%.1f) cursor.pos=(%.1f,%.1f) window_size=(%.1f,%.1f) screen_frame=(%.1f,%.1f,%.1f,%.1f) virtual=(%.1f,%.1f)\n",
+    event->mouse_x, event->mouse_y, state->cursor.pos.x, state->cursor.pos.y,
+    state->scene.window_size.x, state->scene.window_size.y,
+    state->scene.screen_frame.x1, state->scene.screen_frame.y1, state->scene.screen_frame.x2, state->scene.screen_frame.y2,
+    state->scene.virtual_screen_size.x, state->scene.virtual_screen_size.y);
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_DOWN: {
@@ -282,7 +295,7 @@ static void app_event(const sapp_event* event) {
             }
             
             // _receiveClickedDownAt
-            ng_point_t room_pos = screen_to_room(state->cursor.pos);
+            ng_point_t room_pos = screen_to_room(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
             entity_t* e = room_find_actor_at(state->scene.room, room_pos, state->actor, 0, 0.0f);
             if(!e) {
                 e = find_object_at(room_pos);
@@ -322,7 +335,7 @@ static void app_event(const sapp_event* event) {
                 }
             }
             // _receiveClickedUpAt
-            ng_point_t room_pos = screen_to_room(state->cursor.pos);
+            ng_point_t room_pos = screen_to_room(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
             entity_t* e = room_find_actor_at(state->scene.room, room_pos, state->actor, 0, 0.0f);
             if(!e) {
                 e = find_object_at(room_pos);
@@ -348,7 +361,7 @@ static void app_event(const sapp_event* event) {
         }
         case SAPP_EVENTTYPE_RESIZED: {
             ng_room* room = state->scene.room;
-            vm_call_root_func(NG_STRING("receiveAppLayoutDidChange"), 0);
+            scene_set_layout((ng_point_t){event->window_width, event->window_height}, state->scene.window_margins, state->scene.reference_screen_size);
             break;
         }
         default:
@@ -399,11 +412,20 @@ static void app_frame(void) {
 
     scene_render();
 
-    if(state->game.input_state & INPUT_CURSOR) {
-        // render cursor
+    sgl_viewportf(0, 0, dw, dh, true);
+    if (state->game.input_state & INPUT_CURSOR) {
+        ng_point_t p;
+        scene_screen_to_window(&p, state->cursor.pos, true);
+
+        sgl_viewportf(0, 0, dw, dh, true);
+
+        sgl_matrix_mode_projection();
+        sgl_load_identity();
+        sgl_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
+
         sgl_matrix_mode_modelview();
         sgl_load_identity();
-        sgl_translate(state->cursor.pos.x, state->cursor.pos.y, 0);
+        sgl_translate(p.x, p.y, 0);
         gfx_draw_sprite(state->cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
     }
 
