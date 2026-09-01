@@ -293,7 +293,6 @@ Then build executable
 * [ ] cameraShipMotion
 * [ ] cameraStopShipMotion
 * [ ] cameraBounds
-* [ ] findObjectsAround
 * [ ] findActorObjectAt
 * [ ] findAllActors
 * [ ] roomSize
@@ -308,6 +307,7 @@ Then build executable
 * [ ] preloadSheet
 * [ ] roomWindAngle
 * [ ] roomWindSpeed
+* [x] findObjectsAround
 * [x] isCameraMoving
 * [x] enableTrigger
 * [x] addTrigger

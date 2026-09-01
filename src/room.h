@@ -1163,3 +1163,60 @@ static void room_add_actor(ng_room* this, entity_t* actor) {
     // TODO: room_add_sorted_object(this, actor, &this->_actor_list);
   }
 }
+
+static void _room_process_entity(entity_t* entity, ng_point_t room_pos, ng_point_t camera_pos, float dist, ng_array_t* result) {
+  if (!entity || entity->untouchable || entity->hidden || (entity->type - 1) > 1) {
+      return;
+  }
+
+  ng_point_t target_pos;
+  obj_target_pos(entity, &target_pos);
+
+  float posX = target_pos.x;
+  float posY = target_pos.y;
+
+  uint32_t layer = entity->layer;
+  if (layer != 0) {
+    float half_width  = entity->room->room_source_size.x * 0.5f;
+    float half_height = entity->room->room_source_size.y * 0.5f;
+
+    float parallax_y = entity->room->layer_parallax[5 + layer].y;
+    float parallax_x = entity->room->layer_parallax[5 + layer].x;
+
+    float offset_x = -(camera_pos.x - half_width)  * parallax_x;
+    float offset_y = -(camera_pos.y - half_height) * (parallax_y - entity->controller_dist);
+
+    posX += offset_x;
+    posY += offset_y;
+  }
+
+  float dx = room_pos.x - posX;
+  float dy = room_pos.y - posY;
+  float euclideanDist = sqrtf(dx * dx + dy * dy);
+
+  float scale_factor = entity->controller_dist;
+  if (scale_factor == 0.0f) {
+      scale_factor = 1.0f;
+  }
+  
+  float calculated_dist = euclideanDist / scale_factor;
+
+  if (calculated_dist >= dist) {
+      return;
+  }
+
+  entity->temp_sort = calculated_dist;
+
+  ng_arr_append(state->arena, result, entity->table);
+}
+
+ng_value_t room_find_objects_around(ng_room* this, ng_point_t room_pos, ng_point_t camera_pos, float dist) {
+    ng_value_t result = ng_array(state->arena);
+    ng_array_t* arr = ng_arr(result);
+
+    for (uint32_t i = 0; i < this->layer_entities.count; i++) {
+        _room_process_entity(this->layer_entities.data[i], room_pos, camera_pos, dist, arr);
+    }
+
+    return result;
+}

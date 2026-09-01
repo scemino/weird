@@ -135,11 +135,18 @@ static int32_t cmdPreloadSheet(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdFindObjectsAround(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdFindObjectsAround
-  ng_value_t arr = ng_array(thread->vm->arena);
-  // ng_arr_append(thread->vm->arena, ng_arr(arr), ng_null(thread->vm->arena));
-  fprintf(stderr, "TODO: findObjectsAround\n");
-  vm_push(thread, arr);
+  if (state->scene.room) {
+      ng_point_t target_pos = vm_get_point(thread, -num_params);
+      float search_radius = to_float(vm_get(thread, 1 - num_params));
+
+      ng_point_t camera_pos = state->scene.camera_position;
+      ng_point_t roomPos   = target_pos;
+
+      ng_value_t found_list = room_find_objects_around(state->scene.room, roomPos, camera_pos, search_radius);
+      vm_push(thread, found_list);
+  }
+
+  vm_push_null(thread);
   return 1;
 }
 

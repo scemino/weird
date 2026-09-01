@@ -504,6 +504,7 @@ typedef struct entity_t {
 	ng_value_t state_loop_dict;
 	ng_string_t last_anim;
 	uint8_t dirty_use; // TODO: remove this ?
+	int32_t temp_sort;
 } entity_t;
 
 typedef struct ng_entities_t {
