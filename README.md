@@ -36,7 +36,6 @@ Then build executable
 * [ ] compile with C99
 * [ ] fix warnings
 * [ ] sprite animation
-* [ ] spine animation
 * [ ] clean code
 * [ ] actors
 * [ ] walkboxes
@@ -48,6 +47,7 @@ Then build executable
 * [ ] achievements
 * [ ] inputs
 * [ ] be more consistent in naming types, functions
+* [x] spine animation
 * [x] max width in text
 * [x] parse colors in text
 * [ ] font with outlining (only used with "Game Paused")
@@ -305,8 +305,8 @@ Then build executable
 * [ ] cameraMagnetEnabled
 * [ ] preloadRoom
 * [ ] preloadSheet
-* [ ] roomWindAngle
-* [ ] roomWindSpeed
+* [x] roomWindAngle
+* [x] roomWindSpeed
 * [x] findObjectsAround
 * [x] isCameraMoving
 * [x] enableTrigger

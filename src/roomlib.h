@@ -324,6 +324,36 @@ static int32_t cmdIsCameraMoving(dink_thread_t* th, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdRoomWindAngle(dink_thread_t* th, uint32_t num_params) {
+  ng_room* room = state->scene.room;
+  if(num_params == 0) {
+    vm_push(th, ng_float(room->wind_angle));
+    return 1;
+  }
+
+  if(num_params == 1) {
+    room->wind_angle = to_float(vm_get(th, 0));
+    return 0;
+  }
+  
+  NG_ASSERT(0 && "Invalid number of parameters for cmdRoomWindAngle");
+}
+
+static int32_t cmdRoomWindSpeed(dink_thread_t* th, uint32_t num_params) {
+  ng_room* room = state->scene.room;
+  if(num_params == 0) {
+    vm_push(th, ng_float(room->wind_speed));
+    return 1;
+  }
+
+  if(num_params == 1) {
+    room->wind_speed = to_float(vm_get(th, 0));
+    return 0;
+  }
+  
+  NG_ASSERT(0 && "Invalid number of parameters for cmdRoomWindSpeed");
+}
+
 static void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
@@ -345,4 +375,6 @@ static void roomlib_init(void) {
     vm_add_native_func("removeTrigger", 1, 1, cmdRemoveTrigger);
     vm_add_native_func("enableTrigger", 2, 2, cmdEnableTrigger);
     vm_add_native_func("isCameraMoving", 0, 0, cmdIsCameraMoving);
+    vm_add_native_func("roomWindAngle", 0, 1, cmdRoomWindAngle);
+    vm_add_native_func("roomWindSpeed", 0, 1, cmdRoomWindSpeed);
 }
