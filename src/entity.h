@@ -1565,6 +1565,7 @@ static void obj_stop_all_motors(entity_t* e) {
     e->rotate_motor.float_value = 0.0f;
     e->scale_motor.enabled = 0;
     e->offset_motor.enabled = 0;
+    e->pos_motor.enabled = 0;
 }
 
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine) {
@@ -1896,8 +1897,6 @@ static void obj_face_position(entity_t* e, ng_point_t pos, int32_t flag) {
 }
 
 static ng_point_t obj_use_pos(entity_t* e) {
-    // 1. For non-actor entities (objects, props, interactive items):
-    //    The interaction position is relative to the room position, use offset, and object offset.
     if (e->type != ENTITY_TYPE_ACTOR) {
         return (ng_point_t){
             e->pos.x + e->use_pos.x + e->offset.x,
@@ -1905,8 +1904,6 @@ static ng_point_t obj_use_pos(entity_t* e) {
         };
     }
 
-    // 2. For actor entities (type == 1):
-    //    If no explicit use position is assigned (_use_pos == 0.0, 0.0), fallback to room position + offset.
     if (e->use_pos.x == 0.0f && e->use_pos.y == 0.0f) {
         return (ng_point_t){
             e->pos.x + e->offset.x,
@@ -1914,27 +1911,22 @@ static ng_point_t obj_use_pos(entity_t* e) {
         };
     }
 
-    // 3. Otherwise, use the explicit absolute interaction position stored in _use_pos.
     return e->use_pos;
 }
 
 static ng_point_t obj_use_pos_from(entity_t* e, ng_point_t for_talking, uint8_t offset_mode, int32_t* out_facing_dir) {
-    // calculate vector displacement relative to this entity's room position
     float dx = for_talking.x - e->pos.x;
     float dy = for_talking.y - e->pos.y;
 
-    // compute angle in degrees (0 to 360) using atan2(dx, dy)
     float angle_deg = atan2f(dx, dy) * 57.2957764f;
     if (angle_deg < 0.0f) {
         angle_deg += 360.0f;
     }
 
-    // distance check: if already at the target position (|dx| < 1 && |dy| < 1), return target directly
     if (fabsf(dx) < 1.0f && fabsf(dy) < 1.0f) {
         return for_talking;
     }
 
-    // retrieve interaction offset distance based on mode flag (e.g., talk vs give distance)
     uint32_t mode_index = (uint32_t)offset_mode ^ 1;
     ng_point_t offset = mode_index == 0 ? e->talk_dist : e->give_dist;
 
@@ -1974,6 +1966,44 @@ static ng_point_t obj_use_pos_from(entity_t* e, ng_point_t for_talking, uint8_t 
     }
 
     return result;
+}
+
+static ng_point_t obj_use_pos2(entity_t* this) {
+    if (this->use_pos2.x == 0.0f && this->use_pos2.y == 0.0f) {
+        return this->use_pos2;
+    }
+
+    if (this->type != ENTITY_TYPE_ACTOR) {
+        return (ng_point_t){
+            .x = this->use_pos2.x + this->pos.x + this->offset.x,
+            .y = this->use_pos2.y + this->pos.y + this->offset.y
+        };
+    }
+
+    if (this->use_pos2.x == 0.0f && this->use_pos2.y == 0.0f) {
+        return (ng_point_t){
+            .x = this->pos.x + this->offset.x,
+            .y = this->pos.y + this->offset.y
+        };
+    }
+
+    return this->use_pos2;
+}
+
+static void obj_set_use_pos(entity_t* this, ng_point_t pos, int32_t dir) {
+    this->use_pos.x = pos.x;
+    this->use_pos.y = pos.y;
+    
+    if (dir)
+        this->use_dir = dir;
+}
+
+static void obj_set_use_pos2(entity_t* this, ng_point_t pos, int32_t dir) {
+    this->use_pos2.x = pos.x;
+    this->use_pos2.y = pos.y;
+    
+    if (dir)
+        this->use_dir2 = dir;
 }
 
 // Handles waypoint progression when an entity reaches its current step/destination.
@@ -2380,6 +2410,10 @@ static void obj_check_triggers(entity_t* self, uint8_t do_callback) {
 static void obj_update(entity_t* entity, float elapsed_s) {
     if(entity->sprite && !entity->deleted) {
         img_update(entity->sprite, elapsed_s);
+    }
+    if(entity->pos_motor.enabled) {
+        ng_motor_update(&entity->pos_motor, elapsed_s);
+        entity->pos = entity->pos_motor.point_value;
     }
     if(entity->offset_motor.enabled) {
         ng_motor_update(&entity->offset_motor, elapsed_s);

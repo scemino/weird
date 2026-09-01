@@ -201,7 +201,11 @@ static int32_t cmdEntityUsePos(dink_thread_t *thread, uint32_t num_params) {
     vm_push(thread, ng_point(e->use_pos.x, e->use_pos.y));
     return 1;
   } else if(num_params == 2) {
-    e->use_pos = vm_get_point(thread, 1);
+    ng_point_t pos = {0, 0};
+    int32_t dir = 0;
+    vm_get_point_ex(thread, 1, &pos, &dir, 0);
+    obj_set_use_pos(e, pos, dir);
+    e->dirty_use = 1;
     return 0;
   } else {
     NG_ASSERT(0 && "Invalid number parameters");
@@ -302,6 +306,12 @@ static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 2) {
     ng_point_t to = ng_pt(vm_get(thread, 1));
     e->offset = to;
+  } else if (num_params == 4) {
+    int method = ng_int(vm_get(thread, 1));
+    float time = ng_flt(vm_get(thread, 2));
+    ng_point_t to = ng_pt(vm_get(thread, 3));
+    ng_point_t from = e->offset;
+    ng_motor_from_to_point(&e->offset_motor, from, to, time, method);
   } else if(num_params == 5) {
     int method = ng_int(vm_get(thread, 1));
     float time = ng_flt(vm_get(thread, 2));
@@ -480,18 +490,16 @@ static int32_t cmdEntityHotspot(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 1) {
     ng_value_t arr_v = ng_array(thread->vm->arena);
     ng_array_t* arr = ng_arr(arr_v);
-    // TODO: check this
     ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p1.x, e->hotspot.p1.y));
     ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p2.x, e->hotspot.p2.y));
     ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p3.x, e->hotspot.p3.y));
     ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p4.x, e->hotspot.p4.y));
     vm_push(thread, arr_v);
-  } else if(num_params == 3) {
+  } else {
     ng_point_t p1 = ng_pt(vm_get(thread, 1));
     ng_point_t p2 = ng_pt(vm_get(thread, 2));
     e->hotspot = (ng_quad_t){p1, (ng_point_t){p2.x, p1.y}, p2, (ng_point_t){p1.x, p2.y}};
-  } else {
-    NG_ASSERT(0 && "Invalid number of parameters");
+    e->dirty_use = 1;
   }
   return 0;
 }
@@ -608,7 +616,9 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdEntityPos(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
-  vm_push(thread, ng_point(e->pos.x, e->pos.y));
+  ng_point_t pos;
+  obj_room_position(e, &pos);
+  vm_push(thread, ng_point(pos.x, pos.y));
   return 1;
 }
 
@@ -883,6 +893,95 @@ static int32_t cmdEntityUseDir2(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdIsActor(dink_thread_t *thread, uint32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  uint8_t is_actor = e && e->type == ENTITY_TYPE_ACTOR ? 1: 0;
+  vm_push(thread, ng_integer(is_actor));
+  return 1;
+}
+
+static int32_t cmdEntityUsePos2(dink_thread_t* thread, int32_t num_params) {
+  entity_t* e = vm_get_entity(thread, 0);
+  if (!e) {
+      fprintf(stderr, "Error: entity is NULL\n");
+      return 0xce;
+  }
+
+  if (num_params == 1) {
+    ng_point_t pos = obj_use_pos2(e);
+    vm_push(thread, ng_point(pos.x, pos.y));
+    return 1;
+  }
+
+  if (num_params == 2) {
+    ng_point_t pos = {0, 0};
+    int32_t dir = 0;
+    vm_get_point_ex(thread, 1, &pos, &dir, 0);
+    obj_set_use_pos2(e, pos, dir);
+    e->dirty_use = 1;
+
+    return 0;
+  }
+
+  if (num_params == 3) {
+    ng_point_t pos = {0, 0};
+    vm_get_point_ex(thread, 1, &pos, 0, 0);
+    int32_t dir = to_int(vm_get(thread, 2));
+    obj_set_use_pos2(e, pos, dir);
+  }
+
+  return 0;
+}
+
+static int32_t cmdEntityMoveFromTo(dink_thread_t* thread, int32_t num_params) {
+    entity_t* e = vm_get_entity(thread, 0);
+    if (!e) {
+        fprintf(stderr, "Error: entity is NULL\n");
+        return 0xce;
+    }
+
+    int32_t type = to_int(vm_get(thread, 1));
+    float time = to_float(vm_get(thread, 2));
+    ng_point_t from = vm_get_point(thread, 3);
+    ng_point_t to = vm_get_point(thread, 4);
+
+    ng_motor_from_to_point(&e->pos_motor, from, to, time, NG_MOTOR_EASING_LINEAR);
+
+    return 0;
+}
+
+static int32_t cmdActorDistanceTo(dink_thread_t* thread, int32_t num_params) {
+    ng_point_t p1 = vm_get_point(thread, 0);
+    ng_point_t p2 = vm_get_point(thread, 1);
+
+    float dx = p1.x - p2.x;
+    float dy = p1.y - p2.y;
+    float distance_sq = (dx * dx) + (dy * dy);
+    float distance = sqrtf(distance_sq);
+
+    vm_push(thread, ng_float(distance));
+    return 1;
+}
+
+static int32_t cmdEntityCenterPos(dink_thread_t* thread, int32_t num_params) {
+    entity_t* e = vm_get_entity(thread, 0);
+    if (!e) {
+        fprintf(stderr, "Error: entity is NULL\n");
+        return 0xce;
+    }
+
+    float center_x = (e->hotspot.p1.x + e->hotspot.p2.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f;
+    float center_y = (e->hotspot.p1.y + e->hotspot.p2.y + e->hotspot.p3.y + e->hotspot.p4.y) * 0.25f;
+
+    ng_point_t world_center = {
+        .x = center_x + e->pos.x,
+        .y = center_y + e->pos.y
+    };
+
+    vm_push(thread, ng_point(world_center.x, world_center.y));
+    return 1;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -893,6 +992,8 @@ static void entitylib_init(void) {
     vm_add_native_func("objectUseLighting", 2, 2, cmdEntityUseLighting);
     vm_add_native_func("objectAt", 2, 3, cmdEntityAt);
     vm_add_native_func("objectOffset", 2, 2, cmdObjectOffset);
+    vm_add_native_func("objectOffsetTo", 4, 4, cmdObjectOffset);
+    vm_add_native_func("objectOffsetFromTo", 5, 5, cmdObjectOffset);
     vm_add_native_func("objectScale", 1, 3, cmdEntityScale);
     vm_add_native_func("objectScaleFromTo", 5, 5, cmdEntityScale);
     vm_add_native_func("objectRenderOffset", 2, 2, cmdObjectRenderOffset);
@@ -900,7 +1001,6 @@ static void entitylib_init(void) {
     vm_add_native_func("objectPosition", 1, 2, cmdObjectPosition);
     vm_add_native_func("objectZSort", 1, 3, cmdEntityZSort);
     vm_add_native_func("objectColor", 2, 2, cmdEntityColor);
-    vm_add_native_func("objectOffsetFromTo", 5, 5, cmdObjectOffset);
     vm_add_native_func("objectTargetPos", 1, 1, cmdObjectTargetPos);
     vm_add_native_func("deleteObject", 1, 1, cmdDeleteObject);
     vm_add_native_func("objectRotateFromTo", 5, 5, cmdObjectRotate);
@@ -909,6 +1009,8 @@ static void entitylib_init(void) {
     vm_add_native_func("objectAttachEmitter", 3, 3, cmdEntityAttachEmitter);
     vm_add_native_func("objectUseDir", 1, 1, cmdEntityUseDir);
     vm_add_native_func("objectUseDir2", 1, 1, cmdEntityUseDir2);
+    vm_add_native_func("objectMoveFromTo", 5, 5, cmdEntityMoveFromTo);
+    vm_add_native_func("objectCenterPos", 1, 1, cmdEntityCenterPos);
     
     vm_add_native_func("actorRotate", 2, 2, cmdObjectRotate);
     vm_add_native_func("actorRotateTo", 4, 4, cmdObjectRotate);
@@ -920,11 +1022,14 @@ static void entitylib_init(void) {
     vm_add_native_func("actorMasterScale", 2, 2, cmdActorMasterScale);
     vm_add_native_func("actorRemapAnimation", 2, 3, cmdActorRemapAnimation);
     vm_add_native_func("actorUsePos", 1, 3, cmdEntityUsePos);
+    vm_add_native_func("actorUsePos2", 1, 3, cmdEntityUsePos2);
     vm_add_native_func("objectUsePos", 1, 3, cmdEntityUsePos);
+    vm_add_native_func("objectUsePos2", 1, 3, cmdEntityUsePos2);
     vm_add_native_func("actorAt", 2, 3, cmdEntityAt);
     vm_add_native_func("actorSpineCostume", 2, 3, cmdActorSpineCostume);
     vm_add_native_func("actorCameraOffset", 1, 2, cmdActorCameraOffset);
     vm_add_native_func("actorOffset", 2, 2, cmdObjectOffset);
+    vm_add_native_func("actorOffsetTo", 4, 4, cmdObjectOffset);
     vm_add_native_func("actorRenderOffset", 2, 2, cmdObjectRenderOffset);
     vm_add_native_func("actorScale", 1, 3, cmdEntityScale);
     vm_add_native_func("actorScaleFromTo", 5, 5, cmdEntityScale);
@@ -946,8 +1051,10 @@ static void entitylib_init(void) {
     vm_add_native_func("actorSetScreenSpace", 2, 2, cmdActorSetScreenSpace);
     vm_add_native_func("isActorTalking", 0, 1, cmdIsActorTalking);
 
+    vm_add_native_func("isActor", 1, 1, cmdIsActor);
     vm_add_native_func("createActor", 2, 3, cmdCreateActor);
     vm_add_native_func("createSpineActor", 2, 3, cmdCreateSpineActor);
+    vm_add_native_func("objectHotspot", 1, 3, cmdEntityHotspot);
     vm_add_native_func("actorHotspot", 3, 3, cmdEntityHotspot);
     vm_add_native_func("actorUseWalkboxSet", 2, 2, cmdActorUseWalkboxSet);
     vm_add_native_func("actorUseLighting", 2, 2, cmdEntityUseLighting);
@@ -962,6 +1069,7 @@ static void entitylib_init(void) {
     vm_add_native_func("actorRoom", 1, 1, cmdActorRoom);
     vm_add_native_func("actorFastWalk", 1, 1, cmdActorFastWalk);
     vm_add_native_func("actorFacing", 1, 1, cmdActorFacing);
+    vm_add_native_func("actorDistanceTo", 2, 2, cmdActorDistanceTo);
 
     vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);
 }

@@ -450,6 +450,7 @@ typedef struct entity_t {
 	ng_point_t scale;
 	ng_point_t room_scale;
 	ng_point_t camera_offset;
+	ng_motor pos_motor;
 	ng_motor offset_motor;
 	ng_motor scale_motor;
 	ng_motor alpha_motor;
@@ -502,6 +503,7 @@ typedef struct entity_t {
 	ng_point_t room_windfactor;
 	ng_value_t state_loop_dict;
 	ng_string_t last_anim;
+	uint8_t dirty_use; // TODO: remove this ?
 } entity_t;
 
 typedef struct ng_entities_t {

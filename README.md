@@ -381,22 +381,12 @@ Then build executable
 * [ ] actorSpineAttachment
 * [ ] actorHideLayer
 * [ ] actorShowLayer
-* [ ] actorMoveFromTo
-* [ ] objectMoveFromTo
 * [ ] actorWalkForward
-* [ ] actorDistanceTo
 * [ ] actorScaledWalkSpeed
-* [ ] objectHotspot
-* [ ] objectCenterPos
-* [ ] actorUsePos2
-* [ ] objectUsePos2
 * [ ] objectUseLighting
 * [ ] actorUseLighting
-* [ ] actorPos
-* [ ] isActor
 * [ ] isActorInTrigger
 * [ ] actorSkew
-* [ ] objectOffsetTo
 * [ ] objectAttachToLayer
 * [ ] actorColor
 * [ ] createObject
@@ -411,7 +401,16 @@ Then build executable
 * [ ] objectEmitter
 * [ ] actorAnimationTimeScale
 * [ ] actorAnimationInterlaced
-* [ ] actorOffsetTo
+* [x] objectCenterPos
+* [x] actorDistanceTo
+* [x] actorPos
+* [x] objectMoveFromTo
+* [x] objectHotspot
+* [x] actorUsePos2
+* [x] objectUsePos2
+* [x] isActor
+* [x] objectOffsetTo
+* [x] actorOffsetTo
 * [x] actorUseWalkboxSet
 * [x] objectZSort
 * [x] actorZSort

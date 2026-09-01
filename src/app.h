@@ -281,11 +281,6 @@ static void app_event(const sapp_event* event) {
             }
             state->cursor.pos = scene_translate_touch_location((ng_point_t){event->mouse_x, event->mouse_y});
             app_update_hover();
-            printf("mouse=(%.1f,%.1f) cursor.pos=(%.1f,%.1f) window_size=(%.1f,%.1f) screen_frame=(%.1f,%.1f,%.1f,%.1f) virtual=(%.1f,%.1f)\n",
-    event->mouse_x, event->mouse_y, state->cursor.pos.x, state->cursor.pos.y,
-    state->scene.window_size.x, state->scene.window_size.y,
-    state->scene.screen_frame.x1, state->scene.screen_frame.y1, state->scene.screen_frame.x2, state->scene.screen_frame.y2,
-    state->scene.virtual_screen_size.x, state->scene.virtual_screen_size.y);
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_DOWN: {
