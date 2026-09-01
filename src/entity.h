@@ -2550,3 +2550,36 @@ static void obj_enter_room(entity_t* e) {
 static void obj_release_images(entity_t* e) {
     e->sprite = 0;
 }
+
+static void obj_animation_set_time_scale(entity_t* e, float ts) {
+    if (!e->sprite || e->sprite->type != IMG_SPINE)
+        return;
+
+    e->flags &= 0xfffffffb;
+    e->sprite->spine.sp_anim_state->timeScale = ts;
+}
+
+static float obj_animation_time_scale(entity_t* e) {
+    if (!e->sprite || e->sprite->type != IMG_SPINE)
+        return 1.0f;
+
+    e->flags &= 0xfffffffb;
+    return e->sprite->spine.sp_anim_state->timeScale;
+}
+
+static uint8_t obj_animation_interlaced(entity_t* e) {
+    if (e->spine && e->sprite && e->sprite->type == IMG_SPINE) {
+        return (uint8_t)(e->flags >> 1) & 1;
+    }
+    return 0;
+}
+
+static void obj_animation_set_interlaced(entity_t* e, uint8_t interlaced) {
+    if (e->spine && e->sprite && e->sprite->type == IMG_SPINE) {
+        if (interlaced) {
+            e->flags |= 2;
+        } else {
+            e->flags &= ~2;
+        }
+    }
+}

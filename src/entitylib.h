@@ -982,6 +982,46 @@ static int32_t cmdEntityCenterPos(dink_thread_t* thread, int32_t num_params) {
     return 1;
 }
 
+static int32_t cmdActorAnimationTimeScale(dink_thread_t* thread, int32_t num_params) {
+    entity_t* actor = vm_get_entity(thread, 0);
+    if (!actor) {
+        fprintf(stderr, "Error: actor is NULL\n");
+        return 0xce;
+    }
+
+    float result_time_scale = 1.0f;
+    if (num_params != 2) {
+        result_time_scale = obj_animation_time_scale(actor);
+    } else {
+        float new_time_scale = to_float(vm_get(thread, 1));
+        obj_animation_set_time_scale(actor, new_time_scale);
+        result_time_scale = obj_animation_time_scale(actor);
+    }
+
+    vm_push(thread, ng_float(result_time_scale));
+    return 1;
+}
+
+static int32_t cmdActorAnimationInterlaced(dink_thread_t* thread, int32_t num_params) {
+    entity_t* actor = vm_get_entity(thread, 0);
+    if (!actor) {
+        fprintf(stderr, "Error: actor is NULL\n");
+        return 0xce;
+    }
+
+    bool isInterlaced = false;
+    if (num_params != 2) {
+        isInterlaced = obj_animation_interlaced(actor);
+    } else {
+        uint8_t enabled = to_int(vm_get(thread, 1));
+        obj_animation_set_interlaced(actor, enabled);
+        isInterlaced = enabled;
+    }
+
+    vm_push(thread, ng_float(isInterlaced ? 1.0f : 0.0f));
+    return 1;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1072,4 +1112,6 @@ static void entitylib_init(void) {
     vm_add_native_func("actorDistanceTo", 2, 2, cmdActorDistanceTo);
 
     vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);
+    vm_add_native_func("actorAnimationTimeScale", 1, 2, cmdActorAnimationTimeScale);
+    vm_add_native_func("actorAnimationInterlaced", 1, 2, cmdActorAnimationInterlaced);
 }

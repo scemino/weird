@@ -396,8 +396,8 @@ Then build executable
 * [ ] entityAttachSprite
 * [ ] entityDetachSprite
 * [ ] objectEmitter
-* [ ] actorAnimationTimeScale
-* [ ] actorAnimationInterlaced
+* [x] actorAnimationTimeScale
+* [x] actorAnimationInterlaced
 * [x] objectCenterPos
 * [x] actorDistanceTo
 * [x] actorPos
