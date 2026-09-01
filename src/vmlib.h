@@ -69,27 +69,37 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t v2 = num_params >= 2 ? vm_get(thread, 1) : ng_null();
   //ng_value_t v3 = num_params == 3 ? vm_get(thread, 2) : ng_null();
   // printf("gameprop(%.*s, %u, %u)\n", (int)key.size, key.data, v2.type, v3.type);
-  if(str_equals(key, NG_STRING("sayline_mode"))) {
-    vm_push(thread, ng_integer(2));
+  if(str_cequals(key, "press_to_continue")) {
+    vm_push(thread, ng_integer((state->game.game_running_state >> 10) & 1));
     return 1;  
   }
-  if(str_equals(key, NG_STRING("is_controller_active"))) {
+  if(str_cequals(key, "is_on_start_screen")) {
+    vm_push(thread, ng_integer(state->scene.game_on_start_screen));
+    return 1;  
+  }
+  if(str_cequals(key, "is_controllerui_active")) {
+    vm_push(thread, ng_integer((state->scene.input_mode >> 26) & 1));
+    return 1;  
+  }
+  if(str_cequals(key, "is_controller_active")) {
+    // TODO:
     vm_push(thread, ng_integer(0));
     return 1;  
   }
-  if(str_equals(key, NG_STRING("is_touch_active"))) {
-    vm_push(thread, ng_integer(0));
+  if(str_cequals(key, "sayline_mode")) {
+    vm_push(thread, ng_integer(state->settings.SAYLINE_MODE));
     return 1;  
   }
-  if(str_equals(key, NG_STRING("is_mouse_active"))) {
+  if(str_cequals(key, "is_touch_active")) {
+    vm_push(thread, ng_integer((state->scene.input_mode >> 23) & 1));
+    return 1;  
+  }
+  if(str_cequals(key, "is_mouse_active")) {
+    // TODO:
     vm_push(thread, ng_integer(1));
     return 1;  
   }
-  if(str_equals(key, NG_STRING("is_controllerui_active"))) {
-    vm_push(thread, ng_integer(0));
-    return 1;  
-  }
-  if(str_equals(key, NG_STRING("savegame_info"))) {
+  if(str_cequals(key, "savegame_info")) {
     int32_t slot = ng_int(v2);
     bool just_check = str_cequals(key, "savegame_exists");
     ng_value_t dict = savegame_get_savegame_info(slot, just_check);
@@ -100,10 +110,11 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
     vm_push_null(thread);
     return 1;
   }
-  if(str_equals(key, NG_STRING("savegame_exists"))) {
+  if(str_cequals(key, "savegame_exists")) {
     vm_push_null(thread);
     return 1;  
   }
+  fprintf(stderr, "TODO: gameprop(%.*s, %u)\n", (int)key.size, key.data, v2.type);
   vm_push(thread, v2);
   return 1;
 }
@@ -249,6 +260,17 @@ static int32_t cmdBreakWhileInputOff(dink_thread_t *thread, uint32_t num_params)
   return 0;
 }
 
+static int32_t cmdBreakWhileSound(dink_thread_t *thread, uint32_t num_params) {
+  if(thread->state != THREAD_DEAD) {
+    thread->state = THREAD_PAUSED;
+    thread->break_kind = BK_SOUND;
+    thread->break_id = ng_int(vm_get(thread, 0));
+    thread->break_time = 0;
+    thread->break_frames = 0;
+  }
+  return 0;
+}
+
 static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
   int tid = ng_int(vm_get(thread, 0));
   int alive = 0;
@@ -262,9 +284,10 @@ static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
-static int32_t cmdThreadpauseglobal(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmdThreadPauseGlobal(dink_thread_t *thread, uint32_t num_params) {
   int pause = ng_int(vm_get(thread, 0)) > 0 ? 1 : -1;
   int count = 0;
+  // TODO: filter running thread
   for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
     dink_thread_t* t = &state->vm.vm->threads.data[i];
     if(t->state != THREAD_DEAD && t->global && t->pauseable) {
@@ -274,6 +297,41 @@ static int32_t cmdThreadpauseglobal(dink_thread_t *thread, uint32_t num_params) 
   }
   vm_push(thread, ng_integer(count));
   return 1;
+}
+
+static int32_t cmdThreadPauseLocal(dink_thread_t *thread, uint32_t num_params) {
+  int pause = ng_int(vm_get(thread, 0)) > 0 ? 1 : -1;
+  int count = 0;
+  // TODO: filter running thread
+  for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
+    dink_thread_t* t = &state->vm.vm->threads.data[i];
+    if(t->state != THREAD_DEAD && !t->global && t->pauseable) {
+      count++;
+      t->paused += pause;
+    }
+  }
+  vm_push(thread, ng_integer(count));
+  return 1;
+}
+
+static int32_t cmdThreadPause(dink_thread_t *thread, uint32_t num_params) {
+  int tid = ng_int(vm_get(thread, 0));
+  int pause = ng_int(vm_get(thread, 1)) > 0 ? 1 : -1;
+  if(tid!=0xffffffff) {
+    dink_thread_t* t = vm_get_thread(tid);
+    if(t && t->pauseable) {
+      t->paused += pause;
+    }
+  } else {
+    // TODO: filter running thread
+    for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
+      dink_thread_t* t = &state->vm.vm->threads.data[i];
+      if(t->state != THREAD_DEAD && t->pauseable) {
+        t->paused += pause;
+      }
+    }
+  }
+  return 0;
 }
 
 static int32_t cmdThreadId(dink_thread_t *thread, uint32_t num_params) {
@@ -295,6 +353,15 @@ static int32_t cmdThreadPauseable(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdRestartGame(dink_thread_t *thread, uint32_t num_params) {
+  // TODO: blank_screen ?
+
+  // Set game restart state flags (0x20 flag + hard restart bit shift)
+  uint32_t hard_flag = ((uint32_t)1 << 5) + 0x20;
+  state->game.game_running_state |= hard_flag;
+  return 0;
+}
+
 static void vmlib_init(void) {
     vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
     vm_add_native_func("startglobalthread", 1, 0x63, cmdStartGlobalThread);
@@ -312,9 +379,13 @@ static void vmlib_init(void) {
     vm_add_native_func("breakwhilecamera", 0, 0, cmdBreakWhileCamera);
     vm_add_native_func("breakuntilevent", 1, 3, cmdBreakUntilEvent);
     vm_add_native_func("breakwhileinputoff", 0, 0, cmdBreakWhileInputOff);
+    vm_add_native_func("breakwhilesound", 1, 1, cmdBreakWhileSound);
     vm_add_native_func("threadrunning", 1, 1, cmdThreadrunning);
-    vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadpauseglobal);
+    vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadPauseGlobal);
+    vm_add_native_func("threadpauselocal", 1, 1, cmdThreadPauseLocal);
+    vm_add_native_func("threadpause", 2, 2, cmdThreadPause);
     vm_add_native_func("threadid", 0, 0, cmdThreadId);
     vm_add_native_func("quitgame", 0, 0, cmdQuitGame);
     vm_add_native_func("threadpauseable", 2, 2, cmdThreadPauseable);
+    vm_add_native_func("_restartgame", 0, 0, cmdRestartGame);
 }

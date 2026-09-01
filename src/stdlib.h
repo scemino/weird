@@ -884,6 +884,131 @@ static int32_t cmdSyncPrefs(dink_thread_t *thread, uint32_t num_params) {
   return 0;
 }
 
+static int32_t cmdArrayAdd(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t array = vm_get(thread, 0);
+  ng_value_t value = vm_get(thread, 1);
+
+  if(array.type == NGArray) {
+    int index = arr_find_value_index(array, value);
+    if(index != -1) {
+      vm_push(thread, ng_integer(0));
+      return 1;
+    }
+
+    ng_arr_append(state->arena, ng_arr(array), value);
+    vm_push(thread, ng_integer(1));
+    return 1;
+  }
+
+  fprintf(stderr, "Adding to non-array.\n");
+  return 0xce;
+}
+
+static int32_t cmdArrayInsertBefore(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t array = vm_get(thread, 0);
+  ng_value_t index = vm_get(thread, 1);
+  ng_value_t value = vm_get(thread, 2);
+
+  if(array.type != NGArray) {
+    fprintf(stderr, "Inserting into non-array.\n");
+    return 0xce;
+  }
+
+  if(index.type != NGInteger) {
+    fprintf(stderr, "Using non-int as an array index..\n");
+    return 0xce;
+  }
+
+  int index_value = NG_CLAMP(ng_int(index), 0, ng_arr(array)->size-1);
+  ng_arr_insert(state->arena, ng_arr(array), index_value, value);
+  vm_push(thread, ng_integer(1));
+  return 1;
+}
+
+static int32_t cmdArrayInsertAfter(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t array = vm_get(thread, 0);
+  ng_value_t index = vm_get(thread, 1);
+  ng_value_t value = vm_get(thread, 2);
+
+  if(array.type != NGArray) {
+    fprintf(stderr, "Inserting into non-array.\n");
+    return 0xce;
+  }
+
+  if(index.type != NGInteger) {
+    fprintf(stderr, "Using non-int as an array index..\n");
+    return 0xce;
+  }
+
+  int index_value = NG_CLAMP(ng_int(index)+1, 0, ng_arr(array)->size-1);
+  ng_arr_insert(state->arena, ng_arr(array), index_value, value);
+  vm_push(thread, ng_integer(1));
+  return 1;
+}
+
+static int32_t cmdArrayLast(dink_thread_t *thread, uint32_t num_params) {
+  ng_value_t array = vm_get(thread, 0);
+  if(array.type != NGArray) {
+    fprintf(stderr, "arraylast on non-array.\n");
+    return 0xce;
+  }
+
+  uint32_t size = ng_arr(array)->size;
+  if(size == 0) {
+    vm_push_null(thread);
+    return 1;
+  }
+
+  vm_push(thread, ng_arr(array)->data[size-1]);
+  return 1;
+}
+
+static int32_t cmdStringFindi(dink_thread_t *thread, uint32_t num_params) {
+    ng_string_t haystack = ng_str(vm_get(thread, 0));
+    ng_string_t needle = ng_str(vm_get(thread, 1));
+
+    if(!haystack.size) {
+        vm_push_null(thread);
+        return 1;
+    }
+
+    if(!needle.size) {
+        vm_push_null(thread);
+        return 1;
+    }
+
+    int32_t match_index = 0;
+    while (haystack.data[match_index] != '\0') {
+      int32_t needle_len = 0;
+
+      while (needle.data[needle_len] != '\0') {
+        char hay_char = toupper((char)haystack.data[match_index + needle_len]);
+        char needle_char = toupper((char)needle.data[needle_len]);
+
+        if (hay_char != needle_char) {
+            break;
+        }
+        needle_len++;
+      }
+
+      if (needle_len == needle.size) {
+        vm_push(thread, ng_integer(match_index));
+        return 1;
+      }
+
+      match_index++;
+  }
+  
+  vm_push_null(thread);
+  return 1;
+}
+
+static int32_t cmdChr(dink_thread_t *thread, uint32_t num_params) {
+  uint8_t chr = to_int(vm_get(thread, 0));
+  vm_push(thread, ng_string(state->arena, &chr, 1));
+  return 1;
+}
+
 static void stdlib_init(void) {
     vm_add_native_func("abs", 1, 1, cmdAbs);
     vm_add_native_func("min", 2, 2, cmdMin);
@@ -950,4 +1075,9 @@ static void stdlib_init(void) {
     vm_add_native_func("strfill", 2, 2, cmdStrFill);
     vm_add_native_func("strhash", 1, 2, cmdStrHash);
     vm_add_native_func("syncprefs", 0, 0, cmdSyncPrefs);
+    vm_add_native_func("arrayadd", 2, 2, cmdArrayAdd);
+    vm_add_native_func("arrayinsertbefore", 3, 3, cmdArrayInsertBefore);
+    vm_add_native_func("arraylast", 1, 1, cmdArrayLast);
+    vm_add_native_func("strfindi", 2, 2, cmdStringFindi);
+    vm_add_native_func("chr", 1, 1, cmdChr);
 }

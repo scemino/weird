@@ -1554,6 +1554,11 @@ static void vm_run_threads(float frame_time_s) {
             thread->break_kind = BK_NONE;
             thread->state = THREAD_RUNNING;
           }
+        } else if(thread->break_kind == BK_SOUND) {
+          if(!audio_is_event_playing(thread->break_id)) {
+            thread->break_kind = BK_NONE;
+            thread->state = THREAD_RUNNING;
+          }
         } else if(!thread->paused) {
           thread->break_kind = BK_NONE;
           thread->state = THREAD_RUNNING;

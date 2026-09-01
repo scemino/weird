@@ -287,10 +287,10 @@ process_choice_block:
 
                         vm_call_root_func(NG_STRING("receiveAddYackChoice"), p1, p2, p3, p4, 0);
 
-                        // TODO:Check if the game is still running after executing the VM function
-                        // if (state->game.game_running_state & 1) {
-                        //     goto end_frame;
-                        // }
+                        // check if the game is still running after executing the VM function
+                        if (state->game.game_running_state & 1) {
+                            goto end_frame;
+                        }
 
                         self->choice_count++;
                     }

@@ -81,16 +81,14 @@ Then build executable
 
 ### [ ] VMlib
 
-* [ ] trace
-* [ ] threadpause
-* [ ] threadpauselocal
-* [ ] threadpauseable
 * [ ] addconsolebutton
-* [ ] breakwhilesound
-* [ ] breakwhileinputoff
-* [ ] breakwhileyacking
 * [ ] gameprop
-* [ ] _restartgame
+* [x] _restartgame
+* [x] threadpause
+* [x] threadpauselocal
+* [x] threadpauseable
+* [x] breakwhilesound
+* [x] breakwhileinputoff
 * [x] startthread
 * [x] startglobalthread
 * [x] stopthread
@@ -119,17 +117,16 @@ Then build executable
 
 * [ ] hash
 * [ ] randomodds
-* [ ] angle
 * [ ] motor
-* [ ] chr
-* [ ] strfindi
-* [ ] arrayadd
-* [ ] arrayinsertbefore
-* [ ] arrayinsertafter
-* [ ] arraylast
 * [ ] arrayfilter
 * [ ] arrayrsort
 * [ ] appendfile
+* [x] chr
+* [x] strfindi
+* [x] arraylast
+* [x] arrayinsertafter
+* [x] arrayinsertbefore
+* [x] arrayadd
 * [x] random
 * [x] randomseed
 * [x] randomfrom

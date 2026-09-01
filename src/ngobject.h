@@ -704,3 +704,14 @@ static ng_value_t ng_reference(ng_value_t* value, ng_string_t name) {
 static uint8_t is_numeric(ng_value_type type) {
   return type == NGFloat || type == NGInteger;
 }
+
+static int arr_find_value_index(ng_value_t array, ng_value_t value) {
+  if(array.type != NGArray) return -1;
+  ng_array_t* arr = ng_arr(array);
+  for(int i = 0; i < arr->size; i++) {
+    if(ng_equals(arr->data[i], value)) {
+      return i;
+    }
+  }
+  return -1;
+}

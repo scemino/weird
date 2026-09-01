@@ -728,6 +728,7 @@ static ng_string_t bk_to_str(dink_thread_t* t) {
     case BK_UNTIL_EVENT: return NG_STRING("UNTIL_EVENT");
     case BK_INPUT_OFF: return NG_STRING("INPUT_OFF");
     case BK_CAMERA: return NG_STRING("CAMERA");
+    case BK_SOUND: return NG_STRING("SOUND");
   }
   return NG_STRING("?");
 }

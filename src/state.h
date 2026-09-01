@@ -929,6 +929,7 @@ typedef enum break_kind_t {
 	BK_UNTIL_EVENT,
 	BK_INPUT_OFF,
 	BK_CAMERA,
+	BK_SOUND,
 } break_kind_t;
 
 typedef struct translate_t {
@@ -1425,6 +1426,8 @@ typedef struct app_state_t{
 		int32_t input_on_delay;
 		uint32_t room_running_enter_code;
 		uint32_t room_running_exit_code;
+		uint8_t game_on_start_screen;
+		uint32_t input_mode;
 	} scene;
 
 	struct {
@@ -1462,6 +1465,7 @@ typedef struct app_state_t{
 		} input_states;
 		ng_string_t language;
 		ng_string_t language_vo;
+		uint32_t game_running_state;
 	} game;
 
 	struct {
