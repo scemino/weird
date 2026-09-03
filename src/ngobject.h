@@ -715,3 +715,92 @@ static int arr_find_value_index(ng_value_t array, ng_value_t value) {
   }
   return -1;
 }
+
+static uint64_t ng_hash(ng_value_t value, uint8_t depth) {
+  static const uint64_t HASH_NULL_SEED   = 0xF0DC82D3CCD3A1B6ULL;
+  static const uint64_t HASH_INT_MULT    = 0xC67ADCE19642327BULL;
+  static const uint64_t HASH_EMPTY_TABLE = 0xDE9E5FF32E3E379FULL;
+  static const uint64_t HASH_SIZE_MULT   = 0x85659CADDD22FA0CULL;
+  static const uint64_t HASH_TYPE_MULT   = 0xA409DD68B50AE052ULL;
+
+  switch (value.type) {
+    case NGNull:
+      return HASH_NULL_SEED;
+    case NGInteger: {
+      int32_t val = value.value.integer;
+      return (uint64_t)(val) * HASH_INT_MULT;
+    }
+    case NGFloat: {
+      float f = value.value.fvalue * 1.42176639e+19f;
+      int64_t offset = 0;
+
+      if (f >= 9.22337204e+18f) {
+        f -= 9.22337204e+18f;
+        if (f < 9.22337204e+18f) {
+          offset = INT64_MIN;
+        }
+      }
+      return (int64_t)(f) + offset;
+    }
+
+    case NGPoint: {
+      float f = (value.value.point.x * 8.33716896e+18f) + 
+                (value.value.point.y * 1.06856829e+19f);
+      int64_t offset = 0;
+
+      if (f >= 9.22337204e+18f) {
+        f -= 9.22337204e+18f;
+        if (f < 9.22337204e+18f) {
+          offset = INT64_MIN;
+        }
+      }
+      return (int64_t)(f) + offset;
+    }
+
+    case NGString:
+      return str_hash(ng_str(value));
+
+    case NGArray: {
+      ng_array_t* array = value.value.array;
+      if (!array) {
+        return HASH_SIZE_MULT;
+      }
+
+      uint64_t result = (uint64_t)(array->size) * HASH_SIZE_MULT;
+
+      if (depth <= 10) {
+        ng_value_t elem_val = {0,0};
+        int32_t current_depth = depth;
+        for (uint32_t i = 0; i < array->size; i++) {
+          current_depth++;
+          elem_val = array->data[i];
+          result += ng_hash(elem_val, current_depth);
+        }
+      }
+      return result;
+    }
+
+    case NGDictionary: {
+      ng_dictionary_t* table = value.value.dictionary;
+      if (!table) {
+        return HASH_EMPTY_TABLE;
+      }
+
+      uint64_t result = (uint64_t)ng_dict_count(table) * HASH_SIZE_MULT;
+
+      if (depth <= 10) {
+        int32_t current_depth = depth;
+        for (uint32_t i = 0; i < ng_dict_count(table); i++) {
+          current_depth++;
+          ng_map_t* elem_val = &table->map[i];
+          uint64_t key_hash = str_hash(elem_val->key);
+          result = (result + key_hash) * ng_hash(elem_val->value, current_depth);
+        }
+      }
+      return result;
+    }
+
+    default:
+      return (uint64_t)(value.type) * HASH_TYPE_MULT;
+  }
+}

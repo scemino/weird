@@ -115,12 +115,12 @@ Then build executable
 
 ### [] Stdlib
 
-* [ ] hash
 * [ ] randomodds
 * [ ] motor
 * [ ] arrayfilter
 * [ ] arrayrsort
 * [ ] appendfile
+* [x] hash
 * [x] chr
 * [x] strfindi
 * [x] arraylast
@@ -238,7 +238,6 @@ Then build executable
 * [ ] gameFullscreen
 * [ ] keyToString
 * [ ] quickMessage
-* [ ] cameraShake
 * [ ] saveGame
 * [ ] loadGame
 * [ ] copyGame
@@ -252,6 +251,7 @@ Then build executable
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] cameraShake
 * [x] roomForID
 * [x] isSavegame
 * [x] translate

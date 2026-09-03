@@ -804,8 +804,8 @@ static int32_t cmdStrsplit(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdHash(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdHash
-  vm_push(thread, ng_integer(1));
+  ng_value_t value = vm_get(thread, 0);
+  vm_push(thread, ng_integer(ng_hash(value, 0)));
   return 1;
 }
 
