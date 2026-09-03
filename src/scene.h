@@ -1,3 +1,5 @@
+static void app_joystick_vibrate_pause(uint8_t state);
+
 static ng_rect_t scene_game_viewport(float dw, float dh, float min_aspect, float max_aspect) {
     float win_aspect = dw / dh;
     if (win_aspect > max_aspect) {
@@ -805,7 +807,150 @@ static ng_point_t* scene_window_to_screen(ng_point_t* out_point, ng_point_t p, u
     return out_point;
 }
 
-ng_point_t scene_translate_touch_location(ng_point_t location) {
+static ng_point_t scene_translate_touch_location(ng_point_t location) {
     ng_point_t point;
     return *scene_window_to_screen(&point, location, true);
 }
+
+static void scene_freeze_game(uint8_t freeze) {
+    bool is_currently_frozen = NG_TEST_BIT(state->game.game_running_state, 3) != 0;
+    if (freeze == is_currently_frozen) {
+        return;
+    }
+
+    if (freeze) {
+        state->game.game_running_state |= (1 << 3);
+    } else {
+        state->game.game_running_state &= ~(1 << 3);
+    }
+
+    vm_pause_all_threads(freeze);
+
+    bool is_paused_or_frozen = (state->game.game_running_state & 0x788) != 0;
+    app_joystick_vibrate_pause(is_paused_or_frozen);
+}
+
+static void scene_input_state(uint32_t new_state) {
+    uint32_t prev_input_state = state->game.input_state;
+
+    if ((new_state & INPUT_POP) != 0) {
+        if (state->game.input_states.count <= 0) {
+            fprintf(stderr, "Input stack underflow\n");
+            return;
+        }
+
+        state->game.input_states.count--;
+        uint32_t popped_state = state->game.input_states.data[state->game.input_states.count];
+        state->game.input_state = popped_state;
+
+        // if (state->settings.DEBUG_INPUT) {
+        //     printf("Pop Input: %s [%d]\n", _format_input_state(popped_state), state->game.input_states.count);
+        // }
+
+        if (prev_input_state == INPUT_OFF && state->game.input_state != prev_input_state) {
+            state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
+            return;
+        }
+
+        ng_value_t ret = vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
+        return;
+    }
+
+    if ((new_state & INPUT_PUSH) != 0) {
+        if (state->game.input_states.count >= MAX_INPUT_STATES) {
+            fprintf(stderr, "Input stack overflow\n");
+        } else {
+            state->game.input_states.data[state->game.input_states.count] = prev_input_state;
+            state->game.input_states.count++;
+        }
+    } else {
+        state->game.input_states.count = 0;
+    }
+
+    uint32_t extracted_state = new_state & INPUT_MASK;
+    state->game.input_state = extracted_state;
+
+    if (prev_input_state == INPUT_OFF && extracted_state != prev_input_state) {
+        state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
+    } else {
+        ng_value_t ret = vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(extracted_state), 0);
+    }
+
+    // if (state->settings.DEBUG_INPUT) {
+    //     const char* prefix = (new_state & INPUT_PUSH) ? "Push Input" : "Input";
+    //     printf("%s: %s [%d]\n", prefix, _format_input_state(state->game.input_state), state->game.input_states.data[state->game.input_states.count]);
+    // }
+}
+
+static void scene_cancel_drag(void) {
+    // TODO:
+    // if (state->scene.drag_button_id == 0) {
+    //     return;
+    // }
+
+    // // Locate the active dragged button by UID
+    // ButtonData* button = findButtonWithUID(state->scene.drag_button_id);
+    // if (button) {
+    //     // Trigger cancel event callback at point (0.0, 0.0)
+    //     GGPoint pos{0.0f, 0.0f};
+    //     DinkyImage::buttonCallback(&button->code, &button->user_id, BUTTON_ACTION_DRAG_CANCEL, pos, 0);
+    // }
+
+    // // Reset active drag state
+    // state->scene.drag_button_id = 0;
+}
+
+static void scene_pause_game(uint8_t pause, uint32_t flag) {
+    uint8_t is_flag_active = (state->game.game_running_state & flag) != 0;
+    if (pause == is_flag_active) {
+        return;
+    }
+
+    ng_value_t canPauseRet = vm_call_root_func(NG_STRING("_receiveCanPauseGame"), 0);
+    int can_pause = 1;
+    if (canPauseRet.type == NGInteger) {
+        can_pause = to_int(canPauseRet);
+    }
+
+    uint8_t is_forced_pause = (flag & 0x600) != 0;
+    if (!pause || can_pause || is_forced_pause) {
+        const uint32_t prev_pause_bits = state->game.game_running_state & 0x780;
+
+        if (pause) {
+            state->game.game_running_state |= flag;
+        } else {
+            state->game.game_running_state &= ~flag;
+        }
+
+        const uint32_t current_pause_bits = state->game.game_running_state & 0x780;
+
+        ng_value_t pauseRet = vm_call_root_func(NG_STRING("_receivePauseGame"), 1, ng_integer(current_pause_bits));
+        if (pause) {
+            if (prev_pause_bits == 0 && current_pause_bits != 0) {
+                if (can_pause || is_forced_pause) {
+                    ng_value_t soundRet = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), 1, ng_integer(1));
+
+                    if (!to_int(soundRet)) {
+                        audio_pause_all_sounds(NG_STRING("master"), true);
+                    }
+                }
+                scene_input_state(0x4002);
+            }
+        } else {
+            if (prev_pause_bits != 0 && current_pause_bits == 0) {
+                ng_value_t soundRet = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), 1, ng_integer(0));
+
+                if (!to_int(soundRet)) {
+                    audio_pause_all_sounds(NG_STRING("master"), false);
+                }
+                scene_input_state(0x8000);
+            }
+        }
+
+        scene_cancel_drag();
+
+        uint8_t is_paused_or_frozen = (state->game.game_running_state & 0x788) != 0;
+        app_joystick_vibrate_pause(is_paused_or_frozen);
+    }
+}
+

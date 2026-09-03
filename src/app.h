@@ -440,3 +440,17 @@ static void app_frame(void) {
 static void app_cleanup(void) {
     rwd_sync_prefs();
 }
+
+static void app_joystick_vibrate_pause(uint8_t state) {
+    // TODO: Implement joystick vibration pause
+}
+
+static uint8_t app_is_fullscreen(void) {
+    return sapp_is_fullscreen();
+}
+
+static void app_set_fullscreen(uint8_t fullscreen) {
+    if (fullscreen != app_is_fullscreen()) {
+        sapp_toggle_fullscreen();
+    }
+}

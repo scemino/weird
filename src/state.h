@@ -34,6 +34,19 @@
 #define MAX_PARTICLES                 (1000)
 #define MAX_ATTACHED_EMITTERS         (5)
 
+#define INPUT_ON              0x0000000f // Keyboard, Mouse, Cursor is all ON
+#define INPUT_OFF             0x00000002 // Mouse, Cursor is OFF, but Keyboard is ON
+#define INPUT_ALL_OFF         0x00000000 // Keyboard, Mouse, Cursor is OFF
+#define INPUT_YACK_CHOICES    0x0000000e // Keyboard, Cursor is ON. Mouse is OFF
+#define INPUT_CURSOR          0x00000008 // Cursor is ON
+#define INPUT_MOUSE           0x00000001
+#define INPUT_MOVEMENT        0x00000010
+#define INPUT_KEYS            0x00000002 // Keyboard is read
+#define INPUT_BUTTONS         0x00000004 // Buttons (`createButton()`) are active
+#define INPUT_PUSH            0x00004000 // Current input state is push before new state is set
+#define INPUT_POP             0x00008000 // Input stack state is popped
+#define INPUT_OPTIONS         0x0000000e
+#define INPUT_MASK            ~(INPUT_PUSH | INPUT_POP);
 
 typedef struct ng_value_t ng_value_t;
 typedef struct ng_dictionary_t ng_dictionary_t;
@@ -1461,7 +1474,7 @@ typedef struct app_state_t{
 		uint32_t zsort_id;
 		uint8_t input_state;
 		struct {
-			uint8_t data[MAX_INPUT_STATES];
+			uint32_t data[MAX_INPUT_STATES];
 			uint32_t count;
 		} input_states;
 		ng_string_t language;

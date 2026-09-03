@@ -1813,3 +1813,16 @@ static uint32_t vm_start_thread(dink_func_closure_t* closure) {
   }
   return tid;
 }
+
+static void vm_pause_all_threads(uint8_t pause) {
+  for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
+    dink_thread_t* t = &state->vm.vm->threads.data[i];
+    if(t->state != THREAD_DEAD) {
+      if(pause) {
+        t->paused += 1;
+      } else if(t->paused > 0) {
+        t->paused -= 1;
+      }
+    }
+  }
+}

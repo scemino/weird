@@ -233,9 +233,6 @@ Then build executable
 * [ ] yackChoice
 * [ ] inYack
 * [ ] yackDoOverride
-* [ ] freezeGame
-* [ ] pauseGame
-* [ ] gameFullscreen
 * [ ] keyToString
 * [ ] quickMessage
 * [ ] saveGame
@@ -251,6 +248,9 @@ Then build executable
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] gameFullscreen
+* [x] pauseGame
+* [x] freezeGame
 * [x] cameraShake
 * [x] roomForID
 * [x] isSavegame
@@ -537,8 +537,6 @@ Then build executable
 * [ ] _receiveYackSayLine
 * [ ] _receiveYackChoice
 * [ ] _triggerEvent
-* [ ] _receivePauseGame
-* [ ] _receiveCanPauseGame
 * [ ] _quitGame
 * [ ] _receiveMouseWheel
 * [ ] _receiveAnimatonViewer
@@ -554,6 +552,9 @@ Then build executable
 * [ ] _receiveControllerPos
 * [ ] _receiveChangeLanguage
 * [ ] _receiveSwipe
+* [x] _receiveInputStateChange
+* [x] _receivePauseGame
+* [x] _receiveCanPauseGame
 * [x] _receiveStartedAnimation
 * [x] _triggerCallback
 * [x] receivePreLoadGame

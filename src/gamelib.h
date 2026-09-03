@@ -1,15 +1,5 @@
-#define INPUT_ON              0x0000000f // Keyboard, Mouse, Cursor is all ON
-#define INPUT_OFF             0x00000002 // Mouse, Cursor is OFF, but Keyboard is ON
-#define INPUT_ALL_OFF         0x00000000 // Keyboard, Mouse, Cursor is OFF
-#define INPUT_YACK_CHOICES    0x0000000e // Keyboard, Cursor is ON. Mouse is OFF
-#define INPUT_CURSOR          0x00000008 // Cursor is ON
-#define INPUT_MOUSE           0x00000001
-#define INPUT_MOVEMENT        0x00000010
-#define INPUT_KEYS            0x00000002 // Keyboard is read
-#define INPUT_BUTTONS         0x00000004 // Buttons (`createButton()`) are active
-#define INPUT_PUSH            0x00004000 // Current input state is push before new state is set
-#define INPUT_POP             0x00008000 // Input stack state is popped
-#define INPUT_OPTIONS         0x0000000e
+static uint8_t app_is_fullscreen(void);
+static void app_set_fullscreen(uint8_t fullscreen);
 
 static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
   vm_push(thread, ng_integer(state->game.cutscene_id != 0));
@@ -54,55 +44,20 @@ static int32_t cmdGetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
-   if(num_params == 1) {
-      int input_state = ng_int(vm_get(thread, 0));
-      uint32_t old_state = state->game.input_state;
-      
-      if(input_state & INPUT_POP) {
-         NG_ASSERT(state->game.input_states.count > 0);
-         state->game.input_state = state->game.input_states.data[--state->game.input_states.count];
-
-         printf("Pop Input: %u [%d]\n", state->game.input_state, state->game.input_states.count);
-
-        if (old_state == INPUT_OFF && state->game.input_state != old_state) {
-            state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
-            return 0;
-        }
-
-        vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
-        return 0;
-      }
-
-      uint32_t new_state = input_state & 0x3FF;
-
-      if(input_state & INPUT_PUSH) {
-         NG_ASSERT(state->game.input_states.count < MAX_INPUT_STATES);
-         state->game.input_states.data[state->game.input_states.count++] = old_state;
-         state->game.input_state = new_state;
-         if (old_state != INPUT_OFF || new_state == old_state) {
-            vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
-         } else {
-            state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
-         }
-         printf("Push Input: %u [%d]\n", state->game.input_state, state->game.input_states.count);
-      } else {
-         state->game.input_state = new_state;
-         state->game.input_states.count = 0;
-
-         if (old_state != INPUT_OFF || new_state == old_state) {
-            vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(new_state), 0);
-         } else {
-            state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
-         }
-         printf("Set Input: %u [%d]\n", state->game.input_state, state->game.input_states.count);
-      }
-      return 0;
-   } else if(num_params == 0) {
-      vm_push(thread, ng_integer(state->game.input_state));
+   if (num_params == 0) {
+      uint32_t current_state = state->game.input_state;
+      vm_push(thread, ng_integer(current_state));
       return 1;
-   } else {
-      NG_ASSERT(0 && "Invalid number of parameters for cmdInputState");
    }
+
+   if (num_params == 1) {
+      uint32_t new_state = ng_int(vm_get(thread, 0));
+      scene_input_state(new_state);
+      return 0;
+   }
+
+   NG_ASSERT(0 && "Invalid number of parameters for inputState");
+   return 0;
 }
 
 static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
@@ -279,14 +234,24 @@ static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdFreezeGame(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdFreezeGame
-  fprintf(stderr, "TODO: freezeGame\n");
+   if (!num_params) {
+      vm_push(thread, ng_integer(state->game.game_running_state >> 3 & 1));
+      return 1;
+   }
+
+   scene_freeze_game(to_int(vm_get(thread, 0)));
+   return 0;
+
   return 0;
 }
 
 static int32_t cmdGameFullscreen(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdGameFullscreen
-  fprintf(stderr, "TODO: gameFullscreen\n");
+  if(!num_params) {
+      vm_push(thread, ng_integer(app_is_fullscreen()));
+      return 1;
+  }
+  ng_value_t state = vm_get(thread, 0);
+  app_set_fullscreen(to_int(state));
   return 0;
 }
 
@@ -398,6 +363,16 @@ static int32_t cmdJoystickPosition(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdPauseGame(dink_thread_t *thread, uint32_t num_params) {
+   if (!num_params) {
+      vm_push(thread, ng_integer(state->game.game_running_state >> 7 & 1));
+      return 1;
+   }
+   
+   scene_pause_game(to_int(vm_get(thread, 0)), 0x80);
+   return 0;
+}
+
 static void gamelib_init(void) {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
@@ -429,4 +404,5 @@ static void gamelib_init(void) {
     vm_add_native_func("cutsceneDoOverride", 0, 0, cmdCutsceneDoOverride);
     vm_add_native_func("roomForID", 1, 1, cmdRoomForID);
     vm_add_native_func("joystickPosition", 1, 1, cmdJoystickPosition);
+    vm_add_native_func("pauseGame", 0, 1, cmdPauseGame);
 }
