@@ -887,6 +887,7 @@ SOKOL_GL_API_DECL void sgl_mult_transpose_matrix(const float m[16]);
 SOKOL_GL_API_DECL void sgl_rotate(float angle_rad, float x, float y, float z);
 SOKOL_GL_API_DECL void sgl_scale(float x, float y, float z);
 SOKOL_GL_API_DECL void sgl_translate(float x, float y, float z);
+SOKOL_GL_API_DECL void sgl_get_matrix(float m[16]);
 SOKOL_GL_API_DECL void sgl_frustum(float l, float r, float b, float t, float n, float f);
 SOKOL_GL_API_DECL void sgl_ortho(float l, float r, float b, float t, float n, float f);
 SOKOL_GL_API_DECL void sgl_perspective(float fov_y, float aspect, float z_near, float z_far);
@@ -4906,6 +4907,15 @@ SOKOL_API_IMPL void sgl_translate(float x, float y, float z) {
     }
     ctx->matrix_dirty = true;
     _sgl_translate(_sgl_matrix(ctx), x, y, z);
+}
+
+SOKOL_API_IMPL void sgl_get_matrix(float m[16]) {
+    SOKOL_ASSERT(_SGL_INIT_COOKIE == _sgl.init_cookie);
+    _sgl_context_t* ctx = _sgl.cur_ctx;
+    if (!ctx) {
+        return;
+    }
+    memcpy(&m[0], &_sgl_matrix(ctx)->v[0][0], 64);
 }
 
 SOKOL_API_IMPL void sgl_frustum(float l, float r, float b, float t, float n, float f) {

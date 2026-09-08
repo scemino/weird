@@ -58,6 +58,20 @@ typedef struct ng_spritesheet_image ng_spritesheet_image;
 typedef struct dink_vm_t dink_vm_t;
 typedef struct dink_thread_t dink_thread_t;
 
+typedef enum ng_render_group {
+    kGGRenderGroupDefault = 0x0,
+    kGGRenderGroupLight = 0x1,
+    kGGRenderGroupDistortion = 0x2,
+    kGGRenderGroupOverlay = 0x3,
+    kGGRenderGroupBeforeLighting = 0x4,
+    kGGRenderGroupAfterLighting = 0x5,
+    kGGMaxRenderGroups = 0x6,
+    kGGMultipleRenderGroups = 0x10000,
+    kGGRenderGroupNotInherited = 0x20000,
+    kGGRenderGroupID = 0xffff,
+    kGGRenderGroupFlags = 0xffff0000
+} ng_render_group;
+
 typedef struct KTXTextureHeader {
 		uint8_t  identifier[12];
 		uint32_t endianness;
@@ -1442,6 +1456,9 @@ typedef struct app_state_t{
 		uint32_t room_running_exit_code;
 		uint8_t game_on_start_screen;
 		uint32_t input_mode;
+		float hd_scale;
+		ng_point_t half_source;
+		ng_point_t screen_size;
 	} scene;
 
 	struct {

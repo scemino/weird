@@ -17,7 +17,7 @@ static void font_init(float dpi_scale) {
 	FONScontext* fons_context = sfons_create(&(sfons_desc_t){
 		.width = atlas_dim,
 		.height = atlas_dim,
-		.mode = SFONS_ZERO_TOPLEFT,
+		.mode = SFONS_ZERO_BOTTOMLEFT,
 	});
 	state->font.fons = fons_context;
 }

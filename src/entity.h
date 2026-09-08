@@ -1,3 +1,5 @@
+static void print_matrix(float* m);
+
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
 #define DEG_TO_RAD                  (0.0174532924f)
 
@@ -13,7 +15,7 @@ static void img_update(ng_game_image* img, float elapsed_s);
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration);
 static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name);
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
-static void gfx_draw_image(ng_game_image* img, uint8_t flip_x);
+static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, uint8_t flip_x);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static void ng_load_ktx(ng_string_t entry, sg_view view);
 static void ng_load_png(ng_string_t entry, sg_view view);
@@ -1551,7 +1553,7 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
             sgl_push_matrix();
             sgl_load_identity();
             sgl_translate(screen_pos.x + att->offset.x, screen_pos.y + att->offset.y, 0.0f);
-            gfx_draw_image(att->image, e->entity_flipped_x);
+            gfx_draw_image(att->image, 0, 0, e->entity_flipped_x);
             sgl_pop_matrix();
         }
     }
@@ -1707,28 +1709,47 @@ static void obj_set_skin(entity_t *e, ng_string_t skin) {
     // this->_skeleton->findTransformConstraint(constraintName);
 }
 
-static void obj_render(entity_t* entity, float ah, float hd_scale) {
+static void obj_render(entity_t* entity) {
     if(entity->hidden || entity->deleted || !entity->sprite) return;
 
     sgl_layer(entity->layer);
-    float art_x = (entity->pos.x + entity->offset.x) * hd_scale;
-    float art_y = ah - (entity->pos.y + entity->offset.y) * hd_scale;
     float sx = entity->scale.x ? entity->scale.x : 1.0f;
     float sy = entity->scale.y ? entity->scale.y : 1.0f;
+
+    float x = (entity->pos.x + entity->offset.x) * state->scene.hd_scale;
+    float y = (entity->pos.y + entity->offset.y * sy) * state->scene.hd_scale;
+
+    sx *= state->scene.room->room_scale;
+    sy *= state->scene.room->room_scale;
     sx *= entity->master_scale.x ? entity->master_scale.x : 1.0f;
     sy *= entity->master_scale.y ? entity->master_scale.y : 1.0f;
-
-    // TODO: use room_color
-    obj_render_attachments(entity, 0x8000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    
     
     sgl_push_matrix();
-    sgl_translate(art_x, art_y, 0);
+    sgl_translate(x, y, 0);
     sgl_scale(sx, sy, 1.0f);
-    gfx_draw_image(entity->sprite, entity->entity_flipped_x);
+
+    // if(str_cequals(entity->key, "skull")) {
+    //     printf("entity final transform: x=%.2f y=%.2f sx=%.2f sy=%.2f\n", x, y, sx, sy);
+    // }
+
+    gfx_draw_image(entity->sprite, 0, 0, entity->entity_flipped_x);
     sgl_pop_matrix();
 
-    // TODO: use room_color
-    obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    if(str_cequals(entity->key, "skull")) {
+    sgl_push_matrix();
+    sgl_translate(x, y, 0);  // x,y = ceux déjà calculés pour l'entité dans obj_render
+    sgl_c4f(1.0f, 0.0f, 0.0f, 1.0f);
+    sgl_disable_texture();
+    sgl_begin_quads();
+    sgl_v2f(-10, -10);
+    sgl_v2f( 10, -10);
+    sgl_v2f( 10,  10);
+    sgl_v2f(-10,  10);
+    sgl_end();
+    sgl_enable_texture();
+    sgl_pop_matrix();
+    }
 }
 
 static void obj_set_blend(entity_t* this, ng_string_t anim_in, ng_string_t anim_out, float duration) {

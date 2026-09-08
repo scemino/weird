@@ -46,7 +46,7 @@ static void app_state_init(arena_t *arena) {
     state->scene.screen_frame = (ng_rect_t){0, 0, 320, 240};
     state->scene.safe_area_size = 1.0f;
     state->scene.min_aspect_ratio = 1.33333337f;
-    state->scene.max_aspect_ratio = 2.16666675f;
+    state->scene.max_aspect_ratio = 16.f/9.f;
     
     state->scene.camera_position = (ng_point_t){SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2};
     state->scene.camera_pos_dest = (ng_point_t){SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2};
@@ -256,6 +256,8 @@ static void app_init(void) {
 
     dink_func_t* f_main = dink_get_func(dink, 0, "_main", (ng_string_t){0, 0});
     vm_run_function(f_main, 0, 0);
+
+    scene_set_layout((ng_point_t){sapp_widthf(), sapp_heightf()}, state->scene.window_margins, state->scene.reference_screen_size);
 }
 
 static void app_event(const sapp_event* event) {
@@ -280,6 +282,17 @@ static void app_event(const sapp_event* event) {
                 state->pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
             state->cursor.pos = scene_translate_touch_location((ng_point_t){event->mouse_x, event->mouse_y});
+            // printf("Mouse move:\n");
+            // printf(" window size: %f, %f\n", sapp_widthf(), sapp_heightf());
+            // printf(" raw: %f, %f\n", (float)event->mouse_x, (float)event->mouse_y);
+            // printf(" cursor pos: %f, %f\n", state->cursor.pos.x, state->cursor.pos.y);
+            // ng_point_t p;
+            // scene_screen_to_window(&p, state->cursor.pos, true);
+            // printf(" p: %f, %f\n", p.x, p.y);
+            // ng_point_t ws;
+            // scene_window_size(&ws, LAYOUT_POINTS);
+            // printf(" state window_size: %f, %f\n", ws.x, ws.y);
+            // printf(" device_scale: %f\n", state->scene.device_scale);
             app_update_hover();
             break;
         }
@@ -316,6 +329,7 @@ static void app_event(const sapp_event* event) {
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_UP: {
+            printf("cursor pos: x=%f y=%f\n", state->cursor.pos.x, state->cursor.pos.y);
             state->pan_button_enabled = false;
             if(state->game.input_state & INPUT_BUTTONS) {
                 if(state->hover_button && state->hover_button->is_pressed) {
@@ -389,20 +403,50 @@ static void app_frame(void) {
     dbg_draw();
     sgl_defaults();
 
-    state->scene.effective_max_aspect = MAX_ASPECT_RATIO;
-    if (room && room->room_source_size.y > 0.f) {
-        float room_native_aspect = room->room_source_size.x / room->room_source_size.y;
-        state->scene.effective_max_aspect = fminf(MAX_ASPECT_RATIO, room_native_aspect);
-    }
+    // state->scene.effective_max_aspect = MAX_ASPECT_RATIO;
+    // if (room && room->room_source_size.y > 0.f) {
+    //     float room_native_aspect = room->room_source_size.x / room->room_source_size.y;
+    //     state->scene.effective_max_aspect = fminf(MAX_ASPECT_RATIO, room_native_aspect);
+    // }
 
-    ng_rect_t viewport = scene_game_viewport(dw, dh, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
+    ng_rect_t viewport;
+    scene_screen_frame(&viewport, LAYOUT_PIXELS);
     sgl_viewportf(viewport.x1, viewport.y1, rect_width(viewport), rect_height(viewport), true);
+
+    // printf("viewport: x1=%f y1=%f width=%f height=%f\n", viewport.x1, viewport.y1, rect_width(viewport), rect_height(viewport));
+    // printf("dw, dh: %f, %f\n", dw, dh);
 
     sgl_load_pipeline(state->gfx.pip);
     sgl_enable_texture();
     font_clear_state();
-    ng_room_render(room);
 
+    ng_point_t screen_size;
+    scene_screen_size(&screen_size, LAYOUT_POINTS);
+
+    sgl_matrix_mode_projection();
+    sgl_load_identity();
+    
+    float hd_scale = room->room_source_size.y / (room->room_size.y > 0.f ? room->room_size.y : 1.f);
+    state->scene.hd_scale = hd_scale;
+    float view_w = screen_size.x * hd_scale;
+    float view_h = screen_size.y * hd_scale;
+    sgl_ortho(0.0f, view_w, 0.0f, view_h, -1.0f, +1.0f);
+
+
+    sgl_matrix_mode_modelview();
+    sgl_load_identity();
+    sgl_scissor_rectf(0, 0, screen_size.x, screen_size.y, false);
+
+//     ng_rect_t frame_points;
+// scene_screen_frame(&frame_points, LAYOUT_POINTS);
+// printf("screen_frame POINTS: x1=%f y1=%f w=%f h=%f\n",
+//        frame_points.x1, frame_points.y1, rect_width(frame_points), rect_height(frame_points));
+
+// ng_point_t sz;
+// scene_screen_size(&sz, LAYOUT_POINTS);
+// printf("screen_size: %f, %f\n", sz.x, sz.y);
+  
+    scene_render_room();
     scene_render_overlays();
 
     scene_render();
@@ -425,6 +469,29 @@ static void app_frame(void) {
     }
 
     font_flush();
+
+    ng_point_t entity_screen_pos = {697.0f, 565.0f};  // valeur calculée, en dur pour le test
+    ng_point_t window_pos;
+    scene_screen_to_window(&window_pos, entity_screen_pos, true);
+
+    // dessine un marqueur BLEU directement en coordonnées fenêtre (comme le curseur), pas via sgl_translate room-space :
+    sgl_viewportf(0, 0, dw, dh, true);
+    sgl_matrix_mode_projection();
+    sgl_load_identity();
+    sgl_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
+    sgl_matrix_mode_modelview();
+    sgl_load_identity();
+    sgl_translate(window_pos.x, window_pos.y, 0);
+
+    sgl_c4f(0.0f, 0.0f, 1.0f, 1.0f);
+    sgl_disable_texture();
+    sgl_begin_quads();
+    sgl_v2f(-20, -20);
+    sgl_v2f( 20, -20);
+    sgl_v2f( 20,  20);
+    sgl_v2f(-20,  20);
+    sgl_end();
+    sgl_enable_texture();
 
     // render
     sg_begin_pass(&(sg_pass){ .action = state->gfx.pass_action, .swapchain = sglue_swapchain() });

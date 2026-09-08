@@ -224,7 +224,7 @@ static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
 
   if (entity->type == ENTITY_TYPE_OBJECT) {
     if (num_params == 2) {
-        out_point = vm_get_point(thread, 1);
+        vm_get_point_ex(thread, 1, &out_point, 0, 0);
         obj_set_room_position(entity, out_point, 0);
         return 0;
     }

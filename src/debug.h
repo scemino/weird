@@ -687,7 +687,9 @@ static void dbg_room(void) {
     if(igSmallButton("x10")) {
       state->game.game_speed = 10.0f;
     }
-    igDragFloat2("Camera pos", &state->scene.camera_pos_dest.x);
+    igCheckbox("Snap camera", &state->scene.snap_camera);
+    igCheckbox("Camera detached", &state->scene.camera_detached);
+    igDragFloat2("Camera pos", &state->scene.camera_position.x);
     igDragFloatEx("Camera zoom", &state->scene.camera_zoom_motor.float_value, 0.01f, 0.0f, 10.0f, "%.1f", ImGuiSliderFlags_None);
     igText("Input state: 0x%08x", state->game.input_state);
     igText("Screen pos: %.1f, %.1f", state->cursor.pos.x, state->cursor.pos.y);
@@ -868,7 +870,7 @@ static void dbg_draw(void) {
   dbg_vars();
   dbg_room();
   dbg_threads();
-  dbg_sokol_gfx();
+  // dbg_sokol_gfx();
   dbg_actors();
   dbg_attachments();
 }

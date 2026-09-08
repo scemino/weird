@@ -148,7 +148,6 @@ static void spine_make_instance(ng_spine_t* spine) {
   spSkeleton_update(sp_skel, 0.0f);
   spSkeleton_updateWorldTransform(sp_skel);
   spine->vertices = spFloatArray_create(12);
-  sp_skel->scaleY = -1.0f;
 }
 
 static int spine_skin_by_name(ng_spine_t* spine, ng_string_t name) {

@@ -219,7 +219,6 @@ static float* camera_matrix(float* out_matrix, int32_t options) {
             -camTrans.x, -camTrans.y, 0.0f, 1.0f
         };
 
-        // Multiply by the translation matrix
         float tempMatrix[16];
         mat_mult(current_matrix, trans_matrix, tempMatrix);
         for (int i = 0; i < 16; i++) current_matrix[i] = tempMatrix[i];

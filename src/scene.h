@@ -143,7 +143,7 @@ static void scene_render_screen_entities(void) {
             continue;
 
         obj_render_attachments(entity, 0x8000, default_color);
-        obj_render(entity, state->scene.virtual_screen_size.y, 1.0f);
+        obj_render(entity);
         obj_render_attachments(entity, 0x1000, default_color);
     }
 }
@@ -158,12 +158,19 @@ static void scene_render(void) {
 
     scene_render_screen_entities();
 
+    sgl_matrix_mode_projection();
+    sgl_load_identity();
+    sgl_ortho(0.0f, state->scene.virtual_screen_size.x, 0.0f, state->scene.virtual_screen_size.y, -1.0f, +1.0f);
+
+    sgl_matrix_mode_modelview();
+    sgl_load_identity();
+
     // render images
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         ng_game_image* img = state->gfx.images.data[i];
         if(!img->parent && !img->deleted && !img->hidden) {
             sgl_push_matrix();
-            gfx_draw_image(img, 0);
+            gfx_draw_image(img, 0, state->scene.virtual_screen_size.y, 0);
             sgl_pop_matrix();
         }
     }
@@ -954,3 +961,33 @@ static void scene_pause_game(uint8_t pause, uint32_t flag) {
     }
 }
 
+static void print_matrix(float* m) {
+    for (int i = 0; i < 4; i++) {
+        printf("  %f %f %f %f\n", m[i * 4 + 0], m[i * 4 + 1], m[i * 4 + 2], m[i * 4 + 3]);
+    }
+}
+
+static void scene_render_room(void) {
+  if(!state->scene.room) return;
+
+  sgl_push_matrix();
+
+  float cam_matrix[16];
+  camera_matrix(cam_matrix, CAMERAFLAG_SHAKE | CAMERAFLAG_ROTATE);
+  sgl_mult_matrix(cam_matrix);
+
+//   printf("after cam_matrix: sgl matrix = ");
+//   sgl_get_matrix(cam_matrix);
+//   print_matrix(cam_matrix);
+
+  ng_point_t camera_pos;
+  if (!state->scene.camera_detached) {
+    clamped_camera_translation(&camera_pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
+  } else {
+    camera_pos = state->scene.camera_position;
+  }
+
+  room_render(state->scene.room, camera_pos);
+
+  sgl_pop_matrix();
+}

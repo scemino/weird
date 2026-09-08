@@ -55,7 +55,7 @@ static void gfx_init(void) {
     });
 }
 
-static void gfx_draw_sprite(ng_image* sprite, color_t color) {
+static void gfx_draw_sprite_layer(ng_image* sprite, color_t color) {
   sgl_enable_texture();
   sgl_texture(sprite->view, state->gfx.smp);
 
@@ -73,7 +73,7 @@ static void gfx_draw_sprite(ng_image* sprite, color_t color) {
         ty1 = (float)(ss_img->frame.y2) / desc.height;
 
         px0 = ss_img->spriteSourceSize.x1 - ss_img->sourceSize.x * 0.5f;
-        py0 = ss_img->spriteSourceSize.y1 - ss_img->sourceSize.y * 0.5f;
+        py0 = (ss_img->sourceSize.y - ss_img->spriteSourceSize.y2) - ss_img->sourceSize.y * 0.5f;
         px1 = px0 + rect_width(ss_img->spriteSourceSize);
         py1 = py0 + rect_height(ss_img->spriteSourceSize);
     } else {
@@ -91,10 +91,53 @@ static void gfx_draw_sprite(ng_image* sprite, color_t color) {
   
   sgl_begin_quads();
   sgl_c4f(color.r, color.g, color.b, color.a);
-  sgl_v2f_t2f(px0, py0, tx0, ty0);
-  sgl_v2f_t2f(px1, py0, tx1, ty0);
-  sgl_v2f_t2f(px1, py1, tx1, ty1);
-  sgl_v2f_t2f(px0, py1, tx0, ty1);
+  sgl_v2f_t2f(px0, py0, tx0, ty1);
+  sgl_v2f_t2f(px1, py0, tx1, ty1);
+  sgl_v2f_t2f(px1, py1, tx1, ty0);
+  sgl_v2f_t2f(px0, py1, tx0, ty0);
+  sgl_end();
+}
+
+static void gfx_draw_sprite(ng_image* sprite, color_t color) {
+  sgl_enable_texture();
+  sgl_texture(sprite->view, state->gfx.smp);
+
+  sg_image img = sg_query_view_image(sprite->view);
+  sg_image_desc desc = sg_query_image_desc(img);
+  ng_spritesheet_image* ss_img = sprite->ss_img;
+
+    float tx0, ty0, tx1, ty1;
+    float px0, py0, px1, py1;
+
+    if(ss_img) {
+        tx0 = (float)(ss_img->frame.x1) / desc.width;
+        ty0 = (float)(ss_img->frame.y1) / desc.height;
+        tx1 = (float)(ss_img->frame.x2) / desc.width;
+        ty1 = (float)(ss_img->frame.y2) / desc.height;
+
+        px0 = -rect_width(ss_img->spriteSourceSize) * 0.5f;
+        py0 = -rect_height(ss_img->spriteSourceSize) * 0.5f;
+        px1 = px0 + rect_width(ss_img->spriteSourceSize);
+        py1 = py0 + rect_height(ss_img->spriteSourceSize);
+    } else {
+        tx0 = 0.0f;
+        ty0 = 0.0f;
+        tx1 = 1.0f;
+        ty1 = 1.0f;
+        float w = sg_query_image_width(img);
+        float h = sg_query_image_height(img);
+        px0 = -w * 0.5f;
+        py0 = -h * 0.5f;
+        px1 = w * 0.5f;
+        py1 = h * 0.5f;
+    }
+  
+  sgl_begin_quads();
+  sgl_c4f(color.r, color.g, color.b, color.a);
+  sgl_v2f_t2f(px0, py0, tx0, ty1);
+  sgl_v2f_t2f(px1, py0, tx1, ty1);
+  sgl_v2f_t2f(px1, py1, tx1, ty0);
+  sgl_v2f_t2f(px0, py1, tx0, ty0);
   sgl_end();
 }
 
@@ -107,14 +150,14 @@ static void gfx_draw_fill_rect(float x, float y, float w, float h, color_t color
     sgl_enable_texture();
 }
 
-static void gfx_draw_image(ng_game_image* img, uint8_t flip_x) {
+static void gfx_draw_image(ng_game_image* img, uint8_t is_root, float root_h, uint8_t flip_x) {
     if(img->deleted || img->hidden)
         return;
 
     sgl_push_matrix();
 
     float x = img->pos.x + img->offset.x;
-    float y = img->pos.y + img->offset.y;
+    float y = is_root ? root_h - img->pos.y - img->offset.y : img->pos.y + img->offset.y;
     sgl_translate(x, y, 0);
     sgl_translate(img->origin.x, img->origin.y, 0);
     sgl_rotate(sgl_rad(img->rotation), 0, 0, 1);
@@ -172,7 +215,7 @@ static void gfx_draw_image(ng_game_image* img, uint8_t flip_x) {
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         ng_game_image* child = state->gfx.images.data[i];
         if(child->parent == img && !child->deleted) {
-            gfx_draw_image(child, flip_x);
+            gfx_draw_image(child, 0, root_h, flip_x);
         }
     }
 

@@ -223,7 +223,6 @@ Then build executable
 * [ ] overlayLightning
 * [ ] overlayColor
 * [ ] overlayColorTo
-* [ ] screenFadeout
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
 * [ ] refreshUI

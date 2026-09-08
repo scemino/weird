@@ -1,11 +1,10 @@
-#define MIN_ASPECT_RATIO (4.f/3.f)   // à confirmer contre le binaire/original
-#define MAX_ASPECT_RATIO (16.f/9.f)  // à confirmer contre le binaire/original
+#define MIN_ASPECT_RATIO (4.f/3.f) 
+#define MAX_ASPECT_RATIO (16.f/9.f)
 #define CAMERAFLAG_SHAKE  0x40
 #define CAMERAFLAG_ROTATE 0x10
 
 static void room_exit(arena_t *arena, ng_room* room);
 static entity_t* scene_get_actor(void);
-static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect);
 static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
 static void room_remove_all_triggers(ng_room* self);
 
@@ -18,7 +17,7 @@ static ng_room* ng_room_by_id(uint32_t id) {
     ng_dictionary_t* table = ng_dict(state->rooms.data[i].table);
     ng_value_t v_id = ng_dict_get(table, NG_STRING("_id"));
     if(v_id.type == NGInteger && ng_int(v_id) == id) {
-      return &state->rooms.data[i]; 
+      return &state->rooms.data[i];
     }
   }
   return 0;
@@ -28,7 +27,7 @@ static ng_room* ng_room_by_name(ng_string_t name) {
   for (uint32_t i = 0; i < state->rooms.count; i++) {
     ng_string_t key = state->rooms.data[i].key;
     if(key.size == name.size && !memcmp(key.data, name.data, name.size)) {
-      return &state->rooms.data[i]; 
+      return &state->rooms.data[i];
     }
   }
   return 0;
@@ -37,7 +36,7 @@ static ng_room* ng_room_by_name(ng_string_t name) {
 static ng_room* ng_room_by_table(ng_value_t table) {
   for (uint32_t i = 0; i < state->rooms.count; i++) {
     if(ng_dict(state->rooms.data[i].table) == ng_dict(table)) {
-      return &state->rooms.data[i]; 
+      return &state->rooms.data[i];
     }
   }
   return 0;
@@ -150,7 +149,7 @@ static ng_image *room_image(arena_t *arena, ng_string_t name) {
   }
   sg_image view_img =  sg_query_view_image(view);
   sg_image_desc view_img_desc = sg_query_image_desc(view_img);
-  
+
   ng_rect_t frame = (ng_rect_t){.x1 = 0, .y1 = 0, .x2 = view_img_desc.width, .y2 = view_img_desc.height};
   ng_spritesheet_image* img = ARENA_ALLOC(arena, ng_spritesheet_image);
   *img = (ng_spritesheet_image){
@@ -182,7 +181,7 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
       spritesheet = ng_read_spritesheet(j_spritesheet_obj);
       ng_dict_set(state->vm.vm->arena, &state->cache.spritesheets, spritesheet_name, ng_pointer(spritesheet));
     }
-    
+
     // TODO: check settings to use the correct quality: sd, hd, 4k
     ng_string_t ss_image_name = str_format(arena, "%.*s%d-hd", (int)sheet.size, sheet.data, n);
     ng_image_entry* entry = ng_shgetp_null(state->cache.images, ss_image_name);
@@ -244,7 +243,7 @@ static void ng_room_create_images(arena_t *arena, ng_room *room) {
   for (size_t i = 0; i < MAX_LAYERS; i++) {
     room->layer_parallax[i] = (ng_point_t){1.0f, 1.0f};
   }
-  
+
   // create images for layers
   for (uint32_t i = 0; i < ng_arr_count(j_layers); i++) {
     ng_value_t j_layer = ng_arr_v(j_layers, i);
@@ -253,9 +252,9 @@ static void ng_room_create_images(arena_t *arena, ng_room *room) {
     int zsort = ng_dict_int(ng_dict(j_layer), NG_STRING("zsort"));
     room->layer_fit[zsort+5] = str_cequals(layer_fit, "x") ? FIT_X : (str_cequals(layer_fit, "y") ? FIT_Y : FIT_NONE);
     ng_value_t j_offset = ng_dict_get(ng_dict(j_layer), NG_STRING("offset"));
-    if(j_offset.type != NGNull) {
-      room->layer_offset[zsort+5] = ng_pt(j_offset);
-    }
+    // if(j_offset.type != NGNull) {
+    //   room->layer_offset[zsort+5] = ng_pt(j_offset);
+    // }
     room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), NG_STRING("hidden"));
     if(ng_dict_get(ng_dict(j_layer), NG_STRING("parallax")).type != NGNull) {
       room->layer_parallax[zsort+5] = _ng_read_parallax(ng_dict(j_layer));
@@ -267,21 +266,37 @@ static void ng_room_create_images(arena_t *arena, ng_room *room) {
       continue;
     _ng_image_add(&room->layer_images[zsort+5], layer_image);
   }
-  
-  // create main layer
+
   room->layer_images[5] = room_get_image(arena, room->sheet, room->background1);
   if(room->background2.size) {
     _ng_image_add(&room->layer_images[5], room_get_image(arena, room->sheet, room->background2));
   }
-  int w = 0; 
-  int h = 0;
+
   ng_image *img = room->layer_images[5];
-  while(img) {
-    w += img->ss_img->sourceSize.x;
-    h = MAX(h, img->ss_img->sourceSize.y);
-    img = img->next;
+  room->room_source_size = img->ss_img->sourceSize;
+
+  if(img->next) {
+    ng_point_t bg2_size = img->next->ss_img->sourceSize;
+    ng_point_t bg1_offset;
+    ng_point_t bg2_offset;
+    if(rect_width(room->room_bounds) < rect_height(room->room_bounds)) {
+      bg1_offset.x = 0.0f;
+      bg1_offset.y = floorf(-bg2_size.y * 0.5f) + 0.0625f;
+      bg2_offset.x = 0.0f;
+      bg2_offset.y = ceilf(bg2_size.y * 0.5f) - 0.0625f;
+
+      room->room_source_size.y += bg2_size.y;
+    } else {
+      float half_w = bg2_size.x * 0.5f;
+      bg1_offset.x = ceilf(-half_w) + 0.0625f;
+      bg1_offset.y = 0.0f;
+      bg2_offset.x = floorf(room->room_source_size.x * 0.5f + half_w) - 0.0625f;
+      bg2_offset.y = 0.0f;
+
+      room->room_source_size.x += bg2_size.x;
+    }
+    // TODO: move images to the correct position based on bg1_offset and bg2_offset
   }
-  room->room_source_size = (ng_point_t){w, h};
 }
 
 static int _sort_objects(const void* a, const void* b) {
@@ -420,7 +435,7 @@ static void qd_normalize(ng_quad_t* quad) {
     if (quad->p1.x == 0.0f && quad->p1.y == 0.0f &&
         quad->p2.x == 0.0f && quad->p2.y == 0.0f &&
         quad->p3.x == 0.0f && quad->p3.y == 0.0f &&
-        quad->p4.x == 0.0f && quad->p4.y == 0.0f) 
+        quad->p4.x == 0.0f && quad->p4.y == 0.0f)
     {
         return;
     }
@@ -445,7 +460,7 @@ static void qd_normalize(ng_quad_t* quad) {
     // Guarantees p2 receives the vertex with the smallest angle relative to p1
     if (angle3 < angle2 && angle3 < angle4) {
         pt_swap(&quad->p2, &quad->p3);
-    } 
+    }
     else if (angle4 < angle2 && angle4 < angle3) {
         pt_swap(&quad->p2, &quad->p4);
     }
@@ -500,7 +515,6 @@ static ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   room->room_bounds = ng_dict_rect_or(j_room_obj, NG_STRING("room_bounds"), (ng_rect_t){0, 0, room_size.x, room_size.y});
   room->camera_bounds_original = room->room_bounds;
   room->camera_bounds = room->room_bounds;
-  
 
   // TODO: objects
   return room;
@@ -615,7 +629,7 @@ static void room_exit(arena_t *arena, ng_room* room) {
     obj_release_images(e);
     obj_exit_room(e);
   }
-  
+
   // for all actors:
   // - detach from layer
   // - stop walking
@@ -680,7 +694,7 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
   //         /* Calculate noise input based on global time and current color configuration */
   //         float noise_input = (1.0f / noise_frequency) * g_gameTime;
   //         float perlin_val = GGPerlinNoiseEx(noise_input, 0.5f);
-          
+
   //         /* Normalized target factor */
   //         float target_factor = (perlin_val * 0.5f) + 0.5f;
 
@@ -755,35 +769,69 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
   }
 }
 
-static void ng_room_render(ng_room* room) {
-  if(!room) return;
+static void room_render_layer(ng_room* room, sort_entity_t* entities, int32_t layer, ng_point_t camera_pos) {
+  sgl_push_matrix();
 
-  float aw = room->room_source_size.x;
-  float ah = room->room_source_size.y;
-  float dh = room->room_size.y > 0.f ? room->room_size.y : 1.f;
-  float hd_scale = ah / dh;
+  ng_point_t half_source_size = (ng_point_t){
+    room->room_source_size.x * 0.5f,
+    room->room_source_size.y * 0.5f
+  };
 
-  ng_point_t screen = scene_aspect_size(sapp_widthf(), sapp_heightf(), SCREEN_WIDTH, SCREEN_HEIGHT,
-                      MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
-  float view_w = screen.x * hd_scale;
-  float view_h = screen.y * hd_scale;
+  ng_point_t parallax_offset;
+  parallax_offset.x = state->scene.room->layer_offset[layer].x - (camera_pos.x - half_source_size.x) * state->scene.room->layer_parallax[layer].x;
+  parallax_offset.y = state->scene.room->layer_offset[layer].y - (camera_pos.y - half_source_size.y) * state->scene.room->layer_parallax[layer].y;
+  sgl_translate(parallax_offset.x, parallax_offset.y, 0);
+  // printf("after parallax translate\n");
+  // float matrix[16];
+  // sgl_get_matrix(matrix);
+  // print_matrix(matrix);
 
-  sgl_matrix_mode_projection();
-  sgl_load_identity();
-  sgl_ortho(0.0f, view_w, view_h, 0.0f, -1.0f, +1.0f);
+  // draw layer background
+  sgl_layer(layer);
+  ng_image* layer_image = room->layer_images[layer];
+  if(layer_image && !room->layer_hidden[layer]) {
+    float layer_offset_x = 0.f;
+    sgl_push_matrix();
+    do {
+      ng_spritesheet_image* ss = layer_image->ss_img;
 
-  float cam_matrix[16];
-  sgl_matrix_mode_modelview();
-  camera_matrix(cam_matrix, CAMERAFLAG_SHAKE | CAMERAFLAG_ROTATE);
-  sgl_load_matrix(cam_matrix);
-
-  ng_point_t camera_pos;
-  if (!state->scene.camera_detached) {
-    clamped_camera_translation(&camera_pos, 0x30);
-  } else {
-    camera_pos = state->scene.camera_position;
+      float sw = ss->sourceSize.x;
+      float sh = ss->sourceSize.y;
+      // fit:"x": stretch the layer to the full width.
+      float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (room->room_size.x / sw) : 1.0f;
+      // float scale_x = 1.0f;
+      float cx = layer_offset_x * scale_x;
+      float cy = 0.f;
+      sgl_translate(cx, cy, 0);
+      if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
+      gfx_draw_sprite_layer(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+      layer_offset_x += sw;
+      layer_image = layer_image->next;
+    } while(layer_image);
+    sgl_pop_matrix();
   }
 
+  sgl_translate(-half_source_size.x, -half_source_size.y, 0);
+
+  // printf("after -half translate\n");
+  // sgl_get_matrix(matrix);
+  // print_matrix(matrix);
+
+  // draw objects of the layer
+  for (uint32_t obj_index = 0; obj_index < room->layer_entities.count; obj_index++) {
+    entity_t* entity = entities[obj_index].e;
+    if(entity->screen_space || entity->layer != layer) continue;
+
+    // TODO: use room_color
+    obj_render_attachments(entity, 0x8000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    obj_render(entity);
+    obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+  }
+
+  sgl_pop_matrix();
+}
+
+static void room_render(ng_room* room, ng_point_t camera_pos) {
   // sort objects
   sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities.count);
   NG_ASSERT(nodes);
@@ -797,47 +845,7 @@ static void ng_room_render(ng_room* room) {
 
   if(!room->hide_render) {
     for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
-      
-      sgl_push_matrix();
-      
-      ng_point_t parallax_offset;
-      parallax_offset.x = -(camera_pos.x - aw * 0.5f) * state->scene.room->layer_parallax[layer].x;
-      parallax_offset.y = -(camera_pos.y - ah * 0.5f) * state->scene.room->layer_parallax[layer].y;
-      sgl_translate(parallax_offset.x, parallax_offset.y, 0);
-      sgl_translate(-aw * 0.5f, -ah * 0.5f, 0);
-
-      // draw layer background
-      sgl_layer(layer);
-      ng_image* layer_image = room->layer_images[layer];
-      if(layer_image && !room->layer_hidden[layer]) {
-        float tile_origin_x = 0.f;
-        sgl_push_matrix();
-        do {
-          ng_spritesheet_image* ss = layer_image->ss_img;
-          float sw = ss->sourceSize.x;
-          float sh = ss->sourceSize.y;
-          // fit:"x": stretch the layer to the full width.
-          float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (aw / sw) : 1.0f;
-          // float scale_x = 1.0f;
-          float cx = tile_origin_x * scale_x + sw * scale_x * 0.5f;
-          float cy = sh * 0.5f;
-          sgl_translate(cx, cy, 0);
-          if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
-          gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-          tile_origin_x += sw;
-          layer_image = layer_image->next;
-        } while(layer_image);
-        sgl_pop_matrix();
-      }
-
-      // draw objects of the layer
-      for (uint32_t obj_index = 0; obj_index < room->layer_entities.count; obj_index++) {
-        entity_t* entity = nodes[obj_index].e;
-        if(entity->screen_space || entity->layer != layer) continue;
-        obj_render(entity, ah, hd_scale);
-      }
-
-      sgl_pop_matrix();
+      room_render_layer(room, nodes, layer, camera_pos);
     }
   }
 
@@ -877,7 +885,7 @@ static void adjust_camera_magnets(ng_room* room, entity_t* actor) {
             continue;
 
         // Intersection test with the AABB (Axis-Aligned Bounding Box) if defined
-        if (magnet->zone.x1 != 0.0f || magnet->zone.y1 != 0.0f || 
+        if (magnet->zone.x1 != 0.0f || magnet->zone.y1 != 0.0f ||
             rect_width(magnet->zone) != 0.0f || rect_height(magnet->zone) != 0.0f)
         {
             // If actor is outside the bounding rectangle (AABB), skip to the next magnet
@@ -927,7 +935,7 @@ static void adjust_camera_magnets(ng_room* room, entity_t* actor) {
 
         // Interpolate the Zoom (between the magnet's zoom and the default zoom 1.0)
         float target_zoom = magnet->zoom * factor + 1.0f * t;
-        
+
         // Interpolate the Offset (between the magnet's offset and (0,0))
         float offset_x = magnet->offset.x * factor;
         float offset_y = magnet->offset.y * factor;

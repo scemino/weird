@@ -16,6 +16,8 @@ int main(int argc, char **argv) {
     sokol_main(argc, argv);
     sapp_desc desc = {
         // .high_dpi = true,
+        .width = 978,
+        .height = 664,
         .window_title = "Weird",
         .sample_count = 4,
         .init_cb = app_init,
