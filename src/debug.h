@@ -869,7 +869,7 @@ static void dbg_draw(void) {
   dbg_vars();
   dbg_room();
   dbg_threads();
-  // dbg_sokol_gfx();
+  dbg_sokol_gfx();
   dbg_actors();
   dbg_attachments();
 }

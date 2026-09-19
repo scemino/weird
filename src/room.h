@@ -289,12 +289,20 @@ static void ng_room_create_images(arena_t *arena, ng_room *room) {
       float half_w = bg2_size.x * 0.5f;
       bg1_offset.x = ceilf(-half_w) + 0.0625f;
       bg1_offset.y = 0.0f;
-      bg2_offset.x = floorf(room->room_source_size.x * 0.5f + half_w) - 0.0625f;
+      bg2_offset.x = floorf(room->room_source_size.x * 0.5f) - 0.0625f;
       bg2_offset.y = 0.0f;
 
       room->room_source_size.x += bg2_size.x;
     }
-    // TODO: move images to the correct position based on bg1_offset and bg2_offset
+    
+    img->ss_img->spriteSourceSize.x1 += bg1_offset.x;
+    img->ss_img->spriteSourceSize.x2 += bg1_offset.x;
+    img->ss_img->spriteSourceSize.y1 += bg1_offset.y;
+    img->ss_img->spriteSourceSize.y2 += bg1_offset.y;
+    img->next->ss_img->spriteSourceSize.x1 += bg2_offset.x;
+    img->next->ss_img->spriteSourceSize.x2 += bg2_offset.x;
+    img->next->ss_img->spriteSourceSize.y1 += bg2_offset.y;
+    img->next->ss_img->spriteSourceSize.y2 += bg2_offset.y;
   }
 }
 
@@ -818,9 +826,8 @@ static void room_render_layer(ng_room* room, sort_entity_t* entities, int32_t la
     room->room_source_size.y * 0.5f
   };
 
-  ng_point_t parallax_offset;
-  parallax_offset.x = state->scene.room->layer_offset[layer].x - (camera_pos.x - half_source_size.x) * state->scene.room->layer_parallax[layer].x;
-  parallax_offset.y = state->scene.room->layer_offset[layer].y - (camera_pos.y - half_source_size.y) * state->scene.room->layer_parallax[layer].y;
+  float parallax_x = room->layer_parallax[layer].x;
+  float parallax_y = room->layer_parallax[layer].y;
 
   ng_image* layer_image = room->layer_images[layer];
 
@@ -832,37 +839,33 @@ static void room_render_layer(ng_room* room, sort_entity_t* entities, int32_t la
     float avail_y = room->room_source_size.y - screen_size.y;
 
     ng_rect_t rect = layer_image->ss_img->frame;
-
-    float img_width = fabsf((float)(rect.x2 - rect.x1)) - screen_size.x;
+    float img_width  = fabsf((float)(rect.x2 - rect.x1)) - screen_size.x;
     float img_height = fabsf((float)(rect.y2 - rect.y1)) - screen_size.y;
 
-    if ((room->layer_fit[layer] & FIT_X) && (avail_x > 0.0f)) {
+    if ((room->layer_fit[layer] & FIT_X) && avail_x > 0.0f) {
       float max_parallax_x = (img_width - 1.0f) / avail_x;
-
-      if (parallax_offset.x < 0.0f) {
-        parallax_offset.x = 0.0f;
-      } else if (parallax_offset.x > max_parallax_x) {
-        parallax_offset.x = max_parallax_x;
-      }
+      if (parallax_x < 0.0f) parallax_x = 0.0f;
+      else if (parallax_x > max_parallax_x) parallax_x = max_parallax_x;
     }
-
-    if ((room->layer_fit[layer] & FIT_Y) && (avail_y > 0.0f)) {
+    if ((room->layer_fit[layer] & FIT_Y) && avail_y > 0.0f) {
       float max_parallax_y = (img_height - 1.0f) / avail_y;
-
-      if (parallax_offset.y < 0.0f) {
-        parallax_offset.y = 0.0f;
-      } else if (parallax_offset.y > max_parallax_y) {
-        parallax_offset.y = max_parallax_y;
-      }
+      if (parallax_y < 0.0f) parallax_y = 0.0f;
+      else if (parallax_y > max_parallax_y) parallax_y = max_parallax_y;
     }
   }
+
+  ng_point_t parallax_offset;
+  parallax_offset.x = -(camera_pos.x - half_source_size.x) * parallax_x;
+  parallax_offset.y = -(camera_pos.y - half_source_size.y) * parallax_y;
 
   sgl_translate(parallax_offset.x, parallax_offset.y, 0);
 
   // draw layer background
   sgl_layer(layer);
-  if(layer_image && !room->layer_hidden[layer]) {
-    gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+  if(!room->layer_hidden[layer]) {
+    for (ng_image* img = layer_image; img; img = img->next) {
+      gfx_draw_sprite(img, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    }
   }
 
   sgl_translate(-half_source_size.x, -half_source_size.y, 0);
