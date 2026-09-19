@@ -576,7 +576,6 @@ typedef struct ng_room {
 	ng_string_t sheet;
 	ng_string_t background1;
 	ng_string_t background2;
-	ng_point_t room_size;
 	ng_point_t room_source_size;
 	ng_rect_t room_bounds;
 	uint8_t layer_hidden[MAX_LAYERS];
@@ -1443,6 +1442,8 @@ typedef struct app_state_t{
 		ng_motor camera_move_motor;
 		ng_motor camera_rotate_motor;
 		ng_motor camera_offset_motor;
+		ng_motor room_overlay_color_motor;
+		color_t room_overlay_color;
 		entity_t* camera_following_actor;
 		int32_t set_camera;
 		entity_t* screen_entities[MAX_SCREEN_ENTITIES_COUNT];
@@ -1456,6 +1457,7 @@ typedef struct app_state_t{
 		uint32_t room_running_exit_code;
 		uint8_t game_on_start_screen;
 		uint32_t input_mode;
+		float last_click_time;
 		float hd_scale;
 		ng_point_t half_source;
 		ng_point_t screen_size;

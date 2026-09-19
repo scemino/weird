@@ -804,3 +804,13 @@ static uint64_t ng_hash(ng_value_t value, uint8_t depth) {
       return (uint64_t)(value.type) * HASH_TYPE_MULT;
   }
 }
+
+static entity_t* obj_by_name(ng_string_t name) {
+  for (uint32_t i = 0; i < state->entities.count; i++) {
+    ng_string_t key = state->entities.data[i].key;
+    if(str_equals(key, name)) {
+      return &state->entities.data[i]; 
+    }
+  }
+  return 0;
+}

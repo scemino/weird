@@ -1,34 +1,14 @@
 static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t table = vm_get(thread, 0);
   ng_string_t sheet = ng_dict_str(ng_dict(table), NG_STRING("_sheet"));
-  ng_room* room  = ng_room_read(thread->vm->arena, sheet);
+  ng_room* room  = room_add_with_name(thread->vm->arena, sheet);
   room->table = table;
 
-  // set id
-  ng_id *room_id = ng_room_next_id();
-  ng_dict_set(thread->vm->arena, ng_dict(table), NG_STRING("_id"), ng_integer(room_id->next_id));
-  room->id = room_id->next_id;
-  room_id->next_id++;
-
-  // set key
+  ng_dict_set(thread->vm->arena, ng_dict(table), NG_STRING("_id"), ng_integer(room->id));
   ng_dict_set(thread->vm->arena, ng_dict(table), NG_STRING("_key"), ng_string(thread->vm->arena, room->key.data, room->key.size));
-  ng_log("Defining room: %s\n", to_cstr(room->key));
 
-  ng_room_create_objects(thread->vm->arena, room);
-  for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
-    for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-      entity_t* entity = room->layer_entities.data[i];
-      if(entity->layer != layer) continue;
-      ng_string_t slot_key = entity->key;
-      ng_dictionary_t* entity_table = ng_dict_dict(ng_dict(table), slot_key);
-      if(!entity_table) {
-        ng_value_t entity_table_v = ng_dictionary(thread->vm->arena);
-        ng_dict_set(thread->vm->arena, ng_dict(table), slot_key, entity_table_v);
-        entity_table = ng_dict(entity_table_v);
-      }
-      ng_dict_set(thread->vm->arena, entity_table, NG_STRING("_id"), ng_integer(entity->id));
-    }
-  }
+  vm_call_table_func(table, NG_STRING("preInit"), 0);
+  room_create_objects(thread->vm->arena, room);
   
   return 0;
 }
@@ -73,7 +53,7 @@ static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
   int32_t initial_camera_version = state->scene.set_camera;
 
   if (!state->scene.room || e->room_id != state->scene.room->id) {
-    room_enter(thread->vm->arena, e->room);
+    scene_enter_room(e->room_id, 0);
   }
 
   bool instant = false;
@@ -93,7 +73,7 @@ static int32_t cmdFindRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t v = vm_get(thread, 0);
   ng_room* room = 0;
   if(v.type == NGString) {
-    room = ng_room_by_name(ng_str(v));
+    room = room_by_name(ng_str(v));
   } else if(v.type == NGInteger) {
     room = ng_room_by_id(ng_int(v));
   } else if(v.type == NGDictionary) {

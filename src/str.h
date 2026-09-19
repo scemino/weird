@@ -25,6 +25,12 @@ typedef struct str_parse_f32_result_t {
   float value;
 } str_parse_f32_result_t;
 
+typedef struct str_string_result_t {
+  uint8_t success;
+  ng_string_t value;
+  ng_string_t remainder;
+} str_string_result_t;
+
 static str_parse_i32_result_t str_parse_i32(ng_string_t s) {
   int32_t v = 0;
   int32_t sign = 1;
@@ -348,4 +354,17 @@ static uint8_t str_starts_with(ng_string_t str, ng_string_t prefix) {
     return 0;
   }
   return memcmp(str.data, prefix.data, prefix.size) == 0;
+}
+
+static str_string_result_t str_split_by_character(ng_string_t str, char delimiter) {
+  str_string_result_t result = {0};
+  for (uint32_t i = 0; i < str.size; i++) {
+    if (str.data[i] == delimiter) {
+      result.value = (ng_string_t){str.data, i};
+      result.remainder = (ng_string_t){str.data + i + 1, str.size - (i + 1)};
+      result.success = 1;
+      return result;
+    }
+  }
+  return result;
 }

@@ -56,8 +56,8 @@ static float clamped_camera_zoom(void) {
 
         ng_rect_t bounds = state->scene.room->camera_bounds;
 
-        float room_width  = rect_width(bounds); // temp0_1
-        float room_height = rect_height(bounds); // temp0_2
+        float room_width  = rect_width(bounds);
+        float room_height = rect_height(bounds);
 
         float ratio_x = screenSize.x / room_width;
         float ratio_y = screenSize.y / room_height;

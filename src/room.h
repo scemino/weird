@@ -1,12 +1,11 @@
 #define MIN_ASPECT_RATIO (4.f/3.f) 
 #define MAX_ASPECT_RATIO (16.f/9.f)
-#define CAMERAFLAG_SHAKE  0x40
-#define CAMERAFLAG_ROTATE 0x10
 
 static void room_exit(arena_t *arena, ng_room* room);
 static entity_t* scene_get_actor(void);
 static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
 static void room_remove_all_triggers(ng_room* self);
+static ng_value_t savegame_load_value(ng_value_t obj);
 
 static ng_id* ng_room_next_id(void) {
     return &state->next_room_id;
@@ -23,7 +22,7 @@ static ng_room* ng_room_by_id(uint32_t id) {
   return 0;
 }
 
-static ng_room* ng_room_by_name(ng_string_t name) {
+static ng_room* room_by_name(ng_string_t name) {
   for (uint32_t i = 0; i < state->rooms.count; i++) {
     ng_string_t key = state->rooms.data[i].key;
     if(key.size == name.size && !memcmp(key.data, name.data, name.size)) {
@@ -325,7 +324,7 @@ static ng_point_t ng_use_pos(entity_t* e) {
   return (ng_point_t){0, 0};
 }
 
-static void ng_room_create_objects(arena_t *arena, ng_room *room) {
+static void room_create_objects(arena_t *arena, ng_room *room) {
   ng_dictionary_t* j_room_obj = ng_dict(room->j_room);
   if(!j_room_obj)
     return;
@@ -474,26 +473,35 @@ static void qd_normalize(ng_quad_t* quad) {
     }
 }
 
-static ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
-  NG_ASSERT(state->rooms.count < MAX_ROOMS);
-  ng_room *room = &state->rooms.data[state->rooms.count++];
-  room->key = room_name;
-  room->sheet = room_name;
+static ng_room* room_add_with_name(arena_t *arena, ng_string_t room_key) {
 
-  if(room_name.size == 4 && !strncmp((char*)room_name.data, "Void", 4))
+  ng_room* room = room_by_name(room_key);
+  if(room) {
     return room;
-
-  ng_string_t name = str_format(arena, "%.*s.wimpy", (int)room_name.size, room_name.data);
-  ng_value_t j_room = ng_packs_read_dict(name);
-  if(j_room.type == NGNull) {
-    j_room = ng_packs_read_dict(name);
   }
-  room->j_room = j_room;
-  ng_dictionary_t *j_room_obj = ng_dict(j_room);
 
-  room->name = ng_dict_str(j_room_obj, NG_STRING("name"));
+  NG_ASSERT(state->rooms.count < MAX_ROOMS);
+  room = &state->rooms.data[state->rooms.count++];
+  room->name = room_key;
+
+  if(str_cequals(room_key, "Void")) {
+    room->id = state->next_room_id.next_id;
+    state->next_room_id.next_id++;
+    return room;
+  }
+
+  ng_string_t filename = str_format(arena, "%.*s.wimpy", (int)room_key.size, room_key.data);
+  ng_value_t j_room = ng_packs_read_dict(filename);
+  if(j_room.type == NGNull) {
+    j_room = ng_packs_read_dict(filename);
+  }
+
+  room->j_room = j_room;
+  
+  ng_dictionary_t *j_room_obj = ng_dict(j_room);
+  room->sheet = ng_dict_str(j_room_obj, NG_STRING("sheet"));
+
   ng_value_t j_background = ng_dict_get(j_room_obj, NG_STRING("background"));
-  room->room_scale = to_float(ng_dict_get(j_room_obj, NG_STRING("room_scale")));
   if (j_background.type == NGArray) {
     ng_array_t *j_background_arr = ng_arr(j_background);
     uint32_t count = ng_arr_count(j_background_arr);
@@ -508,34 +516,54 @@ static ng_room* ng_room_read(arena_t *arena, ng_string_t room_name) {
   } else {
     room->background1 = ng_str(j_background);
   }
-  ng_point_t room_size = ng_dict_point_or(j_room_obj, NG_STRING("room_size"), (ng_point_t){0, 0});
-  if (!room_size.x && !room_size.y)
-    return room;
-  room->room_size = room_size;
-  room->room_bounds = ng_dict_rect_or(j_room_obj, NG_STRING("room_bounds"), (ng_rect_t){0, 0, room_size.x, room_size.y});
-  room->camera_bounds_original = room->room_bounds;
-  room->camera_bounds = room->room_bounds;
 
-  // TODO: objects
+  room->room_scale = to_float(ng_dict_get(j_room_obj, NG_STRING("room_scale")));
+  room->room_bounds = ng_dict_rect_or(j_room_obj, NG_STRING("room_bounds"), (ng_rect_t){0, 0, 0, 0});
+  room->camera_bounds = room->room_bounds;
+  room->key = room->name;
+  room->id = state->next_room_id.next_id;
+  state->next_room_id.next_id++;
+
+  // TODO: walkboxes
+  //ng_array_t *j_walkboxes = ng_dict_arr_or(j_room_obj, NG_STRING("walkboxes"), 0);
+
+  room->wind_angle = ng_dict_float_or(j_room_obj, NG_STRING("windAngle"), 0.0f);
+  room->wind_speed = ng_dict_float_or(j_room_obj, NG_STRING("windSpeed"), 0.0f);
+  // TODO: room->ambient_light = ng_dict_color_or(j_room_obj, NG_STRING("ambient_light"), GGColor::White);
+  // TODO: lights
+
+  ng_array_t *zooms = ng_dict_arr(j_room_obj, NG_STRING("zoom"));
+  if (zooms && ng_arr_count(zooms) > 0) {
+    for (uint32_t zoom_index=0; zoom_index < ng_arr_count(zooms); zoom_index++) {
+      ng_dictionary_t *zoom_dict = ng_arr_dict(zooms, zoom_index);
+      if (zoom_index >= MAX_ZOOM_MAGNETS) break;
+
+      ng_zoom_magnet_t* zoom = &room->zoom_magnets[zoom_index];
+      zoom->enabled = ng_dict_int_or(zoom_dict, NG_STRING("enabled"), 0);
+      zoom->wait_for_stand = ng_dict_int_or(zoom_dict, NG_STRING("stand"), 0);
+      zoom->pos = ng_dict_point_or(zoom_dict, NG_STRING("pos"), (ng_point_t){0, 0});
+      zoom->offset = ng_dict_point_or(zoom_dict, NG_STRING("offset"), (ng_point_t){0, 0});
+
+      if (ng_dict_has_key(zoom_dict, NG_STRING("radius"))) {
+        zoom->outer_radius = ng_dict_float_or(zoom_dict, NG_STRING("radius"), 0.0f);
+        zoom->inner_radius = 50.0f;
+      } else {
+        zoom->inner_radius = ng_dict_float_or(zoom_dict, NG_STRING("inner_radius"), 0.0f);
+        zoom->outer_radius = ng_dict_float_or(zoom_dict, NG_STRING("outer_radius"), 0.0f);
+      }
+
+      zoom->zoom = ng_dict_float_or(zoom_dict, NG_STRING("zoom"), 0.0f);
+      zoom->zone = ng_dict_rect_or(zoom_dict, NG_STRING("zone"), (ng_rect_t){0, 0, 0, 0});
+    }
+  }
+
   return room;
 }
 
 static void room_enter(arena_t *arena, ng_room* room) {
   room->hide_render = 0;
-  ng_room* current_room = state->scene.room;
-  if(current_room == room)
-    return;
-
-  state->hover_entity = 0;
-
-  if(scene_get_actor()) {
-    // TODO: reset_animation(state->scene.actor);
-  }
-  state->scene.snap_camera = 1;
-
-  // TODO: stop motors
-
-  state->scene.room = room;
+  
+  // TODO: shaders
 
   room_remove_all_triggers(room);
   ng_room_create_images(arena, room);
@@ -549,36 +577,49 @@ static void room_enter(arena_t *arena, ng_room* room) {
     obj_reset_animation(e);
   }
 
-  ng_log("Entering room stage 1\n");
   vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(1), 0);
 
-  ng_point_t center_pos = (ng_point_t){ room->room_size.x * .5f, room->room_size.y * .5f };
-  camera_at(center_pos);
-
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    ng_log("Creating images for entity %.*s 0x%x\n", (int)room->layer_entities.data[i]->key.size, room->layer_entities.data[i]->key.data, room->layer_entities.data[i]->id);
-    obj_create_images(arena, room->layer_entities.data[i]);
-    room->layer_entities.data[i]->deleted = 0;
+    entity_t* e = room->layer_entities.data[i];
+    if(e->type == ENTITY_TYPE_ACTOR) continue;
+    obj_create_images(arena, e);
+    e->deleted = 0;
   }
 
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* e = room->layer_entities.data[i];
     if(e->type == ENTITY_TYPE_ACTOR) continue;
+    // TODO: start emitter
+    // if(e->type == ENTITY_TYPE_EMITTER && e->emitter_data.active) {
+    //   obj_start_emitter(e);
+    // }
     obj_enter_room(e);
+    // if (e->layer == 0) {
+    //   obj_update_render_entity(e);
+    // } else {
+    //   obj_attach_to_layer(e, e->layer);
+    // }
   }
 
-  ng_log("Entering room stage 2\n");
   vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(2), 0);
 
-  for (uint32_t layer = 0; layer < MAX_LAYERS; layer++) {
-    for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-      entity_t* e = room->layer_entities.data[i];
-      if(e->type != ENTITY_TYPE_ACTOR) continue;
-      obj_enter_room(e);
-      e->last_triggers_mask = 0;
-      obj_check_triggers(e, 1);
-      obj_create_sprite(e);
-    }
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    entity_t* e = room->layer_entities.data[i];
+    if(e->type != ENTITY_TYPE_ACTOR) continue;
+    // if (e->layer == 0) {
+    //   obj_update_render_entity(e);
+    // } else {
+    //   obj_attach_to_layer(e, e->layer);
+    // }
+  }
+
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    entity_t* e = room->layer_entities.data[i];
+    if(e->type != ENTITY_TYPE_ACTOR) continue;
+    obj_enter_room(e);
+    e->last_triggers_mask = 0;
+    obj_check_triggers(e, 1);
+    obj_create_sprite(e);
   }
 
   vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(3), 0);
@@ -780,59 +821,73 @@ static void room_render_layer(ng_room* room, sort_entity_t* entities, int32_t la
   ng_point_t parallax_offset;
   parallax_offset.x = state->scene.room->layer_offset[layer].x - (camera_pos.x - half_source_size.x) * state->scene.room->layer_parallax[layer].x;
   parallax_offset.y = state->scene.room->layer_offset[layer].y - (camera_pos.y - half_source_size.y) * state->scene.room->layer_parallax[layer].y;
+
+  ng_image* layer_image = room->layer_images[layer];
+
+  if (layer_image && room->layer_fit[layer] != 0) {
+    ng_point_t screen_size;
+    scene_screen_size(&screen_size, LAYOUT_POINTS);
+
+    float avail_x = room->room_source_size.x - screen_size.x;
+    float avail_y = room->room_source_size.y - screen_size.y;
+
+    ng_rect_t rect = layer_image->ss_img->frame;
+
+    float img_width = fabsf((float)(rect.x2 - rect.x1)) - screen_size.x;
+    float img_height = fabsf((float)(rect.y2 - rect.y1)) - screen_size.y;
+
+    if ((room->layer_fit[layer] & FIT_X) && (avail_x > 0.0f)) {
+      float max_parallax_x = (img_width - 1.0f) / avail_x;
+
+      if (parallax_offset.x < 0.0f) {
+        parallax_offset.x = 0.0f;
+      } else if (parallax_offset.x > max_parallax_x) {
+        parallax_offset.x = max_parallax_x;
+      }
+    }
+
+    if ((room->layer_fit[layer] & FIT_Y) && (avail_y > 0.0f)) {
+      float max_parallax_y = (img_height - 1.0f) / avail_y;
+
+      if (parallax_offset.y < 0.0f) {
+        parallax_offset.y = 0.0f;
+      } else if (parallax_offset.y > max_parallax_y) {
+        parallax_offset.y = max_parallax_y;
+      }
+    }
+  }
+
   sgl_translate(parallax_offset.x, parallax_offset.y, 0);
-  // printf("after parallax translate\n");
-  // float matrix[16];
-  // sgl_get_matrix(matrix);
-  // print_matrix(matrix);
 
   // draw layer background
   sgl_layer(layer);
-  ng_image* layer_image = room->layer_images[layer];
   if(layer_image && !room->layer_hidden[layer]) {
-    float layer_offset_x = 0.f;
-    sgl_push_matrix();
-    do {
-      ng_spritesheet_image* ss = layer_image->ss_img;
-
-      float sw = ss->sourceSize.x;
-      float sh = ss->sourceSize.y;
-      // fit:"x": stretch the layer to the full width.
-      float scale_x = (room->layer_fit[layer] == FIT_X && sw > 1.f) ? (room->room_size.x / sw) : 1.0f;
-      // float scale_x = 1.0f;
-      float cx = layer_offset_x * scale_x;
-      float cy = 0.f;
-      sgl_translate(cx, cy, 0);
-      if(scale_x != 1.0f) sgl_scale(scale_x, 1.0f, 1.0f);
-      gfx_draw_sprite_layer(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-      layer_offset_x += sw;
-      layer_image = layer_image->next;
-    } while(layer_image);
-    sgl_pop_matrix();
+    gfx_draw_sprite(layer_image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
   }
 
   sgl_translate(-half_source_size.x, -half_source_size.y, 0);
 
-  // printf("after -half translate\n");
-  // sgl_get_matrix(matrix);
-  // print_matrix(matrix);
-
   // draw objects of the layer
-  for (uint32_t obj_index = 0; obj_index < room->layer_entities.count; obj_index++) {
-    entity_t* entity = entities[obj_index].e;
-    if(entity->screen_space || entity->layer != layer) continue;
+  if (layer != 5) {
+    for (uint32_t obj_index = 0; obj_index < room->layer_entities.count; obj_index++) {
+      entity_t* entity = entities[obj_index].e;
+      if(entity->screen_space || entity->layer != layer) continue;
 
-    // TODO: use room_color
-    obj_render_attachments(entity, 0x8000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-    obj_render(entity);
-    obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+      // TODO: use room_color
+      obj_render_attachments(entity, 0x8000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+      obj_render(entity);
+      obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    }
   }
 
   sgl_pop_matrix();
 }
 
 static void room_render(ng_room* room, ng_point_t camera_pos) {
-  // sort objects
+  if(room->hide_render)
+    return;
+  
+    // sort objects
   sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities.count);
   NG_ASSERT(nodes);
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
@@ -842,11 +897,43 @@ static void room_render(ng_room* room, ng_point_t camera_pos) {
     nodes[i].zsort_id = e->zsort_id;
   }
   qsort(nodes, room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
+  
+  // render background layers
+  for (int32_t layer = 10; layer >= 6; layer--) {
+    room_render_layer(room, nodes, layer, camera_pos);
+  }
 
-  if(!room->hide_render) {
-    for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
-      room_render_layer(room, nodes, layer, camera_pos);
-    }
+  // render the main layer with parallax and center offset
+  room_render_layer(room, nodes, 5, camera_pos);
+  
+  sgl_push_matrix();
+
+  ng_point_t parallax_offset;
+  parallax_offset.x = -(camera_pos.x - room->room_source_size.x * 0.5f) * room->layer_parallax[5].x;
+  parallax_offset.y = -(camera_pos.y - room->room_source_size.y * 0.5f) * room->layer_parallax[5].y;
+  sgl_translate(parallax_offset.x, parallax_offset.y, 0);
+
+  ng_point_t center_offset;
+  center_offset.x = -room->room_source_size.x * 0.5f;
+  center_offset.y = -room->room_source_size.y * 0.5f;
+  sgl_translate(center_offset.x, center_offset.y, 0);
+
+  // draw objects of the layer
+  for (uint32_t obj_index = 0; obj_index < room->layer_entities.count; obj_index++) {
+    entity_t* entity = nodes[obj_index].e;
+    if(entity->screen_space || entity->layer != 5) continue;
+
+    // TODO: use room_color
+    obj_render_attachments(entity, 0x8000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    obj_render(entity);
+    obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+  }
+
+  sgl_pop_matrix();
+
+  // render foreground layers
+  for (int32_t layer = 4; layer >= 0; layer--) {
+    room_render_layer(room, nodes, layer, camera_pos);
   }
 
   free(nodes);
@@ -1227,4 +1314,101 @@ ng_value_t room_find_objects_around(ng_room* this, ng_point_t room_pos, ng_point
     }
 
     return result;
+}
+
+static entity_t* room_find_object(ng_room* room, ng_string_t key_str) {
+  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
+    entity_t* e = room->layer_entities.data[i];
+    if (str_equals(e->key, key_str)) {
+      return e;
+    }
+  }
+  return 0;
+}
+
+static void room_load_dictionary(ng_room* room, ng_dictionary_t* dict) {
+  ng_value_t vars_obj = ng_dict_get(dict, NG_STRING("vars"));
+  if (vars_obj.type != NGDictionary) {
+    fprintf(stderr, "malformed or missing 'vars' entry\n");
+    return;
+  }
+
+  remove_saveable_vars(ng_dict(room->table));
+
+  ng_dictionary_t* vars_dict = ng_dict(vars_obj);
+  ng_dict_iter_t iter = ng_dict_iter(vars_dict);
+  ng_string_t key = {0};
+  while (ng_dict_next(&iter, &key)) {
+    ng_value_t obj_value = ng_dict_get(vars_dict, key);
+    ng_value_t value = savegame_load_value(obj_value);
+    ng_dict_set(state->arena, ng_dict(room->table), key, value);
+  }
+
+  ng_value_t objects_obj = ng_dict_get(dict, NG_STRING("objects"));
+  if (objects_obj.type != NGArray) {
+    fprintf(stderr, "malformed or missing 'objects' entry\n");
+    return;
+  }
+
+  ng_array_t* objects_list = ng_arr(objects_obj);
+  for (uint32_t i = 0; i < ng_arr_count(objects_list); i++) {
+    ng_value_t object_dict = objects_list->data[i];
+    ng_string_t key_str = ng_dict_str(ng_dict(object_dict), NG_STRING("key"));
+    
+    if (key_str.data && key_str.size > 0) {
+      entity_t* entity = room_find_object(room, key_str);
+      if (entity) {
+        obj_load_dict(entity, object_dict);
+      } else {
+        fprintf(stderr, "Can't find object '%.*s'\n", (int)key_str.size, key_str.data);
+      }
+    }
+  }
+}
+
+static ng_room* room_from_key(ng_string_t key) {
+  for (uint32_t i = 0; i < state->rooms.count; i++) {
+    ng_room* room = &state->rooms.data[i];
+    if (str_equals(room->key, key)) {
+      return room;
+    }
+  }
+  return 0;
+}
+
+static void room_load_dict(ng_room* room, ng_value_t dict) {
+  ng_value_t vars_obj = ng_dict_get(ng_dict(dict), NG_STRING("vars"));
+  if (vars_obj.type != NGDictionary) {
+    fprintf(stderr, "malformed or missing 'vars' entry\n");
+    return;
+  }
+
+  remove_saveable_vars(ng_dict(room->table));
+
+  for (uint32_t i = 0; i < ng_dict_count(ng_dict(vars_obj)); i++) {
+    ng_map_t* entry = &ng_dict(vars_obj)->map[i];
+    ng_value_t value = savegame_load_value(entry->value);
+
+    ng_dict_set(state->arena, ng_dict(room->table), entry->key, value);
+  }
+
+  ng_array_t* objects_obj = ng_dict_arr(ng_dict(dict), NG_STRING("objects"));
+  if (!objects_obj) {
+    fprintf(stderr, "malformed or missing 'objects' entry\n");
+    return;
+  }
+
+  for (uint32_t i = 0; i < ng_arr_count(objects_obj); i++) {
+    ng_value_t object_dict = objects_obj->data[i];
+    ng_string_t key_str = ng_dict_str(ng_dict(object_dict), NG_STRING("key"));
+      
+    if (key_str.data && key_str.size > 0) {
+      entity_t* entity = room_find_object(room, key_str);
+      if (entity) {
+        obj_load_dict(entity, object_dict);
+      } else {
+        fprintf(stderr, "Can't find object '%.*s'\n", (int)key_str.size, key_str.data);
+      }
+    }
+  }
 }

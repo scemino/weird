@@ -1,4 +1,6 @@
 static void app_joystick_vibrate_pause(uint8_t state);
+static void scene_render_overlays(void);
+static ng_point_t* scene_screen_to_window(ng_point_t* out_point, ng_point_t p, uint8_t invertYAxis);
 
 static ng_rect_t scene_game_viewport(float dw, float dh, float min_aspect, float max_aspect) {
     float win_aspect = dw / dh;
@@ -148,19 +150,45 @@ static void scene_render_screen_entities(void) {
     }
 }
 
+static void scene_render_room(void) {
+    if(!state->scene.room)
+        return;
+
+    float cam_matrix[16];
+    sgl_matrix_mode_modelview();
+    sgl_push_matrix();
+    camera_matrix(cam_matrix, CAM_OPT_SHAKE | CAM_OPT_ROTATE);
+    sgl_mult_matrix(cam_matrix);
+
+    ng_point_t camera_pos;
+    if (!state->scene.camera_detached) {
+        clamped_camera_translation(&camera_pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
+    } else {
+        camera_pos = state->scene.camera_position;
+    }
+
+    room_render(state->scene.room, camera_pos);
+    sgl_pop_matrix();
+}
+
 static void scene_render(void) {
+    ng_point_t screen_size;
+    scene_screen_size(&screen_size, LAYOUT_POINTS);
+
     sgl_matrix_mode_projection();
     sgl_load_identity();
-    sgl_ortho(0.0f, state->scene.virtual_screen_size.x, 0.0f, state->scene.virtual_screen_size.y, -1.0f, +1.0f);
+    
+    float view_w = screen_size.x;
+    float view_h = screen_size.y;
+    sgl_ortho(0.0f, view_w, 0.0f, view_h, -1.0f, +1.0f);
 
     sgl_matrix_mode_modelview();
     sgl_load_identity();
 
+    scene_render_room();
     scene_render_screen_entities();
 
-    sgl_matrix_mode_projection();
-    sgl_load_identity();
-    sgl_ortho(0.0f, state->scene.virtual_screen_size.x, 0.0f, state->scene.virtual_screen_size.y, -1.0f, +1.0f);
+    scene_render_overlays();
 
     sgl_matrix_mode_modelview();
     sgl_load_identity();
@@ -176,6 +204,25 @@ static void scene_render(void) {
     }
 
     scene_render_saylines();
+
+    float dw = sapp_widthf();
+    float dh = sapp_heightf();
+    sgl_viewportf(0, 0, dw, dh, true);
+    if (state->game.input_state & INPUT_CURSOR) {
+        ng_point_t p;
+        scene_screen_to_window(&p, state->cursor.pos, true);
+
+        sgl_viewportf(0, 0, dw, dh, true);
+
+        sgl_matrix_mode_projection();
+        sgl_load_identity();
+        sgl_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
+
+        sgl_matrix_mode_modelview();
+        sgl_load_identity();
+        sgl_translate(p.x, p.y, 0);
+        gfx_draw_sprite(state->cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+    }
 }
 
 static void scene_img_push_pop_frozen(int32_t delta) {
@@ -580,7 +627,7 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 
     // TODO: Dinky_Stdlib_stopMotor(0xFFFFFFFF); // Stop all global motors
 
-    // state->scene.room = target_room;
+    state->scene.room = target_room;
     ng_rect_t bounds = target_room->camera_bounds;
     ng_point_t initial_cam_pos = {
         .x = (bounds.x1 + bounds.x2) * 0.5f,
@@ -694,7 +741,7 @@ static void scene_set_layout(ng_point_t window_size, ng_rect_t margins, ng_point
     else if (clamped_aspect > state->scene.max_aspect_ratio) clamped_aspect = state->scene.max_aspect_ratio;
 
     ng_point_t virtual_size = reference_screen_size;
-    if (reference_screen_size.x / reference_screen_size.y < clamped_aspect) {
+    if ((reference_screen_size.x / reference_screen_size.y) < clamped_aspect) {
         virtual_size.x = ceilf(reference_screen_size.y * clamped_aspect);
     } else {
         virtual_size.y = ceilf(virtual_size.x / clamped_aspect);
@@ -961,33 +1008,29 @@ static void scene_pause_game(uint8_t pause, uint32_t flag) {
     }
 }
 
-static void print_matrix(float* m) {
-    for (int i = 0; i < 4; i++) {
-        printf("  %f %f %f %f\n", m[i * 4 + 0], m[i * 4 + 1], m[i * 4 + 2], m[i * 4 + 3]);
+static void scene_overlay_color(color_t* color) {
+    state->scene.room_overlay_color_motor.enabled = 0;
+    if (color != NULL) {
+        state->scene.room_overlay_color = *color;
     }
 }
 
-static void scene_render_room(void) {
-  if(!state->scene.room) return;
+static void scene_load_game(void) {
+    color_t color = {0};
+    scene_overlay_color(&color);
+    scene_fade_color_to(color, 0);
+    state->scene.camera_trama = 0.0f;
+}
 
-  sgl_push_matrix();
+static void scene_post_load(ng_value_t dict) {
+    ng_string_t actor = ng_dict_str(ng_dict(dict), NG_STRING("selectedActor"));
+    int32_t savegame_unix_time = ng_dict_int_or(ng_dict(dict), NG_STRING("savegameUnixTime"), 0);
 
-  float cam_matrix[16];
-  camera_matrix(cam_matrix, CAMERAFLAG_SHAKE | CAMERAFLAG_ROTATE);
-  sgl_mult_matrix(cam_matrix);
+    ng_value_t dinky_table = ng_dictionary(state->arena);
+    ng_dict_set(state->arena, ng_dict(dinky_table), NG_STRING("savegame_date"), ng_integer(savegame_unix_time));
+    ng_dict_set(state->arena, ng_dict(dinky_table), NG_STRING("follow"), ng_string(state->arena, actor.data, actor.size));
 
-//   printf("after cam_matrix: sgl matrix = ");
-//   sgl_get_matrix(cam_matrix);
-//   print_matrix(cam_matrix);
+    vm_call_root_func(NG_STRING("_receivePostLoadGame"), dinky_table, 0);
 
-  ng_point_t camera_pos;
-  if (!state->scene.camera_detached) {
-    clamped_camera_translation(&camera_pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-  } else {
-    camera_pos = state->scene.camera_position;
-  }
-
-  room_render(state->scene.room, camera_pos);
-
-  sgl_pop_matrix();
+    state->scene.last_click_time = 0.0f;
 }

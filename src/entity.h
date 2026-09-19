@@ -1,4 +1,8 @@
-static void print_matrix(float* m);
+static ng_value_t savegame_load_value(ng_value_t obj);
+static void remove_saveable_vars(ng_dictionary_t* dict);
+static ng_room* room_by_name(ng_string_t name);
+static void room_add_actor(ng_room* this, entity_t* actor);
+static void room_remove_actor(ng_room* this, entity_t* actor);
 
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
 #define DEG_TO_RAD                  (0.0174532924f)
@@ -481,6 +485,16 @@ static entity_t* obj_from_id(uint32_t id) {
         }
     }
     NG_ASSERT(0 && "Invalid entity id");
+    return 0;
+}
+
+static entity_t* obj_from_key(ng_string_t key) {
+    for (uint32_t i = 0; i < state->entities.count; i++) {
+        entity_t* e = &state->entities.data[i];
+        if(str_equals(e->key, key)) {
+            return e;
+        }
+    }
     return 0;
 }
 
@@ -1716,8 +1730,8 @@ static void obj_render(entity_t* entity) {
     float sx = entity->scale.x ? entity->scale.x : 1.0f;
     float sy = entity->scale.y ? entity->scale.y : 1.0f;
 
-    float x = (entity->pos.x + entity->offset.x) * state->scene.hd_scale;
-    float y = (entity->pos.y + entity->offset.y * sy) * state->scene.hd_scale;
+    float x = (entity->pos.x + entity->offset.x);
+    float y = (entity->pos.y + entity->offset.y * sy);
 
     sx *= state->scene.room->room_scale;
     sy *= state->scene.room->room_scale;
@@ -1729,27 +1743,8 @@ static void obj_render(entity_t* entity) {
     sgl_translate(x, y, 0);
     sgl_scale(sx, sy, 1.0f);
 
-    // if(str_cequals(entity->key, "skull")) {
-    //     printf("entity final transform: x=%.2f y=%.2f sx=%.2f sy=%.2f\n", x, y, sx, sy);
-    // }
-
     gfx_draw_image(entity->sprite, 0, 0, entity->entity_flipped_x);
     sgl_pop_matrix();
-
-    if(str_cequals(entity->key, "skull")) {
-    sgl_push_matrix();
-    sgl_translate(x, y, 0);  // x,y = ceux déjà calculés pour l'entité dans obj_render
-    sgl_c4f(1.0f, 0.0f, 0.0f, 1.0f);
-    sgl_disable_texture();
-    sgl_begin_quads();
-    sgl_v2f(-10, -10);
-    sgl_v2f( 10, -10);
-    sgl_v2f( 10,  10);
-    sgl_v2f(-10,  10);
-    sgl_end();
-    sgl_enable_texture();
-    sgl_pop_matrix();
-    }
 }
 
 static void obj_set_blend(entity_t* this, ng_string_t anim_in, ng_string_t anim_out, float duration) {
@@ -2603,4 +2598,135 @@ static void obj_animation_set_interlaced(entity_t* e, uint8_t interlaced) {
             e->flags &= ~2;
         }
     }
+}
+
+static void obj_load_dict(entity_t* self, ng_value_t dict) {
+    obj_stop_all_motors(self);
+
+    if (self->type == ENTITY_TYPE_ACTOR) {
+        if (self->room) {
+            room_remove_actor(self->room, self);
+        }
+    }
+
+    ng_dictionary_t* vars_obj = ng_dict_dict(ng_dict(dict), NG_STRING("vars"));
+    if (!vars_obj) {
+        fprintf(stderr, "malformed or missing 'vars' entry");
+        return ;
+    }
+
+    ng_value_t dinky_table = self->table;
+    remove_saveable_vars(ng_dict(dinky_table));
+
+    do {
+        for(uint32_t i = 0; i < ng_dict_count(vars_obj); i++) {
+            ng_map_t* node = &vars_obj->map[i];
+            ng_string_t key_str = node->key;
+            ng_value_t val_obj = node->value;
+
+            ng_value_t res_val = savegame_load_value(val_obj);
+            ng_dict_set(state->arena, ng_dict(dinky_table), key_str, res_val);
+        }
+        vars_obj = ng_dict(vars_obj->parent_table);
+    } while (vars_obj); 
+
+    color_t default_color_val = {0};
+    color_t color_res = ng_dict_color_or(ng_dict(dict), NG_STRING("color"), default_color_val);
+    self->sprite->color = color_res;
+
+    self->hidden = ng_dict_int_or(ng_dict(dict), NG_STRING("hidden"), 0);
+    self->untouchable = !ng_dict_int_or(ng_dict(dict), NG_STRING("touchable"), 1);
+
+    // GGRelease(self->costume_name);
+    self->costume_name = (ng_string_t){0};
+
+    // GGRelease(self->costume_sheet);
+    self->costume_sheet = (ng_string_t){0};
+
+    self->spine = ng_dict_int_or(ng_dict(dict), NG_STRING("spine"), 0);
+
+    // GGRelease(self->spine_skin);
+    self->spine_skin = (ng_string_t){0};
+
+    // self->skew.x = 0.0f;
+    // self->skew.y = 0.0f;
+
+    if (self->type == ENTITY_TYPE_ACTOR) {
+        if (ng_dict_has_key(ng_dict(dict), NG_STRING("room"))) {
+            ng_string_t room_key = ng_dict_str(ng_dict(dict), NG_STRING("room"));
+            ng_room* target_room = room_by_name(room_key);
+
+            if (!target_room) {
+                fprintf(stderr, "Unknown room '%.*s' in save data.", (int)room_key.size, room_key.data);
+                return ;
+            }
+
+            room_add_actor(target_room, self);
+        }
+
+        ng_string_t skin = ng_dict_str(ng_dict(dict), NG_STRING("spineSkin"));
+        ng_string_t costume_sheet = ng_dict_str(ng_dict(dict), NG_STRING("costumeSheet"));
+        ng_string_t costume_name = ng_dict_str(ng_dict(dict), NG_STRING("costumeName"));
+
+        obj_set_costume(self, costume_name, costume_sheet, self->spine);
+
+        if (skin.size) {
+            obj_set_skin(self, skin);
+        }
+    }
+
+    self->use_walkbox_set = ng_dict_int_or(ng_dict(dict), NG_STRING("walkboxSet"), 0);
+
+    ng_point_t zero_pt = {0.0f, 0.0f};
+    ng_point_t render_offset = ng_dict_point_or(ng_dict(dict), NG_STRING("renderOffset"), zero_pt);
+    self->render_offset = render_offset;
+
+    ng_point_t obj_offset = ng_dict_point_or(ng_dict(dict), NG_STRING("objectOffset"), zero_pt);
+    self->offset = obj_offset;
+
+    if (ng_dict_has_key(ng_dict(dict), NG_STRING("usePos"))) {
+        ng_point_t use_pos = ng_dict_point_or(ng_dict(dict), NG_STRING("usePos"), zero_pt);
+        self->use_pos = use_pos;
+        self->dirty_use = 1;
+    }
+
+    if (ng_dict_has_key(ng_dict(dict), NG_STRING("usePos2"))) {
+        ng_point_t use_pos2 = ng_dict_point_or(ng_dict(dict), NG_STRING("usePos2"), zero_pt);
+        self->use_pos2 = use_pos2;
+        self->dirty_use = 1;
+    }
+
+    if (ng_dict_has_key(ng_dict(dict), NG_STRING("useDir"))) {
+        self->use_dir = ng_dict_int_or(ng_dict(dict), NG_STRING("useDir"), 0);
+        self->dirty_use = 1;
+    }
+
+    if (ng_dict_has_key(ng_dict(dict), NG_STRING("useDir2"))) {
+        self->use_dir2 = ng_dict_int_or(ng_dict(dict), NG_STRING("useDir2"), 0);
+        self->dirty_use = 1;
+    }
+
+    if (ng_dict_has_key(ng_dict(dict), NG_STRING("hotspot"))) {
+        ng_quad_t dummy = {0};
+        ng_quad_t hotspot = ng_dict_quad_or(ng_dict(dict), NG_STRING("hotspot"), dummy);
+        self->hotspot = hotspot;
+        self->dirty_use = 1;
+    }
+
+    // TODO
+    // self->use_lighting = (uint8_t)ng_dict_int_or(ng_dict(dict), NG_STRING("lighting"), 0);
+
+    if (self->type == ENTITY_TYPE_ACTOR) {
+        ng_point_t room_pos = ng_dict_point_or(ng_dict(dict), NG_STRING("roomsPosition"), self->pos);
+        obj_set_room_position(self, room_pos, 1);
+    }
+
+    self->facing_dir = ng_dict_int_or(ng_dict(dict), NG_STRING("facing"), 4);
+    self->lock_facing_dir = ng_dict_int_or(ng_dict(dict), NG_STRING("lockFacing"), 0);
+    self->state = ng_dict_int_or(ng_dict(dict), NG_STRING("state"), 0);
+
+    // GGRelease(self->anim_name_remap);
+    self->anim_name_remap = ng_dict_get(ng_dict(dict), NG_STRING("animRemap"));
+
+    obj_play_stand(self, 0);
 }

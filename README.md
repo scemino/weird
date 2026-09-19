@@ -69,15 +69,6 @@ Then build executable
 * [x] point
 * [x] pointx
 * [x] pointy
-~~* [ ] clone~~
-~~* [ ] getdelegate~~
-~~* [ ] safeget~~
-~~* [ ] suspendthread~~
-~~* [ ] sysexit~~
-~~* [ ] dumpupvars~~
-~~* [ ] dumptable~~
-~~* [ ] tracef~~
-~~* [ ] halt~~
 
 ### [ ] VMlib
 
@@ -107,11 +98,6 @@ Then build executable
 * [x] breakwhilecamera
 * [x] breakuntilevent
 * [x] quitgame
-~~* [ ] loglevel~~
-~~* [ ] watchvar~~
-~~* [ ] compilestring~~
-~~* [ ] triggerevent~~
-~~* [ ] getuserdata~~
 
 ### [] Stdlib
 
@@ -189,28 +175,6 @@ Then build executable
 * [x] loadtsv
 * [x] loadtsvarray
 * [x] loadarray
-~~* [ ] ord~~
-~~* [ ] as_point~~
-~~* [ ] regexmatch~~
-~~* [ ] regexcaptureall~~
-~~* [ ] strlines~~
-~~* [ ] strseperate~~
-~~* [ ] strjoin~~
-~~* [ ] strfirst~~
-~~* [ ] strcount~~
-~~* [ ] strlen~~
-~~* [ ] strlower~~
-~~* [ ] strfromunicode~~
-~~* [ ] strguid~~
-~~* [ ] arrayfirst~~
-~~* [ ] microtime~~
-~~* [ ] addprivatepref~~
-~~* [ ] plot~~
-~~* [ ] assetexists~~
-~~* [ ] loadtsvtable~~
-~~* [ ] arrayapply~~
-~~* [ ] arrayextend~~
-
 
 ### [ ] GameLib
 
@@ -267,20 +231,6 @@ Then build executable
 * [x] inCutscene
 * [x] cutsceneDoOverride
 * [x] stringToKey
-~~* [ ] screenFadein~~
-~~* [ ] objectForID~~
-~~* [ ] actorForID~~
-~~* [ ] flipDir~~
-~~* [ ] endCutScene~~
-~~* [ ] interp~~
-~~* [ ] fastClear~~
-~~* [ ] emulateScreen~~
-~~* [ ] shaderProps~~
-~~* [ ] analyticsEvent~~
-~~* [ ] adhocEvent~~
-~~* [ ] debugError~~
-~~* [ ] debugFatal~~
-~~* [ ] debugCrash~~
 
 ### [ ] RoomLib
 
@@ -357,15 +307,6 @@ Then build executable
 * [x] imagePushPopFrozen
 * [x] isImageValid
 * [x] createButton
-~~* [ ] detachImage~~
-~~* [ ] deleteImagesChildren~~
-~~* [ ] imageQuickPop~~
-~~* [ ] imageTextDropShadow~~
-~~* [ ] imageTextStrikethrough~~
-~~* [ ] imageFilter~~
-~~* [ ] imageScissor~~
-~~* [ ] imagePushPopHidden~~
-~~* [ ] isImageHidden~~
 
 ### [ ] EntityLib
 
@@ -475,24 +416,6 @@ Then build executable
 * [x] actorAttachImage
 * [x] actorDetachImage
 * [x] actorBlendAnimation
-~~* [ ] isSpineAnimationPlaying~~
-~~* [ ] actorOffsetFromTo~~
-~~* [ ] objectScaleTo~~
-~~* [ ] isAnimationPlaying~~
-~~* [ ] actorRoomScale~~
-~~* [ ] actorCostume~~
-~~* [ ] actorScaleTo~~
-~~* [ ] actorRotateFromTo~~
-~~* [ ] actorAlpha~~
-~~* [ ] actorAlphaTo~~
-~~* [ ] actortAlphaFromTo~~
-~~* [ ] objectSetText~~
-~~* [ ] objectAnimationLength~~
-~~* [ ] entityRenderGroup~~
-~~* [ ] actorAnimationLength~~
-~~* [ ] objectAnimationTimeScale~~
-~~* [ ] objectAnimationInterlaced~~
-~~* [ ] objectWindFactor~~
 
 ### [ ] SoundLib
 
@@ -512,9 +435,6 @@ Then build executable
 * [x] soundParam
 * [x] isSoundPlaying
 * [x] flushSounds
-~~* [ ] validateSound~~
-~~* [ ] loadSoundBank~~
-~~* [ ] playSoundVolume~~
 
 ### Callbacks
 
@@ -582,10 +502,6 @@ Then build executable
 * [x] _endCutscene
 * [x] _overrideCutscene
 * [x] _receiveGameFocus
-~~* [ ] _receiveDebugSetting~~
-~~_receiveKeyPress~~
-~~_receiveScancodePress~~
-~~_receiveIsOnStartScreen~~
 
 ## Misc
 

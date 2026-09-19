@@ -15,8 +15,15 @@ static void _ng_spritesheet_read_image(ng_spritesheet_image *spritesheet, ng_dic
   _ng_read_spritesheet_rect(j_frame, &spritesheet->frame);
   ng_dictionary_t *j_spriteSourceSize = ng_dict_dict(j_spritesheet, NG_STRING("spriteSourceSize"));
   _ng_read_spritesheet_rect(j_spriteSourceSize, &spritesheet->spriteSourceSize);
+  // TODO: this factor depends on the display settings
+  spritesheet->spriteSourceSize.x1 /= 1.5f;
+  spritesheet->spriteSourceSize.y1 /= 1.5f;
+  spritesheet->spriteSourceSize.x2 /= 1.5f;
+  spritesheet->spriteSourceSize.y2 /= 1.5f;
   ng_dictionary_t *j_sourceSize = ng_dict_dict(j_spritesheet, NG_STRING("sourceSize"));
   _ng_read_spritesheet_size(j_sourceSize, &spritesheet->sourceSize);
+  spritesheet->sourceSize.x /= 1.5f;
+  spritesheet->sourceSize.y /= 1.5f;
 }
 
 static ng_spritesheet * ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
