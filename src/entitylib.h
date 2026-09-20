@@ -334,9 +334,9 @@ static int32_t cmdEntityScale(dink_thread_t *thread, uint32_t num_params) {
     float scale = to_float(vm_get(thread, 1));
     e->scale = (ng_point_t){scale, scale};
   } else if(num_params == 3) {
-    float scale = to_float(vm_get(thread, 1));
-    float time = to_float(vm_get(thread, 2));
-    ng_motor_from_to_point(&e->scale_motor, e->scale, (ng_point_t){scale, scale}, time, NG_MOTOR_EASING_LINEAR);
+    float scaleX = to_float(vm_get(thread, 1));
+    float scaleY = to_float(vm_get(thread, 2));
+    e->scale = (ng_point_t){scaleX, scaleY};
   } else if(num_params == 4) {
     int easing = ng_int(vm_get(thread, 1));
     float time = to_float(vm_get(thread, 2));

@@ -372,6 +372,8 @@ static void dbg_objects(void) {
           igDragFloat2("Room position", &ent->pos.x);
           igDragFloat2("Origin", &ent->origin.x);
           igDragFloat2Ex("Scale", &ent->scale.x, 0.1f, 0.01f, 10.f, "%.2f", ImGuiSliderFlags_None);
+          igDragFloat2Ex("Room Scale", &ent->room_scale.x, 0.1f, 0.01f, 10.f, "%.2f", ImGuiSliderFlags_None);
+          igDragFloat2Ex("Master Scale", &ent->master_scale.x, 0.1f, 0.01f, 10.f, "%.2f", ImGuiSliderFlags_None);
           igDragInt("Zsort", &ent->zsort);
           igText("Layer %u", ent->layer);
           igCheckbox("hidden", &ent->hidden);

@@ -63,6 +63,8 @@ static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string
     entity->key = key;
     entity->layer = ng_dict_int(ng_dict(table), NG_STRING("layer"));
     entity->sheet = sheet;
+    ng_point_t default_scale = {1.0f, 1.0f};
+    entity->room_scale = ng_dict_point_or(ng_dict(table), NG_STRING("scale"), default_scale);
     state->entities.object_id.next_id++;
     return entity;
 }
@@ -1737,6 +1739,8 @@ static void obj_render(entity_t* entity) {
     sy *= state->scene.room->room_scale;
     sx *= entity->master_scale.x ? entity->master_scale.x : 1.0f;
     sy *= entity->master_scale.y ? entity->master_scale.y : 1.0f;
+    sx *= entity->room_scale.x ? entity->room_scale.x : 1.0f;
+    sy *= entity->room_scale.y ? entity->room_scale.y : 1.0f;
     
     
     sgl_push_matrix();

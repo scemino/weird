@@ -159,6 +159,8 @@ static void gfx_draw_image(ng_game_image* img, uint8_t flip_x) {
         sp_skeleton->color.g = color.g;
         sp_skeleton->color.b = color.b;
         sp_skeleton->color.a = color.a;
+        // Scale down the spine skeleton to match the 1.5x reduction applied to spritesheet images
+        sgl_scale(1.f/1.5f, 1.f/1.5f, 1.f);
         if(flip_x && sp_skeleton->scaleX > 0) {
             sp_skeleton->scaleX = -sp_skeleton->scaleX;
         } else if(!flip_x && sp_skeleton->scaleX < 0) {
