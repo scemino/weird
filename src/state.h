@@ -1477,8 +1477,6 @@ typedef struct app_state_t{
 		ng_id actor_id;
 	} entities;
 
-	entity_t* actor;
-
 	sayline_slot_t say_lines[MAX_SAY_LINES];
 	float sayline_time;
 

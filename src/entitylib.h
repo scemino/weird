@@ -47,7 +47,7 @@ static int32_t cmdSayLine(dink_thread_t *thread, uint32_t num_params) {
     start_text_index = 1;
   }
   if(!actor) {
-    actor = state->actor;
+    actor = state->scene.actor;
   }
   if(!actor || actor->room != state->scene.room)
       return 0;
@@ -198,7 +198,8 @@ static int32_t cmdActorRemapAnimation(dink_thread_t *thread, uint32_t num_params
 static int32_t cmdEntityUsePos(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    vm_push(thread, ng_point(e->use_pos.x, e->use_pos.y));
+    ng_point_t use_pos = obj_use_pos(e);
+    vm_push(thread, ng_point(use_pos.x, use_pos.y));
     return 1;
   } else if(num_params == 2) {
     ng_point_t pos = {0, 0};

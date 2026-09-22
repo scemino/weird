@@ -1751,19 +1751,14 @@ static void obj_render(entity_t* entity) {
     }
 
     if(state->debug.show_hotspot)  {
-        float min_x = NG_MIN(NG_MIN(entity->hotspot.p1.x, entity->hotspot.p2.x), NG_MIN(entity->hotspot.p3.x, entity->hotspot.p4.x));
-        float max_x = NG_MAX(NG_MAX(entity->hotspot.p1.x, entity->hotspot.p2.x), NG_MAX(entity->hotspot.p3.x, entity->hotspot.p4.x));
-        float min_y = NG_MIN(NG_MIN(entity->hotspot.p1.y, entity->hotspot.p2.y), NG_MIN(entity->hotspot.p3.y, entity->hotspot.p4.y));
-        float max_y = NG_MAX(NG_MAX(entity->hotspot.p1.y, entity->hotspot.p2.y), NG_MAX(entity->hotspot.p3.y, entity->hotspot.p4.y));
-        sgl_point_size(5.0f);
         sgl_disable_texture();
         sgl_c3f(1.0f, 0.0f, 0.0f);
         sgl_begin_line_strip();
-        sgl_v2f(min_x, min_y);
-        sgl_v2f(max_x, min_y);
-        sgl_v2f(max_x, max_y);
-        sgl_v2f(min_x, max_y);
-        sgl_v2f(min_x, min_y);
+        sgl_v2f(entity->hotspot.p1.x, entity->hotspot.p1.y);
+        sgl_v2f(entity->hotspot.p2.x, entity->hotspot.p2.y);
+        sgl_v2f(entity->hotspot.p3.x, entity->hotspot.p3.y);
+        sgl_v2f(entity->hotspot.p4.x, entity->hotspot.p4.y);
+        sgl_v2f(entity->hotspot.p1.x, entity->hotspot.p1.y);
         sgl_end();
         sgl_enable_texture();
     }

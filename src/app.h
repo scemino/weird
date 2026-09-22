@@ -97,7 +97,7 @@ static void app_update_hover(void) {
     ng_room* room = state->scene.room;
     if(room) {
         ng_point_t room_pos = screen_to_room(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
-        entity_t* e = room_find_actor_at(room, room_pos, state->actor, 0, 0.0f);
+        entity_t* e = room_find_actor_at(room, room_pos, state->scene.actor, 0, 0.0f);
         if(!e) {
             e = find_object_at(room_pos);
         }
@@ -304,7 +304,7 @@ static void app_event(const sapp_event* event) {
             
             // _receiveClickedDownAt
             ng_point_t room_pos = screen_to_room(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
-            entity_t* e = room_find_actor_at(state->scene.room, room_pos, state->actor, 0, 0.0f);
+            entity_t* e = room_find_actor_at(state->scene.room, room_pos, state->scene.actor, 0, 0.0f);
             if(!e) {
                 e = find_object_at(room_pos);
             }
@@ -329,7 +329,7 @@ static void app_event(const sapp_event* event) {
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_UP: {
-            printf("cursor pos: x=%f y=%f\n", state->cursor.pos.x, state->cursor.pos.y);
+            // printf("cursor pos: x=%f y=%f\n", state->cursor.pos.x, state->cursor.pos.y);
             state->pan_button_enabled = false;
             if(state->game.input_state & INPUT_BUTTONS) {
                 if(state->hover_button && state->hover_button->is_pressed) {
@@ -345,7 +345,7 @@ static void app_event(const sapp_event* event) {
             }
             // _receiveClickedUpAt
             ng_point_t room_pos = screen_to_room(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
-            entity_t* e = room_find_actor_at(state->scene.room, room_pos, state->actor, 0, 0.0f);
+            entity_t* e = room_find_actor_at(state->scene.room, room_pos, state->scene.actor, 0, 0.0f);
             if(!e) {
                 e = find_object_at(room_pos);
             }
