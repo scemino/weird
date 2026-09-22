@@ -867,7 +867,6 @@ typedef struct ng_game_image {
 	uint8_t hidden;
 	uint8_t untouchable;
 	uint8_t clamp_to_screen;
-	uint8_t is_scene_root;
 } ng_game_image;
 
 typedef struct ng_dict_iter_t {
@@ -1523,6 +1522,10 @@ typedef struct app_state_t{
 
 	ng_settings_t settings;
 	saveload_cache_entry_t save_load_cache[10];
+
+	struct {
+		uint8_t show_hotspot;
+	} debug;
 
 } app_state_t;
 

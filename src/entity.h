@@ -62,6 +62,7 @@ static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string
     entity->table = table;
     entity->key = key;
     entity->layer = ng_dict_int(ng_dict(table), NG_STRING("layer"));
+    NG_ASSERT(entity->layer>=-5 && entity->layer<(MAX_LAYERS-5));
     entity->sheet = sheet;
     ng_point_t default_scale = {1.0f, 1.0f};
     entity->room_scale = ng_dict_point_or(ng_dict(table), NG_STRING("scale"), default_scale);
@@ -1726,9 +1727,7 @@ static void obj_set_skin(entity_t *e, ng_string_t skin) {
 }
 
 static void obj_render(entity_t* entity) {
-    if(entity->hidden || entity->deleted || !entity->sprite) return;
-
-    sgl_layer(entity->layer);
+    sgl_layer(entity->layer + 5);
     float sx = entity->scale.x ? entity->scale.x : 1.0f;
     float sy = entity->scale.y ? entity->scale.y : 1.0f;
 
@@ -1747,7 +1746,28 @@ static void obj_render(entity_t* entity) {
     sgl_translate(x, y, 0);
     sgl_scale(sx, sy, 1.0f);
 
-    gfx_draw_image(entity->sprite, entity->entity_flipped_x);
+    if(!entity->hidden && !entity->deleted && entity->sprite) {
+        gfx_draw_image(entity->sprite, entity->entity_flipped_x);
+    }
+
+    if(state->debug.show_hotspot)  {
+        float min_x = NG_MIN(NG_MIN(entity->hotspot.p1.x, entity->hotspot.p2.x), NG_MIN(entity->hotspot.p3.x, entity->hotspot.p4.x));
+        float max_x = NG_MAX(NG_MAX(entity->hotspot.p1.x, entity->hotspot.p2.x), NG_MAX(entity->hotspot.p3.x, entity->hotspot.p4.x));
+        float min_y = NG_MIN(NG_MIN(entity->hotspot.p1.y, entity->hotspot.p2.y), NG_MIN(entity->hotspot.p3.y, entity->hotspot.p4.y));
+        float max_y = NG_MAX(NG_MAX(entity->hotspot.p1.y, entity->hotspot.p2.y), NG_MAX(entity->hotspot.p3.y, entity->hotspot.p4.y));
+        sgl_point_size(5.0f);
+        sgl_disable_texture();
+        sgl_c3f(1.0f, 0.0f, 0.0f);
+        sgl_begin_line_strip();
+        sgl_v2f(min_x, min_y);
+        sgl_v2f(max_x, min_y);
+        sgl_v2f(max_x, max_y);
+        sgl_v2f(min_x, max_y);
+        sgl_v2f(min_x, min_y);
+        sgl_end();
+        sgl_enable_texture();
+    }
+
     sgl_pop_matrix();
 }
 

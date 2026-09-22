@@ -695,8 +695,9 @@ static void dbg_room(void) {
     igDragFloatEx("Camera zoom", &state->scene.camera_zoom_motor.float_value, 0.01f, 0.0f, 10.0f, "%.1f", ImGuiSliderFlags_None);
     igText("Input state: 0x%08x", state->game.input_state);
     igText("Screen pos: %.1f, %.1f", state->cursor.pos.x, state->cursor.pos.y);
-    ng_point_t room_pos = screen_to_room(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
+    ng_point_t room_pos = screen_to_room(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
     igText("Room pos: %.1f, %.1f", room_pos.x, room_pos.y);
+    igCheckbox("Show hotspot", &state->debug.show_hotspot);
     igColorEdit4("Fade color", &state->room_fade_color_motor.color_value.r, 0);
     if(state->scene.room) {
       igText("Room bounds: %d,%d x %d,%d", (int)state->scene.room->room_bounds.x1, (int)state->scene.room->room_bounds.y1, (int)rect_width(state->scene.room->room_bounds), (int)rect_height(state->scene.room->room_bounds));

@@ -37,7 +37,6 @@ static uint32_t _scene_find_empty_img_slot(void) {
 }
 
 static void scene_add(ng_game_image* image) {
-    image->is_scene_root = 1;
     uint32_t i = _scene_find_empty_img_slot();
     NG_ASSERT(i < 1024);
     state->gfx.images.data[i] = image;
@@ -211,8 +210,6 @@ static void scene_render(void) {
     if (state->game.input_state & INPUT_CURSOR) {
         ng_point_t p;
         scene_screen_to_window(&p, state->cursor.pos, true);
-
-        sgl_viewportf(0, 0, dw, dh, true);
 
         sgl_matrix_mode_projection();
         sgl_load_identity();

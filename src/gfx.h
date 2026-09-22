@@ -117,7 +117,7 @@ static void gfx_draw_image(ng_game_image* img, uint8_t flip_x) {
     float y = img->pos.y + img->offset.y;
     sgl_translate(x, y, 0);
     sgl_translate(img->origin.x, img->origin.y, 0);
-    sgl_rotate(sgl_rad(img->rotation), 0, 0, 1);
+    sgl_rotate(sgl_rad(-img->rotation), 0, 0, 1);
     sgl_translate(-img->origin.x, -img->origin.y, 0);
     float sx = img->scale.x ? img->scale.x : 1.f;
     float sy = img->scale.y ? img->scale.y : 1.f;

@@ -90,11 +90,6 @@ static void btn_bounds(ng_button* button, float* bounds) {
     bounds[3] = parent_y + (button->img->pos.y + local[3]) * outer_scale;
 }
 
-static uint8_t img_is_ui_root_chain(ng_game_image* img) {
-    while(img->parent) img = img->parent;
-    return img->is_scene_root;
-}
-
 static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
     if(!button->img) return 0;
     float bounds[4] = {0.f};
