@@ -360,7 +360,7 @@ static void dbg_objects(void) {
         if (!ImGuiTextFilter_PassFilter(&_dbg_state.objs.filter, (char*)key.data, (char*)key.data+key.size))
           continue;
 
-        if(igTreeNode(cstr_format("Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id))) {
+        if(igTreeNodePtr(ent, "Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id)) {
           if(igSmallButton("Table...")) {
             char* obj_key = cstr_format("%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
             uint32_t len = strlen(obj_key);

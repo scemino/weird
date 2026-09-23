@@ -197,7 +197,7 @@ static void scene_render(void) {
     sgl_layer(-1);
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         ng_game_image* img = state->gfx.images.data[i];
-        if(!img->parent && !img->deleted && !img->hidden) {
+        if(!img->parent && !img->deleted && !img->hidden && !img->attached) {
             sgl_push_matrix();
             gfx_draw_image(img, 0);
             sgl_pop_matrix();

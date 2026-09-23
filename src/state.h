@@ -867,6 +867,7 @@ typedef struct ng_game_image {
 	uint8_t hidden;
 	uint8_t untouchable;
 	uint8_t clamp_to_screen;
+	uint8_t attached;
 } ng_game_image;
 
 typedef struct ng_dict_iter_t {

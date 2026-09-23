@@ -3,6 +3,7 @@ static void remove_saveable_vars(ng_dictionary_t* dict);
 static ng_room* room_by_name(ng_string_t name);
 static void room_add_actor(ng_room* this, entity_t* actor);
 static void room_remove_actor(ng_room* this, entity_t* actor);
+static void scene_delete_image(ng_game_image* image);
 
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
 #define DEG_TO_RAD                  (0.0174532924f)
@@ -675,6 +676,7 @@ static void obj_attach_image(entity_t* entity, ng_game_image* image, uint32_t fl
             entity->attached_images[i].offset = offset;
             entity->attached_images[i].flags = flags;
             entity->attachment_types |= flags;
+            image->attached = 1;
             scene_detach_image(image);
             return;
         }
@@ -712,6 +714,7 @@ static uint32_t obj_find_attachment_types(entity_t* e) {
 static void obj_detach_image(entity_t* entity, ng_game_image* image) {
     for (int i = 0; i < MAX_ATTACHED_IMAGES; i++) {
         if(entity->attached_images[i].image == image) {
+            scene_delete_image(image);
             entity->attached_images[i].image = NULL;
             entity->attachment_types = obj_find_attachment_types(entity);
             return;
