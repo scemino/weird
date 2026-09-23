@@ -242,8 +242,7 @@ static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
         NG_ASSERT(0 && "Invalid target room");
     }
 
-    ng_point_t point = vm_get_point(thread, 2);
-    out_point = point;
+    vm_get_point_ex(thread, 2, &out_point, &facing_dir, 0);
   } else if (num_params == 2) {
     entity_t* target_entity = NULL;
 
@@ -1023,6 +1022,19 @@ static int32_t cmdActorAnimationInterlaced(dink_thread_t* thread, int32_t num_pa
     return 1;
 }
 
+static int32_t cmdActorWalkForward(dink_thread_t* thread, int32_t num_params) {
+    entity_t* actor = vm_get_entity(thread, 0);
+    if (!actor) {
+        fprintf(stderr, "Error: actor is NULL\n");
+        return 0xce;
+    }
+
+    int32_t dist = to_int(vm_get(thread, 1));
+    obj_walk_forward(actor, dist);
+
+    return 0;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1111,6 +1123,7 @@ static void entitylib_init(void) {
     vm_add_native_func("actorFastWalk", 1, 1, cmdActorFastWalk);
     vm_add_native_func("actorFacing", 1, 1, cmdActorFacing);
     vm_add_native_func("actorDistanceTo", 2, 2, cmdActorDistanceTo);
+    vm_add_native_func("actorWalkForward", 2, 2, cmdActorWalkForward);
 
     vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);
     vm_add_native_func("actorAnimationTimeScale", 1, 2, cmdActorAnimationTimeScale);

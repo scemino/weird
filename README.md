@@ -318,7 +318,6 @@ Then build executable
 * [ ] actorSpineAttachment
 * [ ] actorHideLayer
 * [ ] actorShowLayer
-* [ ] actorWalkForward
 * [ ] actorScaledWalkSpeed
 * [ ] objectUseLighting
 * [ ] actorUseLighting
@@ -336,6 +335,7 @@ Then build executable
 * [ ] entityAttachSprite
 * [ ] entityDetachSprite
 * [ ] objectEmitter
+* [x] actorWalkForward
 * [x] actorAnimationTimeScale
 * [x] actorAnimationInterlaced
 * [x] objectCenterPos

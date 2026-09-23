@@ -2749,3 +2749,31 @@ static void obj_load_dict(entity_t* self, ng_value_t dict) {
 
     obj_play_stand(self, 0);
 }
+
+static void obj_walk_forward(entity_t* this, int32_t dist) {
+    float dx = 0.0f;
+    float dy = 0.0f;
+
+    switch (this->facing_dir) {
+        case DIR_RIGHT:
+            dx = (float)dist;
+            break;
+        case DIR_LEFT:
+            dx = (float)-dist;
+            break;
+        case DIR_FRONT:
+            dy = (float)-dist;
+            break;
+        case DIR_BACK:
+            dy = (float)dist;
+            break;
+        default:
+            break;
+    }
+
+    ng_point_t pos;
+    pos.x = this->pos.x + dx;
+    pos.y = this->pos.y + dy;
+
+    obj_walk_to(this, pos, 0);
+}
