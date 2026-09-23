@@ -191,7 +191,7 @@ static int32_t cmdSoundMute(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdPlayTalkie(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t talkie_id;
-  ng_string_t cc_text;
+  ng_string_t cc_text = (ng_string_t){0, 0};
   int32_t slot = 1;
 
   talkie_id = ng_str(vm_get(thread, 0));
