@@ -185,6 +185,7 @@ static void scene_render(void) {
     sgl_load_identity();
 
     scene_render_room();
+
     scene_render_screen_entities();
 
     scene_render_overlays();
@@ -193,6 +194,7 @@ static void scene_render(void) {
     sgl_load_identity();
 
     // render images
+    sgl_layer(-1);
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         ng_game_image* img = state->gfx.images.data[i];
         if(!img->parent && !img->deleted && !img->hidden) {
@@ -433,6 +435,8 @@ static void scene_render_overlays(void) {
 
     sgl_matrix_mode_modelview();
     sgl_load_identity();
+
+    sgl_layer(-1);
     
     ng_rect_t fullscreen = { 0.0f, 0.0f, state->scene.virtual_screen_size.x, state->scene.virtual_screen_size.y };
     // if (state->room_overlay_color.a != 0.0f) {

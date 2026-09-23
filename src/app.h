@@ -417,7 +417,7 @@ static void app_frame(void) {
 
     // render
     sg_begin_pass(&(sg_pass){ .action = state->gfx.pass_action, .swapchain = sglue_swapchain() });
-    for (int32_t layer = MAX_LAYERS-1; layer >= -1; layer--) {
+    for (int32_t layer = MAX_LAYERS; layer >= -1; layer--) {
         sgl_draw_layer(layer);
     }
     
