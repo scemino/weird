@@ -709,8 +709,8 @@ static void room_exit(arena_t *arena, ng_room* room) {
     entity_t* e = room->layer_entities.data[i];
     if(e->temporary) {
       ng_dict_rm(ng_dict(room->table), e->key);
+      e->deleted = 1;
     }
-    e->deleted = 1;
   }
 
   // etc.
