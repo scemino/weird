@@ -37,7 +37,6 @@ Then build executable
 * [ ] fix warnings
 * [ ] sprite animation
 * [ ] clean code
-* [ ] actors
 * [ ] walkboxes
 * [ ] emitters
 * [ ] yack
@@ -47,10 +46,12 @@ Then build executable
 * [ ] achievements
 * [ ] inputs
 * [ ] be more consistent in naming types, functions
+* [ ] font with outlining (only used with "Game Paused")
+* [x] actor scaling
+* [x] actors
 * [x] spine animation
 * [x] max width in text
 * [x] parse colors in text
-* [ ] font with outlining (only used with "Game Paused")
 * [x] add imgui
 * [x] draw rectangle with corner radius
 

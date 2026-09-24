@@ -569,6 +569,11 @@ typedef struct ng_trigger_t {
     entity_t* object;
 } ng_trigger_t;
 
+typedef struct actor_scale_lookup_t {
+	float* data;
+	uint32_t count;
+} actor_scale_lookup_t;
+
 typedef struct ng_room {
 	uint32_t id;
 	ng_string_t key;
@@ -592,11 +597,12 @@ typedef struct ng_room {
 	uint8_t hide_render;
 	ng_rect_t camera_bounds;
 	ng_rect_t camera_bounds_original;
-	float* actor_scale_lookup[5];
+	actor_scale_lookup_t actor_scale_lookup[5];
 	ng_scaling_zone_t scaling_zones[5];
 	ng_trigger_t triggers[MAX_TRIGGERS];
 	float wind_angle;
 	float wind_speed;
+	uint8_t lazy_inited;
 } ng_room;
 
 typedef struct ng_id {
@@ -627,6 +633,7 @@ typedef struct ng_image {
 	sg_view view;
 	ng_spritesheet_image* ss_img;
 	struct ng_image* next;
+	ng_point_t offset;
 } ng_image;
 
 typedef struct ng_game_images {

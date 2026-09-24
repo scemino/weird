@@ -6,6 +6,7 @@ static entity_t* scene_get_actor(void);
 static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
 static void room_remove_all_triggers(ng_room* self);
 static ng_value_t savegame_load_value(ng_value_t obj);
+static void room_lazy_init(ng_room* this);
 
 static ng_id* ng_room_next_id(void) {
     return &state->next_room_id;
@@ -236,34 +237,36 @@ static void _ng_image_add(ng_image **image1, ng_image *image2) {
   current->next = image2;
 }
 
-static void ng_room_create_images(arena_t *arena, ng_room *room) {
-  ng_array_t *j_layers = ng_dict_arr(ng_dict(room->j_room), NG_STRING("layers"));
+static void room_create_images(arena_t *arena, ng_room *room, uint8_t just_background) {
+  if(!just_background) {
+    ng_array_t *j_layers = ng_dict_arr(ng_dict(room->j_room), NG_STRING("layers"));
 
-  for (size_t i = 0; i < MAX_LAYERS; i++) {
-    room->layer_parallax[i] = (ng_point_t){1.0f, 1.0f};
-  }
-
-  // create images for layers
-  for (uint32_t i = 0; i < ng_arr_count(j_layers); i++) {
-    ng_value_t j_layer = ng_arr_v(j_layers, i);
-    ng_string_t layer_name = ng_dict_str(ng_dict(j_layer), NG_STRING("name"));
-    ng_string_t layer_fit = ng_dict_str(ng_dict(j_layer), NG_STRING("fit"));
-    int zsort = ng_dict_int(ng_dict(j_layer), NG_STRING("zsort"));
-    room->layer_fit[zsort+5] = str_cequals(layer_fit, "x") ? FIT_X : (str_cequals(layer_fit, "y") ? FIT_Y : FIT_NONE);
-    ng_value_t j_offset = ng_dict_get(ng_dict(j_layer), NG_STRING("offset"));
-    // if(j_offset.type != NGNull) {
-    //   room->layer_offset[zsort+5] = ng_pt(j_offset);
-    // }
-    room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), NG_STRING("hidden"));
-    if(ng_dict_get(ng_dict(j_layer), NG_STRING("parallax")).type != NGNull) {
-      room->layer_parallax[zsort+5] = _ng_read_parallax(ng_dict(j_layer));
-    } else {
-      room->layer_parallax[zsort+5] = (ng_point_t){1.0f, 1.0f};
+    for (size_t i = 0; i < MAX_LAYERS; i++) {
+      room->layer_parallax[i] = (ng_point_t){1.0f, 1.0f};
     }
-    ng_image *layer_image = room_get_image(arena, room->sheet, layer_name);
-    if(!layer_image)
-      continue;
-    _ng_image_add(&room->layer_images[zsort+5], layer_image);
+
+    // create images for layers
+    for (uint32_t i = 0; i < ng_arr_count(j_layers); i++) {
+      ng_value_t j_layer = ng_arr_v(j_layers, i);
+      ng_string_t layer_name = ng_dict_str(ng_dict(j_layer), NG_STRING("name"));
+      ng_string_t layer_fit = ng_dict_str(ng_dict(j_layer), NG_STRING("fit"));
+      int zsort = ng_dict_int(ng_dict(j_layer), NG_STRING("zsort"));
+      room->layer_fit[zsort+5] = str_cequals(layer_fit, "x") ? FIT_X : (str_cequals(layer_fit, "y") ? FIT_Y : FIT_NONE);
+      ng_value_t j_offset = ng_dict_get(ng_dict(j_layer), NG_STRING("offset"));
+      // if(j_offset.type != NGNull) {
+      //   room->layer_offset[zsort+5] = ng_pt(j_offset);
+      // }
+      room->layer_hidden[zsort+5] = ng_dict_int(ng_dict(j_layer), NG_STRING("hidden"));
+      if(ng_dict_get(ng_dict(j_layer), NG_STRING("parallax")).type != NGNull) {
+        room->layer_parallax[zsort+5] = _ng_read_parallax(ng_dict(j_layer));
+      } else {
+        room->layer_parallax[zsort+5] = (ng_point_t){1.0f, 1.0f};
+      }
+      ng_image *layer_image = room_get_image(arena, room->sheet, layer_name);
+      if(!layer_image)
+        continue;
+      _ng_image_add(&room->layer_images[zsort+5], layer_image);
+    }
   }
 
   room->layer_images[5] = room_get_image(arena, room->sheet, room->background1);
@@ -295,14 +298,8 @@ static void ng_room_create_images(arena_t *arena, ng_room *room) {
       room->room_source_size.x += bg2_size.x;
     }
     
-    img->ss_img->spriteSourceSize.x1 += bg1_offset.x;
-    img->ss_img->spriteSourceSize.x2 += bg1_offset.x;
-    img->ss_img->spriteSourceSize.y1 += bg1_offset.y;
-    img->ss_img->spriteSourceSize.y2 += bg1_offset.y;
-    img->next->ss_img->spriteSourceSize.x1 += bg2_offset.x;
-    img->next->ss_img->spriteSourceSize.x2 += bg2_offset.x;
-    img->next->ss_img->spriteSourceSize.y1 += bg2_offset.y;
-    img->next->ss_img->spriteSourceSize.y2 += bg2_offset.y;
+    img->offset = bg1_offset;
+    img->next->offset = bg2_offset;
   }
 }
 
@@ -584,7 +581,7 @@ static void room_enter(arena_t *arena, ng_room* room) {
   // TODO: shaders
 
   room_remove_all_triggers(room);
-  ng_room_create_images(arena, room);
+  room_create_images(arena, room, 0);
   // TODO: build walkboxgraph
 
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
@@ -1076,13 +1073,13 @@ static ng_point_t* room_parallax_offset(const entity_t* entity, ng_point_t* out_
 }
 
 static float room_scale_at_pos(ng_room* room, ng_point_t pos) {
-    // if (!_lazy_inited) {
-    //     lazyInit();
-    // }
+    if (!room->lazy_inited) {
+        room_lazy_init(room);
+    }
 
     int matching_zone_index = 0;
     for (int zone_idx = 4; zone_idx >= 1; --zone_idx) {
-        if (room->actor_scale_lookup[zone_idx]) {
+        if (room->actor_scale_lookup[zone_idx].count) {
             if (rect_contains(room->scaling_zones[zone_idx].rect, pos)) {
                 matching_zone_index = zone_idx;
                 break;
@@ -1090,13 +1087,14 @@ static float room_scale_at_pos(ng_room* room, ng_point_t pos) {
         }
     }
 
-    float* scale_table = room->actor_scale_lookup[matching_zone_index];
-    if (!scale_table) {
+    actor_scale_lookup_t* scale_table = &room->actor_scale_lookup[matching_zone_index];
+    if (!scale_table->count) {
         return 1.0f;
     }
 
     int y_index = NG_CLAMP(0, (int)pos.y, (int)(room->room_source_size.y) - 1);
-    return scale_table[y_index];
+    NG_ASSERT(y_index >= 0 && y_index < (int)scale_table->count);
+    return scale_table->data[y_index];
 }
 
 static entity_t* room_find_actor_at(ng_room* room, ng_point_t room_pos, entity_t* exclude_actor, bool ignore_touchable, float epsilon) {
@@ -1377,4 +1375,130 @@ static ng_room* room_from_key(ng_string_t key) {
     }
   }
   return 0;
+}
+
+static void room_load_scaling_data(ng_room* this, ng_value_t scaling) {
+    if (scaling.type == NGNull)
+        return;
+
+    ng_rect_t default_init_rect = (ng_rect_t){ 10.0f, 10.0f, 50.0f, 50.0f };
+
+    for (int i = 0; i < 5; ++i) {
+        this->scaling_zones[i].rect = default_init_rect;
+        memset(this->scaling_zones[i].scale_data, 0, sizeof(this->scaling_zones[i].scale_data));
+    }
+
+    ng_array_t* scalings = ng_arr(scaling);
+    for (uint32_t i = 0; i < ng_arr_count(scalings); i++) {
+      ng_value_t dict_val = scalings->data[i];
+      ng_dictionary_t* dict = ng_dict(dict_val);
+        int zone_idx = ng_dict_int_or(dict, NG_STRING("zone"), 0);
+
+        if (zone_idx >= 0 && zone_idx <= 4) {
+            
+            ng_array_t* data_points = ng_dict_arr(dict, NG_STRING("data"));
+            if (data_points) {
+                int pt_idx = 0;
+                for (uint32_t j = 0; j < ng_arr_count(data_points); j++) {
+                    if (pt_idx >= 5) break; // Buffer overflow safeguard
+                    ng_value_t pt_obj_val = data_points->data[j];
+                    ng_point_t pt_obj = ng_pt(pt_obj_val);
+
+                    this->scaling_zones[zone_idx].scale_data[pt_idx].y = pt_obj.y;
+                    this->scaling_zones[zone_idx].scale_data[pt_idx].scale = pt_obj.x;
+                    pt_idx++;
+                }
+            }
+
+            ng_rect_t default_rect = (ng_rect_t){ 50.0f, 50.0f, 50.0f, 50.0f };
+            this->scaling_zones[zone_idx].rect = ng_dict_rect_or(dict, NG_STRING("rect"), default_rect);
+        }
+    }
+}
+
+static void room_build_actor_scaling(ng_room* this) {
+    int max_y = (int)this->room_source_size.y;
+
+    for (int zone_idx = 0; zone_idx < 5; ++zone_idx) {
+        
+        if (this->actor_scale_lookup[zone_idx].count) {
+            free(this->actor_scale_lookup[zone_idx].data);
+            this->actor_scale_lookup[zone_idx].data = NULL;
+            this->actor_scale_lookup[zone_idx].count = 0;
+        }
+
+        float prev_scale = 1.0f;
+        int prev_y = 0;
+
+        for (int point_idx = 0; point_idx < 5; ++point_idx) {
+            ng_scaling_data_t* current_pt = &this->scaling_zones[zone_idx].scale_data[point_idx];
+            float curr_scale = current_pt->scale;
+            int target_y = (int)current_pt->y;
+
+            if (curr_scale != 0.0f) {
+                
+                if (!this->actor_scale_lookup[zone_idx].count) {
+                    int num_entries = max_y + 1;
+                    this->actor_scale_lookup[zone_idx].data = (float*)malloc(num_entries * sizeof(float));
+                    this->actor_scale_lookup[zone_idx].count = num_entries;
+
+                    for (int y = 0; y <= max_y; ++y) {
+                        this->actor_scale_lookup[zone_idx].data[y] = 1.0f;
+                    }
+                }
+
+                if (prev_y <= target_y) {
+                    float y_span = (float)(target_y - prev_y);
+
+                    for (int y = prev_y; y <= target_y; ++y) {
+                        if (y >= 0 && y <= max_y) {
+                            if (y_span <= 0.0f) {
+                                this->actor_scale_lookup[zone_idx].data[y] = prev_scale;
+                            } else {
+                                float t = (float)(y - prev_y) / y_span;
+
+                                if (t <= 0.0f) {
+                                    this->actor_scale_lookup[zone_idx].data[y] = prev_scale;
+                                } else if (t < 1.0f) {
+                                    this->actor_scale_lookup[zone_idx].data[y] = (1.0f - t) * prev_scale + t * curr_scale;
+                                } else {
+                                    this->actor_scale_lookup[zone_idx].data[y] = curr_scale;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                for (int y = target_y + 1; y <= max_y; ++y) {
+                    if (y >= 0) {
+                        this->actor_scale_lookup[zone_idx].data[y] = curr_scale;
+                    }
+                }
+
+                prev_scale = curr_scale;
+                prev_y = target_y;
+            }
+        }
+    }
+}
+
+static void room_lazy_init(ng_room* this) {
+    if (this->lazy_inited)
+        return;
+
+    ng_value_t room_dict = this->j_room;
+    if (room_dict.type == NGNull)
+        return;
+
+    if (this->room_source_size.x == 0.0f && this->room_source_size.y == 0.0f) {
+        room_create_images(state->arena, this, 1);
+        room_dict = this->j_room;
+    }
+
+    ng_value_t raw_scaling = ng_dict_get(ng_dict(room_dict), NG_STRING("scaling"));
+
+    room_load_scaling_data(this, raw_scaling);
+    room_build_actor_scaling(this);
+
+    this->lazy_inited = true;
 }
