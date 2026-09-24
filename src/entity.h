@@ -509,8 +509,6 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   if (res.found) {
     skin_name = (ng_string_t){spine_file.data+res.index, spine_file.size - res.index};
     spine_file = (ng_string_t){spine_file.data, res.index - 1};
-  } else {
-    skin_name = spine_file;
   }
   ng_string_t atlas = str_format(arena, "%.*s-hd.atlas", (int)spine_file.size, spine_file.data);
   ng_pack_data atlas_data = ng_packs_read(atlas);
@@ -528,7 +526,9 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   // create a skeleton instance
   spine_make_instance(&entity->sprite->spine);
 
-  obj_set_skin(entity, skin_name);
+  if(skin_name.size) {
+    obj_set_skin(entity, skin_name);
+  }
 
   // load 1st animation if any
   spine_set_anim_index(&entity->sprite->spine, 0, 0, 1);
@@ -763,13 +763,6 @@ static uint8_t obj_animation_playing(entity_t* entity, ng_string_t anim) {
         return 0;
     ng_string_t current_anim = ng_str(ng_dict_get(ng_dict(entity->table), NG_STRING("state")));
     return str_equals(current_anim, anim);
-}
-
-static void actor_set_skin(entity_t* e, ng_string_t skin) {
-    if(!e->sprite || e->sprite->type != IMG_SPINE) return;
-    int index = spine_skin_by_name(&e->sprite->spine, skin);
-    if(index == -1) return;
-    spine_set_skin(&e->sprite->spine, index);
 }
 
 static uint8_t clamp_facing_dir(entity_t* e, uint8_t dir) {
@@ -1712,14 +1705,14 @@ static void obj_find_mouth(entity_t* this) {
 }
 
 static void obj_set_skin(entity_t *e, ng_string_t skin) {
-    e->spine_skin = skin;
-    spSkin* sp_skin = spine_get_skin_by_name(&e->sprite->spine, skin);
-    if(sp_skin) {
-        spSkeleton_setSkin(e->sprite->spine.sp_skel, 0);
-        spSkeleton_setSkin(e->sprite->spine.sp_skel, sp_skin);
-        spSkeleton_setSlotsToSetupPose(e->sprite->spine.sp_skel);
-        spAnimationState_apply(e->sprite->spine.sp_anim_state, e->sprite->spine.sp_skel);
+    if(str_cequals(e->key,"vendor")) {
+        int tmp=42;
     }
+    e->spine_skin = skin;
+    if(!e->sprite || e->sprite->type != IMG_SPINE) return;
+    int index = spine_skin_by_name(&e->sprite->spine, skin);
+    if(index == -1) return;
+    spine_set_skin(&e->sprite->spine, index);
 
     obj_find_mouth(e);
     // TODO: this->_init_drawables();

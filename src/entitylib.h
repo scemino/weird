@@ -364,7 +364,7 @@ static int32_t cmdActorLockFacing(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdActorSpineSkin(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   ng_string_t skin = ng_str(vm_get(thread, 1));
-  actor_set_skin(e, skin);
+  obj_set_skin(e, skin);
   return 0;
 }
 
