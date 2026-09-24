@@ -33,6 +33,10 @@
 #define MAX_CURVE_POINTS              (16)
 #define MAX_PARTICLES                 (1000)
 #define MAX_ATTACHED_EMITTERS         (5)
+#define MAX_WALKBOXES                 (20)
+#define MAX_POLYGON_POINTS            (16)
+#define MAX_PATH_NODES                (1024)
+#define MAX_HOLES                     (16)
 
 #define INPUT_ON              0x0000000f // Keyboard, Mouse, Cursor is all ON
 #define INPUT_OFF             0x00000002 // Mouse, Cursor is OFF, but Keyboard is ON
@@ -574,6 +578,64 @@ typedef struct actor_scale_lookup_t {
 	uint32_t count;
 } actor_scale_lookup_t;
 
+typedef struct ng_polygon_t {
+	uint32_t count;
+	ng_point_t points[MAX_POLYGON_POINTS];
+} ng_polygon_t;
+
+typedef struct walkbox_t {
+	uint32_t connected_to;
+    ng_string_t name;
+    ng_polygon_t polygon;
+    uint8_t hidden;
+    int32_t number;
+    int32_t facing;
+    uint8_t is_hole;
+} walkbox_t;
+
+typedef struct path_node_t {
+    ng_point_t location;
+    ng_point_t old_location;
+    uint16_t link_index;
+    uint8_t needs_linking;
+    struct path_node_t* parent;
+    float g_score;
+    float f_score;
+} path_node_t;
+
+typedef enum path_link_status_t{
+    Unspecified = 0x0,
+    Visible = 0x1,
+    NotVisible = 0x2
+} path_link_status_t;
+
+typedef struct path_link_t {
+    path_node_t* node;
+    enum path_link_status_t status;
+    float score;
+} path_link_t;
+
+typedef struct joined_walk_polygon_t {
+	path_node_t path_nodes[MAX_PATH_NODES];
+	uint32_t path_nodes_count;
+    ng_polygon_t polygon;
+    ng_polygon_t holes[MAX_HOLES];
+	uint32_t holes_count;
+    struct path_link_t* path_link_table;
+    uint32_t path_link_table_dim;
+    uint32_t path_link_table_max_dim;
+    uint32_t incremental_linking;
+} joined_walk_polygon_t;
+
+typedef struct walkboxes_t {
+    walkbox_t walkboxes[MAX_WALKBOXES];
+    uint32_t walkboxes_count;
+	joined_walk_polygon_t glued_walk_polys[MAX_WALKBOXES];
+    uint32_t glued_walk_polys_count;
+	uint8_t needs_glue_walkboxes;
+    uint8_t needs_build_graph;
+} walkboxes_t;
+
 typedef struct ng_room {
 	uint32_t id;
 	ng_string_t key;
@@ -603,6 +665,7 @@ typedef struct ng_room {
 	float wind_angle;
 	float wind_speed;
 	uint8_t lazy_inited;
+	walkboxes_t walkboxes;
 } ng_room;
 
 typedef struct ng_id {

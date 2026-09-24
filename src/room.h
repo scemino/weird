@@ -554,7 +554,8 @@ static ng_room* room_add_with_name(arena_t *arena, ng_string_t room_key) {
   state->next_room_id.next_id++;
 
   // TODO: walkboxes
-  //ng_array_t *j_walkboxes = ng_dict_arr_or(j_room_obj, NG_STRING("walkboxes"), 0);
+  //ng_value_t j_walkboxes = ng_dict_get(j_room_obj, NG_STRING("walkboxes"));
+  //wb_init(&room->walkboxes, room, j_walkboxes);
 
   room->wind_angle = ng_dict_float_or(j_room_obj, NG_STRING("windAngle"), 0.0f);
   room->wind_speed = ng_dict_float_or(j_room_obj, NG_STRING("windSpeed"), 0.0f);

@@ -2160,7 +2160,6 @@ static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir)
         }
     } 
     else {
-        // script denied/aborted the walk request
         vm_call_root_func(NG_STRING("_receiveActorWalkToAbort"), 0);
     }
 }

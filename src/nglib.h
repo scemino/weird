@@ -80,6 +80,8 @@
 #include "nghashmap.h"
 #include "ngobject.h"
 #include "keys.h"
+#include "clipper_c.h"
+#include "walkbox.h"
 #include "ngpath.h"
 #include "ngpack.h"
 #include "audio.h"

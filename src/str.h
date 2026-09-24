@@ -272,6 +272,25 @@ static ng_point_t str_parse_point(ng_string_t str) {
   return (ng_point_t){x, y};
 }
 
+static void str_parse_poly(ng_string_t str, ng_polygon_t* polygon) {
+  if (!str.size)
+    return;
+  polygon->count = 0;
+  const char* cstr = to_cstr(str);
+  uint32_t i = 0;
+  while (cstr[i] && polygon->count < MAX_POLYGON_POINTS) {
+    float x, y;
+    if (sscanf(cstr + i, "(%f,%f)", &x, &y) != 2) {
+      return;
+    }
+    polygon->points[polygon->count++] = (ng_point_t){x, y};
+    const char* next = strchr(cstr + i, ')');
+    if (!next)
+      break;
+    i = (next - cstr) + 1;
+  }
+}
+
 static ng_rect_t str_parse_rect(ng_string_t str) {
   if (!str.size)
     return (ng_rect_t){0, 0, 0, 0};
