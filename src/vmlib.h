@@ -229,7 +229,7 @@ static int32_t cmdBreakUntilEvent(dink_thread_t *thread, uint32_t num_params) {
     if(num_params == 1) {
       event_name = vm_get(thread, 0);
     } else if(num_params == 2) {
-      if(vm_get_type(thread, 0) == NGString) {
+      if(vm_get_type(thread, 0) != NGInteger) {
         event_name = vm_get(thread, 0);
         timeout = to_float(vm_get(thread, 1));
       } else {
