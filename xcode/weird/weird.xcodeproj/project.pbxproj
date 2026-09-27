@@ -68,6 +68,8 @@
 		5D27C5203024C3EC00832EF7 /* libfmod.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = 5D27C5133024C01A00832EF7 /* libfmod.dylib */; };
 		5D27C5233024F2A800832EF7 /* libfmodstudio.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D27C5223024F2A800832EF7 /* libfmodstudio.dylib */; };
 		5D27C5243024F2A800832EF7 /* libfmodstudio.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = 5D27C5223024F2A800832EF7 /* libfmodstudio.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		5DDE69663068503D0099D7EA /* clipper_c.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5DDE69653068503D0099D7EA /* clipper_c.cpp */; };
+		5DDE696A306850730099D7EA /* clipper.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5DDE6969306850730099D7EA /* clipper.cpp */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -364,6 +366,10 @@
 		5D27C5133024C01A00832EF7 /* libfmod.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; name = libfmod.dylib; path = ../../libs/fmod/core/lib/libfmod.dylib; sourceTree = "<group>"; };
 		5D27C51A3024C11B00832EF7 /* libfmodL.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; name = libfmodL.dylib; path = ../../libs/fmod/core/lib/libfmodL.dylib; sourceTree = "<group>"; };
 		5D27C5223024F2A800832EF7 /* libfmodstudio.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; name = libfmodstudio.dylib; path = ../../libs/fmod/studio/lib/libfmodstudio.dylib; sourceTree = "<group>"; };
+		5DDE69653068503D0099D7EA /* clipper_c.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = clipper_c.cpp; sourceTree = "<group>"; };
+		5DDE6967306850520099D7EA /* clipper_c.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = clipper_c.h; sourceTree = "<group>"; };
+		5DDE6968306850730099D7EA /* clipper.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = clipper.hpp; sourceTree = "<group>"; };
+		5DDE6969306850730099D7EA /* clipper.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = clipper.cpp; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -426,6 +432,8 @@
 		5D27C34F301B515400832EF7 /* src */ = {
 			isa = PBXGroup;
 			children = (
+				5DDE6967306850520099D7EA /* clipper_c.h */,
+				5DDE69653068503D0099D7EA /* clipper_c.cpp */,
 				5D27C31F301B515400832EF7 /* app.h */,
 				5D27C320301B515400832EF7 /* arena.h */,
 				5D27C321301B515400832EF7 /* btea.h */,
@@ -849,6 +857,7 @@
 		5D27C429301B519000832EF7 /* libs */ = {
 			isa = PBXGroup;
 			children = (
+				5DDE696D306850B70099D7EA /* New Group */,
 				5D27C385301B519000832EF7 /* dcimgui */,
 				5D27C388301B519000832EF7 /* fontstash */,
 				5D27C38B301B519000832EF7 /* mgustavsson */,
@@ -856,6 +865,8 @@
 				5D27C3A6301B519000832EF7 /* sokol */,
 				5D27C424301B519000832EF7 /* spine-c */,
 				5D27C428301B519000832EF7 /* stb */,
+				5DDE6968306850730099D7EA /* clipper.hpp */,
+				5DDE6969306850730099D7EA /* clipper.cpp */,
 			);
 			name = libs;
 			path = /Users/scemino/Projects/c/weird/libs;
@@ -877,6 +888,13 @@
 				5D27C46E301B51C100832EF7 /* Cocoa.framework */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		5DDE696D306850B70099D7EA /* New Group */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = "New Group";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -1005,7 +1023,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5DDE696A306850730099D7EA /* clipper.cpp in Sources */,
 				5D27C510301B671D00832EF7 /* main.m in Sources */,
+				5DDE69663068503D0099D7EA /* clipper_c.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1211,7 +1231,7 @@
 				CLANG_ENABLE_CPP_STATIC_DESTRUCTORS = YES;
 				CLANG_LINK_OBJC_RUNTIME = NO;
 				CODE_SIGN_STYLE = Automatic;
-				GCC_ENABLE_CPP_EXCEPTIONS = NO;
+				GCC_ENABLE_CPP_EXCEPTIONS = YES;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"DEBUG=1",
 					"$(inherited)",
@@ -1244,7 +1264,7 @@
 				CLANG_ENABLE_CPP_STATIC_DESTRUCTORS = YES;
 				CLANG_LINK_OBJC_RUNTIME = NO;
 				CODE_SIGN_STYLE = Automatic;
-				GCC_ENABLE_CPP_EXCEPTIONS = NO;
+				GCC_ENABLE_CPP_EXCEPTIONS = YES;
 				GCC_THREADSAFE_STATICS = YES;
 				HEADER_SEARCH_PATHS = (
 					"../../libs/spine-c/spine-c/include",

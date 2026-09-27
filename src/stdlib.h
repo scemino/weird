@@ -764,9 +764,7 @@ static int32_t cmdDistance(dink_thread_t *thread, uint32_t num_params) {
     NG_ASSERT(v2.type == NGPoint);
     ng_point_t p1 = ng_pt(v1);
     ng_point_t p2 = ng_pt(v2);
-    float x = p2.x-p1.x;
-    float y = p2.y-p1.y;
-    vm_push(thread, ng_float(sqrt(x*x + y*y)));
+    vm_push(thread, ng_float(distance(p1, p2)));
     return 1;
   } else {
     NG_ASSERT(0);

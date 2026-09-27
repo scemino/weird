@@ -34,8 +34,9 @@
 #define MAX_PARTICLES                 (1000)
 #define MAX_ATTACHED_EMITTERS         (5)
 #define MAX_WALKBOXES                 (20)
-#define MAX_POLYGON_POINTS            (16)
+#define MAX_POLYGON_POINTS            (256)
 #define MAX_PATH_NODES                (1024)
+#define MAX_PATH_LINKS                (6144)
 #define MAX_HOLES                     (16)
 
 #define INPUT_ON              0x0000000f // Keyboard, Mouse, Cursor is all ON
@@ -441,6 +442,11 @@ typedef struct ng_lip_sync_data_t {
     int32_t mouth;
 } ng_lip_sync_data_t;
 
+typedef struct ng_polygon_t {
+	uint32_t count;
+	ng_point_t points[MAX_POLYGON_POINTS];
+} ng_polygon_t;
+
 typedef struct entity_t {
 	ng_value_t table;
 	entity_type_t type;
@@ -536,6 +542,9 @@ typedef struct entity_t {
 	ng_string_t last_anim;
 	uint8_t dirty_use; // TODO: remove this ?
 	int32_t temp_sort;
+	ng_polygon_t walk_path;
+	ng_polygon_t full_walk_path;
+	ng_point_t walk_dest_final;
 } entity_t;
 
 typedef struct ng_entities_t {
@@ -578,11 +587,6 @@ typedef struct actor_scale_lookup_t {
 	uint32_t count;
 } actor_scale_lookup_t;
 
-typedef struct ng_polygon_t {
-	uint32_t count;
-	ng_point_t points[MAX_POLYGON_POINTS];
-} ng_polygon_t;
-
 typedef struct walkbox_t {
 	uint32_t connected_to;
     ng_string_t name;
@@ -604,14 +608,14 @@ typedef struct path_node_t {
 } path_node_t;
 
 typedef enum path_link_status_t{
-    Unspecified = 0x0,
-    Visible = 0x1,
-    NotVisible = 0x2
+    PLS_UNSPECIFIED = 0x0,
+    PLS_VISIBLE = 0x1,
+    PLS_NOT_VISIBLE = 0x2
 } path_link_status_t;
 
 typedef struct path_link_t {
     path_node_t* node;
-    enum path_link_status_t status;
+    path_link_status_t status;
     float score;
 } path_link_t;
 
@@ -621,7 +625,7 @@ typedef struct joined_walk_polygon_t {
     ng_polygon_t polygon;
     ng_polygon_t holes[MAX_HOLES];
 	uint32_t holes_count;
-    struct path_link_t* path_link_table;
+    path_link_t path_link_table[MAX_PATH_LINKS];
     uint32_t path_link_table_dim;
     uint32_t path_link_table_max_dim;
     uint32_t incremental_linking;

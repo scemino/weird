@@ -4,6 +4,9 @@ static ng_room* room_by_name(ng_string_t name);
 static void room_add_actor(ng_room* this, entity_t* actor);
 static void room_remove_actor(ng_room* this, entity_t* actor);
 static void scene_delete_image(ng_game_image* image);
+static void room_find_walk_path(ng_polygon_t* result, ng_room* this, int32_t set, ng_point_t start, ng_point_t end, uint32_t options);
+static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir);
+static void _obj_walk_to(entity_t* e, ng_point_t dest_pos, int32_t final_dir);
 
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
 #define DEG_TO_RAD                  (0.0174532924f)
@@ -977,8 +980,8 @@ static void obj_remap_animation_name(entity_t* e, ng_value_t remap_table, uint8_
 
 static void obj_stop_walking(entity_t* self) {
     self->walking_flag = 0;
-    // self->walk_path = NULL;
-    // self->full_walk_path = NULL;
+    self->walk_path.count = 0;
+    self->full_walk_path.count = 0;
 
     self->walk_dest_dir = 0;
     self->turn_to_dir = 0;
@@ -2037,15 +2040,26 @@ static void obj_set_use_pos2(entity_t* this, ng_point_t pos, int32_t dir) {
         this->use_dir2 = dir;
 }
 
-// Handles waypoint progression when an entity reaches its current step/destination.
-// Advances to the next node in the walk path or completes the arrival sequence.
-static void _obj_arrived(entity_t* this) {
-    // if there is no active path remaining, finalize arrival
-    //if (!this->walk_path) 
-    {
-        this->has_arrived = 1;
+static ng_point_t path_first_point(ng_polygon_t* path, ng_point_t default_pt) {
+    if (path->count == 0) {
+        return default_pt;
+    }
+    return path->points[0];
+}
 
-      //  this->full_walk_path = 0;
+static ng_point_t path_remove_first_point(ng_polygon_t* path, ng_point_t default_pt) {
+    ng_point_t first_point = path_first_point(path, default_pt);
+    for (uint32_t i = 1; i < path->count; ++i) {
+        path->points[i - 1] = path->points[i];
+    }
+    path->count--;
+    return first_point;
+}
+
+static void _obj_arrived(entity_t* this) {
+    if (this->walk_path.count == 0)  {
+        this->has_arrived = 1;
+        this->full_walk_path.count = 0;
 
         if (this->walk_dest_dir) {
             obj_face_dir(this, this->walk_dest_dir, 1);
@@ -2056,23 +2070,14 @@ static void _obj_arrived(entity_t* this) {
         return;
     }
 
-    // ng_point_t next_waypoint;
-    // this->walk_path->removeFirstPoint(&next_waypoint);
-
-    // // if no waypoints remain in the line object, release it
-    // if (this->walk_path->count() == 0) {
-    //     this->walk_path = 0;
-    // }
-
-    // // continue walking toward the next waypoint along the path
-    // obj_walk_to(this, next_waypoint, this->walk_dest_dir);
+    ng_point_t next_waypoint = path_remove_first_point(&this->walk_path, this->pos);
+    _obj_walk_to(this, next_waypoint, this->walk_dest_dir);
 }
 
 static void _obj_walk_to(entity_t* e, ng_point_t dest_pos, int32_t final_dir) {
-    // store target destination and final facing direction upon arrival
     e->walk_dest = dest_pos;
     e->walk_dest_dir = final_dir;
-    e->walk_step = (ng_point_t){ 0.0f, 0.0f }; // Reset per-frame movement vector
+    e->walk_step = (ng_point_t){ 0.0f, 0.0f };
 
     float dx = dest_pos.x - e->pos.x;
     float dy = dest_pos.y - e->pos.y;
@@ -2090,7 +2095,6 @@ static void _obj_walk_to(entity_t* e, ng_point_t dest_pos, int32_t final_dir) {
 
     int32_t move_dir = dir_from_angle2((int32_t)angle_deg, e->facing_dir, 0x25);
 
-    // select movement speed based on orientation (Vertical [North=4, South=8] vs Horizontal)
     float speed = (move_dir == DIR_FRONT || move_dir == DIR_BACK) ? e->walk_speed.y : e->walk_speed.x;
 
     // compute per-frame movement velocity vector (_walk_step)
@@ -2098,18 +2102,22 @@ static void _obj_walk_to(entity_t* e, ng_point_t dest_pos, int32_t final_dir) {
     e->walk_step.x = sinf(angle_rad) * speed;
     e->walk_step.y = cosf(angle_rad) * speed;
 
-    // if already walking in the requested direction, maintain current walk state
     if (e->walking_flag && move_dir == e->facing_dir) {
         return;
     }
 
-    // initiate turning toward new movement direction and trigger walk animation
     obj_face_dir(e, move_dir, 2);
     e->walking_flag = 1;
 
-    // if no turning animation delay is required, start walk animation immediately
     if (e->turn_timer == 0.0f) {
         obj_play_walk(e, 0);
+    }
+}
+
+static void path_copy(ng_polygon_t* dest, ng_polygon_t* src) {
+    dest->count = src->count;
+    for (uint32_t i = 0; i < src->count; ++i) {
+        dest->points[i] = src->points[i];
     }
 }
 
@@ -2124,38 +2132,27 @@ static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir)
     if (walk_allowed) {
         if (this->use_walkbox_set) {
             // TODO: Pathfinding mode: Calculate path through the room's walkbox mesh
-            fprintf(stderr, "TODO: Pathfinding mode\n");
-            _obj_walk_to(this, target_pos, dest_dir);
+            // fprintf(stderr, "TODO: Pathfinding mode\n");
+            // _obj_walk_to(this, target_pos, dest_dir);
 
-            // ng_point_t start_pos = this->pos;
-            // bool use_default_dir = (dest_dir == 0x10);
+            ng_point_t start_pos = this->pos;
+            bool use_default_dir = (dest_dir == 0x10);
 
-            // ng_line_object* path = room_find_walk_path(
-            //     this->room,
-            //     this->use_walkbox_set, 
-            //     start_pos, 
-            //     target_pos, 
-            //     use_default_dir
-            // );
+            ng_point_t next_waypoint = { (float)(int32_t)target_pos.x, (float)(int32_t)target_pos.y };
+            room_find_walk_path(&this->walk_path, this->room,this->use_walkbox_set, start_pos, next_waypoint, use_default_dir);
 
-            // if (path) {
-            //     // clear existing path objects and increment reference counts
-            //     this->walk_path = path;
-            //     this->full_walk_path = path_copy(path);
-            //     this->walk_dest_final = target_pos;
+            if (this->walk_path.count) {
+                path_copy(&this->full_walk_path, &this->walk_path);
+                this->walk_dest_final = target_pos;
 
-            //     // remove the initial starting point from the path waypoints
-            //     ng_point_t default_pt = (ng_point_t){ -1.0f, -1.0f };
-            //     path->removeFirstPoint(default_pt);
-            //     ng_point_t* first_waypoint = path->firstPoint(default_pt);
+                ng_point_t default_pt = (ng_point_t){ -1234700.f, -1234700.f };
+                path_remove_first_point(&this->walk_path, default_pt);
+                ng_point_t first_waypoint = path_first_point(&this->walk_path, default_pt);
 
-            //     int32_t target_dir = (dest_dir != 0x10) ? dest_dir : 0;
-
-            //     // Walk to the first node in the calculated path
-            //     _obj_walk_to(this, *first_waypoint, target_dir);
-            // }
+                int32_t target_dir = (dest_dir != 0x10) ? dest_dir : 0;
+                _obj_walk_to(this, first_waypoint, target_dir);
+            }
         } else {
-            // direct movement mode: Walk straight to destination without walkbox pathfinding
             _obj_walk_to(this, target_pos, dest_dir);
         }
     } 

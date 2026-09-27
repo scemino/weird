@@ -204,6 +204,10 @@ static void scene_render(void) {
         }
     }
 
+    if(state->scene.room) {
+        room_debug_draw(state->scene.room);
+    }
+
     scene_render_saylines();
 
     float dw = sapp_widthf();

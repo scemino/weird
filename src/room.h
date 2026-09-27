@@ -553,9 +553,8 @@ static ng_room* room_add_with_name(arena_t *arena, ng_string_t room_key) {
   room->id = state->next_room_id.next_id;
   state->next_room_id.next_id++;
 
-  // TODO: walkboxes
-  //ng_value_t j_walkboxes = ng_dict_get(j_room_obj, NG_STRING("walkboxes"));
-  //wb_init(&room->walkboxes, room, j_walkboxes);
+  ng_value_t j_walkboxes = ng_dict_get(j_room_obj, NG_STRING("walkboxes"));
+  wb_init(&room->walkboxes, room, j_walkboxes);
 
   room->wind_angle = ng_dict_float_or(j_room_obj, NG_STRING("windAngle"), 0.0f);
   room->wind_speed = ng_dict_float_or(j_room_obj, NG_STRING("windSpeed"), 0.0f);
@@ -960,6 +959,9 @@ static void room_render(ng_room* room, ng_point_t camera_pos) {
   for (int32_t layer = 4; layer >= 0; layer--) {
     room_render_layer(room, nodes, layer, camera_pos);
   }
+
+  // if(state->scene.actor)
+  //   wb_debug_draw_path(&state->scene.actor->walk_path);
 
   free(nodes);
 }
@@ -1516,4 +1518,19 @@ static void room_lazy_init(ng_room* this) {
     room_build_actor_scaling(this);
 
     this->lazy_inited = true;
+}
+
+static void room_find_walk_path(ng_polygon_t* result, ng_room* this, int32_t set, ng_point_t start, ng_point_t end, uint32_t options) {
+    return wb_find_walk_path(result, &this->walkboxes, start, end, options);
+}
+
+static void room_debug_draw(ng_room* room) {
+    wb_debug_draw(&room->walkboxes);
+
+    for (uint32_t i = 0; i < state->entities.count; ++i) {
+        entity_t* e = &state->entities.data[i];
+        if (e->walking_flag) {
+            wb_debug_draw_path(&e->full_walk_path);
+        }
+    }
 }

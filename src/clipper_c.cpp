@@ -56,7 +56,7 @@ bool clipper_execute(ClipperC* clipper, ClipTypeC clip_type, PolyTreeC* polytree
 }
 
 PathC* polynode_contour(PolyNodeC* polynode) {
-    return reinterpret_cast<PathC*>(reinterpret_cast<ClipperLib::PolyNode*>(polynode)->Contour.data());
+    return reinterpret_cast<PathC*>(&reinterpret_cast<ClipperLib::PolyNode*>(polynode)->Contour);
 }
 
 size_t path_size(PathC* path) {
