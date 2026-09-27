@@ -1238,3 +1238,29 @@ static void wb_debug_draw_path(ng_polygon_t* result) {
         wb_debug_draw_circle(pt.x, pt.y, 2.0f);
     }
 }
+
+static void wb_joined_walk_update(joined_walk_polygon_t* this, float delta) {
+    uint32_t incrementalLinking = this->incremental_linking;
+    if (incrementalLinking == 0) {
+        return;
+    }
+
+    this->incremental_linking = incrementalLinking - 1;
+    if (this->path_nodes_count == 0 || (incrementalLinking - 1) >= (uint32_t)this->path_nodes_count) {
+        wb_build_path_links(this, NULL);
+        return;
+    }
+
+    wb_build_path_links(this, &this->path_nodes[incrementalLinking - 1]);
+}
+
+static void wb_update(walkboxes_t* self, float delta) {
+    if (!self) return;
+
+    wb_build_graph(self, 0);
+
+    for (size_t i = 0; i < NG_ARRAY_SIZE(self->glued_walk_polys); ++i) {
+        joined_walk_polygon_t* poly = &self->glued_walk_polys[i];
+        wb_joined_walk_update(poly, delta);
+    }
+}

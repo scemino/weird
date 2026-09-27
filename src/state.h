@@ -670,6 +670,7 @@ typedef struct ng_room {
 	float wind_speed;
 	uint8_t lazy_inited;
 	walkboxes_t walkboxes;
+	uint8_t walkboxes_dirty;
 } ng_room;
 
 typedef struct ng_id {

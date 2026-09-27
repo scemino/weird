@@ -743,16 +743,26 @@ static void img_update(ng_game_image* img, float elapsed_s) {
     }
 }
 
+static void room_rebuild_walkbox_graph(ng_room* this, uint8_t force) {
+  if (force) {
+      this->walkboxes_dirty = 1;
+      wb_build_graph(&this->walkboxes, 0);
+      this->walkboxes_dirty = 0;
+  } else if (this->walkboxes_dirty) {
+      wb_build_graph(&this->walkboxes, 0);
+      this->walkboxes_dirty = 0;
+  }
+}
+
 static void ng_room_update(ng_room* room, float elapsed_s) {
   if(!room)
     return;
 
-  // TODO:
-  // uint8_t walkboxes_dirty = self->_walkboxes_dirty;
-  // if (walkboxes_dirty) {
-  //   room_rebuild_walkbox_graph(room, 0);
-  // }
-  // walkboxes_update(&room->walkboxes, delta);
+  uint8_t walkboxes_dirty = room->walkboxes_dirty;
+  if (walkboxes_dirty) {
+    room_rebuild_walkbox_graph(room, 0);
+  }
+  wb_update(&room->walkboxes, elapsed_s);
 
   // Update dynamic room lighting using Perlin noise interpolation (15 iterations)
   // struct GGColor* light = &self->_lights[0].color2;
