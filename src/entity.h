@@ -1707,14 +1707,16 @@ static void obj_find_mouth(entity_t* this) {
 }
 
 static void obj_set_skin(entity_t *e, ng_string_t skin) {
-    if(str_cequals(e->key,"vendor")) {
-        int tmp=42;
-    }
     e->spine_skin = skin;
     if(!e->sprite || e->sprite->type != IMG_SPINE) return;
-    int index = spine_skin_by_name(&e->sprite->spine, skin);
-    if(index == -1) return;
-    spine_set_skin(&e->sprite->spine, index);
+    
+    spSkin* sp_skin = spine_get_skin_by_name(&e->sprite->spine, skin);
+    if(sp_skin) {
+        spSkeleton_setSkin(e->sprite->spine.sp_skel, 0);
+        spSkeleton_setSkin(e->sprite->spine.sp_skel, sp_skin);
+        spSkeleton_setSlotsToSetupPose(e->sprite->spine.sp_skel);
+        spAnimationState_apply(e->sprite->spine.sp_anim_state, e->sprite->spine.sp_skel);
+    }
 
     obj_find_mouth(e);
     // TODO: this->_init_drawables();
