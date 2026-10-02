@@ -7,9 +7,7 @@ static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdInYack
-  vm_push(thread, ng_integer(0));
-  fprintf(stderr, "TODO: inYack\n");
+  vm_push(thread, ng_integer(!state->dialog.is_done));
   return 1;
 }
 
@@ -52,6 +50,7 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
 
    if (num_params == 1) {
       uint32_t new_state = ng_int(vm_get(thread, 0));
+      printf("Setting new input state: 0x%x\n", new_state);
       scene_input_state(new_state);
       return 0;
    }

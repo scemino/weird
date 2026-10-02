@@ -89,6 +89,7 @@ static void arena_reset(arena_t *arena) { arena_restore(arena, ARENA_HEADER_SIZE
 
 /// @brief Allocate a single object from the arena.
 #define ARENA_ALLOC(arena, type) (type *)arena_alloc(arena, sizeof(type), AlignOf(type))
+#define ARENA_ZALLOC(arena, type) (type *)memset(arena_alloc(arena, sizeof(type), AlignOf(type)), 0, sizeof(type))
 /// @brief Allocate an array from the arena.
 #define ARENA_ALLOC_ARRAY(arena, type, count) (type *)arena_alloc(arena, sizeof(type) * (count), AlignOf(type))
 /// @brief Allocate and zero-initialize an array from the arena.

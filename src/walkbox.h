@@ -1220,7 +1220,6 @@ static void wb_debug_draw(walkboxes_t* this) {
 }
 
 static void wb_debug_draw_path(ng_polygon_t* result) {
-    fprintf(stderr, "wb_debug_draw_path count=%u\n", result->count);
      if (result->count < 2) {
         return;
     }

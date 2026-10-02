@@ -9,6 +9,7 @@ typedef enum dk_token_id {
     DK_TOKEN_DOT,
     DK_TOKEN_DOTDOT,
     DK_TOKEN_QUESTION,
+    DK_TOKEN_QUESTIONDOT,
 	DK_TOKEN_IDENTIFIER,
 	DK_TOKEN_FUNCTION,
 	DK_TOKEN_LOCAL,
@@ -209,25 +210,29 @@ dk_token_id lex_read_number(dk_lexer* lex) {
              }
         }
     } while((isDigit(c) || c == '.') && c != -1);
-    lex->_pos--;
+    if(c != -1) lex->_pos--;
     return num_dots == 1 ? DK_TOKEN_FLOAT : DK_TOKEN_NUMBER;
 }
 
 dk_token_id lex_read_hex_number(dk_lexer* lex) {
     int c;
+    uint8_t pos = lex->_pos;
     do {
         c = lex_read_char(lex);
     } while((isDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) && c != -1);
-    lex->_pos--;
+    if(lex->_pos == pos) return DK_TOKEN_END;
+    if(c != -1) lex->_pos--;
     return DK_TOKEN_HEX_NUMBER;
 }
 
 dk_token_id lex_read_identifier(dk_lexer* lex) {
     int c;
+    uint8_t pos = lex->_pos;
     do {
         c = lex_read_char(lex);
     } while((isAlpha(c) || isDigit(c) || c == '_') && c != -1);
-    lex->_pos--;
+    if(lex->_pos == pos) return DK_TOKEN_END;
+    if(c != -1) lex->_pos--;
     return DK_TOKEN_IDENTIFIER;
 }
 
@@ -262,6 +267,10 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
         }
         return DK_TOKEN_DOT;
     case '?':
+        if(lex_peek_char(lex) == '.') {
+            lex_read_char(lex);
+            return DK_TOKEN_QUESTIONDOT;
+        }
         return DK_TOKEN_QUESTION;
     case '|':
         if(lex_peek_char(lex) == '|') {
@@ -406,7 +415,7 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
             }
             return lex_read_number(lex);
         }
-        if (isAlpha(c) || c == '_') {
+        if (isAlpha(c) || c == '_' || c == '$') {
             return lex_read_identifier(lex);
         }
         NG_ASSERT(0 && "unknown character");

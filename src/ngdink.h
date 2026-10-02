@@ -128,6 +128,22 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_func_t* fun
 	}
 }
 
+static uint32_t dink_parse_funcs(arena_t* arena, ng_pack_data data, dink_func_t* out_funcs, uint32_t max_out) {
+  stream_t s = stream_init(data);
+  uint32_t count = 0;
+  while(s.pos < s.data.size) {
+    if (read_uint32(&s) != 0x3441789C)
+      return 0;
+    uint32_t data_length = read_uint32(&s);
+    ng_pack_data func_data = {.data = s.data.data + s.pos, .size = data_length};
+    NG_ASSERT(count < max_out);
+    dink_func_t* func = &out_funcs[count++];
+    _dink_parse_func(arena, func_data, func);
+    s.pos += data_length;
+  }
+  return count;
+}
+
 static dink_t* dink_parse(arena_t* arena, ng_pack_data data) {
   stream_t s = stream_init(data);
   dink_t* dink = ARENA_ALLOC(arena, dink_t);

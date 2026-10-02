@@ -20,7 +20,9 @@
 #define HOVER_ENTER         1
 #define HOVER_LEAVE         2
 #define HOVER_LOITER        3
-#define BUTTON_MOUSE_LEFT   1
+#define BUTTON_MOUSE_LEFT   0x00000001
+#define BUTTON_MOUSE_RIGHT  0x00000002
+#define BUTTON_MOUSE_MIDDLE 0x00000004
 
 static void app_state_init(arena_t *arena) {
 	state = ARENA_ALLOC(arena, app_state_t);
@@ -54,6 +56,10 @@ static void app_state_init(arena_t *arena) {
     state->scene.camera_base_zoom_dest = 1.0f;
     state->scene.camera_zoom_motor.float_value = 1.0f;
     state->scene.camera_zoom_speed = 1.0f;
+
+    state->dialog.first_dict = ng_dictionary(arena);
+    state->dialog.temp_first_dict = ng_dictionary(arena);
+    state->dialog.is_done = 1;
 }
 
 static uint32_t app_alignments[]={
@@ -260,6 +266,15 @@ static void app_init(void) {
     scene_set_layout((ng_point_t){sapp_widthf(), sapp_heightf()}, state->scene.window_margins, state->scene.reference_screen_size);
 }
 
+static int to_mouse_button(int sapp_mouse_button) {
+    switch(sapp_mouse_button) {
+        case SAPP_MOUSEBUTTON_LEFT: return BUTTON_MOUSE_LEFT;
+        case SAPP_MOUSEBUTTON_RIGHT: return BUTTON_MOUSE_RIGHT;
+        case SAPP_MOUSEBUTTON_MIDDLE: return BUTTON_MOUSE_MIDDLE;
+    }
+    return 0;
+}
+
 static void app_event(const sapp_event* event) {
     if(simgui_handle_event(event))
         return;
@@ -311,7 +326,7 @@ static void app_event(const sapp_event* event) {
             vm_call_root_func(NG_STRING("_receiveClickedDownAt"),
                 ng_point(state->cursor.pos.x, state->cursor.pos.y),
                 e ? e->table : ng_null(),
-                ng_integer(BUTTON_MOUSE_LEFT), 0);
+                ng_integer(to_mouse_button(event->mouse_button)), 0);
             app_update_hover();
 
             if(state->game.input_state & INPUT_BUTTONS) {
@@ -321,7 +336,7 @@ static void app_event(const sapp_event* event) {
                     vm_push(thread, state->hover_button->id);
                     vm_push(thread, ng_integer(BUTTON_EVENT_DOWN));
                     vm_push(thread, ng_point(state->cursor.pos.x, state->cursor.pos.y));
-                    vm_push(thread, ng_integer(BUTTON_MOUSE_LEFT));
+                    vm_push(thread, ng_integer(to_mouse_button(event->mouse_button)));
                     vm_call_closure(thread, ng_null(), closure, 4, 0);
                     state->hover_button->is_pressed = 1;
                 }
@@ -338,7 +353,7 @@ static void app_event(const sapp_event* event) {
                     vm_push(thread, state->hover_button->id);
                     vm_push(thread, ng_integer(BUTTON_EVENT_UP));
                     vm_push(thread, ng_point(state->cursor.pos.x, state->cursor.pos.y));
-                    vm_push(thread, ng_integer(BUTTON_MOUSE_LEFT));
+                    vm_push(thread, ng_integer(to_mouse_button(event->mouse_button)));
                     vm_call_closure(thread, ng_null(), closure, 4, 0);
                     state->hover_button->is_pressed = 0;
                 }
@@ -352,7 +367,7 @@ static void app_event(const sapp_event* event) {
             vm_call_root_func(NG_STRING("_receiveClickedUpAt"),
                     ng_point(state->cursor.pos.x, state->cursor.pos.y),
                     e ? e->table : ng_null(),
-                    ng_integer(BUTTON_MOUSE_LEFT), 0);
+                    ng_integer(to_mouse_button(event->mouse_button)), 0);
                 app_update_hover();
             break;
         }

@@ -1555,13 +1555,12 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
                 float half_w = att->image_size.x * 0.5f;
                 float half_h = att->image_size.y * 0.5f;
 
-                static ng_point_t SAFE_SAYLINE_MARGIN = {50.f, 50.f * 0.25f}; // TODO: settings
-                float min_x = SAFE_SAYLINE_MARGIN.x;
-                float max_x = scr_size.x - SAFE_SAYLINE_MARGIN.x;
+                float min_x = state->settings.SAFE_SAYLINE_MARGIN.x;
+                float max_x = scr_size.x - state->settings.SAFE_SAYLINE_MARGIN.x;
                 screen_pos.x = NG_CLAMP(screen_pos.x, min_x + half_w, max_x - half_w);
 
-                float min_y = SAFE_SAYLINE_MARGIN.y;
-                float max_y = scr_size.y - SAFE_SAYLINE_MARGIN.y;
+                float min_y = state->settings.SAFE_SAYLINE_MARGIN.y;
+                float max_y = scr_size.y - state->settings.SAFE_SAYLINE_MARGIN.y;
                 screen_pos.y = NG_CLAMP(screen_pos.y, min_y + half_h, max_y - half_h);
             }
 

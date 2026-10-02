@@ -278,6 +278,10 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdImageWiggle(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* game_image = to_image(vm_get(thread, 0));
+  if(!game_image) {
+    fprintf(stderr, "cmdImageWiggle: game_image is NULL\n");
+    return 0;
+  }
   float time = to_float(vm_get(thread, 1));
   float amount = to_float(vm_get(thread, 2));
   int loops = to_int(vm_get(thread, 3));

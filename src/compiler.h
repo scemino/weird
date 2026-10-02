@@ -201,6 +201,9 @@ static void cmp_math_exp_emit(dk_math_expr* math_expr, dk_opcodes* opcodes) {
         case DK_MATH_DOT:
             cmp_add_opcode2(opcodes, math_expr->line_number, OP_INDEX, 0, 0);
             break;
+        case DK_MATH_NULLCONDITIONAL:
+            cmp_add_opcode1(opcodes, math_expr->line_number, 0x94, 0);
+            break;
         case DK_MATH_NOT:
             cmp_add_opcode(opcodes, math_expr->line_number, OP_UNOT);
             break;
@@ -1052,7 +1055,7 @@ static void cmp_compile(arena_t* arena, ng_string_t filename, ng_pack_data data)
     dk_parser parser = parser_create(arena, data);
     cmp_state.compiler.arena = arena;
     cmp_state.compiler.filename = filename;
-    dk_func_t* func = ARENA_ALLOC(arena, dk_func_t);
+    dk_func_t* func = ARENA_ZALLOC(arena, dk_func_t);
     func->guid = randomidentifier();
     func->filename = filename;
     func->name = NG_STRING("$root$");
@@ -1097,10 +1100,10 @@ static void write_func_bytecode(ng_stream_writer* writer, dk_func_t* func) {
     write_cstring(writer, func->filename);
     
     uint32_t flags = 0;
-    if (func->uses_upvars) flags |= 1;
     flags |= (func->arg_count & 0xFF);
     flags |= ((func->param_defaults.count & 0xFF) << 8);
     flags |= ((func->local_count & 0xFF) << 16);
+    if (func->uses_upvars) flags |= (1u << 24);
     write_uint32(writer, flags);
     write_uint32(writer, func->const_count);
     

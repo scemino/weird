@@ -693,7 +693,7 @@ static void dbg_room(void) {
     igCheckbox("Camera detached", &state->scene.camera_detached);
     igDragFloat2("Camera pos", &state->scene.camera_position.x);
     igDragFloatEx("Camera zoom", &state->scene.camera_zoom_motor.float_value, 0.01f, 0.0f, 10.0f, "%.1f", ImGuiSliderFlags_None);
-    igText("Input state: 0x%08x", state->game.input_state);
+    igInputScalar("Input state: 0x%08x", ImGuiDataType_U8, &state->game.input_state);
     igText("Screen pos: %.1f, %.1f", state->cursor.pos.x, state->cursor.pos.y);
     ng_point_t room_pos = screen_to_room(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
     igText("Room pos: %.1f, %.1f", room_pos.x, room_pos.y);

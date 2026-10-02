@@ -1,6 +1,8 @@
 static void app_joystick_vibrate_pause(uint8_t state);
 static void scene_render_overlays(void);
 static ng_point_t* scene_screen_to_window(ng_point_t* out_point, ng_point_t p, uint8_t invertYAxis);
+static void dlg_update(void);
+static void scene_end_yack(void);
 
 static ng_rect_t scene_game_viewport(float dw, float dh, float min_aspect, float max_aspect) {
     float win_aspect = dw / dh;
@@ -247,6 +249,12 @@ static void scene_update(float elapsed_s) {
 
             printf("Input Delayed: OFF");
         }
+    }
+
+    if (!state->dialog.pause_yack && !state->dialog.is_done) {
+        dlg_update();
+    } else {
+        scene_end_yack();
     }
 
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
@@ -1038,4 +1046,13 @@ static void scene_post_load(ng_value_t dict) {
     vm_call_root_func(NG_STRING("_receivePostLoadGame"), dinky_table, 0);
 
     state->scene.last_click_time = 0.0f;
+}
+
+static void scene_end_yack(void) {
+    if(!state->dialog.yack_started || !state->dialog.is_done) return;
+    state->dialog.yack_started = 0;
+    state->dialog.deleted = 1;
+    state->dialog.pause_yack = 0;
+
+    vm_call_root_func(NG_STRING("_receiveEndYack"), 0);
 }

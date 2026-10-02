@@ -51,7 +51,7 @@
 #define INPUT_PUSH            0x00004000 // Current input state is push before new state is set
 #define INPUT_POP             0x00008000 // Input stack state is popped
 #define INPUT_OPTIONS         0x0000000e
-#define INPUT_MASK            ~(INPUT_PUSH | INPUT_POP);
+#define INPUT_MASK            ~(INPUT_PUSH | INPUT_POP)
 
 typedef struct ng_value_t ng_value_t;
 typedef struct ng_dictionary_t ng_dictionary_t;
@@ -1091,7 +1091,7 @@ typedef struct stream_t {
 enum yack_opcode_t {
 	YACK_NONE = 0,
 	YACK_ACTOR_SAY = 1,
-	YACK_ASSIGN = 2,
+	YACK_SAYLINE_EXPANSION = 2,
 	YACK_WAITFOR_TALKING = 3,
 	YACK_NO_OP = 4,
 	YACK_PAUSE = 5,
@@ -1115,10 +1115,11 @@ enum yack_opcode_t {
 typedef struct yack_statement_t {
     enum yack_opcode_t opcode;
     uint32_t line;
-    uint32_t unk;
-    uint32_t cond_flag;
-    int num_parameters;
-    int32_t params[16];
+    uint32_t flags;
+    uint32_t num_conditions;
+    ng_string_t conditions[16];
+	ng_string_t param1;
+	ng_string_t param2;
 } yack_statement_t;
 
 typedef struct yack_t {
@@ -1319,8 +1320,13 @@ typedef struct dialog_t {
   int32_t choice_limit;
   int32_t choice_count;
   uint32_t line_number;
-  yack_statement_t* choice_slots[50];
+  yack_statement_t* choices[50];
   uint32_t choice_redirect[50];
+  uint8_t is_done;
+  uint8_t yack_started;
+  uint8_t pause_yack;
+  ng_value_t temp_first_dict;
+  ng_value_t first_dict;
 } dialog_t;
 
 typedef struct exec_code_cache_t {

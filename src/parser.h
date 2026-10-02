@@ -149,6 +149,7 @@ typedef enum dk_math_op {
     DK_MATH_EQUALS,
     DK_MATH_NOT_EQUALS,
     DK_MATH_DOT,
+    DK_MATH_NULLCONDITIONAL,
     DK_MATH_LSHIFT,
     DK_MATH_RSHIFT,
     DK_MATH_LESS,
@@ -789,6 +790,24 @@ dk_expr* parser_parse_prefixed_expr(dk_parser* parser) {
         dk_lexer_state state = lex_save_state(&parser->lexer);
         parser_read_token(parser, &tmp);
         switch(tmp.id) {
+            case DK_TOKEN_QUESTIONDOT: {
+                dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+                math_expr->line_number = parser_line_number(parser);
+                math_expr->op = DK_MATH_NULLCONDITIONAL;
+                math_expr->left = exp;
+                dk_expr* right_expr = ARENA_ALLOC(parser->arena, dk_expr);
+                right_expr->type = DK_EXPR_CONST;
+                right_expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+                right_expr->const_expr->string = parser_identifier(parser);
+                right_expr->const_expr->line_number = parser_line_number(parser);
+                right_expr->const_expr->type = DK_CONST_STRING;
+                math_expr->right = right_expr;
+
+                exp = ARENA_ALLOC(parser->arena, dk_expr);
+                exp->type = DK_EXPR_MATH;
+                exp->math_expr = math_expr;
+                break;
+            }
             case DK_TOKEN_DOT: {
                 dk_math_expr* math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
                 math_expr->line_number = parser_line_number(parser);

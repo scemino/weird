@@ -1667,36 +1667,84 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
   char* uid = 0;
 
   if(!cache_entry) {
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
-    
-    ng_pack_data bytecode = compile_script_to_bytecode(state->arena, NG_STRING("temp.dinky"), str_to_packdata(code));
-    dink_t *dink = dink_parse(state->arena, bytecode);
-    uint32_t index = state->vm.vm->dink->funcs.count;
-    for (uint32_t i = 0; i < dink->funcs.count; i++) {
-      NG_ASSERT(state->vm.vm->dink->funcs.count < MAX_FUNCS);
-      state->vm.vm->dink->funcs.data[state->vm.vm->dink->funcs.count] = dink->funcs.data[i];
-      state->vm.vm->dink->funcs.count++;
-    }
-    ng_hmput(state->vm.exec_code, hash, state->vm.vm->dink->funcs.data[index].uid);
-    cache_entry = ng_hmgetp_null(state->vm.exec_code, hash);
-    uid = dink->funcs.data[0].uid;
+  struct timespec t0, t1;
+  clock_gettime(CLOCK_MONOTONIC, &t0);
 
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    double ns = timespec_diff_ns(t1, t0);
+  ng_pack_data bytecode = compile_script_to_bytecode(state->arena, NG_STRING("temp.dinky"), str_to_packdata(code));
 
-    printf("Exec code time: %d ms\n", (int)(ns/1000000));
-  } else {
-    uid = cache_entry->value;
-  }
+  uint32_t index = state->vm.vm->dink->funcs.count;
+  uint32_t n = dink_parse_funcs(state->arena, bytecode,
+                                &state->vm.vm->dink->funcs.data[index],
+                                MAX_FUNCS - index);
+  state->vm.vm->dink->funcs.count += n;
+
+  ng_hmput(state->vm.exec_code, hash, state->vm.vm->dink->funcs.data[index].uid);
+  cache_entry = ng_hmgetp_null(state->vm.exec_code, hash);
+  uid = state->vm.vm->dink->funcs.data[index].uid;
+
+  clock_gettime(CLOCK_MONOTONIC, &t1);
+  double ns = timespec_diff_ns(t1, t0);
+  printf("Exec code time: %d ms\n", (int)(ns/1000000));
+} else {
+  printf("cache hit\n"); fflush(stdout);
+  uid = cache_entry->value;
+}
   
   dink_func_t* f = dink_get_func(state->vm.vm->dink, 0, 0, NG_STRING(uid));
+  printf("uid=%s f=%p insts.count=%u\n", uid, (void*)f, f ? f->insts.count : 0);
+  NG_ASSERT(f);
   dink_thread_t *thread = vm_new_thread();
   thread->state = THREAD_RUNNING;
   
-  vm_exec(thread, vm_closure(state->arena, f, 0, thread->vm->root_table));
+  dink_func_closure_t* closure_instance = vm_closure(state->arena, f, 0, thread->vm->root_table);
+  dink_func_closure_t* closure = clone_closure(state->arena, closure_instance);
+  vm_exec(thread, closure);
 
-  return thread->id;
+  return (thread->state == 0xca || thread->state == 0xce) ? thread->id : 0;
+}
+
+static ng_value_t vm_exec_string(ng_string_t code) {
+  if(code.size == 0) return ng_null();
+
+  size_t hash = ng_hash_bytes(code.data, code.size, ng_hash_seed);
+  exec_code_cache_t* cache_entry = ng_hmgetp_null(state->vm.exec_code, hash);
+  char* uid = 0;
+
+  if(!cache_entry) {
+  struct timespec t0, t1;
+  clock_gettime(CLOCK_MONOTONIC, &t0);
+
+  ng_pack_data bytecode = compile_script_to_bytecode(state->arena, NG_STRING("temp.dinky"), str_to_packdata(code));
+
+  uint32_t index = state->vm.vm->dink->funcs.count;
+  uint32_t n = dink_parse_funcs(state->arena, bytecode,
+                                &state->vm.vm->dink->funcs.data[index],
+                                MAX_FUNCS - index);
+  state->vm.vm->dink->funcs.count += n;
+
+  ng_hmput(state->vm.exec_code, hash, state->vm.vm->dink->funcs.data[index].uid);
+  cache_entry = ng_hmgetp_null(state->vm.exec_code, hash);
+  uid = state->vm.vm->dink->funcs.data[index].uid;
+
+  clock_gettime(CLOCK_MONOTONIC, &t1);
+  double ns = timespec_diff_ns(t1, t0);
+  printf("Exec code time: %d ms\n", (int)(ns/1000000));
+} else {
+  printf("cache hit\n"); fflush(stdout);
+  uid = cache_entry->value;
+}
+  
+  dink_func_t* f = dink_get_func(state->vm.vm->dink, 0, 0, NG_STRING(uid));
+  printf("uid=%s f=%p insts.count=%u\n", uid, (void*)f, f ? f->insts.count : 0);
+  NG_ASSERT(f);
+  dink_thread_t *thread = vm_new_thread();
+  thread->state = THREAD_RUNNING;
+  
+  dink_func_closure_t* closure_instance = vm_closure(state->arena, f, 0, thread->vm->root_table);
+  dink_func_closure_t* closure = clone_closure(state->arena, closure_instance);
+  int32_t status = vm_call_closure(thread, state->vm.vm->root_table, closure, 0, 1);
+  NG_ASSERT(status == 0 || status == 0xc9);
+  return _vm_pop(thread);
 }
 
 static ng_value_t vm_call_table_func(ng_value_t table, ng_string_t name, ...) {

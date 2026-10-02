@@ -970,9 +970,6 @@ static void room_render(ng_room* room, ng_point_t camera_pos) {
     room_render_layer(room, nodes, layer, camera_pos);
   }
 
-  // if(state->scene.actor)
-  //   wb_debug_draw_path(&state->scene.actor->walk_path);
-
   free(nodes);
 }
 

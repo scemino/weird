@@ -37,9 +37,7 @@ Then build executable
 * [ ] fix warnings
 * [ ] sprite animation
 * [ ] clean code
-* [ ] walkboxes
 * [ ] emitters
-* [ ] yack
 * [ ] savegames
 * [ ] sound
 * [ ] shaders
@@ -47,6 +45,8 @@ Then build executable
 * [ ] inputs
 * [ ] be more consistent in naming types, functions
 * [ ] font with outlining (only used with "Game Paused")
+* [x] yack
+* [x] walkboxes
 * [x] actor scaling
 * [x] actors
 * [x] spine animation
@@ -448,13 +448,7 @@ Then build executable
 * [ ] _receiveTouchCanceled
 * [ ] _receiveMouseMoved
 * [ ] _receivePauseAllSounds
-* [ ] _receiveStartYack
-* [ ] _receiveEndYack
-* [ ] _receiveBeginYackChoices
-* [ ] _receiveAddYackChoice
-* [ ] _receiveShowYackChoices
 * [ ] _receiveEndYackChoices
-* [ ] _receiveYackSayLine
 * [ ] _receiveYackChoice
 * [ ] _triggerEvent
 * [ ] _quitGame
@@ -472,6 +466,12 @@ Then build executable
 * [ ] _receiveControllerPos
 * [ ] _receiveChangeLanguage
 * [ ] _receiveSwipe
+* [x] _receiveStartYack
+* [x] _receiveEndYack
+* [x] _receiveBeginYackChoices
+* [x] _receiveAddYackChoice
+* [x] _receiveShowYackChoices
+* [x] _receiveYackSayLine
 * [x] _receiveInputStateChange
 * [x] _receivePauseGame
 * [x] _receiveCanPauseGame
