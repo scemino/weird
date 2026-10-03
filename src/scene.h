@@ -1,6 +1,6 @@
 static void app_joystick_vibrate_pause(uint8_t state);
 static void scene_render_overlays(void);
-static ng_point_t* scene_screen_to_window(ng_point_t* out_point, ng_point_t p, uint8_t invertYAxis);
+static ng_point_t scene_screen_to_window(ng_point_t p, uint8_t invertYAxis);
 static void dlg_update(void);
 static void scene_end_yack(void);
 
@@ -216,8 +216,7 @@ static void scene_render(void) {
     float dh = sapp_heightf();
     sgl_viewportf(0, 0, dw, dh, true);
     if (state->game.input_state & INPUT_CURSOR) {
-        ng_point_t p;
-        scene_screen_to_window(&p, state->cursor.pos, true);
+        ng_point_t p = scene_screen_to_window(state->cursor.pos, true);
 
         sgl_matrix_mode_projection();
         sgl_load_identity();
@@ -827,7 +826,7 @@ static ng_point_t* scene_window_size(ng_point_t* outSize, ng_layout_units_t unit
     return outSize;
 }
 
-static ng_point_t* scene_screen_to_window(ng_point_t* out_point, ng_point_t p, uint8_t invertYAxis) {
+static ng_point_t scene_screen_to_window(ng_point_t p, uint8_t invertYAxis) {
     ng_point_t windowSize;
     scene_window_size(&windowSize, LAYOUT_POINTS);
 
@@ -843,11 +842,12 @@ static ng_point_t* scene_screen_to_window(ng_point_t* out_point, ng_point_t p, u
     float normalizedX = p.x / screenSize.x;
     float normalizedY = p.y / screenSize.y;
 
-    out_point->x = screenFrame.x1 + (frameWidth  * normalizedX);
-    out_point->y = screenFrame.y1 + (frameHeight * normalizedY);
+    ng_point_t out_point;
+    out_point.x = screenFrame.x1 + (frameWidth  * normalizedX);
+    out_point.y = screenFrame.y1 + (frameHeight * normalizedY);
 
     if (invertYAxis) {
-        out_point->y = windowSize.y - out_point->y;
+        out_point.y = windowSize.y - out_point.y;
     }
 
     return out_point;
