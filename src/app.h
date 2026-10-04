@@ -57,8 +57,8 @@ static void app_state_init(arena_t *arena) {
     state->scene.camera_zoom_motor.float_value = 1.0f;
     state->scene.camera_zoom_speed = 1.0f;
 
-    state->dialog.first_dict = ng_dictionary(arena);
-    state->dialog.temp_first_dict = ng_dictionary(arena);
+    state->first_dict = ng_dictionary(arena);
+    state->temp_first_dict = ng_dictionary(arena);
     state->dialog.is_done = 1;
 }
 

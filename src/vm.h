@@ -464,15 +464,6 @@ static void dump_stack(dink_thread_t *thread) {
   }
 }
 
-static void dump_callstack(dink_thread_t *thread) {
-  ng_log("callstack:\n");
-  for (int i = thread->callstack.count - 1; i >= 0; i--) {
-    dink_func_closure_t *closure = thread->callstack.data[i];
-    if (closure) {
-      ng_log("  %s %s (pc: %u)\n", closure->func->script_name, closure->func->name, closure->pc);
-    }
-  }
-}
 #endif
 
 static void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_value_t b) {
@@ -812,7 +803,7 @@ static void vm_dump_callstack(dink_thread_t* t) {
     if(closure->pc > line->to) {
       line = &closure->func->line_infos.data[++line_index];
     }
-    if(!strcmp(closure->func->name, "lambda")) {
+    if(!strcmp(closure->func->name, "lamda")) {
       printf("  uid_%s @ %s(%d)\n", closure->func->uid, closure->func->script_name, closure->pc);
     } else {
       printf("  %s @ %s(%d)\n", closure->func->name, closure->func->script_name, closure->pc);

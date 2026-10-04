@@ -1325,8 +1325,6 @@ typedef struct dialog_t {
   uint8_t is_done;
   uint8_t yack_started;
   uint8_t pause_yack;
-  ng_value_t temp_first_dict;
-  ng_value_t first_dict;
 } dialog_t;
 
 typedef struct exec_code_cache_t {
@@ -1598,6 +1596,8 @@ typedef struct app_state_t{
 	} audio;
 
 	dialog_t dialog;
+	ng_value_t temp_first_dict;
+  	ng_value_t first_dict;
 	ng_motor room_fade_color_motor;
 
 	ng_settings_t settings;

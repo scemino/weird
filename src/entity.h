@@ -1567,7 +1567,7 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
             // Set matrix to screen space translation & render
             sgl_push_matrix();
             sgl_load_identity();
-            sgl_translate(screen_pos.x + att->offset.x, screen_pos.y + att->offset.y, 0.0f);
+            sgl_translate(screen_pos.x, screen_pos.y, 0.0f);
             gfx_draw_image(att->image, e->entity_flipped_x);
             sgl_pop_matrix();
         }

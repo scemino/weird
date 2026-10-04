@@ -559,7 +559,7 @@ static void _dbg_img_node(ng_game_image* image) {
         igText("Font size: %.1f", image->text->font->size);
       } else if(image->type == IMG_SHAPE) {
         igSeparator();
-        igDragFloat("Radius: %.2f", &image->shape.radius);
+        igDragFloat("Radius", &image->shape.radius);
         igDragFloat2("Pos1", &image->shape.rect.x1);
         igDragFloat2("Pos2", &image->shape.rect.x2);
       } else if(image->type == IMG_LINE) {

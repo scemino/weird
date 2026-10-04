@@ -79,7 +79,7 @@ static uint8_t _dlg_check_conditions(yack_statement_t* statement, uint32_t flags
         } else  {
             char prefix = cond.data[0];
             bool is_temp = (prefix == '^' || prefix == '*');
-            ng_value_t dict   = is_temp ? state->dialog.temp_first_dict : state->dialog.first_dict;
+            ng_value_t dict   = is_temp ? state->temp_first_dict : state->first_dict;
 
             if (!check_time_dict(dict, cond)) {
                 return 0;
