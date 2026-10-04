@@ -1020,18 +1020,18 @@ typedef enum dink_thread_state_t {
 
 typedef enum break_kind_t {
 	BK_NONE,
-	BK_TIME,
-	BK_FRAMES,
-	BK_RUNNING,
-	BK_ANIMATING,
-	BK_YACKING,
-	BK_TALKING,
-	BK_CUTSCENE,
-	BK_WALKING,
-	BK_UNTIL_EVENT,
-	BK_INPUT_OFF,
-	BK_CAMERA,
-	BK_SOUND,
+	BK_TIME, // 0x2
+	BK_FRAMES, // 0x1
+	BK_RUNNING, // 0x3
+	BK_ANIMATING, // 0x69
+	BK_YACKING, // 0x68
+	BK_TALKING, // 0x66
+	BK_CUTSCENE, // 0x6b
+	BK_WALKING, // 0x67
+	BK_UNTIL_EVENT, // 0x4
+	BK_INPUT_OFF, // 0x65
+	BK_CAMERA, // 0x6a
+	BK_SOUND, // 0x64
 } break_kind_t;
 
 typedef struct translate_t {
@@ -1570,7 +1570,7 @@ typedef struct app_state_t{
 		ng_value_t cutscene_override_code;
 		uint8_t doing_override;
 		uint32_t zsort_id;
-		uint8_t input_state;
+		uint32_t input_state;
 		struct {
 			uint32_t data[MAX_INPUT_STATES];
 			uint32_t count;

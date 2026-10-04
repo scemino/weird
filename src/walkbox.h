@@ -1,3 +1,6 @@
+#define MAX_OPEN_LIST 96
+#define MAX_CLOSED_LIST 64
+
 enum Facing {
     FACING_NONE  = 0,
     FACING_RIGHT = 1,
@@ -903,30 +906,30 @@ static void wb_reverse_path(ng_polygon_t* pResult) {
     }
 }
 
-static void wb_do_a_star_search(ng_polygon_t* pResult, joined_walk_polygon_t* this, path_node_t* startNode, path_node_t* endNode, ng_point_t* pAdditionalStartPoint) {
+static void wb_do_a_star_search(ng_polygon_t* pResult, joined_walk_polygon_t* this, path_node_t* start_node, path_node_t* end_node, ng_point_t* p_additional_start_point) {
     pResult->count = 0;
-    if (!startNode || !endNode) {
+    if (!start_node || !end_node) {
         return;
     }
 
-    path_node_t* openList[96];
+    path_node_t* openList[MAX_OPEN_LIST];
     uint32_t open_list_count = 1;
-    path_node_t* closedList[64];
+    path_node_t* closedList[MAX_CLOSED_LIST];
     uint32_t closed_list_count = 0;
 
-    openList[0] = startNode;
-    startNode->g_score = 0.0f;
-    startNode->f_score = distance(startNode->location, endNode->location);
+    openList[0] = start_node;
+    start_node->g_score = 0.0f;
+    start_node->f_score = distance(start_node->location, end_node->location);
 
     while (open_list_count > 0)  {
         path_node_t* current = 0;
-        float lowestFScore = FLT_MAX;
+        float lowest_FS_core = FLT_MAX;
 
         for (uint32_t i = 0; i < open_list_count; ++i) {
-            NG_ASSERT(i < 96);
+            NG_ASSERT(i < MAX_OPEN_LIST);
             path_node_t* node = openList[i];
-            if (node->f_score < lowestFScore) {
-                lowestFScore = node->f_score;
+            if (node->f_score < lowest_FS_core) {
+                lowest_FS_core = node->f_score;
                 current = node;
             }
         }
@@ -935,17 +938,17 @@ static void wb_do_a_star_search(ng_polygon_t* pResult, joined_walk_polygon_t* th
             break;
         }
 
-        if (current == endNode) {
-            path_node_t* pathWalker = current;
-            while (pathWalker) {
+        if (current == end_node) {
+            path_node_t* path_walker = current;
+            while (path_walker) {
                 NG_ASSERT(pResult->count < MAX_POLYGON_POINTS);
-                pResult->points[pResult->count++] = pathWalker->location;
-                pathWalker = pathWalker->parent;
+                pResult->points[pResult->count++] = path_walker->location;
+                path_walker = path_walker->parent;
             }
 
-            if (pAdditionalStartPoint) {
+            if (p_additional_start_point) {
                 NG_ASSERT(pResult->count < MAX_POLYGON_POINTS);
-                pResult->points[pResult->count++] = *pAdditionalStartPoint;
+                pResult->points[pResult->count++] = *p_additional_start_point;
             }
 
             wb_reverse_path(pResult);
@@ -953,14 +956,14 @@ static void wb_do_a_star_search(ng_polygon_t* pResult, joined_walk_polygon_t* th
         }
 
         for (uint32_t i = 0; i < open_list_count; ++i) {
-            NG_ASSERT(i < 96);
+            NG_ASSERT(i < MAX_OPEN_LIST);
             if (openList[i] == current) {
                 openList[i] = openList[open_list_count - 1];
                 --open_list_count;
                 break;
             }
         }
-        NG_ASSERT(closed_list_count < 64);
+        NG_ASSERT(closed_list_count < MAX_CLOSED_LIST);
         closedList[closed_list_count++] = current;
 
         if (current->needs_linking) {
@@ -980,7 +983,7 @@ static void wb_do_a_star_search(ng_polygon_t* pResult, joined_walk_polygon_t* th
                     path_node_t* neighbor = link->node;
                     bool isInClosedList = false;
                     for (uint32_t i = 0; i < closed_list_count; ++i) {
-                        NG_ASSERT(i < 64);
+                        NG_ASSERT(i < MAX_CLOSED_LIST);
                         if (closedList[i] == neighbor) {
                             isInClosedList = true;
                             break;
@@ -993,7 +996,7 @@ static void wb_do_a_star_search(ng_polygon_t* pResult, joined_walk_polygon_t* th
                     float tentativeGScore = current->g_score + link->score;
                     bool isNewNode = true;
                     for (uint32_t i = 0; i < open_list_count; ++i) {
-                        NG_ASSERT(i < 96);
+                        NG_ASSERT(i < MAX_OPEN_LIST);
                         if (openList[i] == neighbor) {
                             isNewNode = false;
                             break;
@@ -1002,10 +1005,10 @@ static void wb_do_a_star_search(ng_polygon_t* pResult, joined_walk_polygon_t* th
                     if (isNewNode || tentativeGScore < neighbor->g_score) {
                         neighbor->parent = current;
                         neighbor->g_score = tentativeGScore;
-                        neighbor->f_score = tentativeGScore + distance(neighbor->location, endNode->location);
+                        neighbor->f_score = tentativeGScore + distance(neighbor->location, end_node->location);
 
                         if (isNewNode) {
-                            NG_ASSERT(open_list_count < 96);
+                            NG_ASSERT(open_list_count < MAX_OPEN_LIST);
                             openList[open_list_count++] = neighbor;
                         }
                     }
@@ -1262,4 +1265,36 @@ static void wb_update(walkboxes_t* self, float delta) {
         joined_walk_polygon_t* poly = &self->glued_walk_polys[i];
         wb_joined_walk_update(poly, delta);
     }
+}
+
+static int32_t wb_walkboxes_hidden(walkboxes_t* walkboxes, ng_string_t name, uint8_t state) {
+    if (!walkboxes) return 0;
+
+    bool modified = false;
+    int32_t count = 0;
+
+    for (uint32_t i=0; i < walkboxes->walkboxes_count; i++) {
+        walkbox_t* box = &walkboxes->walkboxes[i];
+        if (!box) continue;
+
+        if (name.size) {
+            if (!box->name.size) continue;
+
+            if (!str_equals(box->name, name)) continue;
+        }
+
+        if (box->hidden != state) {
+            modified = true;
+            box->hidden = state;
+        }
+        count++;
+    }
+
+    if (modified) {
+        walkboxes->needs_glue_walkboxes = 1;
+        walkboxes->needs_build_graph = 1;
+        return count;
+    }
+
+    return 0;
 }

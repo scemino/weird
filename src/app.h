@@ -69,6 +69,9 @@ static uint32_t app_alignments[]={
 };
 
 static void app_update_hover(void) {
+    // if (!scene_is_hover_active())
+    //     return;
+
     state->hover_image = scene_find_image_at(state->cursor.pos);
     if(state->game.input_state & INPUT_BUTTONS) {
         ng_button* hover_button = scene_find_button_at(state->cursor.pos);

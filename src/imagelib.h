@@ -302,11 +302,13 @@ static int32_t cmdImageMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdImageAlign(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdImageAlign
+  fprintf(stderr, "TODO: cmdImageAlign\n");
   return 0;
 }
 
 static int32_t cmdImageOffsetNoise(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdImageOffsetNoise
+  fprintf(stderr, "TODO: cmdImageOffsetNoise\n");
   return 0;
 }
 
@@ -321,6 +323,7 @@ static int32_t cmdImageTouchable(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdButtonAdjust(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdButtonAdjust
+  fprintf(stderr, "TODO: cmdButtonAdjust\n");
   return 0;
 }
 
@@ -333,6 +336,7 @@ static int32_t cmdImageReplaceText(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdImageName(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdImageName
+  fprintf(stderr, "TODO: cmdImageName\n");
   return 0;
 }
 
@@ -343,6 +347,18 @@ static int32_t cmdImageClampToScreen(dink_thread_t *thread, uint32_t num_params)
     game_image->clamp_to_screen = clamp_to_screen;
   }
   return 0;
+}
+
+static int32_t cmdFindButtonAt(dink_thread_t *thread, uint32_t num_params) {
+  ng_point_t p = vm_get_point(thread, 0);
+  ng_button* btn = scene_find_button_at(p);
+  if (!btn) {
+    vm_push_null(thread);
+    return 1;
+  }
+
+  vm_push(thread, btn->id);
+  return 1;
 }
 
 static void imagelib_init(void) {
@@ -374,4 +390,5 @@ static void imagelib_init(void) {
     vm_add_native_func("imageReplaceText", 2, 2, cmdImageReplaceText);
     vm_add_native_func("imageName", 2, 2, cmdImageName);
     vm_add_native_func("imageClampToScreen", 2, 2, cmdImageClampToScreen);
+    vm_add_native_func("findButtonAt", 1, 1, cmdFindButtonAt);
 }

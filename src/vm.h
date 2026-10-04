@@ -798,6 +798,28 @@ static void vm_die_thread(dink_thread_t* t) {
   vm_thread_ended(t->id);
 }
 
+static void vm_dump_callstack(dink_thread_t* t) {
+  printf("Callstack:\n");
+  if(!t->callstack.count) return;
+  int i = t->callstack.count - 1;
+  int line_index = 0;
+  for(; i >= 0; i--) {
+    const dink_func_closure_t* closure = t->callstack.data[i];
+    if (!closure) {
+      continue;
+    }
+    const line_info_t* line = &closure->func->line_infos.data[line_index];
+    if(closure->pc > line->to) {
+      line = &closure->func->line_infos.data[++line_index];
+    }
+    if(!strcmp(closure->func->name, "lambda")) {
+      printf("  uid_%s @ %s(%d)\n", closure->func->uid, closure->func->script_name, closure->pc);
+    } else {
+      printf("  %s @ %s(%d)\n", closure->func->name, closure->func->script_name, closure->pc);
+    }
+  }
+}
+
 static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
   NG_ASSERT(thread);
   NG_ASSERT(closure);
@@ -910,6 +932,17 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
         return 0xce;
       }
       ng_value_t ref_value = ng_reference(var, name);
+      vm_push(thread, ref_value);
+      break;
+    }
+    case OP_PUSH_VARREF: {
+      ng_string_t key = ng_str(_vm_get_const(closure->func, NG_PARAM3(inst)));
+      ng_value_t* var = find_value(closure->enclosing_table, key);
+      if(var == 0) {
+        fprintf(stderr, "Can't find var: %.*s\n", (int)key.size, key.data);
+        return 0xce;
+      }
+      ng_value_t ref_value = ng_reference(var, key);
       vm_push(thread, ref_value);
       break;
     }
@@ -1195,6 +1228,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       } else {
         if(!opt) {
           fprintf(stderr, "Invalid types for INDEX: %d and %d\n", value.type, index.type);
+          vm_dump_callstack(thread);
           return 0xce;
         }
         vm_push(thread, ng_null());
@@ -1373,6 +1407,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     }
     default: {
       fprintf(stderr, "Opcode not implemented: 0x%X\n", NG_OP(inst));
+      vm_dump_callstack(thread);
       NG_ASSERT(0 && "opcode not implemented");
     }
     }
@@ -1607,24 +1642,6 @@ struct dink_thread_t* vm_run_function(struct dink_func_t* func, ng_value_t* expe
     }
 
     return NULL;
-}
-
-static void vm_dump_callstack(dink_thread_t* t) {
-  printf("Callstack:\n");
-  if(!t->callstack.count) return;
-  int i = t->callstack.count - 1;
-  int line_index = 0;
-  for(; i >= 0; i--) {
-    const dink_func_closure_t* closure = t->callstack.data[i];
-    if (!closure) {
-      continue;
-    }
-    const line_info_t* line = &closure->func->line_infos.data[line_index];
-    if(closure->pc > line->to) {
-      line = &closure->func->line_infos.data[++line_index];
-    }
-    printf("  %s @ %s(%d) pc: %d\n", closure->func->name, closure->func->script_name, line->line, closure->pc);
-  }
 }
 
 static uint8_t vm_thread_is_running(uint32_t id) {

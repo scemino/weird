@@ -67,32 +67,40 @@ static void _spine_event_listener(spAnimationState* sp_anim_state, spEventType s
     bool enable_logging = 0;
     spAnimation* animation = sp_track_entry ? sp_track_entry->animation : NULL;
     const char* anim_name = (sp_track_entry && animation) ? animation->name : "";
-    int32_t trackIndex = sp_track_entry ? sp_track_entry->trackIndex : 0;
+    int32_t track_index = sp_track_entry ? sp_track_entry->trackIndex : 0;
+    if(strcmp(anim_name, "<empty>") == 0) {
+        return;
+    }
 
     switch (sp_event_type) {
     case SP_ANIMATION_START: {
-        if (trackIndex == 0 && enable_logging) {
-            printf("Start: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, trackIndex);
+        if (track_index == 0 && enable_logging) {
+            printf("Start: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, track_index);
         }
         break;
     }
 
     case SP_ANIMATION_INTERRUPT: {
-        // ??
+        if(enable_logging) {
+            printf("Interrupt: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, track_index);
+        }
         break;
     }
 
     case SP_ANIMATION_END: {
-        if (trackIndex == 0 && enable_logging) {
-            printf("End: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, trackIndex);
+        if (track_index == 0 && enable_logging) {
+            printf("End: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, track_index);
         }
         break;
     }
 
     case SP_ANIMATION_COMPLETE: {
-        if (trackIndex != 0)
-            break;
-
+        if(enable_logging) {
+            printf("Complete: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, track_index);
+        }
+        if(str_cequals(actor->key, "boybrush")) {
+            int tmp=42;
+        }
         _spine_trigger_actor_anim(actor, anim_name);
 
         // TODO: if a pool of randomized follow-up animations exists, pick one and transition
@@ -116,19 +124,21 @@ static void _spine_event_listener(spAnimationState* sp_anim_state, spEventType s
     }
 
     case SP_ANIMATION_EVENT: {
-        if (!sp_event || !sp_event->data || !sp_event->data->name) {
+        if (!sp_event || !sp_event->data || !sp_event->data->name)
             break;
 
-            const char* eventName = sp_event->data->name;
-            if (enable_logging) {
-                printf("Event: %.*s %s (%f)\n", (int)actor->key.size, actor->key.data, eventName, sp_event->time);
-            }
-
-            _spine_trigger_actor_anim(actor, anim_name);
-            break;
+        const char* event_name = sp_event->data->name;
+        if (enable_logging) {
+            printf("Event: %.*s %s (%f)\n", (int)actor->key.size, actor->key.data, event_name, sp_event->time);
         }
+
+        _spine_trigger_actor_anim(actor, event_name);
+        break;
     }
     default:
+        if(enable_logging) {
+            printf("Unhandled Spine event: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, track_index);
+        }
         break;
     }
 }

@@ -246,7 +246,7 @@ static void scene_update(float elapsed_s) {
             state->scene.input_on_delay = 0;
             vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
 
-            printf("Input Delayed: OFF");
+            printf("Input Delayed: OFF\n");
         }
     }
 
@@ -919,7 +919,7 @@ static void scene_input_state(uint32_t new_state) {
             return;
         }
 
-        ng_value_t ret = vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
+        vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
         return;
     }
 
@@ -940,7 +940,7 @@ static void scene_input_state(uint32_t new_state) {
     if (prev_input_state == INPUT_OFF && extracted_state != prev_input_state) {
         state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
     } else {
-        ng_value_t ret = vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(extracted_state), 0);
+        vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(extracted_state), 0);
     }
 
     // if (state->settings.DEBUG_INPUT) {
@@ -1055,4 +1055,18 @@ static void scene_end_yack(void) {
     state->dialog.pause_yack = 0;
 
     vm_call_root_func(NG_STRING("_receiveEndYack"), 0);
+}
+
+static uint8_t scene_is_hover_active(void) {
+    if (state->scene.room /* && !state->scene.drag_button_id */ 
+        && !state->scene.input_on_delay
+        && (state->game.input_state & 0x800001)) {
+        int32_t mode = state->scene.input_mode;
+        if (mode & 1)
+            return 1;
+
+        if (((mode >> 0x17) & 1) /* && state->scene.touch_scanning */)
+            return 1;
+    }
+    return 0;
 }

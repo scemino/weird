@@ -1541,3 +1541,10 @@ static void room_debug_draw(ng_room* room) {
         }
     }
 }
+
+static int32_t room_walkboxes_hidden(ng_room* room, ng_string_t name, uint8_t state) {
+  int32_t result = wb_walkboxes_hidden(&room->walkboxes, name, state);
+  if(result)
+      room->walkboxes_dirty = 1;
+  return result;
+}

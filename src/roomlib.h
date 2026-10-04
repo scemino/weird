@@ -191,6 +191,8 @@ static int32_t cmdWalkboxHidden(dink_thread_t *thread, uint32_t num_params) {
   // TODO: cmdWalkboxHidden
   ng_string_t name = ng_str(vm_get(thread, 0));
   int hidden = to_int(vm_get(thread, 1));
+  // int32_t result = room_walkboxes_hidden(state->scene.room, name, hidden);
+  // vm_push(thread, ng_integer(result));
   fprintf(stderr, "TODO: walkboxHidden\n");
   return 0;
 }

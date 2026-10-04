@@ -282,8 +282,8 @@ Then build executable
 * [ ] imageTextOutline
 * [ ] imageAlign
 * [ ] imageOffsetNoise
-* [ ] findButtonAt
 * [ ] buttonAdjust
+* [x] findButtonAt
 * [x] createImage
 * [x] createTextImage
 * [x] createRectImage
