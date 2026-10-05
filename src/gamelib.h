@@ -374,7 +374,9 @@ static int32_t cmdPauseGame(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdYackChoice(dink_thread_t *thread, uint32_t num_params) {
     int32_t choice_index = to_int(vm_get(thread, 0));
-    return dlg_choose_choice(choice_index);
+    int32_t result = dlg_choose_choice(choice_index);
+    vm_push(thread, ng_integer(result));
+    return 1;
 }
 
 static void gamelib_init(void) {
