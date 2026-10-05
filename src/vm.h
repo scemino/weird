@@ -1387,7 +1387,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       ng_value_t c = _vm_pop(thread);
       NG_ASSERT(c.type == NGReference);
       ng_value_t* a = c.value.ref_value.value;
-      ng_value_t b = ng_integer(NG_PARAM3(inst));
+      ng_value_t b = _vm_get_const(closure->func, NG_PARAM3(inst));
       vm_math_ref(thread, 0x2b, a, &b); // +
       break;
     }
@@ -1395,7 +1395,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       ng_value_t c = _vm_pop(thread);
       NG_ASSERT(c.type == NGReference);
       ng_value_t* a = c.value.ref_value.value;
-      ng_value_t b = ng_integer(NG_PARAM3(inst));
+      ng_value_t b = _vm_get_const(closure->func, NG_PARAM3(inst));
       vm_math_ref(thread, 0x2d, a, &b); // -
       break;
     }
