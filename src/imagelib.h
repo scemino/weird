@@ -265,7 +265,7 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
   ng_point_t p1 = v1.type == NGPoint ? ng_pt(v1) : (ng_point_t){to_float(v1), to_float(v1)};
   ng_point_t p2 = v2.type == NGPoint ? ng_pt(v2) : (ng_point_t){to_float(v2), to_float(v2)};
   color_t color = to_color_v(vm_get(thread, 2));
-  uint32_t radius = ng_int(vm_get(thread, 3));
+  uint32_t radius = num_params == 4 ? ng_int(vm_get(thread, 3)) : 0;
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
   game_image->type = IMG_SHAPE;
   game_image->shape.rect = (ng_rect_t){p1.x, p1.y, p2.x, p2.y};
