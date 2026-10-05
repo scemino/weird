@@ -372,6 +372,11 @@ static int32_t cmdPauseGame(dink_thread_t *thread, uint32_t num_params) {
    return 0;
 }
 
+static int32_t cmdYackChoice(dink_thread_t *thread, uint32_t num_params) {
+    int32_t choice_index = to_int(vm_get(thread, 0));
+    return dlg_choose_choice(choice_index);
+}
+
 static void gamelib_init(void) {
     vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
     vm_add_native_func("inYack", 0, 0, cmdInYack);
@@ -404,4 +409,5 @@ static void gamelib_init(void) {
     vm_add_native_func("roomForID", 1, 1, cmdRoomForID);
     vm_add_native_func("joystickPosition", 1, 1, cmdJoystickPosition);
     vm_add_native_func("pauseGame", 0, 1, cmdPauseGame);
+    vm_add_native_func("yackChoice", 1, 1, cmdYackChoice);
 }

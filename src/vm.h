@@ -498,6 +498,12 @@ static void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_valu
     } else if(a.type == NGPoint || b.type == NGPoint) {
       ng_point_t pa = ng_pt(a);
       ng_point_t pb = ng_pt(b);
+      if(b.type == NGPoint) {
+        pb =  ng_pt(b);
+      } else {
+        float v = to_float(b);;
+        pb = (ng_point_t){v, v};
+      }
       vm_push(thread, ng_point(pa.x + pb.x, pa.y + pb.y));
     } else if(a.type == NGNull || b.type == NGNull) {
       vm_push(thread, (a.type == NGNull)? b : a);
@@ -515,9 +521,15 @@ static void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_valu
       float af = to_float(a);
       float bf = to_float(b);
       vm_push(thread, ng_float(af - bf));
-    } else if(a.type == NGPoint || b.type == NGPoint) {
+    } else if(a.type == NGPoint) {
       ng_point_t pa = ng_pt(a);
-      ng_point_t pb = ng_pt(b);
+      ng_point_t pb;
+      if(b.type == NGPoint) {
+        pb =  ng_pt(b);
+      } else {
+        float v = to_float(b);;
+        pb = (ng_point_t){v, v};
+      }
       vm_push(thread, ng_point(pa.x - pb.x, pa.y - pb.y));
     } else {
       NG_ASSERT(0 && "Invalid types for SUB");
@@ -850,6 +862,11 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       
       if(str_cequals(var_name, "YES") || str_cequals(var_name, "true")) {
         vm_push(thread, ng_integer(1));
+        break;
+      }
+
+      if(str_cequals(var_name, "DIR_LEFT")) {
+        vm_push(thread, ng_integer(DIR_LEFT));
         break;
       }
 

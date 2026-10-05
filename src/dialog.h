@@ -20,7 +20,7 @@ static void _dlg_jump_to_label(ng_string_t label) {
 }
 
 static uint8_t _dlg_yack_error(yack_statement_t* statement, ng_string_t message) {
-    fprintf(stderr, "YACK Error at line %d: %.*s\n", statement->line, (int)message.size, message.data);
+    fprintf(stderr, "YACK Error in dialog '%.*s' at line %d: %.*s\n", (int)state->dialog.name.size, state->dialog.name.data, statement->line, (int)message.size, message.data);
     exit(EXIT_FAILURE);
     return 0;
 }
@@ -443,6 +443,7 @@ static void dlg_start(ng_string_t name, entity_t* e1, entity_t* e2) {
     memset(&state->dialog, 0, sizeof(state->dialog));
     yack_parse(data, &state->dialog.yack);
 
+    state->dialog.name = (ng_string_t){(uint8_t*)name.data, result.found ? result.index : name.size};
     ng_string_t node = result.found ?  (ng_string_t){(uint8_t*)name.data + result.index + 1, name.size - result.index - 1} : NG_STRING("start");
 
     // ng_point_t pos = { 0.0f, 0.0f };
@@ -453,6 +454,7 @@ static void dlg_start(ng_string_t name, entity_t* e1, entity_t* e2) {
         vm_call_root_func(NG_STRING("_receiveStartYack"), e1 ? e1->table : ng_null(), e2 ? e2->table : ng_null(), 0);
     }
   
+    state->dialog.actor1 = e1 ? e1->key : (ng_string_t){0};
     _dlg_jump_to_label(node);
     _dlg_exec();
 
@@ -465,4 +467,61 @@ static void dlg_start(ng_string_t name, entity_t* e1, entity_t* e2) {
 
 static void dlg_update(void) {
     _dlg_exec();
+}
+
+static void dlg_end_choices(void) {
+    if (!state->dialog.showing_choices) {
+        return;
+    }
+
+    state->dialog.choice_count = 0;
+    vm_call_root_func(NG_STRING("_receiveEndYackChoices"),0);
+    state->dialog.showing_choices = 0;
+
+    for (int i = 0; i < 50; ++i) {
+        if (state->dialog.choices[i] && state->dialog.choices[i]->param1.size) {
+            state->dialog.choices[i]->param1.size = 0;
+        }
+    }
+}
+
+static int32_t dlg_choose_choice(int32_t index) {
+    if (index < 0 || index > state->dialog.choice_count) {
+        fprintf(stderr, "choice %d out of range", index);
+        return 0xce;
+    }
+
+    int32_t choice_id = state->dialog.choice_redirect[index];
+    if (choice_id < 0 || choice_id > 49) {
+        fprintf(stderr, "choice %d out of range", choice_id);
+        return 0xce;
+    }
+
+    yack_statement_t* cmd = state->dialog.choices[choice_id];
+    ng_string_t target_node_name = cmd->param2;
+    int32_t next_pc = _dlg_find_label(target_node_name);
+    state->dialog.pc = next_pc;
+
+    if (next_pc < 0) {
+        return _dlg_yack_error(cmd, str_format(state->arena, "Node '%.*s' not found.", target_node_name.size, (char*)target_node_name.data));
+    }
+
+    _dlg_check_conditions(cmd, 1);
+    
+    ng_string_t expanded_text = dlg_expand_string(cmd->param1);
+    vm_call_root_func(NG_STRING("_receiveYackChoice"), ng_integer(choice_id), ng_string(state->arena, expanded_text.data, expanded_text.size), 0);
+
+    if (state->dialog.parrot_choices && state->dialog.actor1.size)  {
+        entity_t* actor = vm_get_entity_by_key(state->dialog.actor1);
+        ng_value_t param_actor = actor ? actor->table : ng_null();
+        ng_value_t return_value = vm_call_root_func(NG_STRING("_receiveYackSayLine"), param_actor, ng_string(state->arena, expanded_text.data, expanded_text.size), 0);
+
+        int32_t handled_by_script = to_float(return_value);
+        if (!handled_by_script && actor) {
+            _say_line(actor, expanded_text);
+        }
+    }
+
+    dlg_end_choices();
+    return _dlg_exec();
 }

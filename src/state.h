@@ -1325,6 +1325,8 @@ typedef struct dialog_t {
   uint8_t is_done;
   uint8_t yack_started;
   uint8_t pause_yack;
+  ng_string_t actor1;
+  ng_string_t name;
 } dialog_t;
 
 typedef struct exec_code_cache_t {
