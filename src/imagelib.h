@@ -217,10 +217,13 @@ static int32_t cmdImageScale(dink_thread_t *thread, uint32_t num_params) {
     game_image->scale = scale;
   } else if(num_params == 4) {
     float time = to_float(vm_get(thread, 1));
-    ng_point_t from = vm_get_point(thread, 2);
-    ng_point_t to = vm_get_point(thread, 3);
-    game_image->scale = from;
-    ng_motor_from_to_point(&game_image->scale_motor, from, to, time, NG_MOTOR_EASING_LINEAR);
+    float from = to_float(vm_get(thread, 2));
+    float to = to_float(vm_get(thread, 3));
+    // If 'from' is -1, use the current scale as the starting point for the animation.
+    ng_point_t pt_from = from == -1 ? game_image->scale : (ng_point_t){from, from};
+    ng_point_t pt_to = (ng_point_t){to, to};
+    game_image->scale = pt_from;
+    ng_motor_from_to_point(&game_image->scale_motor, pt_from, pt_to, time, NG_MOTOR_EASING_LINEAR);
   }
   return 0;
 }

@@ -55,6 +55,15 @@ Then build executable
 * [x] add imgui
 * [x] draw rectangle with corner radius
 
+## Known Bugs
+
+* [ ] text should be over the bubble not behind
+* [ ] vendor text bubble not visible
+* [ ] actor glitch when turning
+* [ ] missing icons in text
+* [ ] Invalid types for INDEX: 0 and 1 in positionHoverText
+* [ ] restroomKey position when in inventory
+
 ## Functions implementation progress
 
 ### [x] CoreLib
@@ -191,11 +200,8 @@ Then build executable
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
 * [ ] refreshUI
-* [ ] startYack
 * [ ] endYack
 * [ ] pauseYack
-* [ ] yackChoice
-* [ ] inYack
 * [ ] yackDoOverride
 * [ ] keyToString
 * [ ] quickMessage
@@ -212,6 +218,9 @@ Then build executable
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] inYack
+* [x] startYack
+* [x] yackChoice
 * [x] gameFullscreen
 * [x] pauseGame
 * [x] freezeGame
@@ -448,8 +457,6 @@ Then build executable
 * [ ] _receiveTouchCanceled
 * [ ] _receiveMouseMoved
 * [ ] _receivePauseAllSounds
-* [ ] _receiveEndYackChoices
-* [ ] _receiveYackChoice
 * [ ] _triggerEvent
 * [ ] _quitGame
 * [ ] _receiveMouseWheel
@@ -466,6 +473,8 @@ Then build executable
 * [ ] _receiveControllerPos
 * [ ] _receiveChangeLanguage
 * [ ] _receiveSwipe
+* [x] _receiveEndYackChoices
+* [x] _receiveYackChoice
 * [x] _receiveStartYack
 * [x] _receiveEndYack
 * [x] _receiveBeginYackChoices
