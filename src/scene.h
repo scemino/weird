@@ -206,7 +206,7 @@ static void scene_render(void) {
         }
     }
 
-    if(state->scene.room) {
+    if(state->scene.room && state->debug.show_path) {
         room_debug_draw(state->scene.room);
     }
 
