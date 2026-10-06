@@ -500,6 +500,7 @@ static void scene_check_events(void) {
         for (size_t j = 0; j < e->sprite->spine.cur_triggered_event_index; j++) {
             ng_spine_triggered_event_info_t* event = &e->sprite->spine.triggered_events[j];
             scene_event_triggered(e, (ng_string_t){(uint8_t*)event->name.cstr, event->name.len});
+            vm_call_root_func(NG_STRING("_triggerEvent"), e->table, ng_string(state->arena, (uint8_t*)event->name.cstr, event->name.len), 0);
         }
     }
 }
@@ -1069,4 +1070,21 @@ static uint8_t scene_is_hover_active(void) {
             return 1;
     }
     return 0;
+}
+
+static void scene_camera_move_to(int32_t type, float time, ng_point_t to) {
+    if (!state->scene.camera_zoom_motor.enabled) {
+        ng_point_t clamped_to;
+        clamp_camera(&clamped_to, to);
+        to = clamped_to;
+    }
+
+    state->scene.camera_move_motor.enabled = 0;
+
+    if (time == 0.0f) {
+        camera_at(to);
+        return;
+    }
+
+    ng_motor_from_to_point(&state->scene.camera_move_motor, state->scene.camera_position, to, time, type);
 }

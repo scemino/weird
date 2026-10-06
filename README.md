@@ -253,7 +253,7 @@ Then build executable
 * [ ] cameraShipMotion
 * [ ] cameraStopShipMotion
 * [ ] cameraBounds
-* [ ] findAllActors
+* [ ] findAllActors (in TesterTron3000)
 * [ ] roomSize
 * [ ] roomLayer
 * [ ] walkboxHidden
@@ -458,7 +458,6 @@ Then build executable
 * [ ] _receiveTouchCanceled
 * [ ] _receiveMouseMoved
 * [ ] _receivePauseAllSounds
-* [ ] _triggerEvent
 * [ ] _quitGame
 * [ ] _receiveMouseWheel
 * [ ] _receiveAnimatonViewer
@@ -474,6 +473,7 @@ Then build executable
 * [ ] _receiveControllerPos
 * [ ] _receiveChangeLanguage
 * [ ] _receiveSwipe
+* [x] _triggerEvent
 * [x] _receiveEndYackChoices
 * [x] _receiveYackChoice
 * [x] _receiveStartYack
