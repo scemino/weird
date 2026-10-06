@@ -163,6 +163,7 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
    entity_t* e2 = 0;
    if(num_params == 1) {
       dialog = ng_str(vm_get(thread, 0));
+      e1 = state->scene.actor;
    } else if(num_params == 3) {
       e1 = vm_get_entity(thread, 0);
       e2 = vm_get_entity(thread, 1);
