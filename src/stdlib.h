@@ -447,6 +447,10 @@ static int32_t cmdRandom(dink_thread_t *thread, uint32_t num_params) {
     float fa = ng_flt(a);
     float fb = ng_flt(b);
     vm_push(thread, ng_float(rnd_random_rngf(NG_MIN(fa,fb), NG_MAX(fa,fb))));
+  } else if((a.type|b.type) == (NGFloat|NGInteger)) {
+    float fa = to_float(a);
+    float fb = to_float(b);
+    vm_push(thread, ng_float(rnd_random_rngf(NG_MIN(fa,fb), NG_MAX(fa,fb))));
   } else {
     NG_ASSERT(0 && "Invalid types for random");
   }
