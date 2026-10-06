@@ -249,7 +249,6 @@ Then build executable
 * [ ] cameraRotate
 * [ ] cameraOffset
 * [ ] cameraOffsetFromTo
-* [ ] cameraMoveTo
 * [ ] cameraShipMotion
 * [ ] cameraStopShipMotion
 * [ ] cameraBounds
@@ -264,6 +263,7 @@ Then build executable
 * [ ] cameraMagnetEnabled
 * [ ] preloadRoom
 * [ ] preloadSheet
+* [x] cameraMoveTo
 * [x] findActorObjectAt
 * [x] roomWindAngle
 * [x] roomWindSpeed

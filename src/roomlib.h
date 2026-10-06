@@ -337,23 +337,55 @@ static int32_t cmdRoomWindSpeed(dink_thread_t* th, uint32_t num_params) {
 }
 
 static int32_t cmdFindActorObjectAt(dink_thread_t *th, int32_t num_params) {
-    if (!state->scene.room) {
-      vm_push_null(th);
+  if (!state->scene.room) {
+    vm_push_null(th);
+      return 1;
+  }
+
+  ng_point_t p = vm_get_point(th, 0);
+  entity_t *e = room_find_actor_at(state->scene.room, p, state->scene.actor, 0, 0.0f);
+  if (!e) {
+    e = find_object_at(p);
+    if (!e) {
+        vm_push_null(th);
         return 1;
     }
+  }
 
-    ng_point_t p = vm_get_point(th, 0);
-    entity_t *e = room_find_actor_at(state->scene.room, p, state->scene.actor, 0, 0.0f);
-    if (!e) {
-        e = find_object_at(p);
-        if (!e) {
-            vm_push_null(th);
-            return 1;
-        }
-    }
+  vm_push(th, e->table);
+  return 1;
+}
 
-    vm_push(th, e->table);
-    return 1;
+static int32_t cmdCameraMoveTo(dink_thread_t *th, int32_t num_params) {
+  int32_t type = 1;
+  ng_point_t pt = (ng_point_t){ 0, 0 };
+  float time;
+  entity_t *e;
+
+  if (num_params == 3) {
+    type = to_int(vm_get(th, 0));
+    time = to_float(vm_get(th, 1));
+    e = vm_get_entity(th, 2);
+  } else {
+    NG_ASSERT(0 && "Invalid number of parameters for cmdCameraMoveTo");
+  }
+
+  if (!e) {
+    vm_get_point_ex(th, 2, &pt, 0, 0);
+  } else if (e->type != ENTITY_TYPE_ACTOR) {
+      pt.x = (e->hotspot.p1.x + e->hotspot.p2.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f + e->pos.x;
+      pt.y = (e->hotspot.p1.y + e->hotspot.p2.y + e->hotspot.p3.y + e->hotspot.p4.y) * 0.25f + e->pos.y;
+  } else {
+      ng_point_t rp;
+      obj_room_position(e, &rp);
+      ng_point_t co = obj_camera_offset(e);
+      pt.x = rp.x + co.x;
+      pt.y = rp.y + co.y;
+  }
+
+  scene_camera_move_to(type, time, pt);
+  state->scene.set_camera++;
+  return 0;
 }
 
 static void roomlib_init(void) {
@@ -380,4 +412,5 @@ static void roomlib_init(void) {
     vm_add_native_func("roomWindAngle", 0, 1, cmdRoomWindAngle);
     vm_add_native_func("roomWindSpeed", 0, 1, cmdRoomWindSpeed);
     vm_add_native_func("findActorObjectAt", 1, 1, cmdFindActorObjectAt);
+    vm_add_native_func("cameraMoveTo", 2, 3, cmdCameraMoveTo);
 }
