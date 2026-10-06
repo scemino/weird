@@ -207,7 +207,11 @@ static int32_t cmdEntityUsePos(dink_thread_t *thread, uint32_t num_params) {
     vm_get_point_ex(thread, 1, &pos, &dir, 0);
     obj_set_use_pos(e, pos, dir);
     e->dirty_use = 1;
-    return 0;
+  } else if(num_params == 3) {
+    ng_point_t pos = {0, 0};
+    vm_get_point_ex(thread, 1, &pos, 0, 0);
+    int32_t dir = ng_int(vm_get(thread, 2));
+    obj_set_use_pos(e, pos, dir);
   } else {
     NG_ASSERT(0 && "Invalid number parameters");
   }
@@ -1120,7 +1124,7 @@ static void entitylib_init(void) {
     vm_add_native_func("actorBlendAnimation", 3, 4, cmdActorBlendAnimation);
     vm_add_native_func("actorDetachImage", 2, 2, cmdActorDetachImage);
     vm_add_native_func("actorRoom", 1, 1, cmdActorRoom);
-    vm_add_native_func("actorFastWalk", 1, 1, cmdActorFastWalk);
+    vm_add_native_func("actorFastWalk", 1, 2, cmdActorFastWalk);
     vm_add_native_func("actorFacing", 1, 1, cmdActorFacing);
     vm_add_native_func("actorDistanceTo", 2, 2, cmdActorDistanceTo);
     vm_add_native_func("actorWalkForward", 2, 2, cmdActorWalkForward);
