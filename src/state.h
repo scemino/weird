@@ -36,7 +36,6 @@
 #define MAX_WALKBOXES                 (20)
 #define MAX_POLYGON_POINTS            (256)
 #define MAX_PATH_NODES                (1024)
-#define MAX_PATH_LINKS                (6144)
 #define MAX_HOLES                     (16)
 
 #define INPUT_ON              0x0000000f // Keyboard, Mouse, Cursor is all ON
@@ -625,7 +624,8 @@ typedef struct joined_walk_polygon_t {
     ng_polygon_t polygon;
     ng_polygon_t holes[MAX_HOLES];
 	uint32_t holes_count;
-    path_link_t path_link_table[MAX_PATH_LINKS];
+	path_link_t* path_link_table;
+	uint32_t path_link_table_count;
     uint32_t path_link_table_dim;
     uint32_t path_link_table_max_dim;
     uint32_t incremental_linking;

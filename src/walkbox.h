@@ -1,5 +1,5 @@
 #define MAX_OPEN_LIST 96
-#define MAX_CLOSED_LIST 64
+#define MAX_CLOSED_LIST 512
 
 enum Facing {
     FACING_NONE  = 0,
@@ -731,14 +731,14 @@ static void wb_clear_path_links(joined_walk_polygon_t* this, path_node_t* node) 
     uint32_t node_index = node->link_index;
     for (int32_t i = 0; i < this->path_link_table_dim; ++i) {
         uint32_t incoming_index = node_index + i * this->path_link_table_max_dim;
-        NG_ASSERT(incoming_index < MAX_PATH_LINKS);
+        NG_ASSERT(incoming_index < this->path_link_table_count);
         path_link_t* incoming_link = &this->path_link_table[incoming_index];
         incoming_link->node = 0;
         incoming_link->status = 0;
         incoming_link->score = 0.0f;
 
         uint32_t outgoing_index = node_index * this->path_link_table_max_dim + i;
-        NG_ASSERT(outgoing_index < MAX_PATH_LINKS);
+        NG_ASSERT(outgoing_index < this->path_link_table_count);
         path_link_t* outgoing_link = &this->path_link_table[outgoing_index];
         outgoing_link->node = 0;
         outgoing_link->status = 0;
@@ -763,14 +763,14 @@ static uint32_t wb_build_path_links(joined_walk_polygon_t* this, path_node_t* no
         }
 
         uint32_t index_start_to_target = node->link_index * this->path_link_table_max_dim + target_node->link_index;
-        NG_ASSERT(index_start_to_target < MAX_PATH_LINKS);
+        NG_ASSERT(index_start_to_target < this->path_link_table_count);
         path_link_t* link = &this->path_link_table[index_start_to_target];
 
         if (link->status == 0) {
             ng_point_t target_pos = target_node->location;
 
             uint32_t index_target_to_start = target_node->link_index * this->path_link_table_max_dim + node->link_index;
-            NG_ASSERT(index_target_to_start < MAX_PATH_LINKS);
+            NG_ASSERT(index_target_to_start < this->path_link_table_count);
             path_link_t* reverseLink = &this->path_link_table[index_target_to_start];
 
             if (start_pos.x == target_pos.x && start_pos.y == target_pos.y) {
@@ -783,8 +783,7 @@ static uint32_t wb_build_path_links(joined_walk_polygon_t* this, path_node_t* no
                 reverseLink->score = 0.0f;
 
                 link_count++;
-            }
-            else if (wb_joined_walk_in_line_of_sight(this, &start_pos, &target_pos)) {
+            } else if (wb_joined_walk_in_line_of_sight(this, &start_pos, &target_pos)) {
                 float dx = start_pos.x - target_pos.x;
                 float dy = start_pos.y - target_pos.y;
                 float distance = sqrtf(dx * dx + dy * dy);
@@ -826,6 +825,7 @@ static void wb_joined_walk_build_graph(joined_walk_polygon_t* self, uint8_t forc
         ng_point_t pt = self->polygon.points[i];
         node->old_location = pt;
         node->location = wb_closest_point_inside_poly(self, pt, 1.f, 1.f);
+        NG_ASSERT(self->path_nodes_count < MAX_PATH_NODES);
         node->link_index = self->path_nodes_count++;
         node->needs_linking = true;
     }
@@ -840,6 +840,7 @@ static void wb_joined_walk_build_graph(joined_walk_polygon_t* self, uint8_t forc
             ng_point_t pt = hole->points[i];
             node->old_location = pt;
             node->location = wb_closest_point_inside_poly(self, pt, 1.f, 1.f);
+            NG_ASSERT(self->path_nodes_count < MAX_PATH_NODES);
             node->link_index = self->path_nodes_count++;
             node->needs_linking = true;
         }
@@ -847,6 +848,13 @@ static void wb_joined_walk_build_graph(joined_walk_polygon_t* self, uint8_t forc
 
     self->path_link_table_dim = self->path_nodes_count;
     self->path_link_table_max_dim = self->path_link_table_dim + 2;
+    
+    if(self->path_link_table) {
+        free(self->path_link_table);
+    }
+    size_t total_elements = self->path_link_table_max_dim * self->path_link_table_max_dim;
+    self->path_link_table_count = total_elements;
+    self->path_link_table = (path_link_t*)malloc(sizeof(path_link_t) * total_elements);
 
     if (force_rebuild) {
         for (size_t i = 0; i < self->path_nodes_count; ++i) {
@@ -973,11 +981,11 @@ static void wb_do_a_star_search(ng_polygon_t* pResult, joined_walk_polygon_t* th
         uint32_t linkTableDim = this->path_link_table_dim;
         if (linkTableDim > 0) {
             uint32_t rowOffset = current->link_index * this->path_link_table_max_dim;
-            NG_ASSERT(rowOffset < MAX_PATH_LINKS);
+            NG_ASSERT(rowOffset < this->path_link_table_count);
             path_link_t* linkRow = &this->path_link_table[rowOffset];
 
             for (uint32_t i = 0; i < linkTableDim; ++i) {
-                NG_ASSERT((rowOffset + i) < MAX_PATH_LINKS);
+                NG_ASSERT((rowOffset + i) < this->path_link_table_count);
                 path_link_t* link = &linkRow[i];
                 if (link->status == PLS_VISIBLE)  {
                     path_node_t* neighbor = link->node;

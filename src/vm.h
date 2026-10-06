@@ -1261,6 +1261,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
           ng_arr_set_v(arr, ng_int(index), value);
       } else {
           fprintf(stderr, "Invalid types for STORE_INDEXED: %d and %d\n", table_value.type, index.type);
+          vm_dump_callstack(thread);
           return 0xce;
       }
       break;
