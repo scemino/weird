@@ -153,9 +153,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	FONSquad q;
 	FONSfont* fons_font = fs->fonts[font->font];
 	
-	uint32_t colors[10];
-	int num_col = 0;
-	colors[num_col] = 0xFFFFFFFF; // default color
+	uint32_t color = 0xFFFFFFFF; // default color
 	uint8_t escaped = 0; // 0: normal, 1: escaped
 	unsigned int codepoint = 0;
 	unsigned int utf8state = 0;
@@ -168,7 +166,6 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	float x = 0;
 	float y = 0;
 	uint32_t last_word_index = 0;
-	uint32_t last_num_col = 0;
 	uint32_t char_count = 0;
 
 	// parse the text and split into words, while also handling color codes
@@ -185,27 +182,24 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 				if(word_size) {
 					words[word_count].text.data = &str.data[last_word_index];
 					words[word_count].text.size = word_size;
-					words[word_count].color = colors[num_col];
+					words[word_count].color = color;
 					words[word_count].width = x;
 					word_count++;
 				}
 				x = 0;
 				prev_glyph_index = -1;
 				last_word_index = i + 2; // start of the next word
-				// revert to previous color
-				NG_ASSERT(num_col > 0);
-				num_col--;
+				// revert to default color
+				color = 0xFFFFFFFF;
 				i++;
 			} else if((i + 7) < str.size) {
 				// save the current word before changing color
 				last_word_index = i + 8; // start of the next word
 				
 				// parse hex color code
-				NG_ASSERT(num_col < 9);
-				num_col++;
 				char* end = (char*)&str.data[i+7];
 				// TODO: create a function to parse hex color from string
-				colors[num_col] = (uint32_t)strtoul((char*)&str.data[i+1], &end, 16);
+				color = (uint32_t)strtoul((char*)&str.data[i+1], &end, 16);
 				i += 7;
 				continue;
 			}
@@ -226,7 +220,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 				if(word_size) {
 					words[word_count].text.data = &str.data[last_word_index];
 					words[word_count].text.size = word_size;
-					words[word_count].color = colors[num_col];
+					words[word_count].color = color;
 					words[word_count].width = x;
 					word_count++;
 				}
@@ -246,13 +240,12 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 					if(word_size) {
 						words[word_count].text.data = &str.data[last_word_index];
 						words[word_count].text.size = i - last_word_index;
-						words[word_count].color = colors[num_col];
+						words[word_count].color = color;
 						words[word_count].width = x;
 						word_count++;
 					}
 					x = 0;
 					glyph = NULL;
-					last_num_col = num_col;
 					last_word_index = i + 1; // start of the next word
 				}
 				char_count++;
@@ -264,7 +257,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	// save the last word
 	words[word_count].text.data = &str.data[last_word_index];
 	words[word_count].text.size = str.size - last_word_index;
-	words[word_count].color = colors[num_col];
+	words[word_count].color = color;
 	words[word_count].width = x;
 	word_count++;
 
@@ -337,7 +330,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 					if(word_size) {
 						words[word_count].text.data = &str.data[last_word_index];
 						words[word_count].text.size = word_size;
-						words[word_count].color = colors[num_col];
+						words[word_count].color = color;
 						words[word_count].width = x;
 						word_count++;
 					}
@@ -346,7 +339,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 					icons_buf[icon_count++] = (ng_text_icon_t){
 						.pos = (ng_point_t){x + entry->value.offset.x, y - rect_height(entry->value.image->ss_img->frame) * 0.5f + entry->value.offset.y},
 						.image = entry->value.image,
-						.color = colors[num_col]
+						.color = color
 					};
 					x += entry->value.advance;
 					prev_glyph_index = -1;
