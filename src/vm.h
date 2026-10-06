@@ -1519,7 +1519,7 @@ static dink_thread_t* vm_get_thread(uint32_t id) {
   if(id >= state->vm.thread_id.start && id < state->vm.thread_id.next_id) {
     for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
       dink_thread_t* thread = &state->vm.vm->threads.data[i];
-      if(thread->id == id) {
+      if(thread->id == id && thread->state != THREAD_DEAD) {
         return thread;
       }
     }
