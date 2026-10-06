@@ -557,10 +557,10 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
   float start_frac = 0.f;
   float end_frac = 1.f;
   if(num_params >= 4) {
-    start_frac = ng_flt(vm_get(thread, 3));
+    start_frac = to_float(vm_get(thread, 3));
   }
   if(num_params == 5) {
-    end_frac = ng_flt(vm_get(thread, 4));
+    end_frac = to_float(vm_get(thread, 4));
   }
   if(anim_value.type == NGString) {
     ng_string_t anim = ng_str(anim_value);
