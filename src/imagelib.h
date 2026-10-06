@@ -65,7 +65,11 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_array_t* names = ng_arr(vm_get(thread, 1));
     ng_point_t pos = ng_pt(vm_get(thread, 2));
     // TODO: use all the frames available
-    ng_image *img = room_get_image(thread->vm->arena, sheet, ng_str(ng_arr_v(names, 0)));
+    ng_value_t v = ng_arr_v(names, 0);
+    if(v.type != NGString) {
+      v = ng_arr_v(names, 1);
+    }
+    ng_image *img = room_get_image(thread->vm->arena, sheet, ng_str(v));
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
