@@ -1542,6 +1542,7 @@ typedef struct app_state_t{
 		float hd_scale;
 		ng_point_t half_source;
 		ng_point_t screen_size;
+		ng_button* drag_button_id;
 	} scene;
 
 	struct {

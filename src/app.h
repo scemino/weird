@@ -295,6 +295,18 @@ static void button_callback(ng_value_t* code, ng_value_t* button_id, int event, 
     vm_call_closure(thread, ng_null(), ng_func(*code), 4, 0);
 }
 
+static uint8_t _update_button_drag(ng_point_t pos) {
+    // TODO: use an id instead of a direct pointer to the button ?
+    ng_button* button = state->scene.drag_button_id;
+    
+    if (button) {
+        button_callback(&button->code, &button->id, BUTTON_EVENT_DRAG, pos, 0);
+        return 1;
+    }
+    
+    return 0;
+}
+
 static void app_event(const sapp_event* event) {
     if(simgui_handle_event(event))
         return;
@@ -329,6 +341,9 @@ static void app_event(const sapp_event* event) {
             // printf(" state window_size: %f, %f\n", ws.x, ws.y);
             // printf(" device_scale: %f\n", state->scene.device_scale);
             app_update_hover();
+            if (state->game.input_state & 4) {
+                _update_button_drag(state->cursor.pos);
+            }
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_DOWN:
@@ -336,10 +351,19 @@ static void app_event(const sapp_event* event) {
             int flags = to_mouse_button(event->mouse_button);
             if(state->game.input_state & INPUT_BUTTONS) {
                 ng_button* b = scene_find_button_at(state->cursor.pos);
+
+                if (event->type == SAPP_EVENTTYPE_MOUSE_DOWN) {
+                    state->scene.drag_button_id = b;
+                } else if(state->scene.drag_button_id) {
+                    button_callback(&state->scene.drag_button_id->code, &state->scene.drag_button_id->id, BUTTON_EVENT_DROP, state->cursor.pos, flags);
+                    state->scene.drag_button_id = 0;
+                }
+
                 if(b) {
                     button_callback(&b->code, &b->id, event->type == SAPP_EVENTTYPE_MOUSE_DOWN ? BUTTON_EVENT_DOWN : BUTTON_EVENT_UP, state->cursor.pos, flags);
                     break;
                 }
+
                 if (!(state->game.input_state & 1)) {
                     const char* func_name = event->type == SAPP_EVENTTYPE_MOUSE_DOWN ? "_receiveClickedDownOffButton" : "_receiveClickedUpOffButton";
                     vm_call_root_func(NG_STRING(func_name),
