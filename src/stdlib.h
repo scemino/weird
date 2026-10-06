@@ -832,6 +832,7 @@ static int32_t cmdStrReplace(dink_thread_t *thread, uint32_t num_params) {
     str2.size-=res.index+find.size;
     data += res.index;
     memcpy(data, replace.data, replace.size);
+    data += replace.size;
   } while(1);
   memcpy(data, str2.data, str2.size);
   vm_push(thread, ng_string(thread->vm->arena, s.data, s.size));

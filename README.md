@@ -60,9 +60,9 @@ Then build executable
 * [ ] text should be over the bubble not behind
 * [ ] vendor text bubble not visible
 * [ ] actor glitch when turning
-* [ ] missing icons in text
 * [ ] Invalid types for INDEX: 0 and 1 in positionHoverText
-* [ ] restroomKey position when in inventory
+* [x] missing icons in text
+* [x] restroomKey position when in inventory
 
 ## Functions implementation progress
 
