@@ -253,7 +253,6 @@ Then build executable
 * [ ] cameraShipMotion
 * [ ] cameraStopShipMotion
 * [ ] cameraBounds
-* [ ] findActorObjectAt
 * [ ] findAllActors
 * [ ] roomSize
 * [ ] roomLayer
@@ -265,6 +264,7 @@ Then build executable
 * [ ] cameraMagnetEnabled
 * [ ] preloadRoom
 * [ ] preloadSheet
+* [x] findActorObjectAt
 * [x] roomWindAngle
 * [x] roomWindSpeed
 * [x] findObjectsAround

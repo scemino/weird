@@ -336,6 +336,26 @@ static int32_t cmdRoomWindSpeed(dink_thread_t* th, uint32_t num_params) {
   NG_ASSERT(0 && "Invalid number of parameters for cmdRoomWindSpeed");
 }
 
+static int32_t cmdFindActorObjectAt(dink_thread_t *th, int32_t num_params) {
+    if (!state->scene.room) {
+      vm_push_null(th);
+        return 1;
+    }
+
+    ng_point_t p = vm_get_point(th, 0);
+    entity_t *e = room_find_actor_at(state->scene.room, p, state->scene.actor, 0, 0.0f);
+    if (!e) {
+        e = find_object_at(p);
+        if (!e) {
+            vm_push_null(th);
+            return 1;
+        }
+    }
+
+    vm_push(th, e->table);
+    return 1;
+}
+
 static void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
@@ -359,4 +379,5 @@ static void roomlib_init(void) {
     vm_add_native_func("isCameraMoving", 0, 0, cmdIsCameraMoving);
     vm_add_native_func("roomWindAngle", 0, 1, cmdRoomWindAngle);
     vm_add_native_func("roomWindSpeed", 0, 1, cmdRoomWindSpeed);
+    vm_add_native_func("findActorObjectAt", 1, 1, cmdFindActorObjectAt);
 }
