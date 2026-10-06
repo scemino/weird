@@ -72,9 +72,10 @@ static void app_update_hover(void) {
     // if (!scene_is_hover_active())
     //     return;
 
-    state->hover_image = scene_find_image_at(state->cursor.pos);
+    ng_point_t pos = state->cursor.pos;
+    state->hover_image = scene_find_image_at(pos);
     if(state->game.input_state & INPUT_BUTTONS) {
-        ng_button* hover_button = scene_find_button_at(state->cursor.pos);
+        ng_button* hover_button = scene_find_button_at(pos);
         if(state->hover_button != hover_button) {
             // mouse leave
             if(state->hover_button) {
@@ -82,7 +83,9 @@ static void app_update_hover(void) {
                 dink_thread_t* thread = vm_new_thread();
                 vm_push(thread, state->hover_button->id);
                 vm_push(thread, ng_integer(BUTTON_EVENT_LEAVE));
-                vm_call_closure(thread, ng_null(), closure, 2, 0);
+                vm_push(thread, ng_point(pos.x, pos.y));
+                vm_push(thread, ng_integer(0));
+                vm_call_closure(thread, ng_null(), closure, 4, 0);
             }
 
             // mouse enter
@@ -91,7 +94,9 @@ static void app_update_hover(void) {
                 dink_thread_t* thread = vm_new_thread();
                 vm_push(thread, hover_button->id);
                 vm_push(thread, ng_integer(BUTTON_EVENT_ENTER));
-                vm_call_closure(thread, ng_null(), closure, 2, 0);
+                vm_push(thread, ng_point(pos.x, pos.y));
+                vm_push(thread, ng_integer(0));
+                vm_call_closure(thread, ng_null(), closure, 4, 0);
             }
             state->hover_button = hover_button;
         } else if(hover_button) {
@@ -99,13 +104,15 @@ static void app_update_hover(void) {
             dink_thread_t* thread = vm_new_thread();
             vm_push(thread, state->hover_button->id);
             vm_push(thread, ng_integer(BUTTON_EVENT_LOITER));
-            vm_call_closure(thread, ng_null(), closure, 2, 0);
+            vm_push(thread, ng_point(pos.x, pos.y));
+            vm_push(thread, ng_integer(0));
+            vm_call_closure(thread, ng_null(), closure, 4, 0);
         }
     }
 
     ng_room* room = state->scene.room;
     if(room) {
-        ng_point_t room_pos = screen_to_room(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
+        ng_point_t room_pos = screen_to_room(pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
         entity_t* e = room_find_actor_at(room, room_pos, state->scene.actor, 0, 0.0f);
         if(!e) {
             e = find_object_at(room_pos);
@@ -243,21 +250,21 @@ static void app_init(void) {
     state->thread = vm_run_function(boot_root, 0, 0);
 
     // enable all debug flags
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_abundant_collectables"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_show_room_enters"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_show_gestures"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_show_room_enters"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_print_idles"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_print_collectables"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_print_input_change"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_collectables"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_jumping"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_framed_people"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_stick_ui"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_selection_offset"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_unframed_pics_in_inventory"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_hint_system"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_disable_walkbox_filtering"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_abundant_collectables"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_show_room_enters"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_show_gestures"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_show_room_enters"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_print_idles"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_print_collectables"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_print_input_change"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_collectables"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_jumping"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_framed_people"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_stick_ui"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_selection_offset"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_unframed_pics_in_inventory"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_hint_system"), ng_integer(1));
+    // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_debug_disable_walkbox_filtering"), ng_integer(1));
     state->vm.booted = 1;
     printf("Game booted!\n");
 
