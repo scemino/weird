@@ -142,6 +142,25 @@ static void app_update_hover(void) {
     }
 }
 
+static void _app_init_consts(void) {
+    // to replace defines.dinky
+    dink_vm_t* vm = state->vm.vm;
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("NO"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("false"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("YES"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("true"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_NONE"), ng_integer(DIR_NONE));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_RIGHT"), ng_integer(DIR_RIGHT));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_LEFT"), ng_integer(DIR_LEFT));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_FRONT"), ng_integer(DIR_FRONT));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_BACK"), ng_integer(DIR_BACK));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REACH_NONE"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REACH_LOW"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REACH_MED"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REACH_HIGH"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REACH_MED_HIGH"), ng_integer(4));
+}
+
 static void app_init(void) {
     ng_packs_init(state->arena, state->pack_path);
     ng_pack_data data = ng_packs_read(NG_STRING("Weird.dink"));
@@ -237,7 +256,7 @@ static void app_init(void) {
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("USING_PACKFILES"), ng_integer(1));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ENGINE_BUILD_NUM"), ng_integer(573));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GAME_BUILD_NUM"), ng_integer(741)); // read this from userinfo.json
-    
+    _app_init_consts();
 
     // run boot scripts
     dink_func_t *boot_root = &dink->funcs.data[0];
