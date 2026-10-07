@@ -340,6 +340,14 @@ static ng_string_t ng_dict_str(ng_dictionary_t *dict, ng_string_t key) {
   return (ng_string_t){0};
 }
 
+static ng_string_t ng_dict_str_or(ng_dictionary_t *dict, ng_string_t key, ng_string_t default_value) {
+  ng_value_t value = ng_dict_get(dict, key);
+  if (value.type == NGString) {
+    return *value.value.string;
+  }
+  return default_value;
+}
+
 static ng_array_t *ng_dict_arr(ng_dictionary_t *dict, ng_string_t key) {
   ng_value_t value = ng_dict_get(dict, key);
   if (value.type == NGArray) {

@@ -19,7 +19,7 @@ static int32_t cmdGetLanguage(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdSetLanguage(dink_thread_t *thread, uint32_t num_params) {
    if(num_params == 1) {
       ng_string_t lang = ng_str(vm_get(thread, 0));
-      state->game.language = lang;
+      scene_set_language(lang);
    } else {
       NG_ASSERT(0 && "Invalid number of parameters for setLanguage");
    }

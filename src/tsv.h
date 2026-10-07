@@ -173,13 +173,14 @@ static ng_value_t load_array(arena_t* arena, ng_pack_data data) {
   return arr_value;
 }
 
-static void load_translations(arena_t* arena) {
-  ng_pack_data text_data = ng_packs_read(NG_STRING("Text_en.tsv"));
+static void load_language_table(arena_t* arena) {
+  ng_string_t path = str_format(state->arena, "Text_%.*s.tsv", state->game.language.size, state->game.language.data);
+  ng_pack_data text_data = ng_packs_read(path);
   ng_array_t* text_values = ng_arr(load_tsv_array_dict(arena, text_data));
   for (uint32_t i = 0; i < ng_arr_count(text_values); i++) {
       ng_dictionary_t* dict = ng_arr_dict(text_values, i);
       int text_id = ng_dict_int(dict, NG_STRING("text_id"));
-      ng_string_t text = ng_dict_str(dict, NG_STRING("en"));
+      ng_string_t text = ng_dict_str(dict, state->game.language);
       ng_hmput(_translations, text_id, text);
   }
 }

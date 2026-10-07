@@ -1088,3 +1088,9 @@ static void scene_camera_move_to(int32_t type, float time, ng_point_t to) {
 
     ng_motor_from_to_point(&state->scene.camera_move_motor, state->scene.camera_position, to, time, type);
 }
+
+static void scene_set_language(ng_string_t language) {
+    state->game.language = language;
+    load_language_table(state->arena);
+    vm_call_root_func(NG_STRING("_receiveChangeLanguage"), 0);
+}
