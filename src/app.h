@@ -179,6 +179,7 @@ static void app_init(void) {
     //state->private_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Save.dat"));
     state->private_prefs.data = ng_dictionary(state->arena);
     scene_set_language(ng_dict_str_or(ng_dict(state->default_prefs.data), NG_STRING("language"), NG_STRING("en")));
+    state->game.language_vo = ng_dict_str_or(ng_dict(state->default_prefs.data), NG_STRING("languageVO"), NG_STRING("en"));
 
     stm_setup();
     stdlib_init();

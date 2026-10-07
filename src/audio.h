@@ -106,10 +106,21 @@ static void audio_load_bank(const char* bank_name) {
     }
 }
 
+static void audio_load_lang_bank(void) {
+    if(state->audio.banks[state->audio.lang_bank]) {
+        FMOD_Studio_Bank_Unload(state->audio.banks[state->audio.lang_bank]);
+        state->audio.banks[state->audio.lang_bank] = 0;
+        state->audio.bank_count--;
+    }
+    const char* bank_name = str_cequals(state->game.language_vo, "de") ? "Talkies_de" : "Talkies_en";
+    audio_load_bank(bank_name);
+}
+
 static void audio_load_banks(void) {
     audio_load_bank("MasterBank");
     audio_load_bank("Music");
-    audio_load_bank("Talkies_en");
+    state->audio.lang_bank = state->audio.bank_count;
+    audio_load_lang_bank();
 }
 
 static void audio_shutdown(void) {

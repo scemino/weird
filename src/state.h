@@ -1596,6 +1596,7 @@ typedef struct app_state_t{
 		programmer_sound_map_item_t* programmer_sound_map;
 		uint32_t* local_sounds;
 		uint8_t volume_mute;
+		uint8_t lang_bank;
 	} audio;
 
 	dialog_t dialog;

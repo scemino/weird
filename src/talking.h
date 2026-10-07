@@ -253,7 +253,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
     slot->sid = sound;
     actor->talkie_sid = sound;
 
-    ng_string_t lip_path = str_format(state->arena, "%.*s_%d_%s.lip", (int)talkie_symbol.size, talkie_symbol.data, id, "en"); // use the chosen language code
+    ng_string_t lip_path = str_format(state->arena, "%.*s_%d_%.*s.lip", (int)talkie_symbol.size, talkie_symbol.data, id, (int)state->game.language_vo.size, state->game.language_vo);
     ng_value_t lip_lines = (ng_value_t){0};
     if(ng_packs_entry(lip_path).len) {
         lip_lines = load_lines(state->arena, ng_packs_read(lip_path));
