@@ -78,9 +78,8 @@ static int32_t cmdFindRoom(dink_thread_t *thread, uint32_t num_params) {
     room = ng_room_by_id(ng_int(v));
   } else if(v.type == NGDictionary) {
     room = ng_room_by_table(v);
-  } else {
-    NG_ASSERT(0 && "Invalid room identifier type");
   }
+
   if(room) {
     vm_push(thread, room->table);
   } else {
@@ -388,6 +387,18 @@ static int32_t cmdCameraMoveTo(dink_thread_t *th, int32_t num_params) {
   return 0;
 }
 
+static int32_t cmdRoomLightEnable(dink_thread_t *th, int32_t num_params) {
+  fprintf(stderr, "TODO: roomLightEnable\n");
+  vm_dump_callstack(th);
+  return 0;
+}
+
+static int32_t cmdCameraMagnetEnabled(dink_thread_t *th, int32_t num_params) {
+  fprintf(stderr, "TODO: cameraMagnetEnabled\n");
+  vm_dump_callstack(th);
+  return 0;
+}
+
 static void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
@@ -413,4 +424,6 @@ static void roomlib_init(void) {
     vm_add_native_func("roomWindSpeed", 0, 1, cmdRoomWindSpeed);
     vm_add_native_func("findActorObjectAt", 1, 1, cmdFindActorObjectAt);
     vm_add_native_func("cameraMoveTo", 2, 3, cmdCameraMoveTo);
+    vm_add_native_func("roomLightEnable", 2, 2, cmdRoomLightEnable);
+    vm_add_native_func("cameraMagnetEnabled", 2, 2, cmdCameraMagnetEnabled);
 }
