@@ -1258,7 +1258,8 @@ dk_statements* parser_parse_statements(dk_parser* parser) {
         if(tmp.id == DK_TOKEN_END) {
             break;
         }
-        parser->lexer._pos = tmp.start;
+        // skip semicolon if present
+        parser->lexer._pos = tmp.id == DK_TOKEN_SEMICOLON ? tmp.end : tmp.start;
     }
     return statements;
 }
