@@ -121,11 +121,11 @@ Then build executable
 
 ### [] Stdlib
 
-* [ ] randomodds
 * [ ] motor
 * [ ] arrayfilter
 * [ ] arrayrsort
 * [ ] appendfile
+* [x] randomodds
 * [x] hash
 * [x] chr
 * [x] strfindi

@@ -1012,6 +1012,29 @@ static int32_t cmdChr(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdRandomOdds(dink_thread_t *thread, int32_t num_params) {
+  (void)(num_params);
+  float p = to_float(vm_get(thread, 0));
+  int result;
+
+  if (p == 0.0f) {
+      result = 0;
+  } else if (p == 1.0f) {
+      result = 1;
+  } else {
+      int32_t s1 = (int32_t)((uint32_t)state->rand_seed * 0x343fdu + 0x269ec3u);
+      int32_t s2 = (int32_t)((uint32_t)s1 * 0x343fdu + 0x269ec3u);
+      state->rand_seed = s2;
+
+      int32_t r = (((s1 >> 16) & 0x7fff) << 16) + (s2 >> 16);
+      float f = (float)r * 4.65661287e-10f;
+      result = (p >= f);
+  }
+
+  vm_push(thread, ng_integer(result));
+  return 1;
+}
+
 static void stdlib_init(void) {
     vm_add_native_func("abs", 1, 1, cmdAbs);
     vm_add_native_func("min", 2, 2, cmdMin);
@@ -1051,6 +1074,7 @@ static void stdlib_init(void) {
     vm_add_native_func("random", 2, 2, cmdRandom);
     vm_add_native_func("randomfrom", 1, 0x63, cmdRandomFrom);
     vm_add_native_func("randomseed", 0, 1, cmdRandomSeed);
+    vm_add_native_func("randomodds", 1, 1, cmdRandomOdds);
     vm_add_native_func("strstartswith", 2, 2, cmdStrStartsWith);
     vm_add_native_func("strendswith", 2, 2, cmdStrEndsWith);
     vm_add_native_func("strupper", 1, 1, cmdStrUpper);
