@@ -270,15 +270,25 @@ static int32_t cmdImageSize(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t v1 = vm_get(thread, 0);
   ng_value_t v2 = vm_get(thread, 1);
+  ng_value_t v3 = vm_get(thread, 2);
   ng_point_t p1 = v1.type == NGPoint ? ng_pt(v1) : (ng_point_t){to_float(v1), to_float(v1)};
   ng_point_t p2 = v2.type == NGPoint ? ng_pt(v2) : (ng_point_t){to_float(v2), to_float(v2)};
-  color_t color = to_color_v(vm_get(thread, 2));
-  uint32_t radius = num_params == 4 ? ng_int(vm_get(thread, 3)) : 0;
+  color_t fill_color;
+  uint32_t radius = 0;
+  if(v3.type == NGDictionary) {
+  // ex: {fill_color = 0xFF400000, stroke_color = -1, stroke_width = 3, radius = 10}
+    fill_color = ng_dict_color_or(ng_dict(v3), NG_STRING("fill_color"), (color_t){0});
+    radius = ng_dict_int_or(ng_dict(v3), NG_STRING("radius"), 0);
+  } else {
+    fill_color = to_color_v(vm_get(thread, 2));
+    radius = num_params == 4 ? ng_int(vm_get(thread, 3)): 0;
+  }
   ng_game_image* game_image = ARENA_ALLOC(thread->vm->arena, ng_game_image);
   game_image->type = IMG_SHAPE;
   game_image->shape.rect = (ng_rect_t){p1.x, p1.y, p2.x, p2.y};
-  game_image->color = color_a(color, 1.f);
+  game_image->color = color_a(fill_color, 1.f);
   game_image->shape.radius = radius;
+  // TODO: stroke_color, stroke_width
   scene_add(game_image);
   vm_push(thread, ng_pointer(game_image));
   return 1;

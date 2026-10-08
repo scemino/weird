@@ -65,8 +65,8 @@ Then build executable
 * [ ] cannot grab inventory item just by clicking on it and move mouses
 * [ ] some texts are outside the bubbles
 * [ ] actor facing is incorrect in ScurvydogShack
-* [ ] crash in createRectImage with dictionary as third parameter
 * [ ] Variable not found: RANDOM
+* [x] crash in createRectImage with dictionary as third parameter
 * [x] crash in audio_read
 * [x] text should be over the bubble not behind
 * [x] cannot drag an inventory object
