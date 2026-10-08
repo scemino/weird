@@ -142,6 +142,7 @@ static int32_t cmdImageSort(dink_thread_t *thread, uint32_t num_params) {
   if(img) {
     int sort = ng_int(vm_get(thread, 1));
     img->sort = sort;
+    scene_sort_image();
   }
   return 0;
 }

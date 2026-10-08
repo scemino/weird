@@ -1,6 +1,8 @@
 #define SCREEN_WIDTH (1280.f)
 #define SCREEN_HEIGHT (960.f)
 
+static void _img_bounds(ng_game_image* img, float* bounds);
+
 static void _draw_rect(float x, float y, float w, float h){
     sgl_v2f(x, y);
     sgl_v2f(x, y);
@@ -107,23 +109,34 @@ static void gfx_draw_fill_rect(float x, float y, float w, float h, color_t color
     sgl_enable_texture();
 }
 
-static void gfx_draw_image(ng_game_image* img, uint8_t flip_x) {
-    if(img->deleted || img->hidden)
-        return;
+static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x) {
+    if(img->hidden || img->deleted) return;
 
-    sgl_push_matrix();
-
-    float x = img->pos.x + img->offset.x;
-    float y = img->pos.y + img->offset.y;
-    sgl_translate(x, y, 0);
-    sgl_translate(img->origin.x, img->origin.y, 0);
-    sgl_rotate(sgl_rad(-img->rotation), 0, 0, 1);
-    sgl_translate(-img->origin.x, -img->origin.y, 0);
+    ng_point_t t = {
+        img->offset.x + img->pos.x + /*img->motor_offset.x*/ + ro.x,
+        img->pos.y + img->offset.y + /*img->motor_offset.y*/ + ro.y,
+    };
+    // float sx = /*img->motor_scale **/ img->scale.x;
+    // float sy = /*img->motor_scale **/ img->scale.y;
     float sx = img->scale.x ? img->scale.x : 1.f;
     float sy = img->scale.y ? img->scale.y : 1.f;
-    sgl_scale(sx, sy, 1.f);
-    color_t color = img->color;
 
+    // if(img->scissor) {
+    //     gfx_scissor((int)img->scissor_rect.p1.x, (int)img->scissor_rect.p1.y,
+    //                 (int)img->scissor_rect.p2.x, (int)img->scissor_rect.p2.y);
+    //     sgl_push_matrix();
+    //     sgl_translate(t.x, t.y, 0);
+    //     sgl_scale(sx, sy, 1.f);
+    //     if(img->rotation != 0.f) sgl_rotate(sgl_rad(-img->rotation), 0, 0, 1);
+    // } else 
+    {
+        sgl_push_matrix();
+        sgl_translate(t.x, t.y, 0);
+        if(img->rotation != 0.f) sgl_rotate(sgl_rad(-img->rotation), 0, 0, 1);
+        sgl_scale(sx, sy, 1.f);
+    }
+
+    color_t color = img->color;
     if(img->type == IMG_TEXT) {
         font_render_text(img->text, color);
     } else if(img->type == IMG_SHAPE) {
@@ -172,11 +185,15 @@ static void gfx_draw_image(ng_game_image* img, uint8_t flip_x) {
     }
 
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-        ng_game_image* child = state->gfx.images.data[i];
-        if(child->parent == img && !child->deleted) {
-            gfx_draw_image(child, flip_x);
-        }
+        ng_game_image* img_child = state->gfx.images.data[i];
+        if(img_child->parent != img) continue;
+        gfx_draw_image(img_child, (ng_point_t){0, 0}, flip_x);
     }
 
     sgl_pop_matrix();
+
+    // if(img->scissor) {
+    //     ng_point_t scr = screen_size(LAYOUT_POINTS);
+    //     gfx_scissor(0, 0, (int)scr.x, (int)scr.y);
+    // }
 }

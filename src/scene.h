@@ -38,10 +38,24 @@ static uint32_t _scene_find_empty_img_slot(void) {
     return state->gfx.images.count;
 }
 
+static int compare_images(const void* a, const void* b) {
+    ng_game_image* img_a = *(ng_game_image**)a;
+    ng_game_image* img_b = *(ng_game_image**)b;
+    if(img_a->sort < img_b->sort) return -1;
+    if(img_a->sort > img_b->sort) return 1;
+    return img_b - img_a;
+}
+
+static void scene_sort_image(void) {
+    qsort(state->gfx.images.data, state->gfx.images.count, sizeof(ng_game_image*), compare_images);
+}
+
 static void scene_add(ng_game_image* image) {
     uint32_t i = _scene_find_empty_img_slot();
     NG_ASSERT(i < 1024);
+    image->sort = 1;
     state->gfx.images.data[i] = image;
+    scene_sort_image();
 }
 
 static void scene_detach_image(ng_game_image* image) {
@@ -172,6 +186,38 @@ static void scene_render_room(void) {
     sgl_pop_matrix();
 }
 
+static void scene_render_images(int sort) {
+    sgl_push_matrix();
+    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+        ng_game_image* img = state->gfx.images.data[i];
+
+        if(img->hidden || img->detached || img->parent) continue;
+        if (!((sort < 0 && img->sort < 0) || (sort > 0 && img->sort > 0))) continue;
+
+        ng_point_t off = { 0, 0 };
+        // if (img->clamp_to_screen) {
+        //     ng_point_t scr;
+        //     scene_screen_size(&scr, LAYOUT_POINTS);
+        //     float bounds[4];
+        //     _img_bounds(img, bounds);
+        //     float l = img->pos.x + bounds[0], rt = img->pos.x + bounds[2];
+        //     float t = img->pos.y + bounds[1], b  = img->pos.y + bounds[3];
+        //     ng_point_t m = state->settings.SAFE_SAYLINE_MARGIN;
+
+        //     if (m.x <= l) { if (!(rt <= scr.x - m.x)) off.x = scr.x - rt - m.x; }
+        //     else          off.x = m.x - l;
+        //     if (m.y <= t) { if (!(b  <= scr.y - m.y)) off.y = scr.y - b  - m.y; }
+        //     else          off.y = m.y - t;
+        // }
+
+        sgl_push_matrix();
+        sgl_translate(off.x, off.y, 0);
+        gfx_draw_image(img, (ng_point_t){0, 0}, 0);
+        sgl_pop_matrix();
+    }
+    sgl_pop_matrix();
+}
+
 static void scene_render(void) {
     ng_point_t screen_size;
     scene_screen_size(&screen_size, LAYOUT_POINTS);
@@ -195,22 +241,15 @@ static void scene_render(void) {
     sgl_matrix_mode_modelview();
     sgl_load_identity();
 
-    // render images
     sgl_layer(-1);
-    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-        ng_game_image* img = state->gfx.images.data[i];
-        if(!img->parent && !img->deleted && !img->hidden && !img->attached) {
-            sgl_push_matrix();
-            gfx_draw_image(img, 0);
-            sgl_pop_matrix();
-        }
-    }
 
     if(state->scene.room && state->debug.show_path) {
         room_debug_draw(state->scene.room);
     }
 
+    scene_render_images(-1);
     scene_render_saylines();
+    scene_render_images(1);
 
     float dw = sapp_widthf();
     float dh = sapp_heightf();

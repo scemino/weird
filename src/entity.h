@@ -23,7 +23,7 @@ static void img_update(ng_game_image* img, float elapsed_s);
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration);
 static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name);
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
-static void gfx_draw_image(ng_game_image* img, uint8_t flip_x);
+static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static void ng_load_ktx(ng_string_t entry, sg_view view);
 static void ng_load_png(ng_string_t entry, sg_view view);
@@ -679,7 +679,7 @@ static void obj_attach_image(entity_t* entity, ng_game_image* image, uint32_t fl
             entity->attached_images[i].offset = offset;
             entity->attached_images[i].flags = flags;
             entity->attachment_types |= flags;
-            image->attached = 1;
+            image->detached = 1;
             scene_detach_image(image);
             return;
         }
@@ -1568,7 +1568,7 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
             sgl_push_matrix();
             sgl_load_identity();
             sgl_translate(screen_pos.x, screen_pos.y, 0.0f);
-            gfx_draw_image(att->image, e->entity_flipped_x);
+            gfx_draw_image(att->image, (ng_point_t){0, 0}, e->entity_flipped_x);
             sgl_pop_matrix();
         }
     }
@@ -1747,7 +1747,7 @@ static void obj_render(entity_t* entity) {
     sgl_scale(sx, sy, 1.0f);
 
     if(!entity->hidden && !entity->deleted && entity->sprite) {
-        gfx_draw_image(entity->sprite, entity->entity_flipped_x);
+        gfx_draw_image(entity->sprite, (ng_point_t){0, 0}, entity->entity_flipped_x);
     }
 
     if(state->debug.show_hotspot)  {

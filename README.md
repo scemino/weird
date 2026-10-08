@@ -57,9 +57,18 @@ Then build executable
 
 ## Known Bugs
 
-* [ ] text should be over the bubble not behind
 * [ ] vendor text bubble not visible
 * [ ] actor glitch when turning
+* [ ] icons in texts are not positionned correctly
+* [ ] dialog choices hit tests are incorrects
+* [ ] sometimes we can't open the restroom with the key
+* [ ] cannot grab inventory item just by clicking on it and move mouses
+* [ ] some texts are outside the bubbles
+* [ ] actor facing is incorrect in ScurvydogShack
+* [ ] crash in createRectImage with dictionary as third parameter
+* [ ] crash in audio_read
+* [ ] Variable not found: RANDOM
+* [x] text should be over the bubble not behind
 * [x] cannot drag an inventory object
 * [x] Invalid types for INDEX: 0 and 1 in positionHoverText
 * [x] missing icons in text
