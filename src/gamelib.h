@@ -177,8 +177,14 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdDefineAchievement(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdDefineAchievement
   fprintf(stderr, "TODO: defineAchievement\n");
+  vm_dump_callstack(thread);
+  return 0;
+}
+
+static int32_t cmdMarkAchievement(dink_thread_t *thread, uint32_t num_params) {
+  fprintf(stderr, "TODO: markAchievement\n");
+  vm_dump_callstack(thread);
   return 0;
 }
 
@@ -392,6 +398,7 @@ static void gamelib_init(void) {
     vm_add_native_func("stringToKey", 1, 1, cmdStringToKey);
     vm_add_native_func("startYack", 1, 3, cmdStartYack);
     vm_add_native_func("defineAchievement", 2, 2, cmdDefineAchievement);
+    vm_add_native_func("markAchievement", 1, 2, cmdMarkAchievement);
     vm_add_native_func("createFont", 1, 3, cmdCreateFont);
     vm_add_native_func("fontProps", 2, 2, cmdFontProps);
     vm_add_native_func("fontAddImage", 5, 5, cmdFontAddImage);

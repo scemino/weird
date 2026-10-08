@@ -544,6 +544,7 @@ typedef struct entity_t {
 	ng_polygon_t walk_path;
 	ng_polygon_t full_walk_path;
 	ng_point_t walk_dest_final;
+	color_t color;
 } entity_t;
 
 typedef struct ng_entities_t {
