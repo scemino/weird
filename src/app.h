@@ -60,6 +60,8 @@ static void app_state_init(arena_t *arena) {
     state->first_dict = ng_dictionary(arena);
     state->temp_first_dict = ng_dictionary(arena);
     state->dialog.is_done = 1;
+
+    os_mutex_init(&state->audio.callback_mutex);
 }
 
 static uint32_t app_alignments[]={

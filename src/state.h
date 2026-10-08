@@ -1597,6 +1597,7 @@ typedef struct app_state_t{
 		uint32_t* local_sounds;
 		uint8_t volume_mute;
 		uint8_t lang_bank;
+		os_mutex_t callback_mutex;
 	} audio;
 
 	dialog_t dialog;

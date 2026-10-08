@@ -70,6 +70,11 @@
 
 #include "../libs/pico-match/picomatch.c"
 
+#ifdef WIN32
+#error "Windows platform is not supported"
+#else
+#include "os_posix.h"
+#endif
 #include "core.h"
 #include "arena.h"
 #include "btea.h"

@@ -66,8 +66,8 @@ Then build executable
 * [ ] some texts are outside the bubbles
 * [ ] actor facing is incorrect in ScurvydogShack
 * [ ] crash in createRectImage with dictionary as third parameter
-* [ ] crash in audio_read
 * [ ] Variable not found: RANDOM
+* [x] crash in audio_read
 * [x] text should be over the bubble not behind
 * [x] cannot drag an inventory object
 * [x] Invalid types for INDEX: 0 and 1 in positionHoverText

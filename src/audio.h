@@ -206,7 +206,7 @@ static ng_string_t audio_find_event_name(uint32_t event_id) {
 }
 
 static FMOD_RESULT _audio_event_callback(FMOD_STUDIO_EVENT_CALLBACK_TYPE type, FMOD_STUDIO_EVENTINSTANCE* event, void* parameters) {
-    // TODO: std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
+    os_mutex_lock(&state->audio.callback_mutex);
 
     void* user_data = NULL;
     FMOD_Studio_EventInstance_GetUserData(event, &user_data);
@@ -216,6 +216,7 @@ static FMOD_RESULT _audio_event_callback(FMOD_STUDIO_EVENT_CALLBACK_TYPE type, F
         ng_hmdel(state->audio.active_event_instance_map, sid);
     }
 
+    os_mutex_unlock(&state->audio.callback_mutex);
     return FMOD_OK;
 }
 
@@ -261,21 +262,25 @@ static uint32_t _audio_track_event_instance(FMOD_STUDIO_EVENTINSTANCE* event_ins
 
     FMOD_Studio_EventInstance_SetUserData(event_instance, (void*)(uintptr_t)(current_id));
     {
-        // std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
+        os_mutex_lock(&state->audio.callback_mutex);
         ng_hmput(state->audio.active_event_instance_map, current_id, event_instance);
+        os_mutex_unlock(&state->audio.callback_mutex);
     }
 
     return current_id;
 }
 
 static FMOD_STUDIO_EVENTINSTANCE* _audio_get_fmod_instance(uint32_t instance_id) {
-    // std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
+    os_mutex_lock(&state->audio.callback_mutex);
 
     active_event_id_map_item* item = ng_hmgetp_null(state->audio.active_event_instance_map, instance_id);
     if (item) {
-        return item->value;
+        FMOD_STUDIO_EVENTINSTANCE* instance = item->value;
+        os_mutex_unlock(&state->audio.callback_mutex);
+        return instance;
     }
-
+    
+    os_mutex_unlock(&state->audio.callback_mutex);
     return NULL;
 }
 
@@ -358,12 +363,12 @@ static FMOD_RESULT _audio_programmer_sound_callback(uint32_t type, FMOD_STUDIO_E
     const char* dialogueString = NULL;
 
     {
-        // std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
-
+        os_mutex_lock(&state->audio.callback_mutex);
         programmer_sound_map_item_t* soundIt = ng_hmgetp_null(state->audio.programmer_sound_map, instanceKey);
         if (soundIt) {
             dialogueString = soundIt->value;
         }
+        os_mutex_unlock(&state->audio.callback_mutex);
     }
 
     if (type == FMOD_STUDIO_EVENT_CALLBACK_CREATE_PROGRAMMER_SOUND) {
@@ -387,10 +392,10 @@ static FMOD_RESULT _audio_programmer_sound_callback(uint32_t type, FMOD_STUDIO_E
             createParams->sound = sound;
             createParams->subsoundIndex = soundInfo.subsoundindex;
         } else {
-            // std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
-
+            os_mutex_lock(&state->audio.callback_mutex);
             ng_hmdel(state->audio.active_event_instance_map, instanceKey);
             ng_hmdel(state->audio.programmer_sound_map, instanceKey);
+            os_mutex_unlock(&state->audio.callback_mutex);
 
             result = FMOD_ERR_EVENT_NOTFOUND;
         }
@@ -398,10 +403,10 @@ static FMOD_RESULT _audio_programmer_sound_callback(uint32_t type, FMOD_STUDIO_E
         FMOD_STUDIO_PROGRAMMER_SOUND_PROPERTIES* destroyParams = (FMOD_STUDIO_PROGRAMMER_SOUND_PROPERTIES*)parameters;
 
         {
-            // std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
-
+            os_mutex_lock(&state->audio.callback_mutex);
             ng_hmdel(state->audio.active_event_instance_map, instanceKey);
             ng_hmdel(state->audio.programmer_sound_map, instanceKey);
+            os_mutex_unlock(&state->audio.callback_mutex);
         }
 
         if (destroyParams->sound) {
@@ -439,10 +444,10 @@ static uint32_t audio_play_talkie(int32_t slot, ng_string_t talkie_id) {
 
     if (success) {
         {
-            // std::lock_guard<std::mutex> lock(GGSoundFMOD::callback_mutex);
-
+            os_mutex_lock(&state->audio.callback_mutex);
             ng_hmput(state->audio.active_event_instance_map, next_id, eventInst);
             ng_hmput(state->audio.programmer_sound_map, next_id, talk);
+            os_mutex_unlock(&state->audio.callback_mutex);
         }
 
         _audio_add_local_sound(next_id);
@@ -499,15 +504,11 @@ static uint32_t audio_play_talkie_event_at(int32_t slot, ng_string_t talkie_id, 
             FMOD_Studio_EventInstance_Set3DAttributes(event_inst, &attributes);
         }
 
-        // register active event instance & programmer sound context thread-safely
-        // j_Mtx_lock(&GGSoundFMOD__callback_mutex);
-
+        os_mutex_lock(&state->audio.callback_mutex);
         uint32_t key_id = (uint32_t)instance_id;
         ng_hmput(state->audio.active_event_instance_map, key_id, event_inst);
-
         ng_hmput(state->audio.programmer_sound_map, key_id, str_to_cstr(state->audio.arena, talkie_id));
-
-        // j_Mtx_unlock(&GGSoundFMOD__callback_mutex);
+        os_mutex_unlock(&state->audio.callback_mutex);
 
         _audio_add_local_sound(instance_id);
     }
@@ -720,9 +721,11 @@ static void audio_stop_all_sounds(ng_string_t bus_name, uint8_t fadeout) {
         FMOD_Studio_Bus_StopAllEvents(bus, stop_mode);
     }
 
+    os_mutex_lock(&state->audio.callback_mutex);
     ng_arrfree(state->audio.local_sounds);
     ng_hmfree(state->audio.active_event_instance_map);
     ng_hmfree(state->audio.programmer_sound_map);
+    os_mutex_unlock(&state->audio.callback_mutex);
 }
 
 static void audio_update_position(uint32_t instance_id, float x, float y, float z) {
