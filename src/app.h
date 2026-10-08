@@ -147,20 +147,344 @@ static void app_update_hover(void) {
 static void _app_init_consts(void) {
     // to replace defines.dinky
     dink_vm_t* vm = state->vm.vm;
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("NO"), ng_integer(0));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("false"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GUYBRUSH_TALK_COLOR"), ng_integer(0xFFCC00));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GUYBRUSH_YACK_COLOR1"), ng_integer(0xFFCC00));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GUYBRUSH_YACK_COLOR2"), ng_integer(0xFFFF00));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ELAINE_TALK_COLOR"), ng_integer(0xbd7df6));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BOYBRUSH_TALK_COLOR"), ng_integer(0xFF8a00));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BOYBRUSH_YACK_COLOR1"), ng_integer(0xFF8a00));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BOYBRUSH_YACK_COLOR2"), ng_integer(0xFFAA46));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GULLET_TALK_COLOR"), ng_integer(0xEE31AA));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GULLET_YACK_COLOR1"), ng_integer(0xEE31AA));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GULLET_YACK_COLOR2"), ng_integer(0xEA66BA));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BLOCKING_TALK_COLOR"), ng_integer(0xFFFFFF));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LECHUCK_TALK_COLOR"), ng_integer(0xec253c));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("JANITOR_TALK_COLOR"), ng_integer(0xEE31AA));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TOOTHROT_TALK_COLOR"), ng_integer(0xb8d8e0));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SCENE_DIVING"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SCENE_DIGGING"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SCENE_MOM"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SCENE_HERMAN"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SCENE_MONKEY"), ng_integer(5));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMENAME_LIMES"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMENAME_SABER_FRUIT"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMENAME_DEATH_GLOBES"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMENAME_FANG_BERRIES"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMENAME_RAZOR_BOMBS"), ng_integer(4));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMEBENEFIT_FLYING"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMEBENEFIT_STRENGTH"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMEBENEFIT_CHARM"), ng_integer(3));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMESLOGAN_PLUNDER"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMESLOGAN_PLANK"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMESLOGAN_BITE"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LIMESLOGAN_GOMORE"), ng_integer(4));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("JOKE_HORNS"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("JOKE_BERNIE"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("JOKE_PITCHFORK"), ng_integer(3));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GOVT_COLLECTIVE"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GOVT_ANARCHY"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GOVT_QUEENS"), ng_integer(3));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("WORMS_SQUIRMS"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("WORMS_GERMS"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("WORMS_WORDS"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("WORMS_PACHYDERMS"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("WORMS_SEPTICEMIA"), ng_integer(5));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GROWS_MAGGOTS"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GROWS_ROSES"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GROWS_EARWAX"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GROWS_RESENTMENT"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GROWS_ROCKS"), ng_integer(5));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BLACK_CRACKED"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BLACK_SNACK"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BLACK_YAK"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BLACK_FANATIC"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BLACK_ORANGE"), ng_integer(5));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GULLET_EXPLAIN_YOU"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GULLET_EXPLAIN_TWIN"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GULLET_EXPLAIN_SPECTRE"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GULLET_EXPLAIN_GUYBRUSH"), ng_integer(4));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_TODO"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_HINTS"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_MAPS"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_5_KEYS"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_KEYS"), ng_integer(5));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_MONOCLES"), ng_integer(6));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_FLAGS"), ng_integer(7));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_GENERAL"), ng_integer(10));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TEXT_SIZE_SMALL"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TEXT_SIZE_NORMAL"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TEXT_SIZE_LARGE"), ng_integer(3));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DEFAULT_PREVIOUSLY_ON"), ng_integer(3));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("FAST_CU_ZOOM"), ng_integer(0x00000001));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("CURRENT_ZOOM"), ng_integer(-1234567));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_HIGHLIGHT_YELLOW"), ng_integer(0xfff3b51d));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_CONFIRMATIONS"), ng_integer(60));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_SYSTEM_UI"), ng_integer(50));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_ACHIEVEMENTS"), ng_integer(45));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_LAST_SAYLINE"), ng_integer(40));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_HUD_UI"), ng_integer(35));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_GAME_UI"), ng_integer(30));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_YACK"), ng_integer(20));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_YACK_BACKING"), ng_integer(19));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_SAYLINE"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_HOVER"), ng_integer(-10));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_INVENTORY"), ng_integer(-20));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_GEAR_UI"), ng_integer(-30));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_GAME"), ng_integer(-40));
+
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("YES"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("true"), ng_integer(1));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_NONE"), ng_integer(DIR_NONE));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_RIGHT"), ng_integer(DIR_RIGHT));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_LEFT"), ng_integer(DIR_LEFT));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_FRONT"), ng_integer(DIR_FRONT));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_BACK"), ng_integer(DIR_BACK));
-    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REACH_NONE"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("NO"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TRUE"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("FALSE"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("AYE"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("NAY"), ng_integer(0));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ABORT"), ng_integer(1));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MIN_USE_DIST"), ng_integer(175));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MIN_TALK_DIST"), ng_integer(175));
+
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REACH_LOW"), ng_integer(1));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REACH_MED"), ng_integer(2));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REACH_HIGH"), ng_integer(3));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REACH_MED_HIGH"), ng_integer(4));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_NONE"), ng_integer(0x00000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_BLACK"), ng_integer(0xFF000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_WHITE"), ng_integer(0xFFFFFFFF));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_RED"), ng_integer(0xFFFF0000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_BROWN"), ng_integer(0xFF805000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_GREEN"), ng_integer(0xFF00FF00));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_BLUE"), ng_integer(0xFF0000FF));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_YELLOW"), ng_integer(0xFFFFFF00));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_CYAN"), ng_integer(0xFF00FFFF));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_PURPLE"), ng_integer(0xFFFF00FF));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_LIGHTGRAY"), ng_integer(0xFFB0B0B0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_GRAY"), ng_integer(0xFF808080));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_ORANGE"), ng_integer(0xFFFF8000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_LIGHTPURPLE"), ng_integer(0xFFFF80FF));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_DARKRED"), ng_integer(0xFF040000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_DARKGREEN"), ng_integer(0xFF004000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_LIGHTGREEN"), ng_integer(0xFF80FF80));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_DARKBLUE"), ng_integer(0xFF000040));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("COLOR_DARKGRAY"), ng_integer(0xFF404040));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("EXIT_BUTTON_COLOR"), ng_integer(0xFFFFFF));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("EXIT_BUTTON_HICOLOR"), ng_integer(0xDDDDDD));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MAC"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("WIN"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LINUX"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("XBOX"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("IOS"), ng_integer(5));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ANDROID"), ng_integer(6));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SWITCH"), ng_integer(7));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("PS4"), ng_integer(8));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("PS5"), ng_integer(9));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("PAUSED_USER"), ng_integer(0x00000080));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("PAUSED_LOST_FOCUS"), ng_integer(0x00000100));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("PAUSED_IDLE"), ng_integer(0x00000200));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("PAUSED_TO_CONTINUE"), ng_integer(0x00000400));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_EVENT_ENTER"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_EVENT_LOITER"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_EVENT_LEAVE"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_EVENT_DOWN"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_EVENT_UP"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_EVENT_DRAG"), ng_integer(5));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_EVENT_DRAG_CANCEL"), ng_integer(6));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_EVENT_DROP"), ng_integer(7));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REFRESH_HOVER"), ng_integer(0x00000001));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("CLEAR_HOVER"), ng_integer(0x00000002));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REFRESH_CURSOR"), ng_integer(0x00000004));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GLOBAL_SOUND"), ng_integer(0x00000001));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LOCAL_SOUND"), ng_integer(0x00000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("HOVER_ENTER"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("HOVER_LEAVE"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("HOVER_LOITER"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TRIGGER_OFF"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TRIGGER_ON"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TRIGGER_ENTER"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TRIGGER_LEAVE"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("OBJECT_ACTOR"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("OBJECT_OBJECT"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("OBJECT_PROP"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("OBJECT_TRIGGER"), ng_integer(5));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("OBJECT_SPOT"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("OBJECT_CODE"), ng_integer(6));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("OBJECT_EMITTER"), ng_integer(7));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MOUSE"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("CONTROLLER"), ng_integer(2));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIRECTDRIVE"), ng_integer(3));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TOUCH"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ALL"), ng_integer(-1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_NONE"), ng_integer(0x00000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_RIGHT"), ng_integer(0x00000001));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_LEFT"), ng_integer(0x00000002));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_FRONT"), ng_integer(0x00000004));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_BACK"), ng_integer(0x00000008));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_UP"), ng_integer(0x00000008));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_DOWN"), ng_integer(0x00000004));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DIR_FLIP"), ng_integer(0x00000010));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_SILENT"), ng_integer(0x00000002));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_CHATTER"), ng_integer(0x00000004));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_OVERLAP"), ng_integer(0x00000008));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_CENTER"), ng_integer(0x00000010));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_LEFT"), ng_integer(0x00000020));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_RIGHT"), ng_integer(0x00000040));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_HIGH"), ng_integer(0x00000080));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_LOW"), ng_integer(0x00000100));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_DUCKED"), ng_integer(0x00000200));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_QUIET"), ng_integer(0x00002000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_HIDDEN"), ng_integer(0x00004000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_SPEECH"), ng_integer(0x00010000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_FORCETEXT"), ng_integer(0x00020000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SAYLINE_NOTEXT"), ng_integer(0x00040000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ATTACHMENT_RENDER_FRONT"), ng_integer(0x00000800));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ATTACHMENT_RENDER_ENTITY"), ng_integer(0x00001000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ATTACHMENT_RENDER_BEFORE_ENTITY"), ng_integer(0x00008000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_ON"), ng_integer(0x0000000f));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_OFF"), ng_integer(0x00000002));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_ALL_OFF"), ng_integer(0x00000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_YACK_CHOICES"), ng_integer(0x0000000e));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_CURSOR"), ng_integer(0x00000008));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_MOUSE"), ng_integer(0x00000001));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_MOVEMENT"), ng_integer(0x00000010));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_KEYS"), ng_integer(0x00000002));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_BUTTONS"), ng_integer(0x00000004));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_PUSH"), ng_integer(0x00004000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_POP"), ng_integer(0x00008000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INPUT_OPTIONS"), ng_integer(0x0000000e));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LOOPING"), ng_integer(0x00000100));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("NOLOOPING"), ng_integer(0x00000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("AS_TIME"), ng_integer(0x00000200));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("HIDDEN"), ng_integer(0x00000200));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("VISIBLE"), ng_integer(0x00000400));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TOUCHABLE"), ng_integer(0x00000800));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("UNTOUCHABLE"), ng_integer(0x00001000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("INSTANT"), ng_integer(0x00002000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("PUSH"), ng_integer(0x00004000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("POP"), ng_integer(0x00008000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("RANDOM"), ng_integer(0x00010000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TRACK"), ng_integer(0x00200000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("RESET"), ng_integer(0x00400000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("REFRESH"), ng_integer(0x40000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SILENT"), ng_integer(0x00000002));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("PASS"), ng_integer(0));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("HANDLED"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LINE_OF_SIGHT"), ng_integer(16));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("STOP_LOOPING"), ng_integer(1024));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("EASE_IN"), ng_integer(6));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("EASE_OUT"), ng_integer(5));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("EASE_INOUT"), ng_integer(7));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SLOW_EASE_IN"), ng_integer(9));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SLOW_EASE_OUT"), ng_integer(8));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LINEAR"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("HALF_SIN"), ng_integer(17));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("FULL_SIN"), ng_integer(18));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BOUNCE"), ng_integer(16));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SHAKE"), ng_integer(4));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ROLL"), ng_integer(18|0x00000100));
+
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ALIGN_LEFT"), ng_integer(0x10000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ALIGN_CENTER"), ng_integer(0x20000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ALIGN_RIGHT"), ng_integer(0x40000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ALIGN_TOP"), ng_integer(0x80000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ALIGN_BOTTOM"), ng_integer(0x01000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("ALIGN_VCENTER"), ng_integer(0x02000000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("LESS_SPACING"), ng_integer(0x00200000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("DROP_SHADOW"), ng_integer(0x00400000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("STRIKETHROUGH"), ng_integer(0x00800000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_RETURN"), ng_integer(10));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_SPACE"), ng_integer(32));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_PERIOD"), ng_integer(46));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_ESC"), ng_integer(27));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_DELETE"), ng_integer(141));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_BACKSPACE"), ng_integer(8));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_UP"), ng_integer(147));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_RIGHT"), ng_integer(144));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_DOWN"), ng_integer(146));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_LEFT"), ng_integer(145));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_PAD1"), ng_integer(130));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_PAD2"), ng_integer(131));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_PAD3"), ng_integer(132));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_PAD4"), ng_integer(133));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_PAD5"), ng_integer(134));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_PAD6"), ng_integer(135));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_PAD7"), ng_integer(136));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_PAD8"), ng_integer(137));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_PAD9"), ng_integer(138));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_SHIFT_LEFT"), ng_integer(0x00000095));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_SHIFT_RIGHT"), ng_integer(0x00000099));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_CONTROL_LEFT"), ng_integer(0x00000094));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_CONTROL_RIGHT"), ng_integer(0x00000098));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_COMMAND_LEFT"), ng_integer(0x00000097));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_COMMAND_RIGHT"), ng_integer(0x0000009b));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_ALT_LEFT"), ng_integer(0x00000096));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_ALT_RIGHT"), ng_integer(0x0000009a));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_A"), ng_integer(16386));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_B"), ng_integer(16387));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_X"), ng_integer(16385));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_Y"), ng_integer(16388));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_TL"), ng_integer(16392));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_TR"), ng_integer(16391));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_BL"), ng_integer(16389));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_BR"), ng_integer(16390));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_START"), ng_integer(16393));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_BACK"), ng_integer(16394));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_DPAD_RIGHT"), ng_integer(16401));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_DPAD_LEFT"), ng_integer(16403));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_DPAD_UP"), ng_integer(16400));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_DPAD_DOWN"), ng_integer(16402));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_LSTICK_RIGHT"), ng_integer(16405));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_LSTICK_LEFT"), ng_integer(16407));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_LSTICK_UP"), ng_integer(16404));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_LSTICK_DOWN"), ng_integer(16406));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_RSTICK_RIGHT"), ng_integer(16409));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_RSTICK_LEFT"), ng_integer(16411));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_RSTICK_UP"), ng_integer(16408));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_RSTICK_DOWN"), ng_integer(16410));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_MOUSE_LEFT"), ng_integer(0x00000001));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_MOUSE_RIGHT"), ng_integer(0x00000002));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_MOUSE_MIDDLE"), ng_integer(0x00000004));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("BUTTON_MOUSE_DOUBLECLICK"), ng_integer(0x00000080));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("VIBRATE_LEFT"), ng_integer(0x00000001));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("VIBRATE_RIGHT"), ng_integer(0x00000002));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("VIBRATE_SLOW"), ng_integer(0x00000004));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("VIBRATE_FAST"), ng_integer(0x00000008));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("VIBRATE_ALL"), ng_integer(0x0000000f));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MOD_CAPSLOCK"), ng_integer(0x00100000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MOD_NUMLOCK"), ng_integer(0x00200000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MOD_SHIFT"), ng_integer(0x00010000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MOD_CONTROL"), ng_integer(0x00020000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MOD_ALT"), ng_integer(0x00040000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MOD_COMMAND"), ng_integer(0x00080000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("KEY_BITS"), ng_integer(0x0000ffff));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("MOD_BITS"), ng_integer(0xffff0000));
+    
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("GONE"), ng_integer(0x00000200|0x00001000));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("HERE"), ng_integer(0x00000400|0x00000800));
 }
 
 static void app_init(void) {

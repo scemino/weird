@@ -62,12 +62,12 @@ Then build executable
 * [ ] icons in texts are not positionned correctly
 * [ ] dialog choices hit tests are incorrects
 * [ ] sometimes we can't open the restroom with the key
-* [ ] cannot grab inventory item just by clicking on it and move mouses
+* [ ] cannot grab inventory item just by clicking on it and move mouse
 * [ ] some texts are outside the bubbles
 * [ ] actor facing is incorrect in ScurvydogShack
-* [ ] Variable not found: RANDOM
+* [ ] crash in dialog ParkCouple pc=4
+* [x] Variable not found: RANDOM
 * [x] crash in createRectImage with dictionary as third parameter
-* [x] crash in audio_read
 * [x] text should be over the bubble not behind
 * [x] cannot drag an inventory object
 * [x] Invalid types for INDEX: 0 and 1 in positionHoverText
