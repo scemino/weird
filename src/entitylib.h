@@ -5,18 +5,16 @@ static void obj_check_triggers(entity_t* self, uint8_t do_callback);
 
 static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
   if(num_params == 2) {
-    entity_t *entity = vm_get_entity(thread, 0);
+    entity_t *e = vm_get_entity(thread, 0);
     float alpha = to_float(vm_get(thread, 1));
-    NG_ASSERT(entity->sprite);
-    entity->sprite->color.a = alpha;
+    e->color.a = alpha;
   } else if(num_params == 4) {
     entity_t *e = vm_get_entity(thread, 0);
-    if(e->sprite) {
-      int easing = ng_int(vm_get(thread, 1));
-      float time = to_float(vm_get(thread, 2));
-      float alpha = to_float(vm_get(thread, 3));
-      ng_motor_from_to_float(&e->sprite->alpha_motor, e->sprite->color.a, alpha, time, easing);
-    }
+    
+    int easing = ng_int(vm_get(thread, 1));
+    float time = to_float(vm_get(thread, 2));
+    float alpha = to_float(vm_get(thread, 3));
+    ng_motor_from_to_float(&e->alpha_motor, e->color.a, alpha, time, easing);
   }
   return 0;
 }
@@ -24,11 +22,11 @@ static int32_t cmdObjectAlpha(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdObjectAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
   entity_t *entity = vm_get_entity(thread, 0);
   int easing = ng_int(vm_get(thread, 1));
-  float time = ng_flt(vm_get(thread, 2));
-  float from = ng_flt(vm_get(thread, 3));
-  float to = ng_flt(vm_get(thread, 4));
-  entity->sprite->color.a = from;
-  ng_motor_from_to_float(&entity->sprite->alpha_motor, from, to, time, easing);
+  float time = to_float(vm_get(thread, 2));
+  float from = to_float(vm_get(thread, 3));
+  float to = to_float(vm_get(thread, 4));
+  entity->alpha_motor.float_value = from;
+  ng_motor_from_to_float(&entity->alpha_motor, from, to, time, easing);
   return 0;
 }
 
@@ -1039,6 +1037,12 @@ static int32_t cmdActorWalkForward(dink_thread_t* thread, int32_t num_params) {
     return 0;
 }
 
+static int32_t cmdObjectEmitter(dink_thread_t* thread, int32_t num_params) {
+  fprintf(stderr, "TODO: objectEmitter\n");
+  vm_dump_callstack(thread);
+  return 0;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1132,4 +1136,5 @@ static void entitylib_init(void) {
     vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);
     vm_add_native_func("actorAnimationTimeScale", 1, 2, cmdActorAnimationTimeScale);
     vm_add_native_func("actorAnimationInterlaced", 1, 2, cmdActorAnimationInterlaced);
+    vm_add_native_func("objectEmitter", 2, 3, cmdObjectEmitter);
 }
