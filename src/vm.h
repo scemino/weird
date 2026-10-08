@@ -879,12 +879,14 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       // fallback: native function lookup (only for a specific opcode range)
       if ((NG_OP(closure->func->insts.data[closure->pc]) - 0x17 > 1)) {
         fprintf(stderr, "Variable not found: %.*s in %s\n", (int)var_name.size, var_name.data, closure->func->name);
+        vm_dump_callstack(thread);
         return 0xce;
       }
         
       int nat_func = _vm_find_nat_func(var_name);
       if(nat_func < 0) {
         fprintf(stderr, "Variable not found: %.*s in %s\n", (int)var_name.size, var_name.data, closure->func->name);
+        vm_dump_callstack(thread);
         return 0xce;
       }
       
@@ -937,6 +939,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       ng_string_t name = str_format(state->arena, "indexref_ref_%.*s", (int)key.size, key.data);
       if(var == 0) {
         fprintf(stderr, "Variable not found: %.*s\n", (int)key.size, key.data);
+        vm_dump_callstack(thread);
         return 0xce;
       }
       ng_value_t ref_value = ng_reference(var, name);
@@ -1086,6 +1089,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
         ng_value_t* var = find_value(this_table, var_name);
         if(!var) {
           fprintf(stderr, "Variable not found: %.*s\n", (int)var_name.size, var_name.data);
+          vm_dump_callstack(thread);
           return 0xce;
         }
         ng_value_t value = _vm_pop(thread);

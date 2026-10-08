@@ -7,9 +7,9 @@ typedef struct arena_t arena_t;
 /// @brief A simple memory arena for efficient memory allocation.
 struct arena_t {
   uint8_t *memory;       /// Pointer to the memory block.
-  uint32_t offset;       /// Current offset in the memory block.
-  uint32_t base_offset;  /// Base offset for the current arena in a linked list.
-  uint32_t size;         /// Total size of the memory block.
+  uint64_t offset;       /// Current offset in the memory block.
+  uint64_t base_offset;  /// Base offset for the current arena in a linked list.
+  uint64_t size;         /// Total size of the memory block.
   arena_t *current; /// Pointer to the current arena in use.
   arena_t *prev;    /// Pointer to the previous arena in the linked list (if any).
 };
@@ -17,8 +17,8 @@ struct arena_t {
 /// @brief Initialize a memory arena.
 /// @param size Size of the memory arena in bytes.
 /// @return Pointer to the initialized arena.
-static arena_t *arena_init(uint32_t size) {
-  uint32_t total_size = size + ARENA_HEADER_SIZE;
+static arena_t *arena_init(uint64_t size) {
+  uint64_t total_size = size + ARENA_HEADER_SIZE;
   uint8_t *memory = (uint8_t *)malloc(total_size);
   NG_ASSERT(memory && "Failed to allocate memory for arena");
   memset(memory, 0, total_size);
@@ -38,26 +38,25 @@ static arena_t *arena_init(uint32_t size) {
 /// @param size Size of the memory to allocate in bytes.
 /// @param alignment Alignment requirement for the allocation.
 /// @return Pointer to the allocated memory.
-static void *arena_alloc(arena_t *arena, uint32_t size, uint32_t alignment) {
+static void *arena_alloc(arena_t *arena, uint64_t size, uint64_t alignment) {
   arena_t *current = arena->current;
-  uint32_t current_offset = current->offset;
-  uint32_t aligned_offset = (current_offset + (alignment - 1)) & ~(alignment - 1);
+  uint64_t aligned_offset = (current->offset + (alignment - 1)) & ~(alignment - 1);
 
-  if ((aligned_offset + size) > current->size) {
-    uint64_t new_size = current->size;
-    if ((size + ARENA_HEADER_SIZE) > new_size) {
+  if (aligned_offset + size > current->size) {
+    uint64_t new_size = arena->size;
+    if (size + ARENA_HEADER_SIZE > new_size)
       new_size = size + ARENA_HEADER_SIZE;
-    }
     arena_t *new_arena = arena_init(new_size);
-    new_arena->offset += size;
-    new_arena->prev = arena->current;
-    arena->current = new_arena;
-    aligned_offset = ARENA_HEADER_SIZE;
+    uint64_t off = (ARENA_HEADER_SIZE + (alignment - 1)) & ~(alignment - 1);
+    NG_ASSERT(off + size <= new_arena->size);
     new_arena->base_offset = current->base_offset + current->size;
-  } else {
-    current->offset = aligned_offset + size;
+    new_arena->prev = current;
+    new_arena->offset = off + size;
+    arena->current = new_arena;
+    return new_arena->memory + off;
   }
-  return (void *)(arena->current->memory + aligned_offset);
+  current->offset = aligned_offset + size;
+  return current->memory + aligned_offset;
 }
 
 /// @brief Get the current position in the arena.
@@ -75,12 +74,15 @@ static uint64_t arena_pos(arena_t *arena) {
 static void arena_restore(arena_t *arena, uint64_t pos) {
   uint64_t big_pos = NG_MAX(ARENA_HEADER_SIZE, pos);
   arena_t *current = arena->current;
-  for(arena_t *prev = 0; current->base_offset >= big_pos; current = prev) {
+  for (arena_t *prev = 0; current->base_offset >= big_pos; current = prev) {
     prev = current->prev;
     free(current);
   }
   arena->current = current;
-  current->offset = (uint32_t)(big_pos - current->base_offset);
+  uint64_t new_offset = big_pos - current->base_offset;
+  NG_ASSERT(new_offset <= current->offset);
+  memset(current->memory + new_offset, 0, current->offset - new_offset);
+  current->offset = new_offset;
 }
 
 /// @brief Reset the arena, making all previously allocated memory available again.

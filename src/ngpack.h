@@ -182,10 +182,10 @@ static void _ng_pack_init(arena_t *arena, ng_string_t path, ng_pack *pack) {
   uint32_t offset = 0;
   uint32_t len = 0;
 
-  uint64_t pos = arena_pos(arena);
-  char* p = str_to_cstr(arena, path);
+  char p[1024];
+  memcpy(p, path.data, path.size);
+  p[path.size] = '\0';
   pack->file = fopen(p, "rb");
-  arena_restore(arena, pos);
 
   fread(&offset, sizeof(uint32_t), 1, pack->file);
   fread(&len, sizeof(uint32_t), 1, pack->file);

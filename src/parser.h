@@ -185,7 +185,7 @@ typedef struct dk_ternary_expr {
 /// @brief Represents an array expression, which consists of a list of elements.
 typedef struct dk_array_expr {
     uint32_t line_number;
-    dk_expr* elements[10];
+    dk_expr* elements[16];
     uint32_t element_count;
 } dk_array_expr;
 
@@ -547,6 +547,7 @@ dk_array_expr* parser_array(dk_parser* parser) {
         if(tmp.id != DK_TOKEN_COMMA && tmp.id != DK_TOKEN_RIGHTBRACKET) {
             lex_restore_state(&parser->lexer, state); // unconsume token
         }
+        NG_ASSERT(array->element_count < 16);
         array->elements[array->element_count++] = element;
     } while(tmp.id != DK_TOKEN_RIGHTBRACKET);
 
