@@ -1532,6 +1532,7 @@ static void room_find_walk_path(ng_polygon_t* result, ng_room* this, int32_t set
 }
 
 static void room_debug_draw(ng_room* room) {
+    sgl_disable_texture();
     wb_debug_draw(&room->walkboxes);
 
     for (uint32_t i = 0; i < state->entities.count; ++i) {
