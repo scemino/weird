@@ -20,6 +20,7 @@ Then build executable
 
 ## Dependencies
 
+* clipper
 * dearimgui
 * FMOD (https://www.fmod.com/), legal information: https://www.fmod.com/legal
 * fontstash
@@ -59,13 +60,14 @@ Then build executable
 
 * [ ] vendor text bubble not visible
 * [ ] actor glitch when turning
-* [ ] icons in texts are not positionned correctly
 * [ ] dialog choices hit tests are incorrects
 * [ ] sometimes we can't open the restroom with the key
 * [ ] cannot grab inventory item just by clicking on it and move mouse
 * [ ] some texts are outside the bubbles
 * [ ] actor facing is incorrect in ScurvydogShack
 * [ ] crash in dialog ParkCouple pc=4
+* [ ] settings are no more visible
+* [x] icons in texts are not positionned correctly
 * [x] Variable not found: RANDOM
 * [x] crash in createRectImage with dictionary as third parameter
 * [x] text should be over the bubble not behind

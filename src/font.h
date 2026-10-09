@@ -22,18 +22,18 @@ static void font_init(float dpi_scale) {
 	state->font.fons = fons_context;
 }
 
-static ng_font* font_create(arena_t* arena, ng_string_t name, float size) {
+static ng_font* font_create(ng_string_t name, float size) {
 	NG_ASSERT(name.size < 64);
 	ng_pack_data font_data = ng_packs_read(name);
-	uint64_t pos = arena_pos(arena);
-	char* n = str_to_cstr(arena, name);
-	int font_normal = fonsAddFontMem(state->font.fons, n, (void*)font_data.data, (int)font_data.size, 0);
+	char name_buf[64];
+	strncpy(name_buf, (char*)name.data, name.size);
+	name_buf[name.size] = '\0';
+	int font_normal = fonsAddFontMem(state->font.fons, name_buf, (void*)font_data.data, (int)font_data.size, 0);
 	NG_ASSERT(state->fonts.count < MAX_FONTS);
 	ng_font* font = &state->fonts.data[state->fonts.count++];
 	font->font = font_normal;
 	font->size = size;
 	font->name = name;
-	// TODO: arena_restore(arena, pos);
 	return font;
 }
 
@@ -112,7 +112,7 @@ static void font_render_text(ng_text_t* render_text, color_t color) {
 		for(int i = 0; i < render_text->icon_count; i++) {
 			ng_text_icon_t*	icon = &render_text->icons[i];
 			sgl_push_matrix();
-			sgl_translate(icon->pos.x, rect_height(icon->image->ss_img->frame) * 0.5f + icon->pos.y, 0);
+			sgl_translate(icon->pos.x, icon->pos.y, 0);
 			sgl_scale(1, 1, 1);
 			ng_image* img = icon->image;
 			gfx_draw_sprite(img, to_color(icon->color));
@@ -162,6 +162,14 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	float lineh = fons_font->lineh*isize/10.0f;
 	short iblur = (short)fons_state->blur;
 	float scale = fons__tt_getPixelHeightScale(fons_font, (float)isize/10.0f);
+
+	float icon_mid = 0.0f;
+	FONSglyph* gx = fons__getGlyph(fs, fons_font, 'x', isize, iblur);
+	if (gx) {
+		float top = -(float)(short)(gx->yoff + 1);
+		float h   = (float)(gx->y1 - gx->y0 - 2);
+		icon_mid  = top - h * 0.5f;
+	}
 
 	float x = 0;
 	float y = 0;
@@ -215,7 +223,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 			ng_font_image_entry_t* entry = ng_hmgetp_null(font->images, codepoint);
 			if(entry) {
 				// save the current word before adding icon
-				x += rect_width(entry->value.image->ss_img->frame);
+				x += entry->value.image->ss_img->sourceSize.x + entry->value.advance;
 				uint32_t word_size = i - last_word_index;
 				if(word_size) {
 					words[word_count].text.data = &str.data[last_word_index];
@@ -223,8 +231,8 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 					words[word_count].color = color;
 					words[word_count].width = x;
 					word_count++;
+					x = 0;
 				}
-				x += entry->value.advance;
 				last_word_index = i + 1; // start of the next word
 				prev_glyph_index = -1;
 				continue;
@@ -325,23 +333,17 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 				glyph = fons__getGlyph(fs, fons_font, codepoint, isize, iblur);
 				ng_font_image_entry_t* entry = ng_hmgetp_null(font->images, codepoint);
 				if(entry) {
-					// save the current word before adding icon
-					uint32_t word_size = i - last_word_index;
-					if(word_size) {
-						words[word_count].text.data = &str.data[last_word_index];
-						words[word_count].text.size = word_size;
-						words[word_count].color = color;
-						words[word_count].width = x;
-						word_count++;
-					}
-					x += rect_width(entry->value.image->ss_img->frame);
-					last_word_index = i + 1; // start of the next word
+					NG_ASSERT(icon_count < 128);
+					float iw = entry->value.image->ss_img->sourceSize.x;
 					icons_buf[icon_count++] = (ng_text_icon_t){
-						.pos = (ng_point_t){x + entry->value.offset.x, y - rect_height(entry->value.image->ss_img->frame) * 0.5f + entry->value.offset.y},
+						.pos = (ng_point_t){
+							x + iw * 0.5f + entry->value.offset.x,
+							y + icon_mid + entry->value.offset.y
+						},
 						.image = entry->value.image,
 						.color = color
 					};
-					x += entry->value.advance;
+					x += iw + entry->value.advance;
 					prev_glyph_index = -1;
 					continue;
 				}

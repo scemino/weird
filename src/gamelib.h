@@ -192,7 +192,7 @@ static int32_t cmdCreateFont(dink_thread_t *thread, uint32_t num_params) {
    ng_string_t name = ng_str(vm_get(thread, 0));
    float size = to_float(vm_get(thread, 1));
    // TODO: float outline = num_params >= 3 ?to_float(vm_get(thread, 2)): 0.f;
-   ng_font* font = font_create(thread->vm->arena, name, size);
+   ng_font* font = font_create(name, size);
    printf("Created font: %.*s %p, size=%f\n", (int)name.size, name.data, font, size);
    vm_push(thread, ng_pointer(font));
   return 1;

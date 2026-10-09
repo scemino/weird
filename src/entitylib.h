@@ -753,6 +753,7 @@ static int32_t cmdActorSetScreenSpace(dink_thread_t *thread, uint32_t num_params
   entity_t* e = vm_get_entity(thread, 0);
   if(!e) {
     fprintf(stderr, "Error: cmdActorSetScreenSpace actor is NULL\n");
+    vm_dump_callstack(thread);
     return 0;
   }
   int state = to_int(vm_get(thread, 1));
@@ -906,6 +907,7 @@ static int32_t cmdEntityUsePos2(dink_thread_t* thread, int32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if (!e) {
       fprintf(stderr, "Error: entity is NULL\n");
+      vm_dump_callstack(thread);
       return 0xce;
   }
 
