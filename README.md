@@ -64,9 +64,9 @@ Then build executable
 * [ ] sometimes we can't open the restroom with the key
 * [ ] cannot grab inventory item just by clicking on it and move mouse
 * [ ] some texts are outside the bubbles
-* [ ] actor facing is incorrect in ScurvydogShack
 * [ ] crash in dialog ParkCouple pc=4
 * [ ] settings are no more visible
+* [x] actor facing is incorrect in ScurvydogShack
 * [x] icons in texts are not positionned correctly
 * [x] Variable not found: RANDOM
 * [x] crash in createRectImage with dictionary as third parameter

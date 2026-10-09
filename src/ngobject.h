@@ -428,11 +428,11 @@ static int ng_dict_dir_or(ng_dictionary_t *dict, ng_string_t key, int default_va
   if (value.type == NGString) {
     if(str_cequals(*value.value.string, "DIR_RIGHT")) {
       return 1;
-    } else if(str_cequals(*value.value.string, "DIR_DOWN")) {
+    } else if(str_cequals(*value.value.string, "DIR_BACK")) {
       return 8;
     } else if(str_cequals(*value.value.string, "DIR_LEFT")) {
       return 2;
-    } else if(str_cequals(*value.value.string, "DIR_UP")) {
+    } else if(str_cequals(*value.value.string, "DIR_FRONT")) {
       return 4;
     }
     return 1;
