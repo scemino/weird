@@ -64,7 +64,6 @@ Then build executable
 * [ ] sometimes we can't open the restroom with the key
 * [ ] cannot grab inventory item just by clicking on it and move mouse
 * [ ] some texts are outside the bubbles
-* [ ] crash in dialog ParkCouple pc=4
 * [ ] settings are no more visible
 * [x] actor facing is incorrect in ScurvydogShack
 * [x] icons in texts are not positionned correctly
@@ -266,14 +265,14 @@ Then build executable
 * [ ] findAllActors (in TesterTron3000)
 * [ ] roomSize
 * [ ] roomLayer
-* [ ] walkboxHidden
 * [ ] ambientLight
 * [ ] roomLightPosition
 * [ ] roomLightEnable
 * [ ] clampInWalkbox
-* [ ] cameraMagnetEnabled
 * [ ] preloadRoom
 * [ ] preloadSheet
+* [x] walkboxHidden
+* [x] cameraMagnetEnabled
 * [x] cameraMoveTo
 * [x] findActorObjectAt
 * [x] roomWindAngle

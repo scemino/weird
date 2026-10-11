@@ -1549,3 +1549,64 @@ static int32_t room_walkboxes_hidden(ng_room* room, ng_string_t name, uint8_t st
       room->walkboxes_dirty = 1;
   return result;
 }
+
+static void room_adjust_camera_magnets(ng_room* this_room, entity_t* actor) {
+    if (!actor)
+      return;
+
+    ng_point_t actor_pos;
+    obj_room_position(actor, &actor_pos);
+    float actor_x = actor_pos.x;
+    float actor_y = actor_pos.y;
+
+    for (int i = 0; i < 5; i++) {
+      ng_zoom_magnet_t* magnet = &this_room->zoom_magnets[i];
+
+      if (!magnet->enabled) {
+        continue;
+      }
+
+      float dx = actor_x - magnet->pos.x;
+      float dy = actor_y - magnet->pos.y;
+      float dist_sq = (dx * dx) + (dy * dy);
+      float dist = sqrtf(dist_sq);
+
+      if (dist > magnet->outer_radius) {
+        continue;
+      }
+
+      if (magnet->wait_for_stand && actor->walking_flag) {
+        break;
+      }
+
+      if (dist <= magnet->inner_radius) {
+        state->scene.camera_base_zoom_dest = magnet->zoom;
+        state->scene.camera_follow_offset.x = magnet->offset.x;
+        state->scene.camera_follow_offset.y = magnet->offset.y;
+        return;
+      }
+
+      float range = magnet->outer_radius - magnet->inner_radius;
+      float t = (range > 0.0f) ? (dist - magnet->inner_radius) / range : 0.0f;
+      
+      if (t < 0.0f) t = 0.0f;
+      if (t > 1.0f) t = 1.0f;
+
+      state->scene.camera_base_zoom_dest = magnet->zoom;
+      state->scene.camera_follow_offset.x = magnet->offset.x;
+      state->scene.camera_follow_offset.y = magnet->offset.y;
+      return;
+    }
+
+    state->scene.camera_base_zoom_dest = 1.0f;
+    state->scene.camera_follow_offset.x = 0.0f;
+    state->scene.camera_follow_offset.y = 0.0f;
+}
+
+static void room_magnet_enabled(ng_room* this, int32_t magnet_id, uint8_t magnet_state) {
+  if (magnet_id > 4)
+      return;
+  
+  this->zoom_magnets[magnet_id].enabled = magnet_state;
+  room_adjust_camera_magnets(this, state->scene.actor);
+}

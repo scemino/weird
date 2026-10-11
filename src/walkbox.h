@@ -42,6 +42,14 @@ static float wb_edgeSlidingMargin = 0.5f;
 static float wb_edgeSlidingDeadzone = 2.0f;
 
 
+static void wb_clear_glued(walkboxes_t* this) {
+    for (uint32_t i = 0; i < this->glued_walk_polys_count; ++i) {
+        free(this->glued_walk_polys[i].path_link_table);
+        memset(&this->glued_walk_polys[i], 0, sizeof(joined_walk_polygon_t));
+    }
+    this->glued_walk_polys_count = 0;
+}
+
 static void wb_init(walkboxes_t* walkboxes, ng_room* room, ng_value_t array) {
     walkboxes->walkboxes_count = 0;
     if(array.type != NGNull) {
@@ -73,6 +81,7 @@ static void wb_init(walkboxes_t* walkboxes, ng_room* room, ng_value_t array) {
                 continue;
             }
 
+            memset(new_box, 0, sizeof(*new_box));
             new_box->polygon = polygon;
             new_box->name = name_str;
             new_box->number = walkboxes->walkboxes_count++;
@@ -97,10 +106,10 @@ static void wb_init(walkboxes_t* walkboxes, ng_room* room, ng_value_t array) {
 
             new_box->is_hole = false;
         }
-
-        walkboxes->needs_glue_walkboxes = true;
-        walkboxes->needs_build_graph    = true;
     }
+
+    walkboxes->needs_glue_walkboxes = true;
+    walkboxes->needs_build_graph    = true;
 }
 
 static ng_point_t wb_add_point_to_poly(walkboxes_t* this, ng_point_t p0, ng_point_t p1, ng_polygon_t* poly) {
@@ -236,7 +245,7 @@ static void wb_build_glued_walkbox_and_paths(walkboxes_t* this) {
     PolyTreeC* polyTree = polytree_create();
     clipper_execute(clipper, CLIPPER_UNION, polyTree, CLIPPER_POLY_FILL_NON_ZERO);
 
-    this->glued_walk_polys_count = 0;
+    wb_clear_glued(this);
 
     wb_get_poly_lists(this, polyTree, 0, 0);
 
@@ -272,17 +281,17 @@ static ng_point_t wb_closest_point_to_line(ng_point_t p, ng_point_t p1, ng_point
 static ng_point_t wb_closest_point_to(joined_walk_polygon_t* poly, ng_point_t point, ng_point_t* intersectLineStart, ng_point_t* intersectLineEnd, float belowWeight, float aboveWeight) {
     ng_point_t result = point;
 
-    ng_polygon_t* polyList[16];
+    ng_polygon_t* polyList[17];
     int polyListCount = 0;
 
     if (poly) {
         for (int i = 0; i < poly->holes_count; ++i) {
-            NG_ASSERT(polyListCount < 16);
+            NG_ASSERT(polyListCount < 17);
             polyList[polyListCount++] = &poly->holes[i];
         }
 
         if (poly->polygon.count) {
-            NG_ASSERT(polyListCount < 16);
+            NG_ASSERT(polyListCount < 17);
             polyList[polyListCount++] = &poly->polygon;
         }
     }
@@ -299,7 +308,7 @@ static ng_point_t wb_closest_point_to(joined_walk_polygon_t* poly, ng_point_t po
     ng_point_t bestAboveSegEnd   = {0, 0};
 
     for (int i = 0; i < polyListCount; ++i) {
-        NG_ASSERT(i < 16);
+        NG_ASSERT(i < 17);
         ng_polygon_t* polyObj = polyList[i];
         ng_point_t* pointsArr = polyObj->points;
         int32_t pointCount = polyObj->count;
@@ -505,25 +514,25 @@ static bool wb_raycast_edges(joined_walk_polygon_t* walkpoly, ng_point_t start, 
     ng_point_t* p_out_normal_local = p_out_normal;
     float minDistanceSq = FLT_MAX;
     bool hasHit = false;
-    ng_polygon_t polygonList[16];
+    ng_polygon_t* polygonList[17];
     int polygonCount = 0;
     
     if (walkpoly) {
         for (int i = 0; i < walkpoly->holes_count; ++i) {
             ng_polygon_t* subPoly = &walkpoly->holes[i];
-            NG_ASSERT(polygonCount < 16);
-            polygonList[polygonCount++] = *subPoly;
+            NG_ASSERT(polygonCount < 17);
+            polygonList[polygonCount++] = subPoly;
         }
         
         if (walkpoly->polygon.count) {
-            NG_ASSERT(polygonCount < 16);
-            polygonList[polygonCount++] = walkpoly->polygon;
+            NG_ASSERT(polygonCount < 17);
+            polygonList[polygonCount++] = &walkpoly->polygon;
         }
     }
 
     for (int i = 0; i < polygonCount; ++i) {
-        NG_ASSERT(i < 16);
-        ng_polygon_t* polyObj = &polygonList[i];
+        NG_ASSERT(i < 17);
+        ng_polygon_t* polyObj = polygonList[i];
         int numPoints = polyObj->count;
 
         if (numPoints <= 0) {
@@ -747,6 +756,10 @@ static void wb_clear_path_links(joined_walk_polygon_t* this, path_node_t* node) 
 }
 
 static uint32_t wb_build_path_links(joined_walk_polygon_t* this, path_node_t* node) {
+    if (!node) {
+        return 0;
+    }
+
     if (this->path_nodes_count <= 0) {
         node->needs_linking = false;
         return 0;
@@ -828,6 +841,7 @@ static void wb_joined_walk_build_graph(joined_walk_polygon_t* self, uint8_t forc
         NG_ASSERT(self->path_nodes_count < MAX_PATH_NODES);
         node->link_index = self->path_nodes_count++;
         node->needs_linking = true;
+        node->parent = NULL;
     }
 
     for (size_t h = 0; h < self->holes_count; ++h) {
@@ -843,6 +857,7 @@ static void wb_joined_walk_build_graph(joined_walk_polygon_t* self, uint8_t forc
             NG_ASSERT(self->path_nodes_count < MAX_PATH_NODES);
             node->link_index = self->path_nodes_count++;
             node->needs_linking = true;
+            node->parent = NULL;
         }
     }
 
@@ -854,7 +869,7 @@ static void wb_joined_walk_build_graph(joined_walk_polygon_t* self, uint8_t forc
     }
     size_t total_elements = self->path_link_table_max_dim * self->path_link_table_max_dim;
     self->path_link_table_count = total_elements;
-    self->path_link_table = (path_link_t*)malloc(sizeof(path_link_t) * total_elements);
+    self->path_link_table = (path_link_t*)calloc(total_elements, sizeof(path_link_t));
 
     if (force_rebuild) {
         for (size_t i = 0; i < self->path_nodes_count; ++i) {
@@ -1100,6 +1115,7 @@ static bool wb_joined_walk_find_walk_path(joined_walk_polygon_t* this, ng_point_
         path_node_t* node = &this->path_nodes[i];
         node->g_score = FLT_MAX;
         node->f_score = FLT_MAX;
+        node->parent = NULL;
     }
 
     wb_do_a_star_search(pResult, this, startNode, endNode, pAdditionalStartPoint);
@@ -1124,6 +1140,7 @@ static bool wb_joined_walk_find_walk_path(joined_walk_polygon_t* this, ng_point_
 }
 
 static void wb_find_walk_path(ng_polygon_t* result, walkboxes_t* this, ng_point_t start, ng_point_t end, uint32_t options) {
+    result->count = 0;
     wb_build_graph(this, 0);
 
     joined_walk_polygon_t* containingPoly = 0;
@@ -1211,22 +1228,6 @@ static void wb_debug_draw(walkboxes_t* this) {
             ng_point_t pt = room_to_screen(node->location, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
             wb_debug_draw_circle(pt.x, pt.y, 3.0f);
         }
-
-        // sgl_c3b(0, 128, 255);
-        // sgl_begin_lines();
-        // for (int i = 0; i < poly->path_nodes_count; ++i) {
-        //     for (int j = i + 1; j < poly->path_nodes_count; ++j) {
-        //         uint32_t idx = i * poly->path_link_table_max_dim + j;
-        //         path_link_t* link = &poly->path_link_table[idx];
-        //         if (link->status == PLS_VISIBLE) {
-        //             ng_point_t a = room_to_screen(poly->path_nodes[i].location, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-        //             ng_point_t b = room_to_screen(poly->path_nodes[j].location, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-        //             sgl_v2f(a.x, a.y);
-        //             sgl_v2f(b.x, b.y);
-        //         }
-        //     }
-        // }
-        // sgl_end();
     }
 }
 
@@ -1269,7 +1270,7 @@ static void wb_update(walkboxes_t* self, float delta) {
 
     wb_build_graph(self, 0);
 
-    for (size_t i = 0; i < NG_ARRAY_SIZE(self->glued_walk_polys); ++i) {
+    for (size_t i = 0; i < self->glued_walk_polys_count; ++i) {
         joined_walk_polygon_t* poly = &self->glued_walk_polys[i];
         wb_joined_walk_update(poly, delta);
     }

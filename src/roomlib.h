@@ -187,13 +187,11 @@ static int32_t cmdCameraZoom(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdWalkboxHidden(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdWalkboxHidden
   ng_string_t name = ng_str(vm_get(thread, 0));
   int hidden = to_int(vm_get(thread, 1));
-  // int32_t result = room_walkboxes_hidden(state->scene.room, name, hidden);
-  // vm_push(thread, ng_integer(result));
-  fprintf(stderr, "TODO: walkboxHidden\n");
-  return 0;
+  int32_t result = room_walkboxes_hidden(state->scene.room, name, hidden);
+  vm_push(thread, ng_integer(result));
+  return 1;
 }
 
 static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
@@ -394,8 +392,11 @@ static int32_t cmdRoomLightEnable(dink_thread_t *th, int32_t num_params) {
 }
 
 static int32_t cmdCameraMagnetEnabled(dink_thread_t *th, int32_t num_params) {
-  fprintf(stderr, "TODO: cameraMagnetEnabled\n");
-  vm_dump_callstack(th);
+  int32_t magnet_id = to_int(vm_get(th, 0));
+  int32_t magnet_state = to_int(vm_get(th, 1));
+  if (state->scene.room)
+    room_magnet_enabled(state->scene.room, magnet_id, magnet_state);
+
   return 0;
 }
 
