@@ -128,11 +128,22 @@ static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
   }
 }
 
+static void img_set_color(ng_game_image* img, color_t color) {
+  img->color = color;
+  for(int i = 0; i < state->gfx.images.count; i++) {
+    ng_game_image* child = state->gfx.images.data[i];
+    if(child->parent == img) {
+      img_set_color(child, color);
+    }
+  }
+}
+
 static int32_t cmdImageColor(dink_thread_t *thread, uint32_t num_params) {
   ng_game_image* img = to_image(vm_get(thread, 0));
   if(img) {
     color_t color = to_color_v(vm_get(thread, 1));
-    img->color = color_a(color, img->color.a);
+    color = color_a(color, img->color.a);
+    img_set_color(img, color);
   }
   return 0;
 }

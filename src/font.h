@@ -115,7 +115,8 @@ static void font_render_text(ng_text_t* render_text, color_t color) {
 			sgl_translate(icon->pos.x, icon->pos.y, 0);
 			sgl_scale(1, 1, 1);
 			ng_image* img = icon->image;
-			gfx_draw_sprite(img, to_color(icon->color));
+			color_t c = color_mix(color, to_color(icon->color));
+			gfx_draw_sprite(img, c);
 			sgl_pop_matrix();
 		}
         sgl_disable_texture();
@@ -243,18 +244,14 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 				fons__getQuad(fs, fons_font, prev_glyph_index, glyph, scale, fons_state->spacing, &x, &y, &q);
 				
 				if(codepoint == ' ' || codepoint == '\t' || codepoint == '\n') {
-					// save the current word
-					uint32_t word_size = i - last_word_index;
-					if(word_size) {
-						words[word_count].text.data = &str.data[last_word_index];
-						words[word_count].text.size = i - last_word_index;
-						words[word_count].color = color;
-						words[word_count].width = x;
-						word_count++;
-					}
+					words[word_count].text.data = &str.data[last_word_index];
+					words[word_count].text.size = i - last_word_index;
+					words[word_count].color = color;
+					words[word_count].width = x;
+					word_count++;
 					x = 0;
 					glyph = NULL;
-					last_word_index = i + 1; // start of the next word
+					last_word_index = i + 1;
 				}
 				char_count++;
 			}
@@ -341,7 +338,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 							y + icon_mid + entry->value.offset.y
 						},
 						.image = entry->value.image,
-						.color = color
+						.color = w->color | 0xFF000000
 					};
 					x += iw + entry->value.advance;
 					prev_glyph_index = -1;
