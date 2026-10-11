@@ -250,7 +250,7 @@ static void room_create_images(arena_t *arena, ng_room *room, uint8_t just_backg
       ng_value_t j_layer = ng_arr_v(j_layers, i);
       ng_string_t layer_fit = ng_dict_str(ng_dict(j_layer), NG_STRING("fit"));
       int zsort = ng_dict_int(ng_dict(j_layer), NG_STRING("zsort"));
-      room->layer_fit[zsort+5] = str_cequals(layer_fit, "x") ? FIT_X : (str_cequals(layer_fit, "y") ? FIT_Y : FIT_NONE);
+      room->layer_fit[zsort+5] = str_parse_fit(layer_fit);
       ng_value_t j_offset = ng_dict_get(ng_dict(j_layer), NG_STRING("offset"));
       if(j_offset.type != NGNull) {
         room->layer_offset[zsort+5] = ng_pt(j_offset);
@@ -355,6 +355,9 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
     int layer = ng_dict_int(j_object, NG_STRING("layer"));
     NG_ASSERT(layer>=-5 && layer<(MAX_LAYERS-5));
     ng_string_t key = ng_dict_str(j_object, NG_STRING("name"));
+    if(str_cequals(key, "restroomDoor")) {
+      int tmp=42;
+    }
     ng_value_t j_entt = ng_arr_v(j_objects, i);
     ng_value_t obj_table = ng_dict_get(ng_dict(room->table), key);
     if(obj_table.type == NGNull) {
@@ -623,6 +626,10 @@ static void room_enter(arena_t *arena, ng_room* room) {
     //   obj_start_emitter(e);
     // }
     obj_enter_room(e);
+    if(str_cequals(e->key, "restroomDoor")) {
+      int tmp=42;
+    }
+    obj_create_sprite(e);
     // if (e->layer == 0) {
     //   obj_update_render_entity(e);
     // } else {
@@ -648,7 +655,6 @@ static void room_enter(arena_t *arena, ng_room* room) {
     obj_enter_room(e);
     e->last_triggers_mask = 0;
     obj_check_triggers(e, 1);
-    obj_create_sprite(e);
   }
 
   vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(3), 0);

@@ -116,6 +116,8 @@ static ng_value_t ng_array_with_size(arena_t *arena, uint32_t size, ng_value_t v
 }
 
 static ng_array_t *ng_arr(ng_value_t value) {
+  if(value.type == NGNull)
+    return 0;
   NG_ASSERT(value.type == NGArray);
   return value.value.array;
 }

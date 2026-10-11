@@ -37,6 +37,9 @@
 #define MAX_POLYGON_POINTS            (256)
 #define MAX_PATH_NODES                (1024)
 #define MAX_HOLES                     (16)
+#define MAX_ANIMATIONS                (64)
+#define MAX_ANIMATION_LAYERS          (16)
+#define MAX_ANIMATION_FRAMES          (64)
 
 #define INPUT_ON              0x0000000f // Keyboard, Mouse, Cursor is all ON
 #define INPUT_OFF             0x00000002 // Mouse, Cursor is OFF, but Keyboard is ON
@@ -353,9 +356,9 @@ typedef enum entity_type_t {
 } entity_type_t;
 
 typedef enum fit_type_t {
-		FIT_NONE = 0,
-		FIT_X = 1,
-		FIT_Y = 2,
+	FIT_NONE = 0,
+	FIT_X = 1,
+	FIT_Y = 2,
 } fit_type_t;
 
 typedef enum ng_motor_type {
@@ -1053,6 +1056,59 @@ typedef struct ng_spine_t {
     ng_spine_triggered_event_info_t triggered_events[SPINE_MAX_TRIGGERED_EVENTS];
 } ng_spine_t;
 
+typedef struct ng_animation_frame_t {
+    ng_image* image;
+    ng_point_t offset_old;
+    ng_point_t offset;
+    ng_string_t name;
+    ng_string_t trigger;
+} ng_animation_frame_t;
+
+typedef struct ng_animation_layer_t {
+    float fps;
+    int32_t flags;
+    ng_animation_frame_t frames[MAX_ANIMATION_FRAMES];
+    uint8_t frame_count;
+	uint8_t force_looping;
+	uint8_t looping;
+	ng_string_t name;
+	fit_type_t fit;
+	uint8_t hidden;
+	float current_time;
+	float total_time;
+	int32_t last_frame;
+	uint8_t paused;
+	int32_t force_frame;
+} ng_animation_layer_t;
+
+typedef struct ng_anim_sprite ng_anim_sprite;
+
+typedef struct ng_animation_t {
+    ng_string_t name;
+    float fps;
+    ng_point_t offset;
+    int32_t flags;
+    uint8_t force_looping;
+    ng_animation_layer_t layers[MAX_ANIMATION_LAYERS];
+    uint8_t layer_count;
+} ng_animation_t;
+
+typedef struct ng_anim_pair_t {
+	ng_string_t key;
+	uint32_t value;
+} ng_anim_pair_t;
+
+typedef struct ng_anim_sprite {
+	ng_string_t sheet;
+	uint8_t fps;
+	ng_animation_t animations[MAX_ANIMATIONS];
+	uint8_t animation_count;
+	ng_anim_pair_t* anim_dict;
+	ng_animation_t* current_animation;
+	uint8_t paused;
+	ng_value_t hide_layer_name_dict;
+} ng_anim_sprite;
+
 typedef struct ng_game_image {
 	ng_game_image_type type;
 	union {
@@ -1070,6 +1126,7 @@ typedef struct ng_game_image {
 		struct {
 			ng_image* image;
 		} image;
+		ng_anim_sprite anim_sprite;
 	};
 
 	color_t color;

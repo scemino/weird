@@ -395,3 +395,7 @@ static str_string_result_t str_split_by_character(ng_string_t str, char delimite
   }
   return result;
 }
+
+static fit_type_t str_parse_fit(ng_string_t layer_fit) {
+    return str_cequals(layer_fit, "x") ? FIT_X : (str_cequals(layer_fit, "y") ? FIT_Y : FIT_NONE);
+}

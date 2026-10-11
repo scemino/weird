@@ -101,6 +101,7 @@
 #include "spritesheet.h"
 #include "tsv.h"
 #include "spine.h"
+#include "anim.h"
 #include "entity.h"
 #include "vm.h"
 #include "gfx.h"
