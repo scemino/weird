@@ -2131,16 +2131,12 @@ static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir)
     int32_t walk_allowed = to_int(script_result);
 
     if (walk_allowed) {
-        if (this->use_walkbox_set) {
-            // TODO: Pathfinding mode: Calculate path through the room's walkbox mesh
-            // fprintf(stderr, "TODO: Pathfinding mode\n");
-            // _obj_walk_to(this, target_pos, dest_dir);
-
+        if (!state->debug.ignore_walkbox_set && this->use_walkbox_set) {
             ng_point_t start_pos = this->pos;
             bool use_default_dir = (dest_dir == 0x10);
 
             ng_point_t next_waypoint = { (float)(int32_t)target_pos.x, (float)(int32_t)target_pos.y };
-            room_find_walk_path(&this->walk_path, this->room,this->use_walkbox_set, start_pos, next_waypoint, use_default_dir);
+            room_find_walk_path(&this->walk_path, this->room, this->use_walkbox_set, start_pos, next_waypoint, use_default_dir);
 
             if (this->walk_path.count) {
                 path_copy(&this->full_walk_path, &this->walk_path);

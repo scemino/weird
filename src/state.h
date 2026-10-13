@@ -1805,6 +1805,7 @@ typedef struct app_state_t{
 	struct {
 		uint8_t show_hotspot;
 		uint8_t show_path;
+		uint8_t ignore_walkbox_set;
 	} debug;
 
 	struct {
