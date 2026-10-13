@@ -1753,7 +1753,7 @@ static void obj_render(entity_t* entity) {
     sgl_push_matrix();
     sgl_translate(x, y, 0);
     sgl_scale(sx, sy, 1.0f);
-    sgl_rotate(entity->rotate_motor.float_value + entity->room_rotation, 0, 0, 1);
+    sgl_rotate(sgl_rad(entity->rotate_motor.float_value + entity->room_rotation), 0, 0, 1);
 
     if(!entity->hidden && !entity->deleted && entity->sprite) {
         gfx_draw_image(entity->sprite, (ng_point_t){0, 0}, entity->entity_flipped_x);

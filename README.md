@@ -36,7 +36,6 @@ Then build executable
 * [ ] fix mem usage
 * [ ] compile with C99
 * [ ] fix warnings
-* [ ] sprite animation
 * [ ] clean code
 * [ ] emitters
 * [ ] savegames
@@ -49,6 +48,7 @@ Then build executable
   * [ ] gamepad
   * [ ] touch
   * [x] keyboards
+* [x] sprite animation
 * [x] yack
 * [x] walkboxes
 * [x] actor scaling
@@ -462,30 +462,30 @@ Then build executable
 
 ### Callbacks
 
-* [ ] _receiveKeyDown
-* [ ] _receiveKeyUp
 * [ ] _receiveRefreshPrefs
-* [ ] _receiveClickedUpOffButton
 * [ ] _receiveClickedBlocked
 * [ ] _receiveClickedDragAt
 * [ ] _receiveTouchCanceled
 * [ ] _receiveMouseMoved
-* [ ] _receivePauseAllSounds
-* [ ] _quitGame
 * [ ] _receiveMouseWheel
 * [ ] _receiveAnimatonViewer
 * [ ] receivePreSaveGame
 * [ ] receivePostLoadGame
 * [ ] _receivePreSaveGame
-* [ ] _receivePostLoadGame
 * [ ] _receiveLoadCheck
 * [ ] _receiveSaveCheck
 * [ ] _receiveLoadUI
 * [ ] _receiveSaveUI
 * [ ] _receiveSaveUI2
 * [ ] _receiveControllerPos
-* [ ] _receiveChangeLanguage
 * [ ] _receiveSwipe
+* [x] _receivePostLoadGame
+* [x] _receiveKeyDown
+* [x] _receiveKeyUp
+* [x] _receiveClickedUpOffButton
+* [x] _receivePauseAllSounds
+* [x] _quitGame
+* [x] _receiveChangeLanguage
 * [x] _triggerEvent
 * [x] _receiveEndYackChoices
 * [x] _receiveYackChoice
