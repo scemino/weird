@@ -109,6 +109,46 @@ static void gfx_draw_fill_rect(float x, float y, float w, float h, color_t color
     sgl_enable_texture();
 }
 
+static void gfx_draw_anim_layer(ng_anim_sprite* sprite, ng_animation_layer_t* layer, color_t color) {
+    if (layer->hidden)
+        return;
+
+    int32_t frame_index = layer->force_frame;
+    if (frame_index == -1) {
+        frame_index = layer->total_time > 0.f
+            ? (int32_t)(layer->current_time / layer->total_time * layer->frame_count) : 0;
+        if (frame_index < 0)
+            frame_index = 0;
+        else if (frame_index > (int32_t)layer->frame_count - 1)
+            frame_index = (int32_t)layer->frame_count - 1;
+    }
+
+    if (frame_index >= 0 && frame_index < (int32_t)layer->frame_count) {
+        ng_animation_frame_t* frame = &layer->frames[frame_index];
+        if (frame->image) {
+            sgl_push_matrix();
+            sgl_translate(frame->offset.x, frame->offset.y, 0.f);
+            gfx_draw_sprite(frame->image, color);
+            sgl_pop_matrix();
+        }
+
+        if (frame_index != layer->last_frame && frame->trigger.size && layer->force_frame == -1)
+            sprite->trigger = frame->trigger;
+    }
+
+    layer->last_frame = frame_index;
+}
+
+static void gfx_draw_anim_sprite(ng_anim_sprite* sprite, color_t color) {
+    ng_animation_t* cur = sprite->current_animation;
+    if (!cur)
+        return;
+
+    sgl_translate(cur->offset.x, cur->offset.y, 0.f);
+    for (uint32_t i = 0; i < cur->layer_count; i++)
+        gfx_draw_anim_layer(sprite, &cur->layers[i], color);
+}
+
 static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x) {
     if(img->hidden || img->deleted) return;
 
@@ -165,6 +205,8 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x) {
         if(img->image.image) {
             gfx_draw_sprite(img->image.image, color);
         }
+    } else if(img->type == IMG_ANIM_SPRITE) {
+        gfx_draw_anim_sprite(&img->anim_sprite, color);
     } else if(img->type == IMG_SPINE) {
         ng_spine_t* skeleton = &img->spine;
         spSkeleton *sp_skeleton = skeleton->sp_skel;

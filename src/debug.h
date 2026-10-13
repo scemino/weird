@@ -522,6 +522,7 @@ static const char* _dbg_img_type_name(ng_game_image_type type) {
     case IMG_SHAPE: return "Shape";
     case IMG_SPINE: return "Spine";
     case IMG_LINE: return "Line";
+    case IMG_ANIM_SPRITE: return "AnimSprite";
     default: return "Unknown";
   }
 }

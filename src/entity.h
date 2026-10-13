@@ -80,12 +80,18 @@ static void obj_create_sprite(entity_t* this) {
 
     if (!this->spine) {
         if (!this->sprite) {
-            ng_value_t anims = ng_dict_get(ng_dict(this->j_dict), NG_STRING("animations"));
-            if(anims.type == NGNull) return;
-            /*this->sprite = */anim_sprite_new_with_animations_array(15, anims, this->sheet);
+            if (!this->costume_name.size)
+                return;
 
-            //     // Start default standing animation
-            //     obj_play_stand(this, 0);
+            ng_string_t file = str_format(state->arena, "%.*s.json", (int)this->costume_name.size, this->costume_name.data);
+            this->sprite = anim_sprite_new_with_animations_file(15, file, (ng_string_t){0}, this->costume_sheet, 1);
+            if (!this->sprite) {
+                fprintf(stderr, "Can't load costume '%.*s'\n", (int)file.size, file.data);
+                return;
+            }
+            this->sprite->anim_sprite.user_object = this;
+            // TODO: shader (GGShaderLibrary::get(shaders, 2))
+            obj_play_stand(this, 0);
         }
     } else {
         if (!this->sprite && this->costume_name.size) {
@@ -520,7 +526,9 @@ static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
     if(anim.size == 0) {
         anim = NG_STRING("default");
     }
-    if(!entity->spine) {
+    if(entity->sprite->type == IMG_ANIM_SPRITE) {
+        anim_sprite_play_animation(&entity->sprite->anim_sprite, anim, 0);
+    } else if(!entity->spine) {
         ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), NG_STRING("animations"));
         if(!ng_arr_count(j_animations)) {
             entity->sprite = 0;
@@ -555,7 +563,16 @@ static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
 static void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
     if(!entity->sprite) return;
 
-    if(!entity->spine) {
+    if(entity->sprite->type == IMG_ANIM_SPRITE) {
+        ng_anim_sprite* as = &entity->sprite->anim_sprite;
+        if(anim < 0 || anim >= as->animation_count) return;
+        ng_string_t name = as->animations[anim].name;
+        if(name.size == 0) {
+            name = NG_STRING("default");
+        }
+        ng_dict_set(arena, ng_dict(entity->table), NG_STRING("state"), ng_string(arena, name.data, name.size));
+        anim_sprite_play_animation(as, as->animations[anim].name, 0);
+    } else if(!entity->spine) {
         ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), NG_STRING("animations"));
         if(!ng_arr_count(j_animations)) {
             entity->sprite = 0;
@@ -708,6 +725,9 @@ static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim) {
 
     if(entity->sprite->type == IMG_SPINE) {
         return spine_anim_by_name(&entity->sprite->spine, anim) != -1;
+    }
+    if(entity->sprite->type == IMG_ANIM_SPRITE) {
+        return ng_shgetp_null(entity->sprite->anim_sprite.anim_dict, anim) != NULL;
     }
     if(entity->j_dict.type != NGDictionary)
         return 0;
@@ -872,7 +892,13 @@ static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, floa
 
   uint8_t result = 0;
   ng_game_image* img = e->sprite;
-  if(img->type == IMG_IMAGE) {
+  if(img->type == IMG_ANIM_SPRITE) {
+    ng_string_t real_name = obj_get_animation_real_name(e, anim_name);
+    if(real_name.size && obj_has_animation(e, real_name)) {
+      anim_sprite_play_animation(&img->anim_sprite, real_name, (flags >> 8) & 1);
+      result = 1;
+    }
+  } else if(img->type == IMG_IMAGE) {
     img->image.image = room_get_image(state->arena, e->room->sheet, anim_name);
   } else if(img->type == IMG_SPINE) {
     ng_value_t adjusted_start = vm_call_root_func(NG_STRING("_receiveStartedAnimation"), e->table, ng_string(state->arena, anim_name.data, anim_name.size), 0);
@@ -1421,42 +1447,26 @@ static void obj_create_images(arena_t* arena, entity_t* entity) {
             entity->room_scale.y = spine_scale;
         }
 
-        // // Only looping animations are registered
-        // for(uint32_t i = 0; i < ng_arr_count(anims); i++) {
-        //     ng_dictionary_t *anim = ng_arr_dict(anims, i);
-        //     ng_string_t name = ng_dict_str(anim, NG_STRING("name"));
-        //     if(!name.size || !ng_dict_int(anim, NG_STRING("loop"))) {
-        //         continue;
-        //     }
-        //     if(entity->state_loop_dict.type == NGNull) {
-        //         entity->state_loop_dict = ng_dictionary(arena);
-        //     }
-        //     ng_dict_set(arena, ng_dict(entity->state_loop_dict), name, ng_integer(1));
-        // }
+        // Only looping animations are registered
+        for(uint32_t i = 0; i < ng_arr_count(anims); i++) {
+            ng_dictionary_t *anim = ng_arr_dict(anims, i);
+            ng_string_t name = ng_dict_str(anim, NG_STRING("name"));
+            if(!name.size || !ng_dict_int(anim, NG_STRING("loop"))) {
+                continue;
+            }
+            if(entity->state_loop_dict.type == NGNull) {
+                entity->state_loop_dict = ng_dictionary(arena);
+            }
+            ng_dict_set(arena, ng_dict(entity->state_loop_dict), name, ng_integer(1));
+        }
         // TODO: add to render group, spine timeScale(room_timescale)
     } else if(!is_emitter) {
         ng_value_t v_anims = ng_dict_get(ng_dict(entity->j_dict), NG_STRING("animations"));
-        entity->sprite = anim_sprite_new_with_animations_array(15, v_anims, entity->sheet); // TODO: change fps
-
-        // if(!ng_arr_count(anims)) {
-        //     ng_log("Create images: no animations for entity %.*s\n", (int)entity->key.size, entity->key.data);
-        //     dump(entity->j_dict, 1);
-        //     ng_log("\n");
-        //     return;
-        // }
-        // ng_dictionary_t *j_animation = ng_arr_dict(anims, 0);
-        // ng_array_t *j_frames = ng_dict_arr(j_animation, NG_STRING("frames"));
-        // // TODO: WIP, improve this
-        // if(ng_arr_count(j_frames)) {
-        //     ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
-        //     ng_game_image* game_image = ARENA_ALLOC(arena, ng_game_image);
-        //     game_image->type = IMG_IMAGE;
-        //     game_image->image.image = room_get_image(arena, entity->sheet, j_frame);
-        //     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
-        //     entity->sprite = game_image;
-        // }
-        // TODO: is_animated_sprite = 1, shader from shader_descriptor,
-        // render group, sprite->user_object = entity
+        float fps = entity->fps > 0 ? (float)entity->fps : 15.f;
+        entity->sprite = anim_sprite_new_with_animations_array(fps, v_anims, entity->sheet, (ng_string_t){0});
+        entity->is_animated_sprite = 1;
+        entity->sprite->anim_sprite.user_object = entity;
+        // TODO: shader from shader_descriptor, add to render group
     }
 }
 
@@ -1743,6 +1753,7 @@ static void obj_render(entity_t* entity) {
     sgl_push_matrix();
     sgl_translate(x, y, 0);
     sgl_scale(sx, sy, 1.0f);
+    sgl_rotate(entity->rotate_motor.float_value + entity->room_rotation, 0, 0, 1);
 
     if(!entity->hidden && !entity->deleted && entity->sprite) {
         gfx_draw_image(entity->sprite, (ng_point_t){0, 0}, entity->entity_flipped_x);
@@ -2445,15 +2456,13 @@ static void obj_update(entity_t* entity, float elapsed_s) {
         ng_motor_update(&entity->scale_motor, elapsed_s);
         entity->scale = entity->scale_motor.point_value;
     }
-    // if(entity->alpha_motor.enabled) {
-    //     ng_motor_update(&entity->alpha_motor, elapsed_s);
-    //     entity->color.a = entity->alpha_motor.float_value;
-    // }
-    // if(entity->rotate_motor.enabled) {
-    //     ng_motor_update(&entity->rotate_motor, elapsed_s);
-    //     entity->rotation = entity->rotate_motor.float_value;
-    // }
-
+    if(entity->alpha_motor.enabled) {
+        ng_motor_update(&entity->alpha_motor, elapsed_s);
+        entity->color.a = entity->alpha_motor.float_value;
+    }
+    if(entity->rotate_motor.enabled) {
+        ng_motor_update(&entity->rotate_motor, elapsed_s);
+    }
     if (entity->talking_flag == 1) {
         if (entity->talkie_sid) {
             audio_update_position(entity->talkie_sid, entity->pos.x, entity->pos.y, 0.0f);
@@ -2519,6 +2528,10 @@ static void obj_update(entity_t* entity, float elapsed_s) {
         }
     }
     
+    if(entity->sprite && entity->sprite->type == IMG_ANIM_SPRITE && !entity->hidden) {
+        anim_sprite_update(&entity->sprite->anim_sprite, elapsed_s);
+    }
+
     if(entity->sprite && entity->sprite->type == IMG_SPINE) {
         spine_update(&entity->sprite->spine, elapsed_s);
     }

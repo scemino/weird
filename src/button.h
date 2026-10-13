@@ -42,6 +42,39 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
             bounds[2] = 0.0f;
             bounds[3] = 0.0f;
         }
+    } else if (img->type == IMG_ANIM_SPRITE) {
+        bounds[0] = bounds[1] = bounds[2] = bounds[3] = 0.0f;
+        ng_animation_t* anim = img->anim_sprite.current_animation;
+        if(anim) {
+            int has_bounds = 0;
+            for(int i = 0; i < anim->layer_count; i++) {
+                ng_animation_layer_t* layer = &anim->layers[i];
+                if(layer->hidden || layer->frame_count == 0) continue;
+                int32_t fi = layer->force_frame;
+                if(fi == -1) {
+                    fi = layer->total_time > 0.f
+                        ? (int32_t)(layer->current_time / layer->total_time * layer->frame_count) : 0;
+                    if(fi < 0) fi = 0;
+                    else if(fi > (int32_t)layer->frame_count - 1) fi = (int32_t)layer->frame_count - 1;
+                }
+                ng_animation_frame_t* frame = &layer->frames[fi];
+                if(!frame->image || !frame->image->ss_img) continue;
+                ng_spritesheet_image* ss_img = frame->image->ss_img;
+                float x1 = ss_img->spriteSourceSize.x1 - ss_img->sourceSize.x * 0.5f + frame->offset.x + anim->offset.x;
+                float y1 = ss_img->spriteSourceSize.y1 - ss_img->sourceSize.y * 0.5f + frame->offset.y + anim->offset.y;
+                float x2 = x1 + rect_width(ss_img->spriteSourceSize);
+                float y2 = y1 + rect_height(ss_img->spriteSourceSize);
+                if(!has_bounds) {
+                    bounds[0] = x1; bounds[1] = y1; bounds[2] = x2; bounds[3] = y2;
+                    has_bounds = 1;
+                } else {
+                    if(x1 < bounds[0]) bounds[0] = x1;
+                    if(y1 < bounds[1]) bounds[1] = y1;
+                    if(x2 > bounds[2]) bounds[2] = x2;
+                    if(y2 > bounds[3]) bounds[3] = y2;
+                }
+            }
+        }
     } else {
         NG_ASSERT(0 && "Invalid image type");
     }

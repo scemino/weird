@@ -28,7 +28,8 @@ static void ng_motor_from_to_float(ng_motor* motor, float from, float to, float 
   motor->float_value = from;
   motor->duration = duration;
   motor->elapsed = 0.0f;
-  motor->easing = easing;
+  motor->easing = easing & 0xff;
+  motor->looping = (easing & 0x100) ? 1 : 0;
   motor->enabled = 1;
 }
 
@@ -39,7 +40,8 @@ static void ng_motor_from_to_point(ng_motor* motor, ng_point_t from, ng_point_t 
   motor->point_value = from;
   motor->duration = duration;
   motor->elapsed = 0.0f;
-  motor->easing = easing;
+  motor->easing = easing & 0xff;
+  motor->looping = (easing & 0x100) ? 1 : 0;
   motor->enabled = 1;
 }
 
@@ -60,7 +62,8 @@ static void ng_motor_from_to_color(ng_motor* motor, color_t from, color_t to, fl
   motor->color_value = from;
   motor->duration = duration;
   motor->elapsed = 0.0f;
-  motor->easing = easing;
+  motor->easing = easing & 0xff;
+  motor->looping = (easing & 0x100) ? 1 : 0;
   motor->enabled = 1;
 }
 

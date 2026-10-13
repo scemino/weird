@@ -401,6 +401,7 @@ typedef struct ng_motor {
 	float duration;
 	float elapsed;
 	uint8_t enabled;
+	uint8_t looping;
 	uint32_t loops;
 	ng_motor_type type;
 	ng_motor_easing easing;
@@ -620,6 +621,7 @@ typedef struct entity_t {
 	uint8_t untouchable;
 	uint8_t temporary; // 1: temporary object (deleted when exit room)
 	uint8_t deleted;
+	int32_t fps;
 	uint8_t is_animated_sprite;
 	uint8_t spine;
 	uint8_t screen_space;
@@ -1008,7 +1010,8 @@ typedef enum ng_game_image_type {
 	IMG_TEXT,
 	IMG_SHAPE,
 	IMG_LINE,
-	IMG_SPINE
+	IMG_SPINE,
+	IMG_ANIM_SPRITE
 } ng_game_image_type;
 
 typedef struct ng_text_icon_t {
@@ -1098,9 +1101,14 @@ typedef struct ng_anim_pair_t {
 	uint32_t value;
 } ng_anim_pair_t;
 
+typedef void (*ng_anim_trigger_cb_t)(void* user, ng_string_t trigger);
+
 typedef struct ng_anim_sprite {
 	ng_string_t sheet;
-	uint8_t fps;
+	ng_string_t trigger;
+	ng_anim_trigger_cb_t trigger_cb;
+	void* user_object;
+	float fps;
 	ng_animation_t animations[MAX_ANIMATIONS];
 	uint8_t animation_count;
 	ng_anim_pair_t* anim_dict;
