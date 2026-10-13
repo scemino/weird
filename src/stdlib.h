@@ -188,6 +188,10 @@ static int ng_arr_sort_func(const void* v1, const void* v2) {
   return ng_lower(*a, *b);
 }
 
+static int ng_arr_rsort_func(const void* v1, const void* v2) {
+  return ng_arr_sort_func(v2, v1);
+}
+
 static int ng_arr_sort_func_ex(const void* v1, const void* v2) {
   const ng_value_t* a = (const ng_value_t*)v1;
   const ng_value_t* b = (const ng_value_t*)v2;
@@ -195,21 +199,40 @@ static int ng_arr_sort_func_ex(const void* v1, const void* v2) {
   dink_func_closure_t* closure = ng_func(_default_func);
   closure->locals.data[0] = state->vm.vm->root_table;
   closure->locals.data[1] = *a;
+  vm_push(t, *a);
   vm_call_closure(t, ng_null(), closure, 1, 1);
   ng_value_t a_field = _vm_pop(t);
   closure->locals.data[0] = state->vm.vm->root_table;
   closure->locals.data[1] = *b;
   t->state = THREAD_RUNNING;
+  vm_push(t, *b);
   vm_call_closure(t, ng_null(), closure, 1, 1);
   ng_value_t b_field = _vm_pop(t);
 
   return ng_lower(a_field, b_field);
 }
 
+static int ng_arr_rsort_func_ex(const void* v1, const void* v2) {
+  return ng_arr_sort_func_ex(v2, v1);
+}
+
 static int32_t cmdArraySort(dink_thread_t *thread, uint32_t num_params) {
   if(num_params==1) {
     ng_array_t *arr = ng_arr(vm_get(thread, 0));
     qsort(arr->data, arr->size, sizeof(ng_value_t), ng_arr_sort_func);
+  } else {
+    ng_array_t *arr = ng_arr(vm_get(thread, 0));
+    ng_value_t func = vm_get(thread, 1);
+    _default_func = func;
+    qsort(arr->data, arr->size, sizeof(ng_value_t), ng_arr_sort_func_ex);
+  }
+  return 0;
+}
+
+static int32_t cmdArrayRSort(dink_thread_t *thread, uint32_t num_params) {
+  if(num_params==1) {
+    ng_array_t *arr = ng_arr(vm_get(thread, 0));
+    qsort(arr->data, arr->size, sizeof(ng_value_t), ng_arr_rsort_func);
   } else {
     ng_array_t *arr = ng_arr(vm_get(thread, 0));
     ng_value_t func = vm_get(thread, 1);
@@ -1060,6 +1083,7 @@ static void stdlib_init(void) {
     vm_add_native_func("arrayfind", 2, 2, cmdArrayFind);
     vm_add_native_func("arrayprepend", 2, 2, cmdArrayPrepend);
     vm_add_native_func("arraysort", 1, 2, cmdArraySort);
+    vm_add_native_func("arrayrsort", 1, 2, cmdArrayRSort);
 
     vm_add_native_func("getuserpref", 1, 2, cmdGetUserPref);
     vm_add_native_func("setuserpref", 2, 2, cmdSetUserPref);

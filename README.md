@@ -127,8 +127,8 @@ Then build executable
 
 * [ ] motor
 * [ ] arrayfilter
-* [ ] arrayrsort
 * [ ] appendfile
+* [x] arrayrsort
 * [x] randomodds
 * [x] hash
 * [x] chr
