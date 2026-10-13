@@ -43,9 +43,12 @@ Then build executable
 * [ ] sound
 * [ ] shaders
 * [ ] achievements
-* [ ] inputs
 * [ ] be more consistent in naming types, functions
 * [ ] font with outlining (only used with "Game Paused")
+* [ ] inputs
+  * [ ] gamepad
+  * [ ] touch
+  * [x] keyboards
 * [x] yack
 * [x] walkboxes
 * [x] actor scaling

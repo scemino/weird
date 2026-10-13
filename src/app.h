@@ -70,6 +70,10 @@ static uint32_t app_alignments[]={
     ALIGN_RIGHT,
 };
 
+static void app_quit_now(void) {
+    sapp_quit();
+}
+
 static void app_update_hover(void) {
     // if (!scene_is_hover_active())
     //     return;
@@ -254,6 +258,8 @@ static void _app_init_consts(void) {
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_GEAR_UI"), ng_integer(-30));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("SORT_GAME"), ng_integer(-40));
 
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("true"), ng_integer(1));
+    ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("false"), ng_integer(0));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("YES"), ng_integer(1));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("NO"), ng_integer(0));
     ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("TRUE"), ng_integer(1));
@@ -663,7 +669,7 @@ static void app_event(const sapp_event* event) {
             int focus_state = event->type == SAPP_EVENTTYPE_FOCUSED;
             vm_call_root_func(NG_STRING("_receiveGameFocus"), 
                 ng_integer(focus_state), 0);
-            // scene_pause_game(state ^ 1, 0x100);
+            scene_pause_game(focus_state ^ 1, 0x100);
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_MOVE: {
@@ -731,16 +737,14 @@ static void app_event(const sapp_event* event) {
         }
         case SAPP_EVENTTYPE_KEY_DOWN:
         case SAPP_EVENTTYPE_KEY_UP: {
-            switch(event->key_code) {
-                case SAPP_KEYCODE_SPACE:
-                    state->pan_enabled = event->type == SAPP_EVENTTYPE_KEY_DOWN;
-                break;
-            case SAPP_KEYCODE_ESCAPE:
-                sapp_request_quit();
-                break;
-            default:
-                break;
-            break;
+            int mapped_key = keyboard_translate_key(event->key_code);
+            if(mapped_key) {
+                ng_modifier_key_t mod_keys = keyboard_translate_modifiers(event->modifiers);
+                if(event->type == SAPP_EVENTTYPE_KEY_DOWN) {
+                    scene_key_down(mapped_key, mod_keys);
+                } else {
+                    scene_key_up(mapped_key, mod_keys);
+                }
             }
             break;
         }
@@ -755,24 +759,28 @@ static void app_event(const sapp_event* event) {
 
 static void app_frame(void) {
     audio_update();
+    
+    if(!(state->game.game_running_state & 0x780)) {
+        ng_room *room = state->scene.room;
+
+        // update
+        double frame_time_s = sapp_frame_duration();
+        frame_time_s *= state->game.game_speed;
+        state->game.game_time += frame_time_s;
+        
+        scene_check_events();
+        camera_update(frame_time_s);
+        ng_room_update(room, frame_time_s);
+        scene_update(frame_time_s);
+        vm_run_threads(frame_time_s);
+        sayline_update(frame_time_s);
+        app_update_hover();
+    }
+
     float dw = sapp_widthf();
     float dh = sapp_heightf();
     float dpi = sapp_dpi_scale();
-    ng_room *room = state->scene.room;
-
-    // update
-    double frame_time_s = sapp_frame_duration();
-    frame_time_s *= state->game.game_speed;
-    state->game.game_time += frame_time_s;
     
-    scene_check_events();
-    camera_update(frame_time_s);
-    ng_room_update(room, frame_time_s);
-    scene_update(frame_time_s);
-    vm_run_threads(frame_time_s);
-    sayline_update(frame_time_s);
-    app_update_hover();
-
     // draw
     simgui_new_frame(&(simgui_frame_desc_t){ .width = dw, .height = dh, .delta_time = sapp_frame_duration(), .dpi_scale = dpi });
     dbg_draw();

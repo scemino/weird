@@ -3,6 +3,8 @@ static void scene_render_overlays(void);
 static ng_point_t scene_screen_to_window(ng_point_t p, uint8_t invertYAxis);
 static void dlg_update(void);
 static void scene_end_yack(void);
+static void sayline_done(int32_t id);
+static void app_quit_now(void);
 
 static ng_rect_t scene_game_viewport(float dw, float dh, float min_aspect, float max_aspect) {
     float win_aspect = dw / dh;
@@ -1013,10 +1015,10 @@ static void scene_pause_game(uint8_t pause, uint32_t flag) {
         return;
     }
 
-    ng_value_t canPauseRet = vm_call_root_func(NG_STRING("_receiveCanPauseGame"), 0);
+    ng_value_t can_pause_ret = vm_call_root_func(NG_STRING("_receiveCanPauseGame"), 0);
     int can_pause = 1;
-    if (canPauseRet.type == NGInteger) {
-        can_pause = to_int(canPauseRet);
+    if (can_pause_ret.type == NGInteger) {
+        can_pause = to_int(can_pause_ret);
     }
 
     uint8_t is_forced_pause = (flag & 0x600) != 0;
@@ -1030,14 +1032,12 @@ static void scene_pause_game(uint8_t pause, uint32_t flag) {
         }
 
         const uint32_t current_pause_bits = state->game.game_running_state & 0x780;
-
-        ng_value_t pauseRet = vm_call_root_func(NG_STRING("_receivePauseGame"), 1, ng_integer(current_pause_bits));
+        vm_call_root_func(NG_STRING("_receivePauseGame"), ng_integer(current_pause_bits), 0);
         if (pause) {
             if (prev_pause_bits == 0 && current_pause_bits != 0) {
                 if (can_pause || is_forced_pause) {
-                    ng_value_t soundRet = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), 1, ng_integer(1));
-
-                    if (!to_int(soundRet)) {
+                    ng_value_t sound_ret = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), ng_integer(1), 0);
+                    if (!to_int(sound_ret)) {
                         audio_pause_all_sounds(NG_STRING("master"), true);
                     }
                 }
@@ -1045,9 +1045,8 @@ static void scene_pause_game(uint8_t pause, uint32_t flag) {
             }
         } else {
             if (prev_pause_bits != 0 && current_pause_bits == 0) {
-                ng_value_t soundRet = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), 1, ng_integer(0));
-
-                if (!to_int(soundRet)) {
+                ng_value_t sound_ret = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), ng_integer(0), 0);
+                if (!to_int(sound_ret)) {
                     audio_pause_all_sounds(NG_STRING("master"), false);
                 }
                 scene_input_state(0x8000);
@@ -1132,4 +1131,157 @@ static void scene_set_language(ng_string_t language) {
     state->game.language = language;
     load_language_table(state->arena);
     vm_call_root_func(NG_STRING("_receiveChangeLanguage"), 0);
+}
+
+static void scene_press_to_continue(uint8_t active) {
+    // TODO: Implement press to continue functionality
+    fprintf(stderr, "TODO: scene_press_to_continue: %d\n", active);
+}
+
+static uint8_t scene_is_app_quit_ok(void) {
+    if (!(state->game.game_running_state & 0x11) && ng_dict_has_key(ng_dict(state->vm.vm->root_table), NG_STRING("_quitGame"))) {
+        ng_value_t ret_value = vm_call_root_func(NG_STRING("_quitGame"), 0);
+        int32_t iValue = to_int(ret_value);
+
+        if (!iValue) {
+            return (uint8_t)iValue;
+        }
+    }
+
+    return 1;
+}
+
+static uint8_t scene_key_down(uint32_t key, uint32_t raw_flags) {
+    if ((state->game.game_running_state >> 10) & 1) {
+        state->scene.ignore_key_up = key;
+        scene_press_to_continue(0);
+        return 1;
+    }
+
+    uint32_t combined_key = key | raw_flags;
+    ng_key_bindings_t* keys = &state->input.key_bindings;
+    {
+        // if ((state->game.game_running_state & 1) && console && ((uint16_t)combined_key == 0x1b)) {
+        //     app_quit_now();
+        // }
+
+        if (combined_key == keys->QUIT) {
+            if (scene_is_app_quit_ok()) {
+                app_quit_now();
+            }
+        }
+
+        if (combined_key == keys->FAST_QUIT) {
+            exit(0);
+        }
+
+        {
+            int running_state = state->game.game_running_state;
+            if (!(running_state & 1)) {
+                
+                if (running_state & 0x11) {
+                    // if (combined_key == keys->STEP_FRAME) {
+                    //     state->game.game_running_state = running_state | 0x14;
+                    //     return 1;
+                    // }
+                }
+                else if ((running_state & 0x788) || 
+                         (combined_key == keys->SKIP_DIALOG || combined_key == keys->SKIP_DIALOG2 || combined_key == keys->SKIP_DIALOG3)) {
+                    
+                    float skip_delay = state->settings.SAYLINE_SKIP_DELAY;
+                    if (skip_delay == 0.0f) {
+                        sayline_done(-1);
+                        return 1;
+                    }
+                    
+                    skip_delay += (float)state->sayline_time;
+                    if (state->game.game_time < (double)skip_delay) {
+                        sayline_done(-1);
+                        return 1;
+                    }
+                }
+
+                if (combined_key == keys->PAUSE_GAME && !((running_state >> 3) & 1)) {
+                    uint32_t pause_flag = ~((uint32_t)(running_state >> 7)) & 1;
+                    scene_pause_game(pause_flag, 0x80);
+                    return 1;
+                }
+
+                if (!(running_state & 0x780)) {
+                    // DinkyValue ret_val;
+
+                    // if (combined_key == keys.DEBUG_ANIM_CONTROLLER) {
+                    //     settings.DEBUG_ANIM_CONTROLLER = !settings.DEBUG_ANIM_CONTROLLER;
+                    //     DinkyValue* param1 = settings.DEBUG_ANIM_CONTROLLER ? &DinkyValue_CONST1 : &DinkyValue_CONST0;
+                        
+                    //     j_GGDinkyVM_callRootFunction(&ret_val, DKSTR__receiveAnimatonViewer, param1, &DinkyValue_CONSTNULL, NULL, NULL, NULL);
+                        
+                    //     int i_val = (int)*(uint32_t*)&ret_val.value;
+                    //     if (!i_val) {
+                    //         settings.DEBUG_ANIM_CONTROLLER = 0;
+                    //     }
+                    // }
+
+                    // if (combined_key == keys.DEBUG_SAVE) {
+                    //     DinkyTable* root_table = GGDinkyVM_vm ? GGDinkyVM_vm->_root_table : NULL;
+                    //     j_GGDinkyVM_callTableFunction(&ret_val, root_table, DKSTR__receiveSaveCheck, NULL, NULL, NULL, NULL, NULL);
+                        
+                    //     int save_allowed = (int)*(uint32_t*)&ret_val.value;
+                    //     if (save_allowed == 1 && !this->_cutscene_tid && !this->_current_yack) {
+                    //         j_GameScene_saveGameInSlot(this, 0, 0);
+                    //         return 1;
+                    //     }
+                    // } 
+                    // else if (combined_key == keys.DEBUG_LOAD) {
+                    // if (combined_key == keys.DEBUG_LOAD) {
+                    //     DinkyTable* root_table = GGDinkyVM_vm ? GGDinkyVM_vm->_root_table : NULL;
+                    //     j_GGDinkyVM_callTableFunction(&ret_val, root_table, DKSTR__receiveLoadCheck, NULL, NULL, NULL, NULL, NULL);
+                        
+                    //     int load_allowed = (int)*(uint32_t*)&ret_val.value;
+                    //     if (load_allowed == 1) {
+                    //         j_GGDinkyVM_callTableFunction(&ret_val, root_table, DKSTR__receiveLoadUI, NULL, NULL, NULL, NULL, NULL);
+                    //         return 1;
+                    //     }
+                    // }
+                    // else 
+                    {
+                        if (!((running_state & 0x11) && !((running_state >> 3) & 1)) && 
+                            (!state->scene.input_on_delay && (state->game.input_state & 2))) {
+                            
+                            ng_value_t ret_val = vm_call_root_func(NG_STRING("_receiveKeyDown"), ng_integer(combined_key), 0);
+                            int vm_handled = ng_int(ret_val);
+                            if (vm_handled != 1) {
+                                return 0;
+                            }
+                        } else {
+                            return 0;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return 1;
+}
+
+static uint8_t scene_key_up(int32_t key, int32_t raw_flags) {
+    if (key == state->scene.ignore_key_up) {
+        state->scene.ignore_key_up = 0;
+        return 1;
+    }
+
+    int32_t _game_running_state = state->game.game_running_state;
+    if (!(_game_running_state & 0x780) && 
+        !(_game_running_state & 1) && 
+        //!GGDinkyVM__breakpoint_thread && 
+        !(_game_running_state & 0x11) && 
+        !((state->scene.input_mode >> 0x17) & 1) && 
+        !state->scene.input_on_delay && 
+        (state->game.input_state & 2)) {
+        
+        vm_call_root_func(NG_STRING("_receiveKeyUp"), ng_integer(key | raw_flags), 0);
+    }
+
+    return 1;
 }

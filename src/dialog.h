@@ -28,7 +28,7 @@ static uint8_t _dlg_yack_error(yack_statement_t* statement, ng_string_t message)
 static bool evaluate_dinky_expression(yack_statement_t* statement, ng_string_t expr) {
     ng_string_t code = str_format(state->arena, "return %.*s", expr.size, expr.data);
     
-    ng_value_t result = vm_exec_string(code);
+    ng_value_t result = vm_exec_string(code, state->dialog.name);
 
     if (result.type & 0xc) {
         _dlg_yack_error(statement, NG_STRING("Exec error."));
@@ -143,7 +143,7 @@ static ng_string_t yack_expand_string(ng_string_t str) {
         // const char* filename = this->_filename ? this->_filename->getCString() : "";
         // int32_t lineNumber = this->_line_number;
 
-        ng_value_t result = vm_exec_string(script);
+        ng_value_t result = vm_exec_string(script, state->dialog.name);
 
         if (result.type != NGString) {
             return script;

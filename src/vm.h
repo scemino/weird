@@ -853,23 +853,6 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     }
     case OP_PUSH_VAR: {
       ng_string_t var_name = ng_str(_vm_get_const(closure->func, NG_PARAM3(inst)));
-      
-      // HACK: we should include define.dinky and preprocess code
-      if(str_cequals(var_name, "NO") || str_cequals(var_name, "false")) {
-        vm_push(thread, ng_integer(0));
-        break;
-      }
-      
-      if(str_cequals(var_name, "YES") || str_cequals(var_name, "true")) {
-        vm_push(thread, ng_integer(1));
-        break;
-      }
-
-      if(str_cequals(var_name, "DIR_LEFT")) {
-        vm_push(thread, ng_integer(DIR_LEFT));
-        break;
-      }
-
       ng_value_t* var_value = find_value(this_table, var_name);
       if(var_value) {
         vm_push(thread, *var_value);
@@ -1132,6 +1115,10 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     }
     case OP_PUSH_GLOBAL: {
       ng_string_t global_name = ng_str(_vm_get_const(closure->func, NG_PARAM3(inst)));
+      if(str_cequals(global_name, "_s_debug")) {
+        vm_push(thread, ng_integer(1));
+        break;
+      }
       ng_value_t* global_value = find_value(thread->vm->root_table, global_name);
       if(global_value == 0) {
         fprintf(stderr, "Global not found: %.*s\n", (int)global_name.size, global_name.data);
@@ -1733,7 +1720,7 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
   return (thread->state == 0xca || thread->state == 0xce) ? thread->id : 0;
 }
 
-static ng_value_t vm_exec_string(ng_string_t code) {
+static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
   if(code.size == 0) return ng_null();
 
   size_t hash = ng_hash_bytes(code.data, code.size, ng_hash_seed);
@@ -1744,7 +1731,7 @@ static ng_value_t vm_exec_string(ng_string_t code) {
   struct timespec t0, t1;
   clock_gettime(CLOCK_MONOTONIC, &t0);
 
-  ng_pack_data bytecode = compile_script_to_bytecode(state->arena, NG_STRING("temp.dinky"), str_to_packdata(code));
+  ng_pack_data bytecode = compile_script_to_bytecode(state->arena, filename, str_to_packdata(code));
 
   uint32_t index = state->vm.vm->dink->funcs.count;
   uint32_t n = dink_parse_funcs(state->arena, bytecode,

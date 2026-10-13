@@ -390,6 +390,18 @@ static int32_t cmdFindButtonAt(dink_thread_t *thread, uint32_t num_params) {
   return 1;
 }
 
+static int32_t cmdImageTextOutline(dink_thread_t *thread, uint32_t num_params) {
+  ng_game_image* game_image = to_image(vm_get(thread, 0));
+  color_t color = to_color_v(vm_get(thread, 1));
+  int outline_thickness = num_params == 3 ? to_int(vm_get(thread, 2)) : 1;
+  // TODO:
+  fprintf(stderr, "TODO: cmdImageTextOutline %d\n", outline_thickness);
+  // if(game_image) {
+  //   game_image->text->outline = outline;
+  // }
+  return 0;
+}
+
 static void imagelib_init(void) {
     vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
     vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
@@ -420,4 +432,5 @@ static void imagelib_init(void) {
     vm_add_native_func("imageName", 2, 2, cmdImageName);
     vm_add_native_func("imageClampToScreen", 2, 2, cmdImageClampToScreen);
     vm_add_native_func("findButtonAt", 1, 1, cmdFindButtonAt);
+    vm_add_native_func("imageTextOutline", 2, 3, cmdImageTextOutline);
 }

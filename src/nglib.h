@@ -84,6 +84,7 @@
 #include "rect.h"
 #include "nghashmap.h"
 #include "ngobject.h"
+#include "keyboard.h"
 #include "keys.h"
 #include "clipper_c.h"
 #include "ngpath.h"

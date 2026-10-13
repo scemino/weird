@@ -353,6 +353,14 @@ static uint8_t str_ends_with(ng_string_t s, ng_string_t suffix) {
   return memcmp(s.data + s.size - suffix.size, suffix.data, suffix.size) == 0;
 }
 
+static uint8_t str_cends_with(ng_string_t s, const char* suffix) {
+  uint32_t suffix_len = strlen(suffix);
+  if (s.size < suffix_len) {
+    return 0;
+  }
+  return memcmp(s.data + s.size - suffix_len, suffix, suffix_len) == 0;
+}
+
 static ng_string_t str_substr(ng_string_t s, uint32_t offset, uint32_t len) {
   if (offset >= s.size) {
     return (ng_string_t){0,0};

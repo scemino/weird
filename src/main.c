@@ -9,6 +9,7 @@ int main(int argc, char **argv) {
   if (argc == 2) {
     arena_t *arena = arena_init(MB(512));
     app_state_init(arena);
+    keyboard_init();
     state->arena = arena;
     arena_t *audio_arena = arena_init(MB(1));
     state->audio.arena = audio_arena;

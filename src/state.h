@@ -13,7 +13,7 @@
 #define MAX_SPRITESHEETS              (120)
 #define MAX_SPRITESHEET_IMAGES        (512)
 #define MAX_STACK                     (256)
-#define MAX_NAT_FUNCS                 (300)
+#define MAX_NAT_FUNCS                 (320)
 #define MAX_THREADS                   (1000)
 #define MAX_CALLSTACK                 (100)
 #define MAX_INPUT_STATES              (9)
@@ -61,6 +61,152 @@ typedef struct ng_image ng_image;
 typedef struct ng_spritesheet_image ng_spritesheet_image;
 typedef struct dink_vm_t dink_vm_t;
 typedef struct dink_thread_t dink_thread_t;
+
+typedef enum ng_key_t : uint32_t {
+    kNGKeyUnknown = 0x0,
+    kNGKey0 = 0x30,
+    kNGKey1 = 0x31,
+    kNGKey2 = 0x32,
+    kNGKey3 = 0x33,
+    kNGKey4 = 0x34,
+    kNGKey5 = 0x35,
+    kNGKey6 = 0x36,
+    kNGKey7 = 0x37,
+    kNGKey8 = 0x38,
+    kNGKey9 = 0x39,
+    kNGKeyA = 0x61,
+    kNGKeyB = 0x62,
+    kNGKeyC = 0x63,
+    kNGKeyD = 0x64,
+    kNGKeyE = 0x65,
+    kNGKeyF = 0x66,
+    kNGKeyG = 0x67,
+    kNGKeyH = 0x68,
+    kNGKeyI = 0x69,
+    kNGKeyJ = 0x6a,
+    kNGKeyK = 0x6b,
+    kNGKeyL = 0x6c,
+    kNGKeyM = 0x6d,
+    kNGKeyN = 0x6e,
+    kNGKeyO = 0x6f,
+    kNGKeyP = 0x70,
+    kNGKeyQ = 0x71,
+    kNGKeyR = 0x72,
+    kNGKeyS = 0x73,
+    kNGKeyT = 0x74,
+    kNGKeyU = 0x75,
+    kNGKeyV = 0x76,
+    kNGKeyW = 0x77,
+    kNGKeyX = 0x78,
+    kNGKeyY = 0x79,
+    kNGKeyZ = 0x7a,
+    kNGKeyBackQuote = 0x60,
+    kNGKeyMinus = 0x2d,
+    kNGKeyEquals = 0x3d,
+    kNGKeyLeftBracket = 0x5b,
+    kNGKeyRightBracket = 0x5d,
+    kNGKeyBackSlash = 0x5c,
+    kNGKeySemicolon = 0x3b,
+    kNGKeySingleQuote = 0x27,
+    kNGKeyComma = 0x2c,
+    kNGKeyPeriod = 0x2e,
+    kNGKeySlash = 0x2f,
+    kNGKeyReturn = 0xa,
+    kNGKeyEscape = 0x1b,
+    kNGKeyBackspace = 0x8,
+    kNGKeyTab = 0x9,
+    kNGKeySpace = 0x20,
+    kNGNonPrintingKeys = 0x80,
+    kNGKeyF5 = 0x81,
+    kNGKeyKeyPad1 = 0x82,
+    kNGKeyKeyPad2 = 0x83,
+    kNGKeyKeyPad3 = 0x84,
+    kNGKeyKeyPad4 = 0x85,
+    kNGKeyKeyPad5 = 0x86,
+    kNGKeyKeyPad6 = 0x87,
+    kNGKeyKeyPad7 = 0x88,
+    kNGKeyKeyPad8 = 0x89,
+    kNGKeyKeyPad9 = 0x8a,
+    kNGKeyHome = 0x8b,
+    kNGKeyPageUp = 0x8c,
+    kNGKeyDelete = 0x8d,
+    kNGKeyEnd = 0x8e,
+    kNGKeyPageDown = 0x8f,
+    kNGKeyRightArrow = 0x90,
+    kNGKeyLeftArrow = 0x91,
+    kNGKeyDownArrow = 0x92,
+    kNGKeyUpArrow = 0x93,
+    kNGKeyLeftControl = 0x94,
+    kNGKeyLeftShift = 0x95,
+    kNGKeyLeftAlt = 0x96,
+    kNGKeyLeftCommand = 0x97,
+    kNGKeyRightControl = 0x98,
+    kNGKeyRightShift = 0x99,
+    kNGKeyRightAlt = 0x9a,
+    kNGKeyRightCommand = 0x9b,
+    kNGKeySelect = 0x9c,
+    kNGKeyExclaim = 0x9d,
+    kNGKeyQuote = 0x9e,
+    kNGKeyHash = 0x9f,
+    kNGKeyPercent = 0xa0,
+    kNGKeyDollar = 0xa1,
+    kNGKeyAmpersand = 0xa2,
+    kNGKeyLeftParen = 0xa3,
+    kNGKeyRightParen = 0xa4,
+    kNGKeyAsterisk = 0xa5,
+    kNGKeyPlus = 0xa6,
+    kNGKeyColon = 0xa7,
+    kNGKeyLess = 0xa8,
+    kNGKeyGreater = 0xa9,
+    kNGKeyQuestion = 0xaa,
+    kNGKeyAt = 0xab,
+    kNGKeyCaret = 0xac,
+    kNGKeyUnderscore = 0xad,
+    kNGKeyBack = 0xae,
+    kNGButtonFlag = 0x4000,
+    kNGButtonX = 0x4001,
+    kNGButtonA = 0x4002,
+    kNGButtonB = 0x4003,
+    kNGButtonY = 0x4004,
+    kNGButtonLeftBumper = 0x4005,
+    kNGButtonRightBumper = 0x4006,
+    kNGButtonRightTrigger = 0x4007,
+    kNGButtonLeftTrigger = 0x4008,
+    kNGButtonStart = 0x4009,
+    kNGButtonBack = 0x400a,
+    kNGButtonLeftStick = 0x400b,
+    kNGButtonRightStick = 0x400c,
+    kNGMouseLeft = 0x400d,
+    kNGMouseMiddle = 0x400e,
+    kNGMouseRight = 0x400f,
+    kNGDirectionPadUp = 0x4010,
+    kNGDirectionPadRight = 0x4011,
+    kNGDirectionPadDown = 0x4012,
+    kNGDirectionPadLeft = 0x4013,
+    kNGLeftStickUp = 0x4014,
+    kNGLeftStickRight = 0x4015,
+    kNGLeftStickDown = 0x4016,
+    kNGLeftStickLeft = 0x4017,
+    kNGRightStickUp = 0x4018,
+    kNGRightStickRight = 0x4019,
+    kNGRightStickDown = 0x401a,
+    kNGRightStickLeft = 0x401b
+} ng_key_t;
+
+typedef enum ng_modifier_key_t : uint32_t {
+    kNGKeyModifierNone = 0x0,
+    kNGKeyModifierShift = 0x10000,
+    kNGKeyModifierControl = 0x20000,
+    kNGKeyModifierAlt = 0x40000,
+    kNGKeyModifierCommand = 0x80000,
+    kNGKeyModifierCaplock = 0x100000,
+    kNGKeyModifierNumlock = 0x200000
+} ng_modifier_key_t;
+
+typedef struct ng_modifier_keymap_t {
+    uint32_t pattern;
+    ng_modifier_key_t modifier_key;
+} ng_modifier_keymap_t;
 
 typedef enum ng_render_group {
     kGGRenderGroupDefault = 0x0,
@@ -1423,6 +1569,52 @@ typedef enum ng_layout_units_t {
     LAYOUT_PIXELS = 0x1
 } ng_layout_units_t;
 
+typedef struct ng_key_bindings_t {
+	int32_t SKIP_DIALOG;
+	int32_t SKIP_DIALOG2;
+	int32_t SKIP_DIALOG3;
+	int32_t PAUSE_GAME;
+	int32_t OPTIONS;
+	int32_t DEBUG_OPTIONS;
+	int32_t DEBUG_SAVE;
+	int32_t DEBUG_LOAD;
+	int32_t DEBUG_LOAD_AUTOSAVE;
+	int32_t DEBUG_HIDE_LAYER_F;
+	int32_t DEBUG_HIDE_LAYER_B;
+	int32_t DEBUG_ANIM_CONTROLLER;
+	int32_t DEBUG_RESTART_GAME;
+	int32_t DEBUG_GOTO_ERROR;
+	int32_t DEBUG_SHOW_LOADS;
+	int32_t DEBUG_CLIP_INFO;
+	int32_t DEBUG_SCREEN_SHOT;
+	int32_t DEBUG_NOUI;
+	int32_t DEBUG_FULLSCREEN;
+	int32_t FAST_QUIT;
+	int32_t QUIT;
+	int32_t EFFECTS_VOLUME_UP;
+	int32_t EFFECTS_VOLUME_DOWN;
+	int32_t MUSIC_VOLUME_UP;
+	int32_t MUSIC_VOLUME_DOWN;
+	int32_t MASTER_VOLUME_UP;
+	int32_t MASTER_VOLUME_DOWN;
+	int32_t AUDIO_MUTE;
+	int32_t OVERRIDE_CUTSCENE;
+	int32_t TAKE_SCREENSHOT;
+	int32_t TAKE_SCREENSHOTUI;
+	int32_t SHOW_DEBUGGER;
+	int32_t BREAK_DEBUGGER;
+	int32_t BREAK_TESTER;
+	int32_t STEP_FRAME;
+	int32_t CONTROLLER_LCLICK;
+	int32_t CONTROLLER_RCLICK;
+	int32_t CLEAR_PREFS;
+	int32_t ESC;
+	int32_t LEFT;
+	int32_t RIGHT;
+	int32_t UP;
+	int32_t DOWN;
+} ng_key_bindings_t;
+
 typedef struct app_state_t{
 	uint64_t last_time;
 	arena_t* arena;
@@ -1544,6 +1736,7 @@ typedef struct app_state_t{
 		ng_point_t half_source;
 		ng_point_t screen_size;
 		ng_button* drag_button_id;
+		uint8_t ignore_key_up;
 	} scene;
 
 	struct {
@@ -1613,6 +1806,13 @@ typedef struct app_state_t{
 		uint8_t show_hotspot;
 		uint8_t show_path;
 	} debug;
+
+	struct {
+		uint32_t keys[256];
+		uint32_t inv_keys[256];
+		ng_modifier_keymap_t modifier_keys[0xc];
+		ng_key_bindings_t key_bindings;
+	} input;
 
 } app_state_t;
 
