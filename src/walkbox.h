@@ -457,7 +457,7 @@ static ng_point_t wb_closest_point_inside_poly(joined_walk_polygon_t* poly, ng_p
     bool matches_end   = (out_point.x == line_end.x   && out_point.y == line_end.y);
 
     if (!matches_start && !matches_end) {
-        if (!wb_fudgePointInPoly(poly, out_point, NULL)) {
+        if (!wb_fudgePointInPoly(poly, out_point, &out_point)) {
             float dir_x = out_point.x - line_start.x;
             float dir_y = out_point.y - line_start.y;
             float dist = sqrtf(dir_x * dir_x + dir_y * dir_y);
