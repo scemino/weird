@@ -8,6 +8,7 @@ static ng_point_t* obj_room_position(const entity_t* e, ng_point_t* out_point);
 static ng_point_t obj_camera_offset(entity_t* e);
 static ng_point_t room_to_screen(ng_point_t pos, uint32_t options);
 static ng_point_t* scene_screen_size(ng_point_t* outSize, ng_layout_units_t units);
+static void camera_at(ng_point_t pos);
 
 static void refresh_ui(uint8_t state) {
     // TODO: refresh_ui
@@ -238,6 +239,9 @@ static void camera_update(float delta) {
     // update camera motors (zoom, move, rotate, offset)
     ng_motor_update(&state->scene.camera_zoom_motor, delta);
     ng_motor_update(&state->scene.camera_move_motor, delta);
+    if(state->scene.camera_move_motor.enabled) {
+        camera_at(state->scene.camera_move_motor.point_value);
+    }
     ng_motor_update(&state->scene.camera_rotate_motor, delta);
     ng_motor_update(&state->scene.camera_offset_motor, delta);
 

@@ -172,12 +172,18 @@ static int32_t cmdCameraZoom(dink_thread_t *thread, uint32_t num_params) {
   } else if(num_params == 3) {
     float time = to_float(vm_get(thread, 0));
     float start = to_float(vm_get(thread, 1));
+    if (start == -1234567.0f) {
+      start = state->scene.camera_zoom_motor.float_value;
+    }
     float end = to_float(vm_get(thread, 2));
     cameraZoomFromTo(start, end, time, NG_MOTOR_EASING_LINEAR);
   } else if(num_params == 4) {
     int easing = ng_int(vm_get(thread, 0));
     float time = to_float(vm_get(thread, 1));
     float start = to_float(vm_get(thread, 2));
+    if (start == -1234567.0f) {
+      start = state->scene.camera_zoom_motor.float_value;
+    }
     float end = to_float(vm_get(thread, 3));
     cameraZoomFromTo(start, end, time, easing);
   } else {
