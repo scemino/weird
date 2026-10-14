@@ -1045,6 +1045,17 @@ static int32_t cmdObjectEmitter(dink_thread_t* thread, int32_t num_params) {
   return 0;
 }
 
+static int32_t cmdActorMouthFrames(dink_thread_t* thread, int32_t num_params) {
+    entity_t* actor = vm_get_entity(thread, 0);
+    ng_string_t mouth_frame = ng_str(vm_get(thread, 1));
+
+    if (actor && actor->sprite && actor->spine) {
+      obj_set_mouth_frames(actor, mouth_frame);
+    }
+
+    return 0;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1134,6 +1145,7 @@ static void entitylib_init(void) {
     vm_add_native_func("actorFacing", 1, 1, cmdActorFacing);
     vm_add_native_func("actorDistanceTo", 2, 2, cmdActorDistanceTo);
     vm_add_native_func("actorWalkForward", 2, 2, cmdActorWalkForward);
+    vm_add_native_func("actorMouthFrames", 2, 2, cmdActorMouthFrames);
 
     vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);
     vm_add_native_func("actorAnimationTimeScale", 1, 2, cmdActorAnimationTimeScale);

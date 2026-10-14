@@ -206,13 +206,13 @@ static void obj_set_attachment(entity_t* this, const char* slot, const char* nam
     spSkeleton_setAttachment(this->sprite->spine.sp_skel, slotName, attachmentName);
 }
 
-static uint8_t obj_set_mouth_frames(entity_t* this, const char* mouth) {
-    if (!mouth || !mouth[0]) {
+static uint8_t obj_set_mouth_frames(entity_t* this, ng_string_t mouth) {
+    if (!mouth.size) {
         return false;
     }
 
-    strcpy(this->mouth_prefix, mouth);
-    this->mouth_prefix_offset = strlen(mouth) - 1;
+    strncpy(this->mouth_prefix, (char*)mouth.data, mouth.size);
+    this->mouth_prefix_offset = mouth.size - 1;
 
     if (spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "FRONT_MOUTH", this->mouth_prefix)) {
         this->flags |= 0x100; // Bit 8: Front mouth attachment exists
@@ -1681,7 +1681,7 @@ static void obj_find_mouth(entity_t* this) {
 
     bool hasMissingAttachment = false;
 
-    obj_set_mouth_frames(this, "MOUTH1");
+    obj_set_mouth_frames(this, NG_STRING("MOUTH1"));
 
     // Check if FRONT_MOUTH attachments 1 through 6 exist
     bool hasFrontMouth1 = (spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "FRONT_MOUTH", "MOUTH1") != NULL);
