@@ -1152,6 +1152,7 @@ typedef struct ng_game_image {
 	ng_point_t origin;
 	float rotation;
 	ng_game_image* parent;
+	uint32_t child_order;
 	ng_motor alpha_motor;
 	ng_motor pos_motor;
 	ng_motor offset_motor;

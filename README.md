@@ -64,10 +64,11 @@ Then build executable
 * [ ] vendor text bubble not visible
 * [ ] actor glitch when turning
 * [ ] dialog choices hit tests are incorrects
-* [ ] sometimes we can't open the restroom with the key
 * [ ] cannot grab inventory item just by clicking on it and move mouse
 * [ ] some texts are outside the bubbles
-* [ ] settings are no more visible
+* [ ] invalid color icon in settings
+* [x] settings are no more visible
+* [x] sometimes we can't open the restroom with the key
 * [x] actor facing is incorrect in ScurvydogShack
 * [x] icons in texts are not positionned correctly
 * [x] Variable not found: RANDOM

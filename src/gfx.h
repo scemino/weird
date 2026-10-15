@@ -226,10 +226,19 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x) {
         NG_ASSERT(0 && "Invalid image type");
     }
 
-    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-        ng_game_image* img_child = state->gfx.images.data[i];
-        if(img_child->parent != img) continue;
-        gfx_draw_image(img_child, (ng_point_t){0, 0}, flip_x);
+    uint32_t child_order = 0;
+    for(uint32_t child_index = 0; child_index < state->gfx.images.count; child_index++) {
+        ng_game_image* next_child = 0;
+        for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+            ng_game_image* img_child = state->gfx.images.data[i];
+            if(img_child->parent == img && img_child->child_order > child_order &&
+               (!next_child || img_child->child_order < next_child->child_order)) {
+                next_child = img_child;
+            }
+        }
+        if(!next_child) break;
+        child_order = next_child->child_order;
+        gfx_draw_image(next_child, (ng_point_t){0, 0}, flip_x);
     }
 
     sgl_pop_matrix();

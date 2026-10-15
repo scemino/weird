@@ -210,6 +210,17 @@ static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
   // printf("Setting %p.parent = %p\n", game_image2, game_image1);
   if(game_image2) {
     game_image2->parent = game_image1;
+    game_image2->child_order = 0;
+    if(game_image1) {
+      game_image2->child_order = 1;
+      for(uint32_t i = 0; i < state->gfx.images.count; i++) {
+        ng_game_image* sibling = state->gfx.images.data[i];
+        if(sibling != game_image2 && sibling->parent == game_image1 &&
+           sibling->child_order >= game_image2->child_order) {
+          game_image2->child_order = sibling->child_order + 1;
+        }
+      }
+    }
   }
   return 0;
 }

@@ -40,16 +40,18 @@ static uint32_t _scene_find_empty_img_slot(void) {
     return state->gfx.images.count;
 }
 
-static int compare_images(const void* a, const void* b) {
-    ng_game_image* img_a = *(ng_game_image**)a;
-    ng_game_image* img_b = *(ng_game_image**)b;
-    if(img_a->sort < img_b->sort) return -1;
-    if(img_a->sort > img_b->sort) return 1;
-    return img_b - img_a;
-}
-
 static void scene_sort_image(void) {
-    qsort(state->gfx.images.data, state->gfx.images.count, sizeof(ng_game_image*), compare_images);
+    for (uint32_t i = 1; i < state->gfx.images.count; i++) {
+        ng_game_image* image = state->gfx.images.data[i];
+        uint32_t j = i;
+
+        while (j > 0 && state->gfx.images.data[j - 1]->sort > image->sort) {
+            state->gfx.images.data[j] = state->gfx.images.data[j - 1];
+            j--;
+        }
+
+        state->gfx.images.data[j] = image;
+    }
 }
 
 static void scene_add(ng_game_image* image) {
@@ -64,6 +66,7 @@ static void scene_detach_image(ng_game_image* image) {
     for(uint32_t i = 0; i < state->gfx.images.count; i++) {
         if(state->gfx.images.data[i] == image) {
             state->gfx.images.data[i]->parent = 0;
+            state->gfx.images.data[i]->child_order = 0;
             return;
         }
     }
