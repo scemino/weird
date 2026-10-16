@@ -414,7 +414,7 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
     ng_dict_set(state->vm.vm->arena, ng_dict(obj->table), NG_STRING("_type"), ng_integer((int)obj->type));
     ng_dict_set(state->vm.vm->arena, ng_dict(obj->table), NG_STRING("_room_id"), ng_integer(room->id));
 
-    if(obj->type != ENTITY_TYPE_SPOT) {
+    if(obj->type != ENTITY_TYPE_SPOT && obj->type != ENTITY_TYPE_EMITTER) {
       // normalize hotspot
       qd_normalize(&obj->hotspot);
     }
@@ -621,10 +621,9 @@ static void room_enter(arena_t *arena, ng_room* room) {
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* e = room->layer_entities.data[i];
     if(e->type == ENTITY_TYPE_ACTOR) continue;
-    // TODO: start emitter
-    // if(e->type == ENTITY_TYPE_EMITTER && e->emitter_data.active) {
-    //   obj_start_emitter(e);
-    // }
+    if(e->type == ENTITY_TYPE_EMITTER) {
+      obj_start_emitter(e);
+    }
     obj_enter_room(e);
     if(str_cequals(e->key, "restroomDoor")) {
       int tmp=42;

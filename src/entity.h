@@ -44,6 +44,11 @@ static void stop_talking(entity_t* actor);
 static void obj_set_skin(entity_t *e, ng_string_t skin);
 static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
 static particle_system_t* ps_new_with_name(ng_string_t name, uint8_t no_cache);
+static void ps_render_group(particle_system_t* self, uint32_t render_group);
+static void ps_particle_system_color(particle_system_t* self, color_t color);
+static void particle_emitter_setup_arrays(particle_emitter_t* e);
+static void ps_particle_system_render(particle_system_t* self, ng_point_t pos);
+static int32_t ps_emitter_type(particle_system_t* self, int32_t type);
 static float room_wind_rotation(const ng_room* self, const ng_point_t* factor);
 static void ps_particle_system_position(particle_system_t* self, ng_point_t pos, ng_point_t scale, float angle);
 static void ps_particle_system_wind(particle_system_t* self, ng_point_t wind);
@@ -51,7 +56,7 @@ static uint8_t ps_particle_system_is_stopped(particle_system_t* self);
 static void attached_emitter_free(attached_emitter_t* self);
 static void ps_particle_system_die(particle_system_t* self, uint8_t state);
 static void ps_particle_system_update(particle_system_t* self, float delta);
-static void particle_emitter_restart(particle_emitter_t* self);
+static void ps_particle_system_restart(particle_system_t* self);
 static void particle_system_fast_forward(particle_system_t* self, float seconds);
 static uint8_t obj_play_spine_anim(entity_t* e, int track_index, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration);
 static void obj_update_zsort(entity_t* e);
@@ -61,6 +66,7 @@ static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
     entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
+    entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
     NG_ASSERT(state->entities.object_id.next_id < state->entities.object_id.end);
     entity->id = state->entities.object_id.next_id;
     entity->table = table;
@@ -417,6 +423,7 @@ static entity_t *obj_new_with_anim(ng_string_t key, ng_string_t filename, uint8_
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
     entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
+    entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
     NG_ASSERT(state->entities.actor_id.next_id < state->entities.actor_id.end);
     entity->id = state->entities.actor_id.next_id;
     entity->key = key;
@@ -434,6 +441,7 @@ static entity_t *obj_new_with_text(arena_t* arena, ng_font* font, ng_string_t te
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
     entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
+    entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
     NG_ASSERT(state->entities.actor_id.next_id < state->entities.actor_id.end);
     entity->id = state->entities.actor_id.next_id;
     uint8_t* buf = ARENA_ALLOC_ARRAY(arena, uint8_t, 64);
@@ -698,12 +706,12 @@ static uint32_t obj_find_attachment_types(entity_t* e) {
     //     }
     // }
 
-    // TODO: Aggregate flags from active attached particle emitters
-    // for (size_t i = 0; i < MAX_ATTACHED_EMITTERS; ++i) {
-    //     if (e->attached_emitters[i].emitter) {
-    //         flags |= e->attached_emitters[i].flags;
-    //     }
-    // }
+    // Aggregate flags from active attached particle emitters
+    for (size_t i = 0; i < MAX_ATTACHED_EMITTERS; ++i) {
+        if (e->attached_emitters[i].emitter) {
+            flags |= e->attached_emitters[i].flags;
+        }
+    }
 
     return flags;
 }
@@ -1318,8 +1326,6 @@ static void obj_update_emitter(entity_t* self, int32_t slot, float delta) {
 }
 
 static void obj_create_emitter(entity_t* e, uint32_t slot) {
-    // TODO: obj_create_emitter
-    fprintf(stderr, "TODO: obj_create_emitter\n");
     if (e->attached_emitters[slot].emitter) {
         return;
     }
@@ -1327,8 +1333,8 @@ static void obj_create_emitter(entity_t* e, uint32_t slot) {
     particle_system_t* particle_system = ps_new_with_name(e->emitter_data.name, 0);
     e->attached_emitters[slot].emitter = particle_system;
 
-    // TODO: ps_render_group(particle_system, e->render_group);
-    // TODO: ps_emitter_type(particle_system, e->emitter_data.type);
+    ps_render_group(particle_system, e->render_group);
+    ps_emitter_type(particle_system, e->emitter_data.type);
 
     uint32_t emitter_count = ng_arrlenu(particle_system->emitters);
     for (uint32_t i = 0; i < emitter_count; ++i)  {
@@ -1339,6 +1345,7 @@ static void obj_create_emitter(entity_t* e, uint32_t slot) {
         emitter->line_position.p2 = e->hotspot.p2;
 
         emitter->max_particles = (float)(emitter->max_particles) * e->emitter_data.count_factor;
+        particle_emitter_setup_arrays(emitter); // the arrays must fit the scaled max_particles
 
         emitter->particle_lifespan.x *= e->emitter_data.lifetime_factor;
         emitter->particle_lifespan.y *= e->emitter_data.lifetime_factor;
@@ -1347,8 +1354,8 @@ static void obj_create_emitter(entity_t* e, uint32_t slot) {
     e->attached_emitters[slot].flags = 0x1000;
     e->attached_emitters[slot].size = 1.0f;
     e->attachment_types |= 0x1000;
-
     obj_update_emitter(e, slot, 0);
+
 }
 
 static void obj_start_emitter(entity_t* e) {
@@ -1363,7 +1370,7 @@ static void obj_start_emitter(entity_t* e) {
             obj_create_emitter(e, slot);
             if (attached->emitter) {
                 attached->flags = 0x1000;
-                particle_emitter_restart(attached->emitter);
+                ps_particle_system_restart(attached->emitter);
                 particle_system_fast_forward(attached->emitter, e->emitter_data.prime);
                 break;
             }
@@ -1520,26 +1527,24 @@ static void obj_render_attachments(entity_t* e, uint32_t type, color_t room_colo
 
     sgl_pop_matrix();
 
-    // -------------------------------------------------------------------------
-    // TODO: Render Attached Particle Emitters
-    // -------------------------------------------------------------------------
-    // for (int i = 0; i < MAX_ATTACHED_EMITTERS; ++i)  {
-    //     attached_emitter_t* att = &e->attached_emitters[i];
-    //     if (att->emitter && (att->flags & type))  {
-    //         sgl_push_matrix();
+    for (int i = 0; i < MAX_ATTACHED_EMITTERS; ++i)  {
+        attached_emitter_t* att = &e->attached_emitters[i];
+        if (att->emitter && (att->flags & type))  {
+            sgl_push_matrix();
 
-    //         color_t color;
-    //         color.r = clamp(room_color.r, 0.0f, 1.0f);
-    //         color.g = clamp(room_color.g, 0.0f, 1.0f);
-    //         color.b = clamp(room_color.b, 0.0f, 1.0f);
-    //         color.a = clamp(e->color.a,   0.0f, 1.0f);
+            // components below 1/255 or above 254/255 are snapped to 0 or 1
+            float comps[4] = { room_color.r, room_color.g, room_color.b, e->color.a };
+            for (int k = 0; k < 4; ++k) {
+                if (!(0.00392156886f <= comps[k])) comps[k] = 0.0f;
+                else if (!(comps[k] <= 0.996078432f)) comps[k] = 1.0f;
+            }
 
-    //         particle_system_color(att->emitter, &color);
-    //         particle_system_render(att->emitter, att->offset);
+            ps_particle_system_color(att->emitter, (color_t){comps[0], comps[1], comps[2], comps[3]});
+            ps_particle_system_render(att->emitter, (ng_point_t){0.0f, 0.0f});
 
-    //         sgl_pop_matrix();
-    //     }
-    // }
+            sgl_pop_matrix();
+        }
+    }
 
     // -------------------------------------------------------------------------
     // Render Attached UI / Speech Images (GameImage)
@@ -2462,6 +2467,11 @@ static void obj_update(entity_t* entity, float elapsed_s) {
     }
     if(entity->rotate_motor.enabled) {
         ng_motor_update(&entity->rotate_motor, elapsed_s);
+    }
+    if (entity->attachment_types) {
+        for (int32_t slot = 0; slot < MAX_ATTACHED_EMITTERS; ++slot) {
+            obj_update_emitter(entity, slot, elapsed_s);
+        }
     }
     if (entity->talking_flag == 1) {
         if (entity->talkie_sid) {

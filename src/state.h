@@ -457,11 +457,16 @@ typedef struct particle_curve_t {
     ng_point_t curve2[MAX_CURVE_POINTS];
 } particle_curve_t;
 
+typedef struct ng_line_t {
+	ng_point_t p1;
+	ng_point_t p2;
+} ng_line_t;
+
 typedef struct emitter_template_t {
     ng_string_t name;
     ng_string_t texture_name;
 	sg_view texture;
-    //class _shader_descriptor;
+    ng_string_t shader_descriptor;
     uint32_t particle_type;
     uint8_t mipmapped;
     uint8_t burst;
@@ -489,7 +494,7 @@ typedef struct emitter_template_t {
     int32_t texture_frame_rate;
     ng_point_t texture_frame_anchor;
     int32_t texture_frame_anchor_type;
-    // ng_line_t line_position;
+    ng_line_t line_position;
     ng_rect_t rect_position;
     uint8_t absolute_angle;
     uint8_t size_split_axis;
@@ -527,10 +532,15 @@ typedef struct particle_data_t {
     uint32_t texture_frame_start;
 } particle_data_t;
 
-typedef struct ng_line_t {
-	ng_point_t p1;
-	ng_point_t p2;
-} ng_line_t;
+typedef struct ps_quad_vertex_t {
+    float x, y;
+    uint32_t color;
+    float u, v;
+} ps_quad_vertex_t;
+
+typedef struct ps_quad_t {
+    ps_quad_vertex_t bl, br, tl, tr;
+} ps_quad_t;
 
 typedef struct particle_emitter_t {
 	emitter_template_t* emitter_template;
@@ -546,6 +556,8 @@ typedef struct particle_emitter_t {
 	uint8_t burst;
 	uint32_t particle_type;
 	uint32_t emitter_type;
+	uint32_t render_group;
+	uint32_t render_flags;
 	ng_point_t position;
 	ng_point_t position_variance;
 	ng_point_t particle_lifespan;
@@ -580,7 +592,21 @@ typedef struct particle_emitter_t {
 	float emission_rate;
 	float delta_time;
 	ng_line_t line_position;
-	particle_data_t particles[MAX_PARTICLES];
+	ng_point_t wind;
+	float emission_matrix[16];
+	ng_point_t texture_frame_size;
+	ng_point_t texture_frame_coords;
+	uint32_t texture_frame_count;
+	ng_point_t emission_noise_offset;
+	particle_data_t* particles;
+	ps_quad_t* quads;
+	color_t color;
+	uint8_t hidden;
+	ng_point_t node_position;
+	uint8_t premult_alpha;
+	float xscale;
+	float yscale;
+	float rotation;
 	uint32_t particle_count;
 	float emit_counter;
 	uint8_t active;
@@ -591,6 +617,7 @@ typedef struct particle_emitter_t {
 } particle_emitter_t;
 
 typedef struct particle_system_t {
+	uint32_t render_group;
 	particle_emitter_t** emitters;
 } particle_system_t;
 
@@ -1724,6 +1751,7 @@ typedef struct app_state_t{
 		sg_pass_action pass_action;
 		sgl_pipeline pip;
 		sgl_pipeline pip_blend_add;
+		sgl_pipeline pip_blend_screen;
 		sg_sampler smp;
 		ng_game_images images;
 	} gfx;
