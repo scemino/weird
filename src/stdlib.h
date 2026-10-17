@@ -927,7 +927,8 @@ static int32_t cmdArrayAdd(dink_thread_t *thread, uint32_t num_params) {
   }
 
   fprintf(stderr, "Adding to non-array.\n");
-  return 0xce;
+  vm_dump_callstack(thread);
+  return THREAD_ERROR;
 }
 
 static int32_t cmdArrayInsertBefore(dink_thread_t *thread, uint32_t num_params) {
@@ -937,12 +938,14 @@ static int32_t cmdArrayInsertBefore(dink_thread_t *thread, uint32_t num_params) 
 
   if(array.type != NGArray) {
     fprintf(stderr, "Inserting into non-array.\n");
-    return 0xce;
+    vm_dump_callstack(thread);
+    return THREAD_ERROR;
   }
 
   if(index.type != NGInteger) {
     fprintf(stderr, "Using non-int as an array index..\n");
-    return 0xce;
+    vm_dump_callstack(thread);
+    return THREAD_ERROR;
   }
 
   int index_value = NG_CLAMP(ng_int(index), 0, ng_arr(array)->size-1);
@@ -958,12 +961,14 @@ static int32_t cmdArrayInsertAfter(dink_thread_t *thread, uint32_t num_params) {
 
   if(array.type != NGArray) {
     fprintf(stderr, "Inserting into non-array.\n");
-    return 0xce;
+    vm_dump_callstack(thread);
+    return THREAD_ERROR;
   }
 
   if(index.type != NGInteger) {
     fprintf(stderr, "Using non-int as an array index..\n");
-    return 0xce;
+    vm_dump_callstack(thread);
+    return THREAD_ERROR;
   }
 
   int index_value = NG_CLAMP(ng_int(index)+1, 0, ng_arr(array)->size-1);
@@ -976,7 +981,8 @@ static int32_t cmdArrayLast(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t array = vm_get(thread, 0);
   if(array.type != NGArray) {
     fprintf(stderr, "arraylast on non-array.\n");
-    return 0xce;
+    vm_dump_callstack(thread);
+    return THREAD_ERROR;
   }
 
   uint32_t size = ng_arr(array)->size;

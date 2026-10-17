@@ -181,7 +181,7 @@ static uint8_t _dlg_exec(void) {
     while (this->pc < this->yack.num_statements) {
         if (this->pc < 0) {
             fprintf(stderr, "pc out of range (%d)\n", this->pc);
-            return 0xce;
+            return THREAD_ERROR;
         }
 
         if (this->wait_for_tid && vm_get_thread(this->wait_for_tid)) {
@@ -488,13 +488,13 @@ static void dlg_end_choices(void) {
 static int32_t dlg_choose_choice(int32_t index) {
     if (index < 0 || index > state->dialog.choice_count) {
         fprintf(stderr, "choice %d out of range", index);
-        return 0xce;
+        return THREAD_ERROR;
     }
 
     int32_t choice_id = state->dialog.choice_redirect[index];
     if (choice_id < 0 || choice_id > 49) {
         fprintf(stderr, "choice %d out of range", choice_id);
-        return 0xce;
+        return THREAD_ERROR;
     }
 
     yack_statement_t* cmd = state->dialog.choices[choice_id];

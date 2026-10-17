@@ -863,14 +863,14 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       if ((NG_OP(closure->func->insts.data[closure->pc]) - 0x17 > 1)) {
         fprintf(stderr, "Variable not found: %.*s in %s\n", (int)var_name.size, var_name.data, closure->func->name);
         vm_dump_callstack(thread);
-        return 0xce;
+        return THREAD_ERROR;
       }
         
       int nat_func = _vm_find_nat_func(var_name);
       if(nat_func < 0) {
         fprintf(stderr, "Variable not found: %.*s in %s\n", (int)var_name.size, var_name.data, closure->func->name);
         vm_dump_callstack(thread);
-        return 0xce;
+        return THREAD_ERROR;
       }
       
       vm_push(thread, ng_nat_function(nat_func));
@@ -895,7 +895,8 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       ng_value_t* global_value = find_value(state->vm.vm->root_table, global_name);
       if(global_value == 0) {
         fprintf(stderr, "Global not found: %.*s\n", (int)global_name.size, global_name.data);
-        return 0xce;
+        vm_dump_callstack(thread);
+        return THREAD_ERROR;
       }
       ng_value_t ref_value = ng_reference(global_value, global_name);
       vm_push(thread, ref_value);
@@ -907,7 +908,8 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       ng_value_t* var = &closure2->locals.data[NG_PARAM3(inst)];
       if(var == 0) {
         fprintf(stderr, "Upvar not found: %d_%d\n", NG_PARAM2(inst), NG_PARAM3(inst));
-        return 0xce;
+        vm_dump_callstack(thread);
+        return THREAD_ERROR;
       }
       ng_string_t name = str_format(state->arena, "upvar_ref_%u_%u", NG_PARAM2(inst), NG_PARAM3(inst));
       ng_value_t ref_value = ng_reference(var, name);
@@ -923,7 +925,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       if(var == 0) {
         fprintf(stderr, "Variable not found: %.*s\n", (int)key.size, key.data);
         vm_dump_callstack(thread);
-        return 0xce;
+        return THREAD_ERROR;
       }
       ng_value_t ref_value = ng_reference(var, name);
       vm_push(thread, ref_value);
@@ -931,10 +933,11 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     }
     case OP_PUSH_VARREF: {
       ng_string_t key = ng_str(_vm_get_const(closure->func, NG_PARAM3(inst)));
-      ng_value_t* var = find_value(closure->enclosing_table, key);
+      ng_value_t* var = find_value(this_table, key);
       if(var == 0) {
         fprintf(stderr, "Can't find var: %.*s\n", (int)key.size, key.data);
-        return 0xce;
+        vm_dump_callstack(thread);
+        return THREAD_ERROR;
       }
       ng_value_t ref_value = ng_reference(var, key);
       vm_push(thread, ref_value);
@@ -976,7 +979,8 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
         return vm_call_func(thread, this_table2, table_func, num_params, opcode == OP_FCALL ? 1 : 0);
       } else {
         fprintf(stderr, "Calling function on non-function '%d'\n", v_func.type);
-        return 0xce;
+        vm_dump_callstack(thread);
+        return THREAD_ERROR;
       }
       break;
     }
@@ -1073,7 +1077,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
         if(!var) {
           fprintf(stderr, "Variable not found: %.*s\n", (int)var_name.size, var_name.data);
           vm_dump_callstack(thread);
-          return 0xce;
+          return THREAD_ERROR;
         }
         ng_value_t value = _vm_pop(thread);
         *var = value;
@@ -1122,7 +1126,8 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       ng_value_t* global_value = find_value(thread->vm->root_table, global_name);
       if(global_value == 0) {
         fprintf(stderr, "Global not found: %.*s\n", (int)global_name.size, global_name.data);
-        return 0xce;
+        vm_dump_callstack(thread);
+        return THREAD_ERROR;
       }
       vm_push(thread, *global_value);
       break;
@@ -1192,7 +1197,8 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
                 vm_push_null(thread); break;
               }
               fprintf(stderr, "Can't find index %.*s.\n", key.size, key.data);
-              return 0xce;
+              vm_dump_callstack(thread);
+              return THREAD_ERROR;
           }
           if ((flags & 4) && value.type == NGDictionary)
             pending_parent_table = value;
@@ -1228,7 +1234,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
         if(!opt) {
           fprintf(stderr, "Invalid types for INDEX: %d and %d\n", value.type, index.type);
           vm_dump_callstack(thread);
-          return 0xce;
+          return THREAD_ERROR;
         }
         vm_push(thread, ng_null());
       }
@@ -1253,7 +1259,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       } else {
           fprintf(stderr, "Invalid types for STORE_INDEXED: %d and %d\n", table_value.type, index.type);
           vm_dump_callstack(thread);
-          return 0xce;
+          return THREAD_ERROR;
       }
       break;
     }
@@ -1488,15 +1494,15 @@ int32_t vm_call_closure(dink_thread_t* self, ng_value_t this_table, dink_func_cl
     int32_t status = vm_call_func(self, this_table, closure, param_count, expect_return);
 
     if (status >= 0) {
-        if (status == 0xcd) {
+        if (status == THREAD_READY) {
             status = vm_resume(self, self->callstack.count-1);
         }
 
         switch (status) {
-            case 0xc9:
-            case 0xca:
-            case 0xce:
-            case 0xcc:
+            case THREAD_DEAD:
+            case THREAD_PAUSED:
+            case THREAD_ERROR:
+            case THREAD_EXIT:
                 return status;
             default:
                 break;
@@ -1794,7 +1800,7 @@ static ng_value_t vm_call_table_func(ng_value_t table, ng_string_t name, ...) {
     va_end(args);
 
     int32_t status = vm_call_closure(thread, table, closure,  i-1, 1);
-    if (status == 0xce) {
+    if (status == THREAD_ERROR) {
         // breakpoints are unsupported during direct synchronous system calls
         fprintf(stderr, "Breakpoints not allowed in non-threads (i.e. direct system calls)\n");
         // GGRelease_Thread(thread);
@@ -1847,7 +1853,7 @@ static ng_value_t vm_call_root_func(ng_string_t name, ...) {
   va_end(args);
 
   int32_t status = vm_call_closure(thread, table, closure,  i-1, 1);
-  if (status == 0xce) {
+  if (status == THREAD_ERROR) {
       // breakpoints are unsupported during direct synchronous system calls
       fprintf(stderr, "Breakpoints not allowed in non-threads (i.e. direct system calls)\n");
       // GGRelease_Thread(thread);

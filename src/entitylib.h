@@ -908,7 +908,7 @@ static int32_t cmdEntityUsePos2(dink_thread_t* thread, int32_t num_params) {
   if (!e) {
       fprintf(stderr, "Error: entity is NULL\n");
       vm_dump_callstack(thread);
-      return 0xce;
+      return THREAD_ERROR;
   }
 
   if (num_params == 1) {
@@ -940,8 +940,9 @@ static int32_t cmdEntityUsePos2(dink_thread_t* thread, int32_t num_params) {
 static int32_t cmdEntityMoveFromTo(dink_thread_t* thread, int32_t num_params) {
     entity_t* e = vm_get_entity(thread, 0);
     if (!e) {
-        fprintf(stderr, "Error: entity is NULL\n");
-        return 0xce;
+      fprintf(stderr, "Error: entity is NULL\n");
+      vm_dump_callstack(thread);
+      return THREAD_ERROR;
     }
 
     int32_t type = to_int(vm_get(thread, 1));
@@ -970,8 +971,9 @@ static int32_t cmdActorDistanceTo(dink_thread_t* thread, int32_t num_params) {
 static int32_t cmdEntityCenterPos(dink_thread_t* thread, int32_t num_params) {
     entity_t* e = vm_get_entity(thread, 0);
     if (!e) {
-        fprintf(stderr, "Error: entity is NULL\n");
-        return 0xce;
+      fprintf(stderr, "Error: entity is NULL\n");
+      vm_dump_callstack(thread);
+      return THREAD_ERROR;
     }
 
     float center_x = (e->hotspot.p1.x + e->hotspot.p2.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f;
@@ -989,8 +991,9 @@ static int32_t cmdEntityCenterPos(dink_thread_t* thread, int32_t num_params) {
 static int32_t cmdActorAnimationTimeScale(dink_thread_t* thread, int32_t num_params) {
     entity_t* actor = vm_get_entity(thread, 0);
     if (!actor) {
-        fprintf(stderr, "Error: actor is NULL\n");
-        return 0xce;
+      fprintf(stderr, "Error: actor is NULL\n");
+      vm_dump_callstack(thread);
+      return THREAD_ERROR;
     }
 
     float result_time_scale = 1.0f;
@@ -1009,8 +1012,9 @@ static int32_t cmdActorAnimationTimeScale(dink_thread_t* thread, int32_t num_par
 static int32_t cmdActorAnimationInterlaced(dink_thread_t* thread, int32_t num_params) {
     entity_t* actor = vm_get_entity(thread, 0);
     if (!actor) {
-        fprintf(stderr, "Error: actor is NULL\n");
-        return 0xce;
+      fprintf(stderr, "Error: actor is NULL\n");
+      vm_dump_callstack(thread);
+      return THREAD_ERROR;
     }
 
     bool isInterlaced = false;
@@ -1029,8 +1033,9 @@ static int32_t cmdActorAnimationInterlaced(dink_thread_t* thread, int32_t num_pa
 static int32_t cmdActorWalkForward(dink_thread_t* thread, int32_t num_params) {
     entity_t* actor = vm_get_entity(thread, 0);
     if (!actor) {
-        fprintf(stderr, "Error: actor is NULL\n");
-        return 0xce;
+      fprintf(stderr, "Error: actor is NULL\n");
+      vm_dump_callstack(thread);
+      return THREAD_ERROR;
     }
 
     int32_t dist = to_int(vm_get(thread, 1));

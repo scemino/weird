@@ -37,7 +37,6 @@ Then build executable
 * [ ] compile with C99
 * [ ] fix warnings
 * [ ] clean code
-* [ ] emitters
 * [ ] savegames
 * [ ] sound
 * [ ] shaders
@@ -48,6 +47,7 @@ Then build executable
   * [ ] gamepad
   * [ ] touch
   * [x] keyboards
+* [x] emitters
 * [x] sprite animation
 * [x] yack
 * [x] walkboxes

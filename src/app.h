@@ -527,7 +527,8 @@ static void app_init(void) {
     sg_setup(&(sg_desc){
         .environment = sglue_environment(),
         .logger.func = slog_func,
-        .image_pool_size = 256,
+        .view_pool_size = 512,
+        .image_pool_size = 512,
         .sampler_pool_size = 256,
     });
     sgl_setup(&(sgl_desc_t){ .logger.func = slog_func });
