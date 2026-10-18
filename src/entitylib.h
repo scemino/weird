@@ -846,6 +846,10 @@ static int32_t cmdActorBlendAnimation(dink_thread_t *thread, uint32_t num_params
   ng_string_t anim_in = ng_str(vm_get(thread, 1));
   ng_string_t anim_out = ng_str(vm_get(thread, 2));
   float duration = num_params == 4 ? to_float(vm_get(thread, 3)) : 0.25f;
+
+  if(e->spine && !e->sprite) {
+    obj_create_sprite(e);
+  }
   if(obj_has_animation(e, anim_in) && obj_has_animation(e, anim_out)) {
       obj_set_blend(e, anim_in, anim_out, duration);
   }

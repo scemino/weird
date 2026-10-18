@@ -388,7 +388,7 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
     obj->hotspot = ng_dict_quad_or(ng_dict(j_entt), NG_STRING("hotspot"), (ng_quad_t){{0, 0}, {0, 0}, {0, 0}, {0, 0}});
     obj->layer = ng_dict_int_or(ng_dict(j_entt), NG_STRING("layer"), 0);
     NG_ASSERT(obj->layer>=-5 && obj->layer<(MAX_LAYERS-5));
-    obj->alpha_motor.float_value = ng_dict_float_or(ng_dict(j_entt), NG_STRING("alpha"), 0.0f);
+    obj->alpha_motor.float_value = ng_dict_float_or(ng_dict(j_entt), NG_STRING("alpha"), 1.0f);
     obj->hidden = 0;
     // TODO: obj->use_lighting = ng_dict_int_or(ng_dict(j_entt), NG_STRING("lighting"), 0);
     // TODO: obj->render_group = ng_dict_int_or(ng_dict(j_entt), NG_STRING("renderGroup"), 0);
@@ -417,7 +417,7 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
     ng_dict_set(state->vm.vm->arena, ng_dict(obj->table), NG_STRING("_type"), ng_integer((int)obj->type));
     ng_dict_set(state->vm.vm->arena, ng_dict(obj->table), NG_STRING("_room_id"), ng_integer(room->id));
 
-    if(obj->type != ENTITY_TYPE_SPOT && obj->type != ENTITY_TYPE_EMITTER) {
+    if(obj->type != ENTITY_TYPE_EMITTER) {
       // normalize hotspot
       qd_normalize(&obj->hotspot);
     }
@@ -434,6 +434,23 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
     NG_ASSERT(room->layer_entities.count<MAX_OBJECTS_BY_LAYER);
     room->layer_entities.data[room->layer_entities.count++] = obj;
     obj->layer = layer;
+  }
+
+  ng_dict_iter_t it = ng_dict_iter(ng_dict(room->table));
+  ng_string_t k = {0};
+  while (ng_dict_next(&it, &k)) {
+      ng_value_t v = ng_dict_get(ng_dict(room->table), k);
+      if (v.type != NGDictionary) continue;
+      ng_dictionary_t* t = ng_dict(v);
+      if (ng_dict_int(t, NG_STRING("_type")) != 6) continue;
+
+      entity_t* e = obj_new_from_table(k, v, room->sheet);
+      e->type = ENTITY_TYPE_CODE;
+      obj_set_room(e, room);
+      ng_dict_set(arena, t, NG_STRING("_id"), ng_integer(e->id));
+      ng_dict_set(arena, t, NG_STRING("_room_id"), ng_integer(room->id));
+      ng_dict_set(arena, t, NG_STRING("_key"), ng_string(arena, k.data, k.size));
+      ng_dict_set(arena, t, NG_STRING("_type"), ng_integer(6));
   }
 }
 
@@ -1366,10 +1383,6 @@ static void room_load_dictionary(ng_room* room, ng_dictionary_t* dict) {
   if (vars_obj.type != NGDictionary) {
     fprintf(stderr, "malformed or missing 'vars' entry\n");
     return;
-  }
-
-  if(str_equals(room->key, NG_STRING("MonkeyHead"))) {
-    int tmp = 42;
   }
 
   remove_saveable_vars(ng_dict(room->table));

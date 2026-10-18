@@ -896,6 +896,9 @@ static uint8_t obj_play_spine_anim(entity_t* e, int track_index, ng_string_t ani
 }
 
 static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration) {
+  if (obj_is_in_current_room(e))
+        obj_create_sprite(e);
+  
   if(!e->sprite) return 0;
 
   uint8_t result = 0;
