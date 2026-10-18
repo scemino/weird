@@ -691,6 +691,12 @@ static void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t* a, ng
         vm_push(thread, ng_integer(a->value.integer += b->value.integer));
       } else if(a->type == NGFloat && b->type == NGFloat) {
         vm_push(thread, ng_float(a->value.fvalue += b->value.fvalue));
+      } else if(a->type == NGFloat && b->type == NGInteger) {
+        vm_push(thread, ng_float(a->value.fvalue += b->value.integer));
+      } else if(a->type == NGInteger && b->type == NGFloat) {
+        a->type = NGFloat;
+        a->value.fvalue = (float)a->value.integer + b->value.fvalue;
+        vm_push(thread, *a);
       } else if(a->type == NGString && b->type == NGString) {
         ng_string_t s = str_append(thread->vm->arena, ng_str(*a), ng_str(*b));
         a->value = ng_string(thread->vm->arena, s.data, s.size).value;
@@ -1650,9 +1656,14 @@ struct dink_thread_t* vm_run_function(struct dink_func_t* func, ng_value_t* expe
     return NULL;
 }
 
-static uint8_t vm_thread_is_running(uint32_t id) {
-  dink_thread_t* t = vm_get_thread(id);
-  return t && t->state == THREAD_RUNNING;
+static entity_t* vm_find_actor_by_key(ng_string_t key) {
+  for (size_t i = 0; i < state->entities.count; i++) {
+    entity_t* e = &state->entities.data[i];
+    if(e->type == ENTITY_TYPE_ACTOR && str_equals(e->key, key)) {
+      return e;
+    }
+  }
+  return 0;
 }
 
 static entity_t* vm_get_entity_by_key(ng_string_t key) {
@@ -1898,4 +1909,14 @@ static void vm_pause_all_threads(uint8_t pause) {
       }
     }
   }
+}
+
+static void vm_stop_all_threads(void) {
+  for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
+    dink_thread_t* t = &state->vm.vm->threads.data[i];
+    if(t->state != THREAD_DEAD) {
+      t->dying = 1;
+    }
+  }
+  state->vm.vm->threads.count = 0;
 }

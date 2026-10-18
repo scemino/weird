@@ -1,6 +1,6 @@
 static ng_value_t savegame_load_value(ng_value_t obj);
 static void remove_saveable_vars(ng_dictionary_t* dict);
-static ng_room* room_by_name(ng_string_t name);
+static ng_room* room_by_key(ng_string_t name);
 static void room_add_actor(ng_room* this, entity_t* actor);
 static void room_remove_actor(ng_room* this, entity_t* actor);
 static void scene_delete_image(ng_game_image* image);
@@ -501,8 +501,8 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   str_find_result_t res = str_find(spine_file, ':');
   ng_string_t skin_name = {0};
   if (res.found) {
-    skin_name = (ng_string_t){spine_file.data+res.index, spine_file.size - res.index};
-    spine_file = (ng_string_t){spine_file.data, res.index - 1};
+    skin_name = (ng_string_t){spine_file.data+res.index+1, spine_file.size - res.index-1};
+    spine_file = (ng_string_t){spine_file.data, res.index};
   }
   ng_string_t atlas = str_format(arena, "%.*s-hd.atlas", (int)spine_file.size, spine_file.data);
   ng_pack_data atlas_data = ng_packs_read(atlas);
@@ -2661,7 +2661,7 @@ static void obj_load_dict(entity_t* self, ng_value_t dict) {
 
     color_t default_color_val = {0};
     color_t color_res = ng_dict_color_or(ng_dict(dict), NG_STRING("color"), default_color_val);
-    self->sprite->color = color_res;
+    self->color = color_res;
 
     self->hidden = ng_dict_int_or(ng_dict(dict), NG_STRING("hidden"), 0);
     self->untouchable = !ng_dict_int_or(ng_dict(dict), NG_STRING("touchable"), 1);
@@ -2683,7 +2683,7 @@ static void obj_load_dict(entity_t* self, ng_value_t dict) {
     if (self->type == ENTITY_TYPE_ACTOR) {
         if (ng_dict_has_key(ng_dict(dict), NG_STRING("room"))) {
             ng_string_t room_key = ng_dict_str(ng_dict(dict), NG_STRING("room"));
-            ng_room* target_room = room_by_name(room_key);
+            ng_room* target_room = room_by_key(room_key);
 
             if (!target_room) {
                 fprintf(stderr, "Unknown room '%.*s' in save data.", (int)room_key.size, room_key.data);

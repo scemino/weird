@@ -5,6 +5,7 @@ static void dlg_update(void);
 static void scene_end_yack(void);
 static void sayline_done(int32_t id);
 static void app_quit_now(void);
+static void scene_input_state(uint32_t new_state);
 
 static ng_rect_t scene_game_viewport(float dw, float dh, float min_aspect, float max_aspect) {
     float win_aspect = dw / dh;
@@ -740,9 +741,43 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
     }
 }
 
+static void scene_kill_cutscene(void) {
+    // TODO: scene_kill_cutscene
+    fprintf(stderr, "scene_kill_cutscene not implemented\n");
+}
+
+static void scene_remove_all_screen_entities(void) {
+    for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
+        obj_delete_all_attachments(state->scene.screen_entities[i]);
+        state->scene.screen_entities[i] = NULL;
+    }
+    state->scene.screen_entities_count = 0;
+}
+
 static void scene_preload(void) {
-    // TODO: scene_preload
-    fprintf(stderr, "scene_preload not implemented\n");
+    scene_end_yack();
+    
+    if (state->game.cutscene_id)
+        scene_kill_cutscene();
+    
+    state->scene.turbo = 1.0f;
+    state->scene.turbo_silent = 1.0f;
+    camera_shake(-1.0f, 4.0f);
+    audio_stop_all_sounds((ng_string_t){0,0}, 0);
+    audio_update();
+    vm_stop_all_threads();
+    state->scene.buttons.count = 0;
+    state->gfx.images.count = 0;
+    scene_remove_all_screen_entities();
+    color_t to_color = {0};
+    scene_fade_color_to(to_color, 0);
+    state->scene.autofade = 1;
+    state->scene.camera_trama = 0.0f;
+    state->scene.last_click_time = 0.0f;
+    scene_input_state(0xf);
+    // TODO: Implement joystick vibration
+    // joystickVibrate(0xf, 0, 0, 1);
+
 }
 
 static void scene_on_layout_changed(void) {

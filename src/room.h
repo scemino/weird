@@ -23,10 +23,10 @@ static ng_room* ng_room_by_id(uint32_t id) {
   return 0;
 }
 
-static ng_room* room_by_name(ng_string_t name) {
+static ng_room* room_by_key(ng_string_t name) {
   for (uint32_t i = 0; i < state->rooms.count; i++) {
     ng_string_t key = state->rooms.data[i].key;
-    if(key.size == name.size && !memcmp(key.data, name.data, name.size)) {
+    if(str_equals(key, name)) {
       return &state->rooms.data[i];
     }
   }
@@ -238,6 +238,9 @@ static void _ng_image_add(ng_image **image1, ng_image *image2) {
 }
 
 static void room_create_images(arena_t *arena, ng_room *room, uint8_t just_background) {
+  if(!room->sheet.size)
+    return;
+    
   if(!just_background) {
     ng_array_t *j_layers = ng_dict_arr(ng_dict(room->j_room), NG_STRING("layers"));
 
@@ -264,12 +267,12 @@ static void room_create_images(arena_t *arena, ng_room *room, uint8_t just_backg
       ng_value_t layer_name = ng_dict_get(ng_dict(j_layer), NG_STRING("name"));
       if(layer_name.type == NGString) {
         ng_image *layer_image = room_get_image(arena, room->sheet, ng_str(layer_name));
-        layer_image->offset = room->layer_offset[zsort+5];
         if(!layer_image)
           continue;
-        _ng_image_add(&room->layer_images[zsort+5], layer_image);
+          layer_image->offset = room->layer_offset[zsort+5];
+          _ng_image_add(&room->layer_images[zsort+5], layer_image);
       } else if(layer_name.type == NGArray) {
-        for (size_t j = 0; j < ng_arr_count(ng_arr(layer_name)); j++) {
+        for (uint32_t j = 0; j < ng_arr_count(ng_arr(layer_name)); j++) {
           ng_value_t j_name = ng_arr_v(ng_arr(layer_name), j);
           if(j_name.type != NGString)
             continue;
@@ -507,7 +510,7 @@ static void qd_normalize(ng_quad_t* quad) {
 
 static ng_room* room_add_with_name(arena_t *arena, ng_string_t room_key) {
 
-  ng_room* room = room_by_name(room_key);
+  ng_room* room = room_by_key(room_key);
   if(room) {
     return room;
   }
@@ -518,6 +521,7 @@ static ng_room* room_add_with_name(arena_t *arena, ng_string_t room_key) {
 
   if(str_cequals(room_key, "Void")) {
     room->id = state->next_room_id.next_id;
+    room->key = room_key;
     state->next_room_id.next_id++;
     return room;
   }
@@ -724,6 +728,7 @@ static void room_exit(arena_t *arena, ng_room* room) {
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* e = room->layer_entities.data[i];
     if(e->temporary) {
+      printf("**** Deleting temporary entity with key: %.*s\n", (int)e->key.size, e->key.data);
       ng_dict_rm(ng_dict(room->table), e->key);
       e->deleted = 1;
     }
@@ -1361,6 +1366,10 @@ static void room_load_dictionary(ng_room* room, ng_dictionary_t* dict) {
   if (vars_obj.type != NGDictionary) {
     fprintf(stderr, "malformed or missing 'vars' entry\n");
     return;
+  }
+
+  if(str_equals(room->key, NG_STRING("MonkeyHead"))) {
+    int tmp = 42;
   }
 
   remove_saveable_vars(ng_dict(room->table));

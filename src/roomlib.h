@@ -73,7 +73,7 @@ static int32_t cmdFindRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t v = vm_get(thread, 0);
   ng_room* room = 0;
   if(v.type == NGString) {
-    room = room_by_name(ng_str(v));
+    room = room_by_key(ng_str(v));
   } else if(v.type == NGInteger) {
     room = ng_room_by_id(ng_int(v));
   } else if(v.type == NGDictionary) {

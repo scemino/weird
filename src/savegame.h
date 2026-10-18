@@ -140,7 +140,6 @@ static ng_value_t savegame_get_savegame_info(int32_t slot, bool just_check) {
 
     void* image_handle = 0;
     if (!just_check && image) {
-        ng_point_t pos = (ng_point_t){ 0.0f, 0.0f };
         scene_add(image);
         image_handle = image;
     }
@@ -212,9 +211,8 @@ static ng_value_t savegame_load_value(ng_value_t obj) {
 
             if (parts.success) {
                 ng_room* room = room_from_key(parts.value);
-                parts = str_split_by_character(parts.remainder, '.');
-                if (room && parts.success) {
-                    entity_t* object = room_find_object(room, parts.value);
+                if (room) {
+                    entity_t* object = room_find_object(room, parts.remainder);
                     if (object) {
                         return object->table;
                     }
@@ -257,7 +255,7 @@ static ng_value_t savegame_load_value(ng_value_t obj) {
 
         for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
             ng_value_t item = ng_arr_v(arr, i);
-            ng_arr_append(state->arena, ng_arr(dinkyArray), item);
+            ng_arr_append(state->arena, ng_arr(dinkyArray), savegame_load_value(item));
         }
 
         return dinkyArray;
@@ -279,14 +277,14 @@ static ng_value_t savegame_load_value(ng_value_t obj) {
         return dinkyTable;
     }
 
-    NG_ASSERT(false && "Unhandled object type");
+    // NG_ASSERT(false && "Unhandled object type");
     // if (obj.type == GGObjectType::Custom) {
     //     result.type = DK_CUSTOM;
     //     result.value.customData = obj->getCustomData();
     //     return result;
     // }
 
-    return ng_null();
+    return obj;
 }
 
 static void savegame_load_game_from_dictionary(ng_value_t dict) {
@@ -305,7 +303,7 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 
     for (uint32_t i = 0; i < state->rooms.count; i++) {
         ng_room* room = &state->rooms.data[i];
-        vm_call_root_func(NG_STRING("receivePreLoadGame"), 0);
+        vm_call_table_func(room->table, NG_STRING("receivePreLoadGame"), 0);
     }
 
     for (uint32_t room_i = 0; room_i < state->rooms.count; room_i++) {
@@ -353,13 +351,13 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
     for(uint32_t i = 0; i < ng_arr_count(rooms_array); i++) {
         ng_value_t room_dict = rooms_array->data[i];
         ng_string_t room_key = ng_dict_str(ng_dict(room_dict), NG_STRING("key"));
-        ng_room* room = room_by_name(room_key);
+        ng_room* room = room_by_key(room_key);
         if (!room) {
             fprintf(stderr, "Unknown room '%.*s' in save data.\n", (int)room_key.size, room_key.data);
-            return ;
+            return;
         }
 
-        // TODO: room_read_dictionary(state->arena, room, room_dict);
+        room_load_dictionary(room, ng_dict(room_dict));
     }
 
     ng_array_t* actors_array = ng_dict_arr(ng_dict(dict), NG_STRING("actors"));
@@ -380,53 +378,49 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
         obj_load_dict(actor, actor_dict);
     }
     
-
+    // TODO:
     // class GGObject* yackErr = j_Yack::loadWithDictionary(j_GGDictionary::dictionaryForKey(dict, "yack", nullptr));
     // if (j__is_error(yackErr)) {
     //     return j__ggthrow(yackErr);
     // }
 
-    // class Dinky::Value invKey("Inventory");
-    // class Dinky::Value invResult = { 0 };
-    // j_Dinky::Table::findRawValue(rootTable, &invKey, &invResult);
+    ng_value_t* inv_result = find_raw_value(root_table, NG_STRING("Inventory"));
+    if (!inv_result || inv_result->type != NGDictionary) {
+        fprintf(stderr, "Inventory is not a table\n");
+        return;
+    }
 
-    // if (invResult.type != DK_TABLE) {
-    //     return j__ggthrow("Inventory is not a table");
-    // }
+    ng_value_t inv_table = *inv_result;
+    ng_dictionary_t* inventory_dict = ng_dict_dict(ng_dict(dict), NG_STRING("inventory"));
+    if (inventory_dict) {
+        ng_dict_iter_t inventory_iter = ng_dict_iter(inventory_dict);
+        ng_string_t key = {0};
+        while (ng_dict_next(&inventory_iter, &key)) {
+            ng_dictionary_t* item_dict = ng_dict_dict(inventory_dict, key);
+            ng_value_t* item_raw_val = find_raw_value(inv_table, key);
 
-    // class Dinky::Table* invTable = invResult.value.table;
-    // class GGDictionary* inventoryDict = j_GGDictionary::dictionaryForKey(dict, "inventory", nullptr);
-    // if (inventoryDict) {
-    //     for (auto& pair : inventoryDict->_map) {
-    //         class GGString* itemKey = pair.first;
-    //         class GGDictionary* itemDict = j_GGDictionary::dictionaryForKey(inventoryDict, itemKey->c_str(), nullptr);
+            if (item_raw_val && item_raw_val->type == NGDictionary) {
+                ng_dictionary_t* item_table = ng_dict(*item_raw_val);
+                remove_saveable_vars(item_table);
 
-    //         class Dinky::Value dinkyItemKey(itemKey->c_str());
-    //         class Dinky::Value itemRawVal = { 0 };
-    //         j_Dinky::Table::findRawValue(invTable, &dinkyItemKey, &itemRawVal);
+                if (item_dict) {
+                    ng_dict_iter_t item_iter = ng_dict_iter(item_dict);
+                    ng_string_t prop_key = {0};
+                    while (ng_dict_next(&item_iter, &prop_key)) {
+                        ng_value_t v = savegame_load_value(ng_dict_get(item_dict, prop_key));
+                        ng_dict_set(state->arena, item_table, prop_key, v);
+                    }
+                }
+            }
+        }
+    }
 
-    //         if (itemRawVal.type == 0x206) { // DK_TABLE / Table d'inventaire d'objet
-    //             _removeSaveableVars(itemRawVal.value.table);
-                
-    //             for (auto& subPair : itemDict->_map) {
-    //                 class GGString* propKey = subPair.first;
-    //                 class GGObject* propObj = subPair.second;
+    entity_t* selected_actor = vm_find_actor_by_key(ng_dict_str(ng_dict(dict), NG_STRING("selectedActor")));
+    scene_set_actor(selected_actor);
 
-    //                 class Dinky::Value propName(propKey->c_str());
-    //                 class Dinky::Value propVal = j_SaveLoad::loadValue(&result, propObj);
-
-    //                 j_Dinky::Table::addValue(itemRawVal.value.table, &propName, &propVal);
-    //             }
-    //         }
-    //     }
-    // }
-
-    // class Entity* selectedActor = j_Entity::findActorWithKey(j_GGDictionary::stringForKey(dict, "selectedActor", nullptr));
-    // j_GameScene::selectedActor(_gameScene, selectedActor, 1);
-
-    ng_string_t currentRoomKey = ng_dict_str(ng_dict(dict), NG_STRING("currentRoom"));
-    if(!room_by_name(currentRoomKey)) {
-        fprintf(stderr, "Unknow current room '%.*s'\n", (int)currentRoomKey.size, currentRoomKey.data);
+    ng_string_t current_room_key = ng_dict_str(ng_dict(dict), NG_STRING("currentRoom"));
+    if(!room_by_key(current_room_key)) {
+        fprintf(stderr, "Unknow current room '%.*s'\n", (int)current_room_key.size, current_room_key.data);
         return;
     }
 
@@ -463,7 +457,7 @@ static void remove_saveable_vars(ng_dictionary_t* dict) {
     if(key.size > 0 && key.data[0] == '_') continue;
     if(value.type == NGClosure) continue;
     if(value.type == NGDictionary) {
-      int id = ng_dict_int(ng_dict(value), NG_STRING("id"));
+      int id = ng_dict_int(ng_dict(value), NG_STRING("_id"));
       if (id)
         continue;
     }

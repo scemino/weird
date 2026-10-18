@@ -366,6 +366,18 @@
 		5D27C5133024C01A00832EF7 /* libfmod.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; name = libfmod.dylib; path = ../../libs/fmod/core/lib/libfmod.dylib; sourceTree = "<group>"; };
 		5D27C51A3024C11B00832EF7 /* libfmodL.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; name = libfmodL.dylib; path = ../../libs/fmod/core/lib/libfmodL.dylib; sourceTree = "<group>"; };
 		5D27C5223024F2A800832EF7 /* libfmodstudio.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; name = libfmodstudio.dylib; path = ../../libs/fmod/studio/lib/libfmodstudio.dylib; sourceTree = "<group>"; };
+		5D6B2038308381730043CC5C /* savegame.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = savegame.h; sourceTree = "<group>"; };
+		5D6B2039308381980043CC5C /* anim.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = anim.h; sourceTree = "<group>"; };
+		5D6B203A308381980043CC5C /* audio.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = audio.h; sourceTree = "<group>"; };
+		5D6B203B308381980043CC5C /* camera.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = camera.h; sourceTree = "<group>"; };
+		5D6B203C308381980043CC5C /* keyboard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = keyboard.h; sourceTree = "<group>"; };
+		5D6B203D308381980043CC5C /* nghashmap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = nghashmap.h; sourceTree = "<group>"; };
+		5D6B203E308381980043CC5C /* os_posix.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = os_posix.h; sourceTree = "<group>"; };
+		5D6B203F308381980043CC5C /* particle_sys.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = particle_sys.h; sourceTree = "<group>"; };
+		5D6B2040308381980043CC5C /* rect.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = rect.h; sourceTree = "<group>"; };
+		5D6B2041308381980043CC5C /* settings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = settings.h; sourceTree = "<group>"; };
+		5D6B2042308381980043CC5C /* spine.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = spine.h; sourceTree = "<group>"; };
+		5D6B2043308381980043CC5C /* walkbox.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = walkbox.h; sourceTree = "<group>"; };
 		5DDE69653068503D0099D7EA /* clipper_c.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = clipper_c.cpp; sourceTree = "<group>"; };
 		5DDE6967306850520099D7EA /* clipper_c.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = clipper_c.h; sourceTree = "<group>"; };
 		5DDE6968306850730099D7EA /* clipper.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = clipper.hpp; sourceTree = "<group>"; };
@@ -432,6 +444,18 @@
 		5D27C34F301B515400832EF7 /* src */ = {
 			isa = PBXGroup;
 			children = (
+				5D6B2039308381980043CC5C /* anim.h */,
+				5D6B203A308381980043CC5C /* audio.h */,
+				5D6B203B308381980043CC5C /* camera.h */,
+				5D6B203C308381980043CC5C /* keyboard.h */,
+				5D6B203D308381980043CC5C /* nghashmap.h */,
+				5D6B203E308381980043CC5C /* os_posix.h */,
+				5D6B203F308381980043CC5C /* particle_sys.h */,
+				5D6B2040308381980043CC5C /* rect.h */,
+				5D6B2041308381980043CC5C /* settings.h */,
+				5D6B2042308381980043CC5C /* spine.h */,
+				5D6B2043308381980043CC5C /* walkbox.h */,
+				5D6B2038308381730043CC5C /* savegame.h */,
 				5DDE6967306850520099D7EA /* clipper_c.h */,
 				5DDE69653068503D0099D7EA /* clipper_c.cpp */,
 				5D27C31F301B515400832EF7 /* app.h */,

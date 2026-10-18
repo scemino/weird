@@ -1839,6 +1839,8 @@ typedef struct app_state_t{
 		ng_point_t screen_size;
 		ng_button* drag_button_id;
 		uint8_t ignore_key_up;
+		float turbo;
+		float turbo_silent;
 	} scene;
 
 	struct {

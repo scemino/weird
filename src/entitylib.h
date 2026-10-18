@@ -529,6 +529,7 @@ static int32_t cmdObjectProp(dink_thread_t *thread, uint32_t num_params) {
   } else if(str_cequals(name, "turntime")) {
     e->turn_time = to_float(value);
   } else {
+    vm_dump_callstack(thread);
     NG_ASSERT(0 && "Invalid property name");
   }
   
