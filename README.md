@@ -351,7 +351,6 @@ Then build executable
 * [ ] objectAttachToLayer
 * [ ] actorColor
 * [ ] createObject
-* [ ] objectAttachEmitter
 * [ ] objectDetachEmitter
 * [ ] objectStartEmitter
 * [ ] objectStopEmitter
@@ -359,6 +358,7 @@ Then build executable
 * [ ] entityAttachSprite
 * [ ] entityDetachSprite
 * [ ] objectEmitter
+* [x] objectAttachEmitter
 * [x] actorMouthFrames
 * [x] actorWalkForward
 * [x] actorAnimationTimeScale

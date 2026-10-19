@@ -1565,8 +1565,10 @@ static void vm_run_threads(float frame_time_s) {
             thread->state = THREAD_RUNNING;
           }
         } else if(thread->break_kind == BK_YACKING) {
-          thread->break_kind = BK_NONE;
-          thread->state = THREAD_RUNNING;
+          if(state->dialog.is_done) {
+            thread->break_kind = BK_NONE;
+            thread->state = THREAD_RUNNING;
+          }
         } else if(thread->break_kind == BK_CAMERA) {
           if(!scene_is_camera_moving()) {
             thread->break_kind = BK_NONE;
