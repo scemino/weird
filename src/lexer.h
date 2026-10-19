@@ -416,6 +416,7 @@ dk_token_id lex_read_token_id(dk_lexer* lex) {
             return lex_read_number(lex);
         }
         if (isAlpha(c) || c == '_' || c == '$') {
+            lex->_pos--;
             return lex_read_identifier(lex);
         }
         NG_ASSERT(0 && "unknown character");
