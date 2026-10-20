@@ -107,6 +107,9 @@ static void cmp_func_call_exp_emit(dk_func_call_expr* func_call_expr, dk_opcodes
         cmp_exp_emit(func_call_expr->args[i], opcodes);
     }
     cmp_exp_emit(func_call_expr->target, opcodes);
+    if((opcodes->opcodes[opcodes->count-1].op & 0x3f) == OP_INDEX) {
+        opcodes->opcodes[opcodes->count-1].op |= 0x200;
+    }
     cmp_add_opcode1(opcodes, func_call_expr->line_number, OP_FCALL, func_call_expr->arg_count);
 }
 

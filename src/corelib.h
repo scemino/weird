@@ -80,7 +80,7 @@ static int32_t cmdError(dink_thread_t *thread, uint32_t num_params) {
   for (uint32_t i = 0; i < num_params; i++) {
     dump(vm_get(thread, i), 0);
   }
-  printf("Error!\n");
+  vm_dump_callstack(thread);
   exit(-1);
   return 0;
 }

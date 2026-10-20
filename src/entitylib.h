@@ -760,6 +760,7 @@ static int32_t cmdActorSetScreenSpace(dink_thread_t *thread, uint32_t num_params
   int state = to_int(vm_get(thread, 1));
   if(!state) {
     scene_remove(e);
+    return 0;
   }
 
   e->pos.x = 640.0f;
