@@ -501,6 +501,7 @@ dk_func_call_expr* parser_parse_func_call(dk_parser* parser) {
     dk_expr* target_expr = ARENA_ALLOC(parser->arena, dk_expr);
     target_expr->type = DK_EXPR_SYMBOL;
     target_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+    target_expr->symbol->local = 0xff;
     target_expr->symbol->line_number = parser_line_number(parser);
     target_expr->symbol->name = identifier;
     func_call->target = target_expr; // function name
@@ -719,6 +720,7 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
     } else if(parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
         expr->type = DK_EXPR_SYMBOL;
         expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+        expr->symbol->local = 0xff;
         expr->symbol->name = parser_identifier(parser);
         expr->symbol->line_number = parser_line_number(parser);
     } else if(parser_match(parser, DK_TOKEN_LEFTBRACKET, -1)) {
