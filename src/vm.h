@@ -1698,7 +1698,7 @@ static ng_pack_data str_to_packdata(ng_string_t str) {
 static uint32_t vm_exec_string_in_thread(ng_string_t code) {
   if(code.size == 0) return 0;
 
-  size_t hash = ng_hash_bytes(code.data, code.size, ng_hash_seed);
+  size_t hash = ng_hash_bytes(code.data, code.size, 0);
   exec_code_cache_t* cache_entry = ng_hmgetp_null(state->vm.exec_code, hash);
   char* uid = 0;
 
@@ -1735,8 +1735,7 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
   thread->state = THREAD_RUNNING;
   
   dink_func_closure_t* closure_instance = vm_closure(state->arena, f, 0, thread->vm->root_table);
-  dink_func_closure_t* closure = clone_closure(state->arena, closure_instance);
-  int32_t status = vm_call_closure(thread, ng_null(), closure, 0, 0);
+  int32_t status = vm_call_closure(thread, ng_null(), closure_instance, 0, 0);
 
   return (status == THREAD_PAUSED || status == THREAD_ERROR) ? thread->id : 0;
 }
@@ -1744,7 +1743,7 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
 static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
   if(code.size == 0) return ng_null();
 
-  size_t hash = ng_hash_bytes(code.data, code.size, ng_hash_seed);
+  size_t hash = ng_hash_bytes(code.data, code.size, 0);
   exec_code_cache_t* cache_entry = ng_hmgetp_null(state->vm.exec_code, hash);
   char* uid = 0;
 
