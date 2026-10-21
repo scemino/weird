@@ -528,6 +528,10 @@ static int32_t cmdObjectProp(dink_thread_t *thread, uint32_t num_params) {
     e->controller_dist = to_float(value);
   } else if(str_cequals(name, "turntime")) {
     e->turn_time = to_float(value);
+  } else if(str_cequals(name, "noflip")) {
+    e->no_flip = to_int(value);
+  } else if(str_cequals(name, "empty_animation")) {
+    e->has_empty_anim = to_int(value);
   } else {
     vm_dump_callstack(thread);
     NG_ASSERT(0 && "Invalid property name");
