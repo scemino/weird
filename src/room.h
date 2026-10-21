@@ -7,6 +7,7 @@ static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tole
 static void room_remove_all_triggers(ng_room* self);
 static ng_value_t savegame_load_value(ng_value_t obj);
 static void room_lazy_init(ng_room* this);
+static void room_rebuild_walkbox_graph(ng_room* this, uint8_t force);
 
 static ng_id* ng_room_next_id(void) {
     return &state->next_room_id;
@@ -842,9 +843,9 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* entity = room->layer_entities.data[i];
     if(entity->type != ENTITY_TYPE_ACTOR) continue;
-    // if (walkboxes_dirty) {
-    //   obj_rebuilt_walkboxes(entity);
-    // }
+    if (walkboxes_dirty) {
+      obj_rebuilt_walkboxes(entity);
+    }
     if (!entity->screen_space) {
         obj_update(entity, elapsed_s);
     }

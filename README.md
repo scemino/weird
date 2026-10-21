@@ -228,11 +228,11 @@ Then build executable
 * [ ] distortionFilter
 * [ ] spyglassFilter
 * [ ] stanOverlayImage
-* [ ] walkboxSettings
 * [ ] markAchievement
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] walkboxSettings
 * [x] inYack
 * [x] startYack
 * [x] yackChoice
@@ -442,9 +442,9 @@ Then build executable
 * [x] actorDetachImage
 * [x] actorBlendAnimation
 
-### [ ] SoundLib
+### [x] SoundLib
 
-* [ ] soundListenerAt
+* [x] soundListenerAt
 * [x] flushLoadingSounds
 * [x] defineSound
 * [x] soundVolume

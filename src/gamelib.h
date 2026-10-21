@@ -180,8 +180,36 @@ static int32_t cmdOverlayColor(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdWalkboxSettings(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdWalkboxSettings
-  fprintf(stderr, "TODO: walkboxSettings\n");
+  ng_value_t props_table = vm_get(thread, 0);
+  
+  if (ng_dict_has_key(ng_dict(props_table), NG_STRING("longEdgeLength"))) {
+      ng_value_t val = ng_dict_get(ng_dict(props_table), NG_STRING("longEdgeLength"));
+      if (val.type == NGFloat) {
+          state->wb_long_edge_length = to_float(val);
+      }
+  }
+
+  if (ng_dict_has_key(ng_dict(props_table), NG_STRING("edgeSlidingLimit"))) {
+      ng_value_t val = ng_dict_get(ng_dict(props_table), NG_STRING("edgeSlidingLimit"));
+      if (val.type == NGFloat) {
+          state->wb_edge_sliding_limit = to_float(val);
+      }
+  }
+
+  if (ng_dict_has_key(ng_dict(props_table), NG_STRING("edgeSlidingMargin"))) {
+      ng_value_t val = ng_dict_get(ng_dict(props_table), NG_STRING("edgeSlidingMargin"));
+      if (val.type == NGFloat) {
+          state->wb_edge_sliding_margin = to_float(val);
+      }
+  }
+
+  if (ng_dict_has_key(ng_dict(props_table), NG_STRING("edgeSlidingDeadzone"))) {
+      ng_value_t val = ng_dict_get(ng_dict(props_table), NG_STRING("edgeSlidingDeadzone"));
+      if (val.type == NGFloat) {
+          state->wb_edge_sliding_deadzone = to_float(val);
+      }
+  }
+
   return 0;
 }
 

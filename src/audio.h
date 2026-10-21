@@ -792,3 +792,17 @@ static uint32_t audio_play_event_with_volume(uint32_t id, float volume, uint8_t 
 static uint32_t audio_play_event_by_id(uint32_t id, uint8_t is_global) {
     return audio_play_event_with_volume(id, -1.0f, is_global);
 }
+
+static void audio_set_listener_at(float x, float y, float z) {
+    FMOD_3D_ATTRIBUTES attributes = { 0 };
+    attributes.position.x = x;
+    attributes.position.y = y;
+    attributes.position.z = z;
+    attributes.forward.x = 0.0f;
+    attributes.forward.y = 0.0f;
+    attributes.forward.z = 1.0f;
+    attributes.up.x = 0.0f;
+    attributes.up.y = 1.0f;
+    attributes.up.z = 0.0f;
+    FMOD_Studio_System_SetListenerAttributes(state->audio.system, 0, &attributes, 0);
+}

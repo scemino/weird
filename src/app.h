@@ -57,6 +57,11 @@ static void app_state_init(arena_t *arena) {
     state->scene.camera_zoom_motor.float_value = 1.0f;
     state->scene.camera_zoom_speed = 1.0f;
 
+    state->wb_long_edge_length = 300.0f;
+	state->wb_edge_sliding_limit = 50.0f;
+	state->wb_edge_sliding_margin = 10.0f;
+	state->wb_edge_sliding_deadzone = 5.0f;
+
     state->first_dict = ng_dictionary(arena);
     state->temp_first_dict = ng_dictionary(arena);
     state->dialog.is_done = 1;
@@ -766,6 +771,24 @@ static void app_event(const sapp_event* event) {
     }
 }
 
+static void _app_update_sound_pos(void) {
+    float x, y;
+    entity_t* selected_actor = state->scene.actor;
+
+    if (state->scene.sound_listener == 0x10000000 && selected_actor && selected_actor->room == state->scene.room) {
+        ng_point_t actor_pos;
+        obj_room_position(selected_actor, &actor_pos);
+        
+        x = actor_pos.x;
+        y = actor_pos.y;
+    } else {
+        x = state->scene.camera_position.x;
+        y = state->scene.camera_position.y;
+    }
+
+    audio_set_listener_at(x, y, 0.0f);
+}
+
 static void app_frame(void) {
     audio_update();
     
@@ -779,6 +802,7 @@ static void app_frame(void) {
         
         scene_check_events();
         camera_update(frame_time_s);
+        _app_update_sound_pos();
         ng_room_update(room, frame_time_s);
         scene_update(frame_time_s);
         vm_run_threads(frame_time_s);

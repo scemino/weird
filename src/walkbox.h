@@ -36,12 +36,6 @@ static ng_point_t wb_delta[0x18] =  {
     {2,2},
 };
 
-static float wb_longEdgeLength = 300.0f;
-static float wb_edgeSlidingLimit = 0.150000006f;
-static float wb_edgeSlidingMargin = 0.5f;
-static float wb_edgeSlidingDeadzone = 2.0f;
-
-
 static void wb_clear_glued(walkboxes_t* this) {
     for (uint32_t i = 0; i < this->glued_walk_polys_count; ++i) {
         free(this->glued_walk_polys[i].path_link_table);
@@ -113,13 +107,11 @@ static void wb_init(walkboxes_t* walkboxes, ng_room* room, ng_value_t array) {
 }
 
 static ng_point_t wb_add_point_to_poly(walkboxes_t* this, ng_point_t p0, ng_point_t p1, ng_polygon_t* poly) {
-    static const float longEdgeLength = 300.0f;
-
     float dx = p0.x - p1.x;
     float dy = p0.y - p1.y;
     float distSq = (dx * dx) + (dy * dy);
 
-    float maxEdgeLen = longEdgeLength;
+    float maxEdgeLen = state->wb_long_edge_length;
     float maxEdgeLenSq = maxEdgeLen * maxEdgeLen;
 
     if (distSq > maxEdgeLenSq) {
@@ -616,13 +608,13 @@ static ng_point_t wb_closest_intersection(joined_walk_polygon_t* poly, ng_point_
     for (int iter = 0; iter < 10 && remainingDist > 0.0f; ++iter) {
         float dot = normalizedDir.x * hitNormal.x + normalizedDir.y * hitNormal.y;
         
-        if (fabsf(dot) > wb_edgeSlidingLimit) {
+        if (fabsf(dot) > state->wb_edge_sliding_limit) {
             break;
         }
 
         ng_point_t shiftedPoint;
-        shiftedPoint.x = intersectionPoint.x - (-hitNormal.x * wb_edgeSlidingMargin);
-        shiftedPoint.y = intersectionPoint.y - (-hitNormal.y * wb_edgeSlidingMargin);
+        shiftedPoint.x = intersectionPoint.x - (-hitNormal.x * state->wb_edge_sliding_margin);
+        shiftedPoint.y = intersectionPoint.y - (-hitNormal.y * state->wb_edge_sliding_margin);
 
         ng_point_t fudgedPoint;
         wb_fudgePointInPoly(poly, shiftedPoint, &fudgedPoint);
@@ -644,7 +636,7 @@ static ng_point_t wb_closest_intersection(joined_walk_polygon_t* poly, ng_point_
         float stepDistY = intersectionPoint.y - start.y;
         float stepDist = sqrtf(stepDistX * stepDistX + stepDistY * stepDistY);
 
-        if (stepDist <= wb_edgeSlidingDeadzone) {
+        if (stepDist <= state->wb_edge_sliding_deadzone) {
             break;
         }
 

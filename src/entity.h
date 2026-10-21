@@ -2917,3 +2917,30 @@ static void obj_emitter_command(entity_t* this, ng_string_t command) {
 
     fprintf(stderr, "Unknown emitter command: %.*s\n", (int)command.size, command.data);
 }
+
+static void obj_rebuilt_walkboxes(entity_t* this) {
+    if (!this->walking_flag)
+        return;
+
+    int32_t use_walkbox_set = this->use_walkbox_set;
+    if (use_walkbox_set == 0)
+        return;
+
+    ng_polygon_t path_object;
+    room_find_walk_path(&path_object, this->room, use_walkbox_set, this->pos, this->walk_dest_final, 0);
+
+    if (!path_object.count)
+        return;
+
+    this->walk_path.count = 0;
+    this->full_walk_path.count = 0;
+    this->walk_path = path_object;
+    path_copy(&this->full_walk_path, &path_object);
+
+    ng_point_t default_point = { -1000000.0f, -1000000.0f };
+    path_remove_first_point(&path_object, default_point);
+    int32_t walk_dest_dir = this->walk_dest_dir;
+    ng_point_t dest_dir = path_first_point(&path_object, default_point);
+
+    _obj_walk_to(this, dest_dir, walk_dest_dir);
+}

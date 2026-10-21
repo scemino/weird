@@ -114,7 +114,29 @@ static int32_t cmdSoundParam(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdSoundListenerAt(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdSoundListenerAt
+  if (vm_get_type(thread, 0) == NGString) {
+    ng_string_t listener = ng_str(vm_get(thread, 0));
+
+    if (!listener.data) {
+        fprintf(stderr, "Unknown listener: %s\n", listener.data);
+        return THREAD_ERROR;
+    }
+
+    if (str_cequals(listener, "player")) {
+        state->scene.sound_listener = 0x10000000;
+    } else if (str_cequals(listener, "camera")) {
+        state->scene.sound_listener = 0x20000000;
+    } else {
+        fprintf(stderr, "Unknown listener: %.*s\n", (int)listener.size, listener.data);
+        return THREAD_ERROR;
+    }
+
+    return 0;
+  }
+
+  ng_point_t point = vm_get_point(thread, 0);
+  audio_set_listener_at(point.x, point.y, 0);
+
   return 0;
 }
 

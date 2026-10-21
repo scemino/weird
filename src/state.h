@@ -1734,6 +1734,11 @@ typedef struct app_state_t{
 	ng_rooms rooms;
 	float ignore_next_click_time;
 
+	float wb_long_edge_length;
+	float wb_edge_sliding_limit;
+	float wb_edge_sliding_margin;
+	float wb_edge_sliding_deadzone;
+
 	struct {
 		ng_font data[MAX_FONTS];
 		uint8_t count;
@@ -1843,6 +1848,7 @@ typedef struct app_state_t{
 		uint8_t ignore_key_up;
 		float turbo;
 		float turbo_silent;
+		uint32_t sound_listener;
 	} scene;
 
 	struct {
