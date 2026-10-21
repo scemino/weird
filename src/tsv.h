@@ -10,7 +10,11 @@ static char* _to_cstr(arena_t* arena, ng_string_t str) {
 
 static ng_value_t _parse_cell(arena_t* arena, ng_string_t cell) {
   if(cell.size==0) return ng_null();
-  if(str_find(cell, '.').found) {
+  str_find_result_t result = str_find(cell, '.');
+  if(result.found) {
+    if(result.index && (result.index+1) < cell.size && cell.data[result.index+1] == '.') {
+      return ng_string(arena, cell.data, cell.size);
+    }
     str_parse_f32_result_t flt_result = str_parse_f32(cell);
     if(flt_result.success) {
       return ng_float(flt_result.value);
