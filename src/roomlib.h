@@ -207,18 +207,25 @@ static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
   }
   
   if(num_params == 1) {
-    NG_ASSERT(vm_get_type(thread, 0) == NGDictionary);
-    entity_t* e = vm_get_entity(thread, 0);
     ng_point_t pos;
-    if(e->type == ENTITY_TYPE_ACTOR) {
-      obj_room_position(e, &pos);
-      pos.x += e->camera_offset.x;
-      pos.y += e->camera_offset.y;
+    if(vm_get_type(thread, 0) == NGPoint) {
+      pos = ng_pt(vm_get(thread, 0));
+    } else if(vm_get_type(thread, 0) == NGDictionary) {
+      entity_t* e = vm_get_entity(thread, 0);
+      if(e->type == ENTITY_TYPE_ACTOR) {
+        obj_room_position(e, &pos);
+        pos.x += e->camera_offset.x;
+        pos.y += e->camera_offset.y;
+      } else {
+        ng_quad_t hotspot;
+        obj_hotspot(e, &hotspot);
+        pos.x = (hotspot.p1.x + hotspot.p2.x + hotspot.p3.x + hotspot.p4.x) * 0.25f;
+        pos.y = (hotspot.p1.y + hotspot.p2.y + hotspot.p3.y + hotspot.p4.y) * 0.25f;
+      }
     } else {
-      ng_quad_t hotspot;
-      obj_hotspot(e, &hotspot);
-      pos.x = (hotspot.p1.x + hotspot.p2.x + hotspot.p3.x + hotspot.p4.x) * 0.25f;
-      pos.y = (hotspot.p1.y + hotspot.p2.y + hotspot.p3.y + hotspot.p4.y) * 0.25f;
+      fprintf(stderr, "ERR: Invalid cameraAt parameter type: %d\n", vm_get_type(thread, 0));
+      vm_dump_callstack(thread);
+      return 0;
     }
     camera_at(pos);
     state->scene.set_camera++;
