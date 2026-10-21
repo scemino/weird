@@ -666,9 +666,11 @@ typedef struct entity_t {
 	int use_dir;
 	int use_dir2;
 	int zsort;
+	int raw_zsort;
 	uint8_t zsort_fixed;
 	uint32_t zsort_id;
 	uint32_t state;
+	ng_string_t init_state;
 	ng_point_t scale;
 	ng_point_t room_scale;
 	ng_point_t camera_offset;

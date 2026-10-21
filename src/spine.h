@@ -98,9 +98,6 @@ static void _spine_event_listener(spAnimationState* sp_anim_state, spEventType s
         if(enable_logging) {
             printf("Complete: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, track_index);
         }
-        if(str_cequals(actor->key, "boybrush")) {
-            int tmp=42;
-        }
         _spine_trigger_actor_anim(actor, anim_name);
 
         // TODO: if a pool of randomized follow-up animations exists, pick one and transition

@@ -122,10 +122,6 @@ static int32_t str_to_key(ng_string_t str) {
       {"up", 1, kNGKeyUpArrow}
    };
 
-   if(str_cequals(str, "command+p")) {
-     int tmp=42;
-   }
-
    int key = 0;
    for (uint32_t i = 0; i < NG_ARRAY_SIZE(_str_to_key); i++) {
       if(_str_to_key[i].method == 0) {

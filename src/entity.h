@@ -58,27 +58,127 @@ static void ps_particle_system_die(particle_system_t* self, uint8_t state);
 static void ps_particle_system_update(particle_system_t* self, float delta);
 static void ps_particle_system_restart(particle_system_t* self);
 static void particle_system_fast_forward(particle_system_t* self, float seconds);
+static void ps_particle_system_stop(particle_system_t* self);
 static uint8_t obj_play_spine_anim(entity_t* e, int track_index, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration);
 static void obj_update_zsort(entity_t* e);
 static void obj_check_triggers(entity_t* self, uint8_t do_callback);
 
+static void obj_init_defaults(entity_t *e) {
+    memset(e, 0, sizeof(*e));
+    e->room_scale = (ng_point_t){1.0f, 1.0f};
+    e->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
+    e->scale = (ng_point_t){1.0f, 1.0f};
+    e->master_scale = (ng_point_t){1.0f, 1.0f};
+    e->fps = 15;
+    e->use_walkbox_set = true;
+}
+
 static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
     NG_ASSERT(state->entities.count < MAX_ENTITIES);
-    entity_t *entity = &state->entities.data[state->entities.count++];
-    memset(entity, 0, sizeof(entity_t));
-    entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
+    entity_t *e = &state->entities.data[state->entities.count++];
+    obj_init_defaults(e);
+
     NG_ASSERT(state->entities.object_id.next_id < state->entities.object_id.end);
-    entity->id = state->entities.object_id.next_id;
-    entity->table = table;
-    entity->key = key;
-    entity->layer = ng_dict_int(ng_dict(table), NG_STRING("layer"));
-    NG_ASSERT(entity->layer>=-5 && entity->layer<(MAX_LAYERS-5));
-    entity->sheet = sheet;
-    ng_point_t default_scale = {1.0f, 1.0f};
-    entity->room_scale = ng_dict_point_or(ng_dict(table), NG_STRING("scale"), default_scale);
+    e->id = state->entities.object_id.next_id;
     state->entities.object_id.next_id++;
-    return entity;
+    e->key = key;
+
+    if (table.type == NGDictionary) {
+        ng_dictionary_t* d = ng_dict(table);
+        e->table = table;
+        e->sheet = ng_dict_str_or(d, NG_STRING("sheet"), sheet);
+
+        e->pos = ng_dict_point_or(d, NG_STRING("pos"), (ng_point_t){0, 0});
+        e->room_scale = ng_dict_point_or(d, NG_STRING("scale"), (ng_point_t){1, 1});
+        e->room_rotation = ng_dict_float_or(d, NG_STRING("rotation"), 0.0f);
+        e->timescale = ng_dict_float_or(d, NG_STRING("timescale"), 1.0f);
+        e->room_windfactor = ng_dict_point_or(d, NG_STRING("windfactor"), (ng_point_t){0, 0});
+
+        e->zsort = ng_dict_int_or(d, NG_STRING("zsort"), (int)e->pos.y);
+        e->raw_zsort = ng_dict_int_or(d, NG_STRING("zsort"), -123456789);
+
+        e->use_pos = ng_dict_point_or(d, NG_STRING("usepos"), (ng_point_t){0, 0});
+        e->use_dir = ng_dict_int_or  (d, NG_STRING("usedir"), 0);
+        e->use_pos2 = ng_dict_point_or(d, NG_STRING("usepos2"), (ng_point_t){0, 0});
+        e->use_dir2 = ng_dict_int_or  (d, NG_STRING("usedir2"), 0);
+
+        e->hotspot = ng_dict_quad_or(d, NG_STRING("hotspot"), (ng_quad_t){0});
+
+        e->layer = ng_dict_int_or(d, NG_STRING("layer"), 0);
+        NG_ASSERT(e->layer >= -5 && e->layer < (MAX_LAYERS - 5));
+
+        e->color.a = ng_dict_float_or(d, NG_STRING("alpha"), 1.0f);
+        e->hidden = false;
+        //TODO:
+        // e->use_lighting = (uint8_t)ng_dict_int_or(d, NG_STRING("lighting"), 0);
+        // e->shader       = ng_dict_get(d, NG_STRING("shader"));
+        e->render_group = ng_dict_int_or(d, NG_STRING("renderGroup"), 0);
+
+        // e->type = 2;
+        e->spine = ng_dict_int_or(d, NG_STRING("spine"), 0);
+
+        //TODO:
+        // if (e->spine)
+        //     e->spinefile = ng_dict_string_or(d, NG_STRING("spinefile"), (ng_string_t){0});
+
+        // if (ng_dict_int_or(d, NG_STRING("prop"),    0)) e->type = 3;
+        // if (ng_dict_int_or(d, NG_STRING("spot"),    0)) e->type = 4;
+        // if (ng_dict_int_or(d, NG_STRING("trigger"), 0)) e->type = 5;
+
+        if (ng_dict_int_or(d, NG_STRING("emitter"), 0)) {
+            // e->type = 7;
+            ng_emitter_data_t *em = &e->emitter_data;
+            em->name = ng_dict_str_or(d, NG_STRING("emitterName"), (ng_string_t){0});
+            em->type = ng_dict_int_or  (d, NG_STRING("emitterType"), 0);
+            em->autostart = (uint8_t)ng_dict_int_or(d, NG_STRING("emitterAutostart"), 1);
+            em->prime = ng_dict_float_or(d, NG_STRING("emitterPrime"), 0.0f);
+            em->count_factor = ng_dict_float_or(d, NG_STRING("emitterCountFactor"), 1.0f);
+            em->lifetime_factor= ng_dict_float_or(d, NG_STRING("emitterLifetimeFactor"), 1.0f);
+            if (em->count_factor >= 0.0f) em->count_factor = 1.0f;
+            if (em->lifetime_factor >= 0.0f) em->lifetime_factor = 1.0f;
+        } else {
+            qd_normalize(&e->hotspot);
+        }
+
+        e->untouchable = (e->type != ENTITY_TYPE_OBJECT);
+
+        if (!ng_dict_has_key(d, NG_STRING("targetPos"))) {
+            e->target_pos.x = (e->hotspot.p2.x + e->hotspot.p1.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f;
+            e->target_pos.y = (e->hotspot.p2.y + e->hotspot.p1.y + e->hotspot.p3.y + e->hotspot.p4.y) * 0.25f;
+        } else {
+            e->target_pos = ng_dict_point_or(d, NG_STRING("targetPos"), (ng_point_t){0, 0});
+        }
+
+        e->init_state = (ng_string_t){0};
+        ng_value_t anims = ng_dict_get(d, NG_STRING("animations"));
+        if (anims.type == NGArray && ng_arr_count(ng_arr(anims)) > 0) {
+            ng_value_t first = ng_arr_v(ng_arr(anims), 0);
+            if (first.type == NGDictionary) {
+                e->init_state = ng_dict_str(ng_dict(first), NG_STRING("name"));
+            }
+        }
+    }
+
+    return e;
 }
+
+// static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
+//     NG_ASSERT(state->entities.count < MAX_ENTITIES);
+//     entity_t *entity = &state->entities.data[state->entities.count++];
+//     memset(entity, 0, sizeof(entity_t));
+//     entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
+//     NG_ASSERT(state->entities.object_id.next_id < state->entities.object_id.end);
+//     entity->id = state->entities.object_id.next_id;
+//     entity->table = table;
+//     entity->key = key;
+//     entity->layer = ng_dict_int(ng_dict(table), NG_STRING("layer"));
+//     NG_ASSERT(entity->layer>=-5 && entity->layer<(MAX_LAYERS-5));
+//     entity->sheet = sheet;
+//     ng_point_t default_scale = {1.0f, 1.0f};
+//     entity->room_scale = ng_dict_point_or(ng_dict(table), NG_STRING("scale"), default_scale);
+//     state->entities.object_id.next_id++;
+//     return entity;
+// }
 
 static void obj_create_sprite(entity_t* this) {
     // Synchronize entity transition count with current room state
@@ -2789,4 +2889,31 @@ static void obj_walk_forward(entity_t* this, int32_t dist) {
     pos.y = this->pos.y + dy;
 
     obj_walk_to(this, pos, 0);
+}
+
+static void obj_emitter_command(entity_t* this, ng_string_t command) {
+    if (this->type != ENTITY_TYPE_EMITTER)
+        return;
+
+    obj_create_emitter(this, 0);
+    this->attached_emitters[0].flags = 0x1000;
+
+    if (command.size) {
+        if (str_equals(command, NG_STRING("restart"))) {
+            ps_particle_system_restart(this->attached_emitters[0].emitter);
+            return;
+        }
+        
+        if (str_equals(command, NG_STRING("stop"))) {
+            ps_particle_system_stop(this->attached_emitters[0].emitter);
+            return;
+        }
+        
+        if (str_equals(command, NG_STRING("die"))) {
+            ps_particle_system_die(this->attached_emitters[0].emitter, 1);
+            return;
+        }
+    }
+
+    fprintf(stderr, "Unknown emitter command: %.*s\n", (int)command.size, command.data);
 }

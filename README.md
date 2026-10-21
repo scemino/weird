@@ -357,7 +357,7 @@ Then build executable
 * [ ] objectKillEmitter
 * [ ] entityAttachSprite
 * [ ] entityDetachSprite
-* [ ] objectEmitter
+* [x] objectEmitter
 * [x] objectAttachEmitter
 * [x] actorMouthFrames
 * [x] actorWalkForward
@@ -445,7 +445,7 @@ Then build executable
 ### [ ] SoundLib
 
 * [ ] soundListenerAt
-* [ ] flushLoadingSounds
+* [x] flushLoadingSounds
 * [x] defineSound
 * [x] soundVolume
 * [x] soundMute
@@ -473,9 +473,6 @@ Then build executable
 * [ ] receivePreSaveGame
 * [ ] receivePostLoadGame
 * [ ] _receivePreSaveGame
-* [ ] _receiveLoadCheck
-* [ ] _receiveSaveCheck
-* [ ] _receiveLoadUI
 * [ ] _receiveSaveUI
 * [ ] _receiveSaveUI2
 * [ ] _receiveControllerPos

@@ -1055,8 +1055,8 @@ static int32_t cmdActorWalkForward(dink_thread_t* thread, int32_t num_params) {
 }
 
 static int32_t cmdObjectEmitter(dink_thread_t* thread, int32_t num_params) {
-  fprintf(stderr, "TODO: objectEmitter\n");
-  vm_dump_callstack(thread);
+  entity_t* e = vm_get_entity(thread, 0);
+  obj_emitter_command(e, ng_str(vm_get(thread, 1)));
   return 0;
 }
 

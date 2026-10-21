@@ -355,12 +355,11 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
   uint32_t objs_count = ng_arr_count(j_objects);
   for (uint32_t i = 0; i < objs_count; i++) {
     ng_dictionary_t *j_object = ng_arr_dict(j_objects, i);
+    if (ng_dict_int_or(j_object, NG_STRING("disable"), 0)) continue;
+
     int layer = ng_dict_int(j_object, NG_STRING("layer"));
     NG_ASSERT(layer>=-5 && layer<(MAX_LAYERS-5));
     ng_string_t key = ng_dict_str(j_object, NG_STRING("name"));
-    if(str_cequals(key, "restroomDoor")) {
-      int tmp=42;
-    }
     ng_value_t j_entt = ng_arr_v(j_objects, i);
     ng_value_t obj_table = ng_dict_get(ng_dict(room->table), key);
     if(obj_table.type == NGNull) {
@@ -620,7 +619,7 @@ static void room_enter(arena_t *arena, ng_room* room) {
 
   room_remove_all_triggers(room);
   room_create_images(arena, room, 0);
-  // TODO: build walkboxgraph
+  room_rebuild_walkbox_graph(room, 0);
 
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* e = room->layer_entities.data[i];
@@ -643,12 +642,11 @@ static void room_enter(arena_t *arena, ng_room* room) {
     entity_t* e = room->layer_entities.data[i];
     if(e->type == ENTITY_TYPE_ACTOR) continue;
     if(e->type == ENTITY_TYPE_EMITTER) {
-      obj_start_emitter(e);
+      if(e->emitter_data.autostart) {
+        obj_start_emitter(e);
+      }
     }
     obj_enter_room(e);
-    if(str_cequals(e->key, "restroomDoor")) {
-      int tmp=42;
-    }
     obj_create_sprite(e);
     // if (e->layer == 0) {
     //   obj_update_render_entity(e);

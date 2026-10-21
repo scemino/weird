@@ -1032,3 +1032,16 @@ static void particle_system_fast_forward(particle_system_t* self, float seconds)
         particle_emitter_fast_forward(emitter, seconds);
     }
 }
+
+static void particle_emitter_stop(particle_emitter_t* this) {
+    this->particle_count = 0;
+    this->active = 0;
+}
+
+static void ps_particle_system_stop(particle_system_t* this) {
+    for (uint32_t i = 0; i < ng_arrlenu(this->emitters); i++) {
+        if (this->emitters[i]) {
+            particle_emitter_stop(this->emitters[i]);
+        }
+    }
+}

@@ -10,4 +10,4 @@ clang -c libs/dcimgui/src-docking/imgui_tables.cpp -o obj/imgui_tables.o
 clang -c libs/dcimgui/src-docking/imgui_widgets.cpp -o obj/imgui_widgets.o
 clang -c libs/dcimgui/src-docking/imgui.cpp -o obj/imgui.o
 
-llvm-ar rc obj/libdcimgui.a obj/cimgui.o obj/cimgui_internal.o obj/imgui_demo.o obj/imgui_draw.o obj/imgui_tables.o obj/imgui_widgets.o obj/imgui.o
+ar rc obj/libdcimgui.a obj/cimgui.o obj/cimgui_internal.o obj/imgui_demo.o obj/imgui_draw.o obj/imgui_tables.o obj/imgui_widgets.o obj/imgui.o
