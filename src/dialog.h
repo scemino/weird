@@ -480,7 +480,7 @@ static void dlg_end_choices(void) {
 
     for (int i = 0; i < 50; ++i) {
         if (state->dialog.choices[i] && state->dialog.choices[i]->param1.size) {
-            state->dialog.choices[i]->param1.size = 0;
+            state->dialog.choices[i] = 0;
         }
     }
 }
