@@ -399,3 +399,32 @@ static str_string_result_t str_split_by_character(ng_string_t str, char delimite
 static fit_type_t str_parse_fit(ng_string_t layer_fit) {
     return str_cequals(layer_fit, "x") ? FIT_X : (str_cequals(layer_fit, "y") ? FIT_Y : FIT_NONE);
 }
+
+static ng_string_t str_replace_all(arena_t* arena, ng_string_t str, ng_string_t find, ng_string_t replace) {
+  int count = 0;
+  ng_string_t tmp = str;
+  do {
+    str_find_result_t res = str_find_str(tmp, find);
+    if(!res.found) break;
+    tmp.data+=res.index+find.size;
+    tmp.size-=res.index+find.size;
+    count++;
+  } while(1);
+
+  int new_size = str.size - count*find.size + count*replace.size;
+  uint8_t* data = ARENA_ALLOC_ARRAY(arena, uint8_t, new_size);
+  ng_string_t s = (ng_string_t){data, new_size};
+  tmp = str;
+  do {
+    str_find_result_t res = str_find_str(tmp, find);
+    if(!res.found) break;
+    memcpy(data, tmp.data, res.index);
+    tmp.data+=res.index+find.size;
+    tmp.size-=res.index+find.size;
+    data += res.index;
+    memcpy(data, replace.data, replace.size);
+    data += replace.size;
+  } while(1);
+  memcpy(data, tmp.data, tmp.size);
+  return s;
+}

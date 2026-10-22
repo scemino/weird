@@ -834,32 +834,9 @@ static int32_t cmdHash(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdStrReplace(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t str = ng_str(vm_get(thread, 0));
-  ng_string_t str2 = str;
   ng_string_t find = ng_str(vm_get(thread, 1));
   ng_string_t replace = ng_str(vm_get(thread, 2));
-  int count = 0;
-  do {
-    str_find_result_t res = str_find_str(str, find);
-    if(!res.found) break;
-    str.data+=res.index+find.size;
-    str.size-=res.index+find.size;
-    count++;
-  } while(1);
-
-  int new_size = str2.size - count*find.size + count*replace.size;
-  uint8_t* data = ARENA_ALLOC_ARRAY(thread->vm->arena, uint8_t, new_size);
-  ng_string_t s = (ng_string_t){data, new_size};
-  do {
-    str_find_result_t res = str_find_str(str2, find);
-    if(!res.found) break;
-    memcpy(data, str2.data, res.index);
-    str2.data+=res.index+find.size;
-    str2.size-=res.index+find.size;
-    data += res.index;
-    memcpy(data, replace.data, replace.size);
-    data += replace.size;
-  } while(1);
-  memcpy(data, str2.data, str2.size);
+  ng_string_t s = str_replace_all(thread->vm->arena, str, find, replace);
   vm_push(thread, ng_string(thread->vm->arena, s.data, s.size));
   return 1;
 }
