@@ -1733,6 +1733,9 @@ typedef struct app_state_t{
 	ng_id next_room_id;
 	ng_rooms rooms;
 	float ignore_next_click_time;
+	ng_button* down_button;
+	uint8_t touchmoved;
+	ng_point_t touchbegan_pos;
 
 	float wb_long_edge_length;
 	float wb_edge_sliding_limit;

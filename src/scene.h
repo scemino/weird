@@ -6,6 +6,7 @@ static void scene_end_yack(void);
 static void sayline_done(int32_t id);
 static void app_quit_now(void);
 static void scene_input_state(uint32_t new_state);
+static void button_callback(ng_value_t* code, ng_value_t* button_id, int event, ng_point_t pos, int flags);
 
 static ng_rect_t scene_game_viewport(float dw, float dh, float min_aspect, float max_aspect) {
     float win_aspect = dw / dh;
@@ -1030,21 +1031,19 @@ static void scene_input_state(uint32_t new_state) {
 }
 
 static void scene_cancel_drag(void) {
-    // TODO:
-    // if (state->scene.drag_button_id == 0) {
-    //     return;
-    // }
+    if (state->scene.drag_button_id == 0) {
+        return;
+    }
 
-    // // Locate the active dragged button by UID
-    // ButtonData* button = findButtonWithUID(state->scene.drag_button_id);
-    // if (button) {
-    //     // Trigger cancel event callback at point (0.0, 0.0)
-    //     GGPoint pos{0.0f, 0.0f};
-    //     DinkyImage::buttonCallback(&button->code, &button->user_id, BUTTON_ACTION_DRAG_CANCEL, pos, 0);
-    // }
+    ng_button* button = state->scene.drag_button_id;
+    if (button) {
+        // Trigger cancel event callback at point (0.0, 0.0)
+        ng_point_t pos = (ng_point_t){0.0f, 0.0f};
+        button_callback(&button->code, &button->id, 6, pos, 0); // BUTTON_ACTION_DRAG_CANCEL
+    }
 
-    // // Reset active drag state
-    // state->scene.drag_button_id = 0;
+    // Reset active drag state
+    state->scene.drag_button_id = 0;
 }
 
 static void scene_pause_game(uint8_t pause, uint32_t flag) {

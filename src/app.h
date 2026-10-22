@@ -676,13 +676,11 @@ static uint8_t _update_button_drag(ng_point_t pos) {
 static void app_event(const sapp_event* event) {
     if(simgui_handle_event(event))
         return;
-    // handle events here
     switch(event->type) {
         case SAPP_EVENTTYPE_FOCUSED:
         case SAPP_EVENTTYPE_UNFOCUSED: {
             int focus_state = event->type == SAPP_EVENTTYPE_FOCUSED;
-            vm_call_root_func(NG_STRING("_receiveGameFocus"), 
-                ng_integer(focus_state), 0);
+            vm_call_root_func(NG_STRING("_receiveGameFocus"), ng_integer(focus_state), 0);
             scene_pause_game(focus_state ^ 1, 0x100);
             break;
         }
@@ -695,45 +693,64 @@ static void app_event(const sapp_event* event) {
                 state->pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
             }
             state->cursor.pos = scene_translate_touch_location((ng_point_t){event->mouse_x, event->mouse_y});
-            // printf("Mouse move:\n");
-            // printf(" window size: %f, %f\n", sapp_widthf(), sapp_heightf());
-            // printf(" raw: %f, %f\n", (float)event->mouse_x, (float)event->mouse_y);
-            // printf(" cursor pos: %f, %f\n", state->cursor.pos.x, state->cursor.pos.y);
-            // ng_point_t p;
-            // scene_screen_to_window(&p, state->cursor.pos, true);
-            // printf(" p: %f, %f\n", p.x, p.y);
-            // ng_point_t ws;
-            // scene_window_size(&ws, LAYOUT_POINTS);
-            // printf(" state window_size: %f, %f\n", ws.x, ws.y);
-            // printf(" device_scale: %f\n", state->scene.device_scale);
             app_update_hover();
-            if (state->game.input_state & 4) {
-                _update_button_drag(state->cursor.pos);
+
+            {
+                float dx = state->cursor.pos.x - state->touchbegan_pos.x;
+                float dy = state->cursor.pos.y - state->touchbegan_pos.y;
+                if (sqrtf(dx * dx + dy * dy) > (state->settings.TOUCH_MOVED_SLOP)) {
+                    state->touchmoved = true;
+                }
+            }
+
+            if (state->touchmoved) {
+                if (!state->scene.drag_button_id) {
+                    state->scene.drag_button_id = state->down_button;
+                    // TODO: if (drag_button_id) invalidateButtonHover (@14005d901)
+                }
+                if (state->scene.drag_button_id) {
+                    // TODO: cancelHover if _hover_entity (@14005d91d)
+                    if (state->game.input_state & 4) {
+                        _update_button_drag(state->cursor.pos);
+                    }
+                }
+                // TODO: without drag_button_id,  the original call _receiveClickedDragAt (@14005d9e1)
             }
             break;
         }
         case SAPP_EVENTTYPE_MOUSE_DOWN:
         case SAPP_EVENTTYPE_MOUSE_UP: {
             int flags = to_mouse_button(event->mouse_button);
-            if(state->game.input_state & INPUT_BUTTONS) {
+            const bool is_down = (event->type == SAPP_EVENTTYPE_MOUSE_DOWN);
+
+            if (is_down) {
+                state->touchmoved = false;
+                state->touchbegan_pos = state->cursor.pos;
+                state->down_button = NULL;
+            } else {
+                state->down_button = NULL;
+                if (state->scene.drag_button_id) {
+                    ng_button* d = state->scene.drag_button_id;
+                    button_callback(&d->code, &d->id, BUTTON_EVENT_DROP, state->cursor.pos, flags);
+                    state->scene.drag_button_id = 0;
+                    break;
+                }
+            }
+
+            if (state->game.input_state & INPUT_BUTTONS) {
                 ng_button* b = scene_find_button_at(state->cursor.pos);
 
-                if (event->type == SAPP_EVENTTYPE_MOUSE_DOWN) {
-                    state->scene.drag_button_id = b;
-                } else if(state->scene.drag_button_id) {
-                    button_callback(&state->scene.drag_button_id->code, &state->scene.drag_button_id->id, BUTTON_EVENT_DROP, state->cursor.pos, flags);
-                    state->scene.drag_button_id = 0;
-                }
-
-                if(b) {
-                    button_callback(&b->code, &b->id, event->type == SAPP_EVENTTYPE_MOUSE_DOWN ? BUTTON_EVENT_DOWN : BUTTON_EVENT_UP, state->cursor.pos, flags);
+                if (b) {
+                    if (is_down) {
+                        state->down_button = b;
+                    }
+                    button_callback(&b->code, &b->id, is_down ? BUTTON_EVENT_DOWN : BUTTON_EVENT_UP, state->cursor.pos, flags);
                     break;
                 }
 
                 if (!(state->game.input_state & 1)) {
-                    const char* func_name = event->type == SAPP_EVENTTYPE_MOUSE_DOWN ? "_receiveClickedDownOffButton" : "_receiveClickedUpOffButton";
-                    vm_call_root_func(NG_STRING(func_name),
-                        ng_point((float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y), 0);
+                    const char* func_name = is_down ? "_receiveClickedDownOffButton" : "_receiveClickedUpOffButton";
+                    vm_call_root_func(NG_STRING(func_name), ng_point((float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y), 0);
                     break;
                 }
             } else if (!(state->game.input_state & 1)) {
@@ -745,7 +762,7 @@ static void app_event(const sapp_event* event) {
             if (!e) e = find_object_at(room_pos);
 
             ng_point_t sp = (ng_point_t){(float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y};
-            const char* func_name = event->type == SAPP_EVENTTYPE_MOUSE_DOWN ? "_receiveClickedDownAt" : "_receiveClickedUpAt";
+            const char* func_name = is_down ? "_receiveClickedDownAt" : "_receiveClickedUpAt";
             vm_call_root_func(NG_STRING(func_name), ng_point(sp.x, sp.y), e ? e->table : ng_null(), ng_integer(flags), 0);
             break;
         }
