@@ -77,8 +77,8 @@ static int32_t cmdSayLine(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: object state
   entity_t* e = vm_get_entity(thread, 0);
+  int flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
   
   if(num_params == 1) {
     vm_push(thread, ng_integer(e->state));
@@ -100,7 +100,6 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
     printf("%s:%d Set anim %.*s for entity %.*s\n", thread->closure->func->name, thread->closure->pc, (int)ng_str(state_value).size, ng_str(state_value).data, (int)e->key.size, e->key.data);
   }
   if(num_params == 3) {
-    int flags = ng_int(vm_get(thread, 2));
     if(NG_TEST_BIT(flags, 0xb)) {
       e->untouchable = 0;
     }
@@ -113,8 +112,8 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
     if(NG_TEST_BIT(flags, 0xa)) {
       e->hidden = 0;
     }
-    vm_call_table_func(e->table, NG_STRING("receiveStateChange"), ng_integer(NG_TEST_BIT(flags, 0xd) ? 1 : 0), 0);
   }
+  vm_call_table_func(e->table, NG_STRING("receiveStateChange"), ng_integer(NG_TEST_BIT(flags, 0xd) ? 1 : 0), 0);
   return 0;
 }
 
