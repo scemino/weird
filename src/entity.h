@@ -140,7 +140,7 @@ static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string
             qd_normalize(&e->hotspot);
         }
 
-        e->untouchable = (e->type != ENTITY_TYPE_OBJECT);
+        e->untouchable = (e->type == ENTITY_TYPE_EMITTER);
 
         if (!ng_dict_has_key(d, NG_STRING("targetPos"))) {
             e->target_pos.x = (e->hotspot.p2.x + e->hotspot.p1.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f;
