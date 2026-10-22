@@ -496,16 +496,14 @@ static int32_t cmdRandomFrom(dink_thread_t *thread, uint32_t num_params) {
         vm_push(thread, ng_dict_get_i(table, index));
         return 1;
       }
-      default:
-        NG_ASSERT(0 && "Invalid type for randomfrom");
-        return 0;
+      default: break;
     }
-  } else {
-    NG_ASSERT(num_params && "Invalid number of parameters for randomfrom");
-    uint32_t index = rnd_random(num_params-1);
-    vm_push(thread, vm_get(thread, index));
-    return 1;
   }
+  
+  NG_ASSERT(num_params && "Invalid number of parameters for randomfrom");
+  uint32_t index = rnd_random(num_params-1);
+  vm_push(thread, vm_get(thread, index));
+  return 1;
 }
 
 static int32_t cmdStrStartsWith(dink_thread_t *thread, uint32_t num_params) {
