@@ -717,6 +717,21 @@ static void dbg_room(void) {
           igTreePop();
         }
       }
+      for (uint32_t i = 0; i < state->scene.room->walkboxes.walkboxes_count; i++)
+      {
+        char buf[64];
+        walkbox_t* wb = &state->scene.room->walkboxes.walkboxes[i];
+        if(wb->name.size) {
+          snprintf(buf, sizeof(buf), "Walkbox %.*s hidden", (int)wb->name.size, wb->name.data);
+        } else {
+          snprintf(buf, sizeof(buf), "Walkbox %d hidden", i);
+        }
+        if(igCheckbox(buf, &wb->hidden)) {
+          state->scene.room->walkboxes.needs_glue_walkboxes = 1;
+          state->scene.room->walkboxes.needs_build_graph = 1;
+        }
+      }
+      
     }
   }
   igEnd();
