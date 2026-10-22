@@ -61,12 +61,16 @@ Then build executable
 
 ## Known Bugs
 
+* [ ] voodoolady is drawn twice
 * [ ] vendor text bubble not visible
 * [ ] actor glitch when turning
 * [ ] dialog choices hit tests are incorrects
 * [ ] cannot grab inventory item just by clicking on it and move mouse
 * [ ] some texts are outside the bubbles
 * [ ] invalid color icon in settings
+* [ ] invalid direction of boybrush on the bench
+* [ ] weird spine render sometimes (ex: duck)  
+* [ ] missing attach emitter for sleeping pirate
 * [x] settings are no more visible
 * [x] sometimes we can't open the restroom with the key
 * [x] actor facing is incorrect in ScurvydogShack

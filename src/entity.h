@@ -16,7 +16,8 @@ enum Direction {
     DIR_RIGHT = 1,
     DIR_LEFT  = 2,
     DIR_FRONT = 4,
-    DIR_BACK  = 8
+    DIR_BACK  = 8,
+    DIR_FLIP = 0x10,
 };
 
 static void img_update(ng_game_image* img, float elapsed_s);
@@ -967,6 +968,11 @@ static uint8_t obj_play_spine_anim(entity_t* e, int track_index, ng_string_t ani
     int anim_index = spine_anim_by_name(&img->spine, real_anim_name);
     if(anim_index == -1) {
         fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", real_anim_name.size, real_anim_name.data, e->key.size, e->key.data);
+        fprintf(stderr, "Available animations:\n");
+        for (int i = 0; i < img->spine.sp_skel->data->animationsCount; i++) {
+            char* anim = img->spine.sp_skel->data->animations[i]->name;
+            fprintf(stderr, "  %s\n", anim);
+        }
         return 0;
     }
 
@@ -1128,15 +1134,15 @@ static void obj_turn_update(entity_t* self) {
         return;
 
     if ((facing == DIR_FRONT && turn_to == DIR_BACK) || (facing == DIR_BACK && turn_to == DIR_FRONT)) {
-        uint8_t intermediate_dir = rnd_choose(1, 2);
+        uint8_t intermediate_dir = rnd_choose(DIR_RIGHT, DIR_LEFT);
         obj_play_stand(self, intermediate_dir);
     } else if ((facing == DIR_LEFT && turn_to == DIR_RIGHT) || (facing == DIR_RIGHT && turn_to == DIR_LEFT)) {
         obj_play_stand(self, DIR_FRONT);
     } else {
         if (!self->walking_flag)
-            obj_play_stand(self, self->turn_to_dir);
+            obj_play_stand(self, turn_to);
         else
-            obj_play_walk(self, self->turn_to_dir);
+            obj_play_walk(self, turn_to);
     }
 
     self->turn_timer = self->turn_time;
@@ -1153,7 +1159,7 @@ static void obj_face_dir(entity_t* e, uint8_t dir, uint8_t do_turn) {
         return obj_stop_walking(e);
     }
 
-    if (target_dir == 0x10) {
+    if (target_dir == DIR_FLIP) {
         uint8_t current_dir = e->turn_to_dir ? e->turn_to_dir : e->facing_dir;
 
         switch (current_dir) {
@@ -1768,7 +1774,7 @@ static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheet
     e->spine_skin = (ng_string_t){0,0};
 
     // GGRelease(this->spine_sprite);
-    // this->sprite = 0;
+    e->sprite = 0;
 
     // Recreate sprite visually if entity is active in the current room
     if (obj_is_in_current_room(e) || e->screen_space) {
@@ -1844,7 +1850,7 @@ static void obj_set_skin(entity_t *e, ng_string_t skin) {
 
 static void obj_render(entity_t* entity) {
     sgl_layer(entity->layer + 5);
-    float sx = entity->scale.x ? entity->scale.x : 1.0f;
+    float sx = (entity->scale.x ? entity->scale.x : 1.0f) * (entity->entity_flipped_x ? -1.f : 1.f);
     float sy = entity->scale.y ? entity->scale.y : 1.0f;
 
     float x = (entity->pos.x + entity->offset.x);
