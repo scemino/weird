@@ -1022,7 +1022,7 @@ static void particle_emitter_fast_forward(particle_emitter_t* self, float second
     // mtx_unlock(&self->_mutex);
 }
 
-static void particle_system_fast_forward(particle_system_t* self, float seconds) {
+static void ps_particle_system_fast_forward(particle_system_t* self, float seconds) {
     for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
         particle_emitter_t* emitter = self->emitters[i];
         if (!emitter) {

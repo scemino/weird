@@ -748,9 +748,65 @@ static int32_t cmdObjectRotate(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdEntityAttachEmitter(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdEntityAttachEmitter
-  fprintf(stderr, "TODO: entityAttachEmitter\n");
-  return 0;
+  // objectAttachEmitter(actor, name, offset | attachPoint | attach-props
+  entity_t* e = vm_get_entity(thread, 0);
+  if (!e) {
+    fprintf(stderr, "Not an entity");
+    vm_dump_callstack(thread);
+    return THREAD_ERROR;
+  }
+    
+  ng_string_t name = ng_str(vm_get(thread, 1));
+  if (!name.size) return 0;
+
+  float angle = 0.0f;
+  float size = 1.0f;
+  float time = 0.0f;
+  int32_t flags = 0x1000;
+  ng_string_t attach_point = {0};
+  ng_point_t offset = {0, 0};
+
+  if (vm_get_type(thread, 2) == NGString) {
+    attach_point = ng_str(vm_get(thread, 2));
+  }
+  else if (vm_get_type(thread, 2) == NGPoint) {
+    ng_point_t pos = to_point(vm_get(thread, 2));
+    if (pos.x || pos.y) {
+      offset.x = pos.x;
+      offset.y = pos.y;
+    }
+  } else {
+    ng_value_t props_dict = vm_get(thread, 2);
+
+    if (ng_dict_has_key(ng_dict(props_dict), NG_STRING("attachPoint"))) {
+        attach_point = ng_dict_str(ng_dict(props_dict), NG_STRING("attachPoint"));
+    }
+
+    if (ng_dict_has_key(ng_dict(props_dict), NG_STRING("offset"))) {
+        offset = ng_dict_point_or(ng_dict(props_dict), NG_STRING("offset"), (ng_point_t){0, 0});
+    }
+
+    if (ng_dict_has_key(ng_dict(props_dict), NG_STRING("size"))) {
+      size = ng_dict_float_or(ng_dict(props_dict), NG_STRING("size"), 1.0f);
+    }
+
+    if (ng_dict_has_key(ng_dict(props_dict), NG_STRING("angle"))) {
+      angle = ng_dict_float_or(ng_dict(props_dict), NG_STRING("angle"), 0.0f);
+    }
+
+    if (ng_dict_has_key(ng_dict(props_dict), NG_STRING("time"))) {
+      time = ng_dict_float_or(ng_dict(props_dict), NG_STRING("time"), 0.0f);
+    }
+
+    if (ng_dict_has_key(ng_dict(props_dict), NG_STRING("flags"))) {
+        flags = ng_dict_int_or(ng_dict(props_dict), NG_STRING("flags"), 0x1000);
+    }
+  }
+
+  int32_t v = obj_attach_emitter(e, name, attach_point, offset, size, angle, time, flags);
+  vm_push(thread, ng_integer(v));
+
+  return 1;
 }
 
 static int32_t cmdActorSetScreenSpace(dink_thread_t *thread, uint32_t num_params) {

@@ -70,7 +70,7 @@ Then build executable
 * [ ] invalid color icon in settings
 * [ ] invalid direction of boybrush on the bench
 * [ ] weird spine render sometimes (ex: duck)  
-* [ ] missing attach emitter for sleeping pirate
+* [x] missing attach emitter for sleeping pirate
 * [x] settings are no more visible
 * [x] sometimes we can't open the restroom with the key
 * [x] actor facing is incorrect in ScurvydogShack
@@ -339,7 +339,6 @@ Then build executable
 
 ### [ ] EntityLib
 
-* [ ] objectState
 * [ ] playRandomLoop
 * [ ] preloadActor
 * [ ] preloadSpine
@@ -357,10 +356,8 @@ Then build executable
 * [ ] createObject
 * [ ] objectDetachEmitter
 * [ ] objectStartEmitter
-* [ ] objectStopEmitter
 * [ ] objectKillEmitter
-* [ ] entityAttachSprite
-* [ ] entityDetachSprite
+* [x] objectState
 * [x] objectEmitter
 * [x] objectAttachEmitter
 * [x] actorMouthFrames

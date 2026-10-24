@@ -7,6 +7,7 @@ static void scene_delete_image(ng_game_image* image);
 static void room_find_walk_path(ng_polygon_t* result, ng_room* this, int32_t set, ng_point_t start, ng_point_t end, uint32_t options);
 static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir);
 static void _obj_walk_to(entity_t* e, ng_point_t dest_pos, int32_t final_dir);
+static void ps_particle_system_fast_forward(particle_system_t* self, float seconds);
 
 #define FLAG_CLAMP_SAYLINE_MARGIN   (0x100000)
 #define DEG_TO_RAD                  (0.0174532924f)
@@ -58,7 +59,7 @@ static void attached_emitter_free(attached_emitter_t* self);
 static void ps_particle_system_die(particle_system_t* self, uint8_t state);
 static void ps_particle_system_update(particle_system_t* self, float delta);
 static void ps_particle_system_restart(particle_system_t* self);
-static void particle_system_fast_forward(particle_system_t* self, float seconds);
+static void ps_particle_system_fast_forward(particle_system_t* self, float seconds);
 static void ps_particle_system_stop(particle_system_t* self);
 static uint8_t obj_play_spine_anim(entity_t* e, int track_index, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration);
 static void obj_update_zsort(entity_t* e);
@@ -1472,7 +1473,6 @@ static void obj_start_emitter(entity_t* e) {
         return;
     }
 
-    // TODO: obj_start_emitter
     for (uint32_t slot = 0; slot < MAX_ATTACHED_EMITTERS; ++slot) {
         attached_emitter_t* attached = &e->attached_emitters[slot];
         if (!attached->emitter) {
@@ -1480,7 +1480,7 @@ static void obj_start_emitter(entity_t* e) {
             if (attached->emitter) {
                 attached->flags = 0x1000;
                 ps_particle_system_restart(attached->emitter);
-                particle_system_fast_forward(attached->emitter, e->emitter_data.prime);
+                ps_particle_system_fast_forward(attached->emitter, e->emitter_data.prime);
                 break;
             }
         }
@@ -2949,4 +2949,42 @@ static void obj_rebuilt_walkboxes(entity_t* this) {
     ng_point_t dest_dir = path_first_point(&path_object, default_point);
 
     _obj_walk_to(this, dest_dir, walk_dest_dir);
+}
+
+int32_t obj_attach_emitter(entity_t* this, ng_string_t name,  ng_string_t attach_point, ng_point_t offset, float size, float angle, float time, int32_t flags) {
+    int32_t slot = 0;
+    while (slot < MAX_ATTACHED_EMITTERS) {
+        if (this->attached_emitters[slot].emitter == NULL) {
+            break;
+        }
+        slot++;
+    }
+
+    if (slot >= MAX_ATTACHED_EMITTERS) {
+        return 0;
+    }
+
+    particle_system_t* e = ps_new_with_name(name, 0);
+    this->attached_emitters[slot].emitter = e;
+
+    // if (ps_particle_system_is_error(e)) {
+    //     ps_particle_system_log_error(e);
+    //     this->attached_emitters[slot].emitter = NULL;
+    //     return 0;
+    // }
+
+    if (time > 0.0f) {
+        ps_particle_system_fast_forward(e, time);
+    }
+
+    this->attached_emitters[slot].attach_point = attach_point;
+    this->attached_emitters[slot].angle = angle;
+    this->attached_emitters[slot].offset = offset;
+    this->attached_emitters[slot].size = size;
+    this->attached_emitters[slot].flags = flags;
+    this->attachment_types |= flags;
+
+    obj_update_emitter(this, slot, 0);
+
+    return slot + 1;
 }
