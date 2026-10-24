@@ -1126,6 +1126,42 @@ static int32_t cmdActorMouthFrames(dink_thread_t* thread, int32_t num_params) {
     return 0;
 }
 
+static int32_t cmdActorPlayRandomLoop(dink_thread_t* thread, int32_t num_params) {
+    // playRandomLoop(actor, animations)
+    entity_t* e = vm_get_entity(thread, 0);
+
+    if (!e) {
+        fprintf(stderr, "Error: actor is NULL\n");
+        vm_dump_callstack(thread);
+        return THREAD_ERROR;
+    }
+
+    if (!e->sprite || !e->spine) {
+        fprintf(stderr, "Error: Object must be a spine sprite\n");
+        vm_dump_callstack(thread);
+        return THREAD_ERROR;
+    }
+
+    ng_array_t* anims = ng_arr(vm_get(thread, 1));
+    ng_value_t loops = ng_null();
+
+    if (anims) {
+      loops = ng_array(state->arena);
+      for (uint32_t index = 0; index < anims->size; index++) {
+        ng_value_t val = ng_arr_v(anims, index);
+        if (val.type == NGString) {
+          ng_string_t anim = ng_str(val);
+          if (anim.size) {
+            ng_arr_append(state->arena, ng_arr(loops), val);
+          }
+        }
+      }
+    }
+
+    obj_sprite_spine_set_random_loops(&e->sprite->spine, loops);
+    return 0;
+}
+
 static void entitylib_init(void) {
     vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
     vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1221,4 +1257,5 @@ static void entitylib_init(void) {
     vm_add_native_func("actorAnimationTimeScale", 1, 2, cmdActorAnimationTimeScale);
     vm_add_native_func("actorAnimationInterlaced", 1, 2, cmdActorAnimationInterlaced);
     vm_add_native_func("objectEmitter", 2, 3, cmdObjectEmitter);
+    vm_add_native_func("playRandomLoop", 2, 2, cmdActorPlayRandomLoop);
 }

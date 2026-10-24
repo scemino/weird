@@ -2982,3 +2982,7 @@ int32_t obj_attach_emitter(entity_t* this, ng_string_t name,  ng_string_t attach
 
     return slot + 1;
 }
+
+static void obj_sprite_spine_set_random_loops(ng_spine_t* self, ng_value_t loops) {
+    self->random_loops = loops;
+}

@@ -339,7 +339,6 @@ Then build executable
 
 ### [ ] EntityLib
 
-* [ ] playRandomLoop
 * [ ] preloadActor
 * [ ] preloadSpine
 * [ ] preloadEmitter
@@ -357,6 +356,7 @@ Then build executable
 * [ ] objectDetachEmitter
 * [ ] objectStartEmitter
 * [ ] objectKillEmitter
+* [x] playRandomLoop
 * [x] objectState
 * [x] objectEmitter
 * [x] objectAttachEmitter
