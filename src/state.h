@@ -55,15 +55,15 @@
 #define INPUT_OPTIONS         0x0000000e
 #define INPUT_MASK            ~(INPUT_PUSH | INPUT_POP)
 
-typedef struct ng_value_t ng_value_t;
-typedef struct ng_dictionary_t ng_dictionary_t;
-typedef struct dink_func_closure_t dink_func_closure_t;
-typedef struct ng_game_image ng_game_image;
-typedef struct ng_room ng_room;
-typedef struct ng_image ng_image;
-typedef struct ng_spritesheet_image ng_spritesheet_image;
-typedef struct dink_vm_t dink_vm_t;
-typedef struct dink_thread_t dink_thread_t;
+struct ng_value_t;
+struct ng_dictionary_t;
+struct dink_func_closure_t;
+struct ng_game_image;
+struct ng_room;
+struct ng_image;
+struct ng_spritesheet_image;
+struct dink_vm_t;
+struct dink_thread_t;
 
 typedef enum ng_key_t : uint32_t {
     kNGKeyUnknown = 0x0,
@@ -279,7 +279,7 @@ typedef struct ng_rect_t {
 
 // TODO: add capacity to arrays to avoid reallocating on every append/set
 typedef struct ng_array_t {
-	ng_value_t *data;
+	struct ng_value_t *data;
 	uint32_t size;
 } ng_array_t;
 
@@ -288,15 +288,15 @@ typedef union ng_value_value {
 	int integer;
 	ng_string_t* string;
 	ng_array_t* array;
-	ng_dictionary_t* dictionary;
+	struct ng_dictionary_t* dictionary;
 	ng_point_t point;
 	ng_rect_t rect;
 	ng_quad_t quad;
-	dink_func_closure_t* function;
-	ng_game_image* image;
+	struct dink_func_closure_t* function;
+	struct ng_game_image* image;
 	void* nat_ptr;
 	struct {
-		ng_value_t* value;
+		struct ng_value_t* value;
 		ng_string_t name;
 	} ref_value;
 } ng_value_value;
@@ -334,11 +334,10 @@ typedef struct ng_dictionary_t {
 	ng_value_t delegate_table;
 } ng_dictionary_t;
 
-
 typedef struct ng_button {
 	ng_value_t id;
-	ng_game_image* img;
-	ng_game_image* parent;
+	struct ng_game_image* img;
+	struct ng_game_image* parent;
 	ng_value_t code;
 	uint8_t is_pressed;
 	uint8_t deleted;
@@ -416,7 +415,7 @@ typedef struct ng_motor {
 } ng_motor;
 
 typedef struct attached_image_t {
-	ng_game_image* image;
+	struct ng_game_image* image;
 	ng_point_t image_size;
 	ng_point_t offset;
 	uint32_t flags;
@@ -431,11 +430,11 @@ typedef struct ng_emitter_data_t {
     float lifetime_factor;
 } ng_emitter_data_t;
 
-typedef struct particle_system_t particle_system_t;
+struct particle_system_t;
 
 typedef struct attached_emitter_t {
     ng_string_t name;
-    particle_system_t* emitter;
+    struct particle_system_t* emitter;
     ng_string_t attach_point;
     ng_point_t offset;
     float size;
@@ -639,9 +638,9 @@ typedef struct entity_t {
 	ng_string_t key;
 	ng_string_t sheet;
 	uint32_t room_id;
-	ng_room *room;
+	struct ng_room *room;
 	int32_t layer;
-	ng_game_image* sprite;
+	struct ng_game_image* sprite;
 	ng_point_t pos;
 	ng_point_t target_pos;
 	ng_point_t use_pos;
@@ -841,12 +840,12 @@ typedef struct ng_room {
 	uint8_t layer_hidden[MAX_LAYERS];
 	ng_point_t layer_parallax[MAX_LAYERS];
 	ng_point_t layer_offset[MAX_LAYERS];
-	ng_image* layer_images[MAX_LAYERS];
+	struct ng_image* layer_images[MAX_LAYERS];
 	fit_type_t layer_fit[MAX_LAYERS];
 	ng_entities_t layer_entities;
 	ng_value_t table;
 	ng_value_t j_room;
-	ng_image *render_list;
+	struct ng_image *render_list;
 	float room_scale;
 	ng_zoom_magnet_t zoom_magnets[MAX_ZOOM_MAGNETS];
 	uint8_t hide_render;
@@ -869,7 +868,7 @@ typedef struct ng_id {
 } ng_id;
 
 typedef struct ng_font_image_t {
-	ng_image* image;
+	struct ng_image* image;
 	ng_point_t offset;
 	int advance;
 } ng_font_image_t;
@@ -888,13 +887,13 @@ typedef struct ng_font {
 
 typedef struct ng_image {
 	sg_view view;
-	ng_spritesheet_image* ss_img;
+	struct ng_spritesheet_image* ss_img;
 	struct ng_image* next;
 	ng_point_t offset;
 } ng_image;
 
 typedef struct ng_game_images {
-	ng_game_image* data[1024];
+	struct ng_game_image* data[1024];
 	uint32_t count;
 } ng_game_images;
 
@@ -1026,10 +1025,10 @@ typedef struct dink_func_closure_t {
 	dink_locals_t locals;
 	uint32_t expect_return;
 	dink_func_t* func;
-	dink_func_closure_t* parent_closure;
+	struct dink_func_closure_t* parent_closure;
 	uint32_t pc;
-	ng_value_t table; /// the environment object
-	ng_value_t enclosing_table;
+	struct ng_value_t table; /// the environment object
+	struct ng_value_t enclosing_table;
     uint8_t is_clone;
 } dink_func_closure_t;
 
@@ -1121,7 +1120,7 @@ typedef struct ng_animation_layer_t {
 	int32_t force_frame;
 } ng_animation_layer_t;
 
-typedef struct ng_anim_sprite ng_anim_sprite;
+struct ng_anim_sprite;
 
 typedef struct ng_animation_t {
     ng_string_t name;
@@ -1180,7 +1179,7 @@ typedef struct ng_game_image {
 	ng_point_t offset;
 	ng_point_t origin;
 	float rotation;
-	ng_game_image* parent;
+	struct ng_game_image* parent;
 	uint32_t child_order;
 	ng_motor alpha_motor;
 	ng_motor pos_motor;
@@ -1291,15 +1290,14 @@ typedef struct translate_t {
 
 typedef struct dink_thread_t {
 	uint32_t id;
-	dink_vm_t* vm;
-	dink_func_closure_t* closure;
-	struct 
-	{
-		ng_value_t data[MAX_STACK];
+	struct dink_vm_t* vm;
+	struct dink_func_closure_t* closure;
+	struct {
+		struct ng_value_t data[MAX_STACK];
 		uint32_t count;
 	} stack;
 	struct {
-		dink_func_closure_t* data[MAX_CALLSTACK];
+		struct dink_func_closure_t* data[MAX_CALLSTACK];
 		uint32_t count;
 	} callstack;
 	dink_thread_state_t state;

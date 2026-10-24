@@ -3,12 +3,14 @@ static void _dbg_remove_var(ng_string_t name);
 static void _dbg_img_node(ng_game_image* image);
 void dbg_add_log(const char *fmt, ...);
 
+typedef struct _dbg_var_t {
+  ng_string_t name;
+  ng_value_t value;
+} _dbg_var_t;
+
 static struct{
   struct {
-    struct {
-      ng_string_t name;
-      ng_value_t value;
-    } data[256];
+    _dbg_var_t data[256];
     uint32_t count;
     ImGuiTextFilter filter;
   } vars;
@@ -480,7 +482,7 @@ static void _dbg_add_var(ng_string_t name, ng_value_t value) {
     }
   }
   if(_dbg_state.vars.count >= 256) return;
-  _dbg_state.vars.data[_dbg_state.vars.count++] = (typeof(_dbg_state.vars.data[0])){name, value};
+  _dbg_state.vars.data[_dbg_state.vars.count++] = (_dbg_var_t){name, value};
 }
 
 static void _dbg_remove_var(ng_string_t name) {

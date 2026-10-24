@@ -48,7 +48,7 @@ typedef struct dk_const_expr {
     int32_t user_data;
 } dk_const_expr;
 
-typedef struct dk_func_t dk_func_t;
+struct dk_func_t;
 
 typedef struct dk_func_t {
     ng_string_t filename;
@@ -56,11 +56,11 @@ typedef struct dk_func_t {
     ng_string_t guid;
     dk_local_variable locals[MAX_LOCAL_VARIABLES];
     uint32_t local_count;
-    dk_const_expr consts[MAX_LOCAL_VARIABLES];
+    struct dk_const_expr consts[MAX_LOCAL_VARIABLES];
     uint32_t const_count;
     uint32_t arg_count;
     dk_opcodes opcodes;
-    dk_func_t* parent_func;
+    struct dk_func_t* parent_func;
     uint8_t uses_upvars;
     struct {
         uint32_t data[MAX_PARAM_DEFAULTS];
@@ -68,7 +68,7 @@ typedef struct dk_func_t {
     } param_defaults;
 } dk_func_t;
 
-typedef struct dk_statements dk_statements;
+struct dk_statements;
 
 typedef struct dk_def_func_expr {
     uint32_t line_number;
@@ -76,9 +76,9 @@ typedef struct dk_def_func_expr {
     ng_string_t args[10];
     uint8_t arg_count;
     ng_string_t script_name;
-    dk_statements* body;
-    dk_func_t* func;
-    dk_local_variable* locals[MAX_LOCAL_VARIABLES];
+    struct dk_statements* body;
+    struct dk_func_t* func;
+    struct dk_local_variable* locals[MAX_LOCAL_VARIABLES];
 } dk_def_func_expr;
 
 /// @brief Represents the state of the compiler, which includes the current function being compiled, a list of all functions, and an arena for memory allocation.
@@ -97,14 +97,14 @@ typedef struct dk_compiler {
     uint32_t import_count;
 } dk_compiler;
 
-typedef struct dk_parser dk_parser;
+struct dk_parser;
 
 static dk_compiler* cmp_current_compiler(void);
 static dk_func_t* cmp_current_func(void);
 static void cmp_set_current_func(dk_func_t* func);
-static dk_local_variable* cmp_func_add_local(dk_func_t* func, ng_string_t var_name);
-dk_def_func_expr* parser_parse_function_expr(dk_parser* parser);
-static uint32_t cmp_func_add_const(dk_func_t* func, dk_const_expr* const_expr);
+static struct dk_local_variable* cmp_func_add_local(struct dk_func_t* func, ng_string_t var_name);
+struct dk_def_func_expr* parser_parse_function_expr(struct dk_parser* parser);
+static uint32_t cmp_func_add_const(struct dk_func_t* func, struct dk_const_expr* const_expr);
 
 /// @brief Parser for the scripting language. Converts a stream of tokens into an AST.
 typedef enum dk_expr_type {
@@ -118,13 +118,13 @@ typedef enum dk_expr_type {
     DK_EXPR_TABLE,
 } dk_expr_type;
 
-typedef struct dk_expr dk_expr;
+struct dk_expr;
 
 /// @brief Represents a function call expression, which consists of a target (function name) and a list of arguments.
 typedef struct dk_func_call_expr {
     uint32_t line_number;
-    dk_expr* target;
-    dk_expr* args[10];
+    struct dk_expr* target;
+    struct dk_expr* args[10];
     uint32_t arg_count;
 } dk_func_call_expr;
 
@@ -168,16 +168,16 @@ typedef enum dk_math_op {
 typedef struct dk_math_expr {
     uint32_t line_number;
     dk_math_op op;
-    dk_expr* left;
-    dk_expr* right;
+    struct dk_expr* left;
+    struct dk_expr* right;
 } dk_math_expr;
 
 /// @brief Represents a ternary expression, which consists of a condition, a then branch, and an else branch.
 typedef struct dk_ternary_expr {
     uint32_t line_number;
-    dk_expr* condition;
-    dk_expr* then_branch;
-    dk_expr* else_branch;
+    struct dk_expr* condition;
+    struct dk_expr* then_branch;
+    struct dk_expr* else_branch;
     ng_string_t label_false;
     ng_string_t label_exit;
 } dk_ternary_expr;
@@ -185,7 +185,7 @@ typedef struct dk_ternary_expr {
 /// @brief Represents an array expression, which consists of a list of elements.
 typedef struct dk_array_expr {
     uint32_t line_number;
-    dk_expr* elements[16];
+    struct dk_expr* elements[16];
     uint32_t element_count;
 } dk_array_expr;
 
@@ -193,7 +193,7 @@ typedef struct dk_array_expr {
 typedef struct dk_table_expr {
     uint32_t line_number;
     ng_string_t keys[MAX_TABLE_VALUES];
-    dk_expr* values[MAX_TABLE_VALUES];
+    struct dk_expr* values[MAX_TABLE_VALUES];
     uint32_t element_count;
 } dk_table_expr;
 
@@ -220,12 +220,12 @@ typedef struct dk_expr {
     };
 } dk_expr;
 
-typedef struct dk_statements dk_statements;
+struct dk_statements;
 
 typedef struct dk_param_def {
     ng_string_t name;
     uint32_t const_index;
-    dk_expr* default_value;
+    struct dk_expr* default_value;
 } dk_param_def;
 
 /// @brief Represents a function definition, which consists of a name, arguments, and a body.
@@ -236,18 +236,18 @@ typedef struct dk_func_def_statement {
     dk_param_def* args[10];
     uint8_t arg_count;
     ng_string_t script_name;
-    dk_statements* body;
-    dk_func_t* func;
-    dk_local_variable* locals[MAX_LOCAL_VARIABLES];
-    dk_local_variable* local_var;
+    struct dk_statements* body;
+    struct dk_func_t* func;
+    struct dk_local_variable* locals[MAX_LOCAL_VARIABLES];
+    struct dk_local_variable* local_var;
 } dk_func_def_statement;
 
 /// @brief Represents an if statement, which consists of a condition, a then branch, and an optional else branch.
 typedef struct dk_if_statement {
     uint32_t line_number;
-    dk_expr* condition;
-    dk_statements* then_branch;
-    dk_statements* else_branch;
+    struct dk_expr* condition;
+    struct dk_statements* then_branch;
+    struct dk_statements* else_branch;
     ng_string_t else_label;
     ng_string_t end_label;
 } dk_if_statement;
@@ -256,8 +256,8 @@ typedef struct dk_if_statement {
 typedef struct dk_local_statement {
     uint32_t line_number;
     ng_string_t name;
-    dk_expr* expr;
-    dk_local_variable* local;
+    struct dk_expr* expr;
+    struct dk_local_variable* local;
 } dk_local_statement;
 
 /// @brief Represents a return statement, which consists of an optional expression.
@@ -269,18 +269,18 @@ typedef struct dk_return_statement {
 /// @brief Represents a new slot statement, which consists of a variable (which can be a symbol or a table access) and an expression to assign to it.
 typedef struct dk_newslot_statement {
     uint32_t line_number;
-    dk_expr* var;
-    dk_expr* expr;
+    struct dk_expr* var;
+    struct dk_expr* expr;
 } dk_newslot_statement;
 
 /// @brief Represents a for statement, which consists of a loop variable, a from expression, a to expression, a step expression, and a body.
 typedef struct dk_for_statement {
     uint32_t line_number;
-    dk_expr* var;
-    dk_expr* from;
-    dk_expr* to;
-    dk_expr* step;
-    dk_statements* body;
+    struct dk_expr* var;
+    struct dk_expr* from;
+    struct dk_expr* to;
+    struct dk_expr* step;
+    struct dk_statements* body;
     ng_string_t label_top;
     ng_string_t label_exit;
     ng_string_t label_next;
@@ -288,12 +288,12 @@ typedef struct dk_for_statement {
 
 typedef struct dk_foreach_statement {
     uint32_t line_number;
-    dk_expr* key_var;
-    dk_expr* value_var;
-    dk_expr* container_expr;
-    dk_statements* body;
-    dk_local_variable* index_var;
-    dk_local_variable* container_var;
+    struct dk_expr* key_var;
+    struct dk_expr* value_var;
+    struct dk_expr* container_expr;
+    struct dk_statements* body;
+    struct dk_local_variable* index_var;
+    struct dk_local_variable* container_var;
     ng_string_t label_top;
     ng_string_t label_exit;
 } dk_foreach_statement;
@@ -301,8 +301,8 @@ typedef struct dk_foreach_statement {
 /// @brief Represents a while statement, which consists of a condition and a body.
 typedef struct dk_while_statement {
     uint32_t line_number;
-    dk_expr* condition;
-    dk_statements* body;
+    struct dk_expr* condition;
+    struct dk_statements* body;
     ng_string_t label_top;
     ng_string_t label_exit;
     ng_string_t label_next;
@@ -311,8 +311,8 @@ typedef struct dk_while_statement {
 /// @brief Represents a do-while statement, which consists of a condition and a body.
 typedef struct dk_do_statement {
     uint32_t line_number;
-    dk_expr* condition;
-    dk_statements* body;
+    struct dk_expr* condition;
+    struct dk_statements* body;
     ng_string_t label_top;
     ng_string_t label_exit;
     ng_string_t label_next;
@@ -321,31 +321,31 @@ typedef struct dk_do_statement {
 /// @brief Represents a case statement, which consists of a case expression and a body.
 typedef struct dk_switch_case {
     uint32_t line_number;
-    dk_expr* case_expr[10];
+    struct dk_expr* case_expr[10];
     uint32_t case_count;
-    dk_statements* body;
+    struct dk_statements* body;
     ng_string_t label_case;
 } dk_switch_case;
 
 /// @brief Represents a switch statement, which consists of an expression to switch on and a list of cases (each with a case expression and a body).
 typedef struct dk_switch_statement {
     uint32_t line_number;
-    dk_expr* expr;
-    dk_switch_case* cases[10];
+    struct dk_expr* expr;
+    struct dk_switch_case* cases[10];
     uint32_t case_count;
 } dk_switch_statement;
 
 /// @brief  Represents an assignment statement, which consists of a variable (which can be a symbol or a table access) and an expression to assign to it.
 typedef struct dk_assign_statement {
     uint32_t line_number;
-    dk_expr* var;
-    dk_expr* expr;
+    struct dk_expr* var;
+    struct dk_expr* expr;
 } dk_assign_statement;
 
 typedef struct dk_global_statement {
     uint32_t line_number;
     ng_string_t var;
-    dk_expr* expr;
+    struct dk_expr* expr;
 } dk_global_statement;
 
 /// @brief Represents a statement, which can be an expression statement, function definition, local variable declaration, return statement, if statement, or assignment statement.
@@ -373,25 +373,25 @@ typedef enum dk_statement_type {
 typedef struct dk_statement {
     dk_statement_type type;
     union {
-        dk_expr* expr;
-        dk_func_def_statement* def_func_statement;
-        dk_if_statement* if_statement;
-        dk_for_statement* for_statement;
-        dk_foreach_statement* foreach_statement;
-        dk_while_statement* while_statement;
-        dk_do_statement* do_statement;
-        dk_switch_statement* switch_statement;
-        dk_local_statement* local_statement;
-        dk_return_statement* return_statement;
-        dk_assign_statement* assignment;
-        dk_newslot_statement* newslot_statement;
-        dk_global_statement* global_statement;
+        struct dk_expr* expr;
+        struct dk_func_def_statement* def_func_statement;
+        struct dk_if_statement* if_statement;
+        struct dk_for_statement* for_statement;
+        struct dk_foreach_statement* foreach_statement;
+        struct dk_while_statement* while_statement;
+        struct dk_do_statement* do_statement;
+        struct dk_switch_statement* switch_statement;
+        struct dk_local_statement* local_statement;
+        struct dk_return_statement* return_statement;
+        struct dk_assign_statement* assignment;
+        struct dk_newslot_statement* newslot_statement;
+        struct dk_global_statement* global_statement;
     };
 } dk_statement;
 
 /// @brief Represents a list of statements, which can be used as the body of a function or an if statement.
 typedef struct dk_statements {
-    dk_statement* statements[MAX_STATEMENTS];
+    struct dk_statement* statements[MAX_STATEMENTS];
     uint32_t count;
 } dk_statements;
 
@@ -399,12 +399,12 @@ typedef struct dk_statements {
 typedef struct dk_parser {
     arena_t* arena;
     dk_lexer lexer;
-    dk_statements statements;
+    struct dk_statements statements;
 } dk_parser;
 
-dk_expr* parser_parse_expression(dk_parser* parser);
-dk_statement* parser_parse_statement(dk_parser* parser);
-dk_statements* parser_parse_statements(dk_parser* parser);
+struct dk_expr* parser_parse_expression(dk_parser* parser);
+struct dk_statement* parser_parse_statement(dk_parser* parser);
+struct dk_statements* parser_parse_statements(dk_parser* parser);
 
 /// @brief Creates a new parser instance.
 /// @param arena The memory arena to use for allocations.
@@ -1759,7 +1759,7 @@ dk_statement* parser_parse_statement(dk_parser* parser) {
     if(parser_match(parser, DK_TOKEN_IDENTIFIER, DK_TOKEN_SLOTASSIGN, -1)) {
         dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
         statement->type = DK_STATEMENT_GLOBAL;
-        statement->global_statement = ARENA_ALLOC(parser->arena, dk_global_statement);
+        statement->global_statement = ARENA_ALLOC(parser->arena, struct dk_global_statement);
         statement->global_statement->var = parser_identifier(parser); // variable name
         statement->global_statement->line_number = parser_line_number(parser);
         parser_expect_token(parser, DK_TOKEN_SLOTASSIGN); // consume '<-' operator
