@@ -5629,8 +5629,6 @@ static const uint8_t ng_private_prefskey[] = {0x93, 0x9d, 0xab, 0x7a, 0x2a, 0x56
 // key used by db.sqlite (use ng_decrypt_privatedata with this key to decrypt the data)
 static const uint8_t ng_private_prefskey2[] = {0xd9, 0x9a, 0xab, 0x7a, 0x29, 0x56, 0xf8, 0xaf, 0xe4, 0xdb, 0xa9, 0xb5, 0xa2, 0xa3, 0x4b, 0x17};
 
-static void bt_decrypt(uint32_t *v, int n, const uint32_t *key);
-
 static void ng_pack_xor(uint8_t* data, size_t length) {
     uint16_t var = (uint16_t)length + (uint16_t)0x78;
     for (size_t i = 0; i < length; i++) {
@@ -5658,9 +5656,11 @@ static void ng_decrypt_savefile_data(uint8_t* buffer, uint32_t length) {
 	}
 }
 
+#if 0
 static uint32_t ng_decrypt_privatedata(uint8_t* buffer, uint32_t length) {
 	bt_decrypt((uint32_t*)buffer, length/4, (uint32_t*)ng_private_prefskey);
 	uint32_t padding = buffer[length-1] + 1;
 	// TODO: check hash
 	return length - padding - 8;
 }
+#endif

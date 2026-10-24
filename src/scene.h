@@ -8,19 +8,6 @@ static void app_quit_now(void);
 static void scene_input_state(uint32_t new_state);
 static void button_callback(ng_value_t* code, ng_value_t* button_id, int event, ng_point_t pos, int flags);
 
-static ng_rect_t scene_game_viewport(float dw, float dh, float min_aspect, float max_aspect) {
-    float win_aspect = dw / dh;
-    if (win_aspect > max_aspect) {
-        float vw = dh * max_aspect;
-        return (ng_rect_t){.x1 = (dw - vw) * 0.5f, .y1 = 0.f, .x2 = (dw - vw) * 0.5f + vw, .y2 = dh};
-    } else if (win_aspect < min_aspect) {
-        float vh = dw / min_aspect;
-        return (ng_rect_t){.x1 = 0.f, .y1 = (dh - vh) * 0.5f, .x2 = dw, .y2 = (dh - vh) * 0.5f + vh};
-    } else {
-        return (ng_rect_t){.x1 = 0.f, .y1 = 0.f, .x2 = dw, .y2 = dh};
-    }
-}
-
 static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect) {
     float win_aspect = dw / dh;
     float clamped = NG_CLAMP(win_aspect, min_aspect, max_aspect);
@@ -418,10 +405,6 @@ static entity_t* find_object_at(ng_point_t room_pos) {
     return result;
 }
 
-static entity_t* scene_get_actor(void) {
-    return state->scene.actor;
-}
-
 static void scene_set_actor(entity_t* e) {
     if(state->scene.actor == e)
         return;
@@ -721,9 +704,9 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
     }
 
     // TODO: int32_t expired_actor_count = obj_expire_actors();
-    static int CACHE_KEEP_GENERATIONS = 3;
-    int32_t keep_generations = state->settings.CACHE_KEEP_GENERATIONS;
-    float keep_time = state->settings.CACHE_KEEP_TIME;
+    // static int CACHE_KEEP_GENERATIONS = 3;
+    // int32_t keep_generations = state->settings.CACHE_KEEP_GENERATIONS;
+    // float keep_time = state->settings.CACHE_KEEP_TIME;
 
     // TODO:
     // if (keep_generations > 0 || (keep_time > (float)expired_actor_count)) {
@@ -1133,6 +1116,7 @@ static void scene_end_yack(void) {
     vm_call_root_func(NG_STRING("_receiveEndYack"), 0);
 }
 
+#if 0
 static uint8_t scene_is_hover_active(void) {
     if (state->scene.room /* && !state->scene.drag_button_id */ 
         && !state->scene.input_on_delay
@@ -1146,6 +1130,7 @@ static uint8_t scene_is_hover_active(void) {
     }
     return 0;
 }
+#endif
 
 static void scene_camera_move_to(int32_t type, float time, ng_point_t to) {
     if (!state->scene.camera_zoom_motor.enabled) {

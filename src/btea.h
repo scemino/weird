@@ -1,6 +1,7 @@
 #define DELTA 0x9e3779b9
 #define MX (((z >> 5 ^ y << 2) + (y >> 3 ^ z << 4)) ^ ((sum ^ y) + (key[(p & 3) ^ e] ^ z)))
 
+#if 0
 // This method comes from https://en.wikipedia.org/wiki/XXTEA
 static void btea(uint32_t *v, int n, const uint32_t *key) {
 	uint32_t y, z, sum;
@@ -44,3 +45,4 @@ static void bt_encrypt(uint32_t *v, int n, const uint32_t *key) {
 static void bt_decrypt(uint32_t *v, int n, const uint32_t *key) {
 	btea(v, -n, key);
 }
+#endif

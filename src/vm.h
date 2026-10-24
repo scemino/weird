@@ -1364,12 +1364,10 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     case OP_MATH_REF: {
       ng_value_t c = _vm_pop(thread);
       ng_value_t* a;
-      ng_string_t name;
       ng_value_t null = ng_null();
 
       if(c.type == NGReference) {
         a = c.value.ref_value.value;
-        name = c.value.ref_value.name;
       } else {
         a = &null;
       }
@@ -1382,8 +1380,6 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
         b = &closure->func->consts.data[NG_PARAM3(inst)];
       }
 
-      // TODO: check this
-      // ng_log("%.*s", name.size, name.data);
       vm_math_ref(thread, NG_PARAM2(inst), a, b);
       break;
     }

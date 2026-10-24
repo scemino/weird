@@ -15,12 +15,6 @@ static uint8_t read_uint8(stream_t *s) {
   return result;
 }
 
-static const char *yack_get_str(const yack_t *yack, int index) {
-  NG_ASSERT((index < yack->num_strings) && (index >= 0));
-  return yack->strings[index];
-}
-
-
 static void yack_parse(ng_pack_data data, yack_t *yack) {
   stream_t s = stream_init(data);
   if (read_uint32(&s) != 0xdce67800)

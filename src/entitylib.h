@@ -1015,7 +1015,7 @@ static int32_t cmdEntityMoveFromTo(dink_thread_t* thread, int32_t num_params) {
     ng_point_t from = vm_get_point(thread, 3);
     ng_point_t to = vm_get_point(thread, 4);
 
-    ng_motor_from_to_point(&e->pos_motor, from, to, time, NG_MOTOR_EASING_LINEAR);
+    ng_motor_from_to_point(&e->pos_motor, from, to, time, type);
 
     return 0;
 }

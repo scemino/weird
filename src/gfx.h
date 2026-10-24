@@ -216,11 +216,11 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x) {
         sp_skeleton->color.a = color.a;
         // Scale down the spine skeleton to match the 1.5x reduction applied to spritesheet images
         sgl_scale(1.f/1.5f, 1.f/1.5f, 1.f);
-        if(flip_x && sp_skeleton->scaleX > 0) {
-            sp_skeleton->scaleX = -sp_skeleton->scaleX;
-        } else if(!flip_x && sp_skeleton->scaleX < 0) {
-            sp_skeleton->scaleX = -sp_skeleton->scaleX;
-        }
+        // if(flip_x && sp_skeleton->scaleX > 0) {
+        //     sp_skeleton->scaleX = -sp_skeleton->scaleX;
+        // } else if(!flip_x && sp_skeleton->scaleX < 0) {
+        //     sp_skeleton->scaleX = -sp_skeleton->scaleX;
+        // }
         spine_draw_layer(&img->spine);
     } else {
         NG_ASSERT(0 && "Invalid image type");

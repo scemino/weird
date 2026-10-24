@@ -402,8 +402,8 @@ static int32_t cmdFindButtonAt(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageTextOutline(dink_thread_t *thread, uint32_t num_params) {
-  ng_game_image* game_image = to_image(vm_get(thread, 0));
-  color_t color = to_color_v(vm_get(thread, 1));
+  // ng_game_image* game_image = to_image(vm_get(thread, 0));
+  // color_t color = to_color_v(vm_get(thread, 1));
   int outline_thickness = num_params == 3 ? to_int(vm_get(thread, 2)) : 1;
   // TODO:
   fprintf(stderr, "TODO: cmdImageTextOutline %d\n", outline_thickness);

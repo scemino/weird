@@ -503,7 +503,6 @@ static bool wb_raycast_edges(joined_walk_polygon_t* walkpoly, ng_point_t start, 
     ng_point_t closestIntersection = { 0.0f, 0.0f };
     ng_point_t hitEdgeNormal = { 0.0f, 0.0f };
     
-    ng_point_t* p_out_normal_local = p_out_normal;
     float minDistanceSq = FLT_MAX;
     bool hasHit = false;
     ng_polygon_t* polygonList[17];
@@ -555,7 +554,6 @@ static bool wb_raycast_edges(joined_walk_polygon_t* walkpoly, ng_point_t start, 
                     edgeNormal.y = -edgeDir.x * invLen;
                 }
 
-                float dot = (move_dir.x * edgeNormal.x) + (move_dir.y * edgeNormal.y);
                 if (distSq < minDistanceSq) {
                     minDistanceSq = distSq;
                     closestIntersection = intersectionPoint;
@@ -1299,3 +1297,47 @@ static int32_t wb_walkboxes_hidden(walkboxes_t* walkboxes, ng_string_t name, uin
 
     return 0;
 }
+
+// static ng_point_t wb_findWalkPoint(walkboxes_t* this, ng_point_t from, ng_point_t pos) {
+//     ng_point_t build_pt = wb_build_graph(this, 0);
+//     int32_t _number = -1;
+
+//     if (build_pt.x != -1234567.0f || build_pt.y != -1234567.0f) {
+//         ng_point_t dummy_pos = { -1234567.0f, -1234567.0f };
+        
+//         walkbox_t* box = wb_find_walkbox_at_point(this, build_pt, dummy_pos);
+//         if (box) {
+//             _number = box->number;
+//         }
+//     }
+
+//     ng_point_t result = pos;
+
+//     float min_distance = 3.402823466e+38f;
+
+//     for (uint32_t i = 0; i < this->walkboxes_count; i++) {
+//         walkbox_t* box = &this->walkboxes[i];
+//         if (!box || box->hidden || !box->polygon.count)
+//             continue;
+
+//         if (_number != -1 && !(box->flags & (1U << (_number - 1))))
+//             continue;
+
+//         ng_point_t temp_pt;
+//         ng_point_t closest = wb_closestPointTo(&box->polygon, &temp_pt, pos, NULL, NULL);
+        
+//         if (closest) {
+//             float dx = closest->x - from.x;
+//             float dy = closest->y - from.y;
+//             float distance = sqrtf((dx * dx) + (dy * dy));
+
+//             if (distance <= min_distance) {
+//                 result.x = closest->x;
+//                 result.y = closest->y;
+//                 min_distance = distance;
+//             }
+//         }
+//     }
+
+//     return result;
+// }

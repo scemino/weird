@@ -1,12 +1,14 @@
 static translation_entry_t* _translations = 0;
 static void dumpf(FILE* f, ng_value_t value, int type);
 
+#if 0
 static char* _to_cstr(arena_t* arena, ng_string_t str) {
   char* slot_key = ARENA_ALLOC_ARRAY(arena, char, str.size + 1);
   memcpy(slot_key, str.data, str.size);
   slot_key[str.size] = '\0';
   return slot_key;
 }
+#endif
 
 static ng_value_t _parse_cell(arena_t* arena, ng_string_t cell) {
   if(cell.size==0) return ng_null();

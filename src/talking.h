@@ -236,7 +236,6 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
 
     uint32_t sound;
     if (NG_TEST_BIT(flags, 0x14)) {
-      float x = 0.0f, y = 0.0f;
       ng_point_t center = obj_center_hotspot(actor);
       sound = audio_play_talkie_event_at(index, audio_path, center.x, center.y, 0.0f);
     } else {

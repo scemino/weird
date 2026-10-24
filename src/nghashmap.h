@@ -943,8 +943,6 @@ void * ng_hmput_default(void *a, size_t elemsize)
   return a;
 }
 
-static char *ng_strdup(char *str);
-
 void *ng_hmput_key(void *a, size_t elemsize, void *key, size_t keysize, int mode)
 {
   size_t keyoffset=0;
@@ -1148,15 +1146,15 @@ void * ng_hmdel_key(void *a, size_t elemsize, void *key, size_t keysize, size_t 
   /* NOTREACHED */
 }
 
-static char *ng_strdup(char *str)
-{
-  // to keep replaceable allocator simple, we don't want to use strdup.
-  // rolling our own also avoids problem of strdup vs _strdup
-  size_t len = strlen(str)+1;
-  char *p = (char*) NG_REALLOC(NULL, 0, len);
-  memmove(p, str, len);
-  return p;
-}
+// static char *ng_strdup(char *str)
+// {
+//   // to keep replaceable allocator simple, we don't want to use strdup.
+//   // rolling our own also avoids problem of strdup vs _strdup
+//   size_t len = strlen(str)+1;
+//   char *p = (char*) NG_REALLOC(NULL, 0, len);
+//   memmove(p, str, len);
+//   return p;
+// }
 
 #ifndef NG_STRING_ARENA_BLOCKSIZE_MIN
 #define NG_STRING_ARENA_BLOCKSIZE_MIN  512u

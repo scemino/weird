@@ -157,6 +157,7 @@ static void spine_make_instance(ng_spine_t* spine) {
   spine->vertices = spFloatArray_create(12);
 }
 
+#if 0
 static int spine_skin_by_name(ng_spine_t* spine, ng_string_t name) {
     for (int i = 0; i < spine->sp_skel_data->skinsCount; i++) {
         if (str_cequals(name, spine->sp_skel_data->skins[i]->name)) {
@@ -176,6 +177,7 @@ static void spine_set_skin(ng_spine_t* spine, int skin_index) {
     spSkeleton_setSlotsToSetupPose(spine->sp_skel);
     spAnimationState_apply(spine->sp_anim_state, spine->sp_skel);
 }
+#endif
 
 static void spine_set_anim_index(ng_spine_t* instance, int track_index, int index, int loop) {
     NG_ASSERT(index >= 0 && index < instance->sp_skel->data->animationsCount);

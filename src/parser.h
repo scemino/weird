@@ -1377,7 +1377,7 @@ dk_foreach_statement* parser_parse_foreach(dk_parser* parser) {
     if(tmp.id == DK_TOKEN_LOCAL) {
         uint32_t start = parser->lexer._pos;
         ng_string_t local_name = parser_identifier(parser); // variable name
-        dk_local_variable* local_var = cmp_func_add_local(cmp_current_func(), local_name);
+        cmp_func_add_local(cmp_current_func(), local_name);
         dk_expr* local_var_expr = ARENA_ALLOC(parser->arena, dk_expr);
         local_var_expr->type = DK_EXPR_SYMBOL;
         local_var_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
@@ -1391,7 +1391,7 @@ dk_foreach_statement* parser_parse_foreach(dk_parser* parser) {
             foreach_stmt->key_var = foreach_stmt->value_var;
             start = parser->lexer._pos;
             local_name = parser_identifier(parser); // variable name
-            local_var = cmp_func_add_local(cmp_current_func(), local_name);
+            cmp_func_add_local(cmp_current_func(), local_name);
             local_var_expr = ARENA_ALLOC(parser->arena, dk_expr);
             local_var_expr->type = DK_EXPR_SYMBOL;
             local_var_expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);

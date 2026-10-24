@@ -44,9 +44,9 @@ static ng_value_t ng_packs_read_dict_buf(ng_string_t entry, ng_pack_data buffer)
 
 static ng_pack_data ng_packs_read_raw(ng_string_t entry);
 static ng_pack_data ng_packs_read_raw_buf(ng_string_t entry, ng_pack_data buffer);
+#if 0
 static void ng_packs_uninit(void);
 static ng_pack_iter ng_packs_iter(void);
-#if 0
 static char* ng_packs_next(ng_pack_iter* iter);
 #endif
 
@@ -333,11 +333,11 @@ static ng_pack_file_info ng_packs_entry(ng_string_t entry) {
   return (ng_pack_file_info){0};
 }
 
+#if 0
 static ng_pack_iter ng_packs_iter(void) {
   return (ng_pack_iter){0};
 }
 
-#if 0
 static uint8_t ng_packs_next(ng_pack_iter* iter, ng_string_t* key) {
   if(iter->pack_index >= ng_packs.num_packs)
     return 0;

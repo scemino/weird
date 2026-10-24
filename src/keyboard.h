@@ -139,6 +139,7 @@ static int32_t str_to_key(ng_string_t str) {
    return key;
 }
 
+#if 0
 static void keyboard_map_modifier(uint32_t pattern, ng_modifier_key_t modifier_key) {
     ng_dictionary_t* user_prefs = ng_dict(state->default_prefs.data);
     ng_key_bindings_t* keys = &state->input.key_bindings;
@@ -172,8 +173,8 @@ static void keyboard_map_modifier(uint32_t pattern, ng_modifier_key_t modifier_k
     keys->CONTROLLER_RCLICK = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("controllerRightClick"), NG_STRING("buttonx")));
     keys->DEBUG_HIDE_LAYER_F = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugHideForegroundLayers"), NG_STRING("shift+control+1")));
     keys->DEBUG_HIDE_LAYER_B = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugHideBackgroundLayers"), NG_STRING("shift+control+2")));
-
 }
+#endif
 
 static void keyboard_init(void) {
     keyboard_map_key(SAPP_KEYCODE_ESCAPE, kNGKeyEscape);

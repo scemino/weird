@@ -32,9 +32,7 @@ static int ng_int(ng_value_t value);
 static float ng_flt(ng_value_t value);
 static ng_point_t ng_pt(ng_value_t value);
 static dink_func_closure_t* ng_func(ng_value_t value);
-static int ng_nat_func(ng_value_t value);
 static void *ng_ptr(ng_value_t value);
-static ng_value_t* ng_ref(ng_value_t value);
 
 static ng_array_t *ng_arr(ng_value_t value);
 static void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t value);
@@ -43,9 +41,6 @@ static ng_value_t ng_arr_v(ng_array_t *arr, uint32_t index);
 static void ng_arr_set_v(ng_array_t *arr, uint32_t index, ng_value_t value);
 static ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index);
 static ng_string_t ng_arr_str(ng_array_t *arr, uint32_t index);
-static int ng_arr_int(ng_array_t *arr, uint32_t index);
-static float ng_arr_float(ng_array_t *arr, uint32_t index);
-static ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index);
 static ng_value_t ng_arr_resize(arena_t *arena, ng_value_t v_arr, uint32_t size, ng_value_t v);
 
 static ng_dictionary_t *ng_dict(ng_value_t value);
@@ -182,21 +177,21 @@ static ng_string_t ng_arr_str(ng_array_t *arr, uint32_t index) {
   return (ng_string_t){0, 0};
 }
 
-static int ng_arr_int(ng_array_t *arr, uint32_t index) {
-  ng_value_t value = arr->data[index];
-  if (value.type == NGInteger) {
-    return value.value.integer;
-  }
-  return 0;
-}
+// static int ng_arr_int(ng_array_t *arr, uint32_t index) {
+//   ng_value_t value = arr->data[index];
+//   if (value.type == NGInteger) {
+//     return value.value.integer;
+//   }
+//   return 0;
+// }
 
-static float ng_arr_float(ng_array_t *arr, uint32_t index) {
-  ng_value_t value = arr->data[index];
-  if (value.type == NGFloat) {
-    return value.value.fvalue;
-  }
-  return 0.0f;
-}
+// static float ng_arr_float(ng_array_t *arr, uint32_t index) {
+//   ng_value_t value = arr->data[index];
+//   if (value.type == NGFloat) {
+//     return value.value.fvalue;
+//   }
+//   return 0.0f;
+// }
 
 static ng_value_t ng_dictionary(arena_t *arena) {
   ng_value_t new_value;
@@ -276,10 +271,10 @@ static dink_func_closure_t* ng_func(ng_value_t value) {
   return value.value.function;
 }
 
-static int ng_nat_func(ng_value_t value) {
-  if(value.type != NGNatFunction) return -1;
-  return value.value.integer;
-}
+// static int ng_nat_func(ng_value_t value) {
+//   if(value.type != NGNatFunction) return -1;
+//   return value.value.integer;
+// }
 
 static void *ng_ptr(ng_value_t value) {
   NG_ASSERT(value.type == NGNull || value.type == NGNatPtr);
@@ -287,11 +282,11 @@ static void *ng_ptr(ng_value_t value) {
   return value.value.nat_ptr;
 }
 
-static ng_value_t* ng_ref(ng_value_t value) {
-  NG_ASSERT(value.type == NGNull || value.type == NGReference);
-  if(value.type != NGReference) return 0;
-  return value.value.ref_value.value;
-}
+// static ng_value_t* ng_ref(ng_value_t value) {
+//   NG_ASSERT(value.type == NGNull || value.type == NGReference);
+//   if(value.type != NGReference) return 0;
+//   return value.value.ref_value.value;
+// }
 
 static void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, ng_string_t key, ng_value_t value) {
   (void)arena;
@@ -358,6 +353,7 @@ static ng_array_t *ng_dict_arr(ng_dictionary_t *dict, ng_string_t key) {
   return 0;
 }
 
+#if 0
 static ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index) {
   ng_value_t value = arr->data[index];
   if (value.type == NGArray) {
@@ -365,6 +361,7 @@ static ng_array_t *ng_arr_arr(ng_array_t *arr, uint32_t index) {
   }
   return 0;
 }
+#endif
 
 static ng_value_t ng_arr_resize(arena_t *arena, ng_value_t v_arr, uint32_t size, ng_value_t v) {
   NG_ASSERT(v_arr.type == NGArray);
@@ -393,6 +390,7 @@ static int ng_dict_int(ng_dictionary_t *dict, ng_string_t key) {
   return 0;
 }
 
+#if 0
 static ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, ng_string_t key) {
   ng_value_t value = ng_dict_get(dict, key);
   if (value.type == NGArray) {
@@ -400,6 +398,7 @@ static ng_array_t *ng_dict_get_arr(ng_dictionary_t *dict, ng_string_t key) {
   }
   return 0;
 }
+  #endif
 
 static float ng_dict_float(ng_dictionary_t *dict, ng_string_t key) {
   ng_value_t value = ng_dict_get(dict, key);
@@ -779,7 +778,7 @@ static uint64_t ng_hash(ng_value_t value, uint8_t depth) {
       uint64_t result = (uint64_t)(array->size) * HASH_SIZE_MULT;
 
       if (depth <= 10) {
-        ng_value_t elem_val = {0,0};
+        ng_value_t elem_val = {0};
         int32_t current_depth = depth;
         for (uint32_t i = 0; i < array->size; i++) {
           current_depth++;

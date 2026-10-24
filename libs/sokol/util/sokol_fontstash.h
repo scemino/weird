@@ -2469,7 +2469,6 @@ SOKOL_API_IMPL FONScontext* sfons_create(const sfons_desc_t* desc) {
 
 SOKOL_API_IMPL void sfons_set_flags(FONScontext* ctx, sfons_mode mode) {
     SOKOL_ASSERT(ctx);
-    _sfons_t* sfons = (_sfons_t*) ctx->params.userPtr;
     fonsSetFlags(ctx, mode == SFONS_ZERO_TOPLEFT ? FONS_ZERO_TOPLEFT : FONS_ZERO_BOTTOMLEFT);
 }
 

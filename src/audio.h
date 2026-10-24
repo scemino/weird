@@ -123,18 +123,25 @@ static void audio_load_banks(void) {
     audio_load_lang_bank();
 }
 
+#if 0
 static void audio_shutdown(void) {
     FMOD_Studio_System_Release(&state->audio.studio_system);
 }
+#endif
 
 static uint32_t audio_play_event_by_name(const char* name) {
     FMOD_STUDIO_EVENTDESCRIPTION* e = NULL;
     FMOD_RESULT result = FMOD_Studio_System_GetEvent(state->audio.studio_system, name, &e);
+    if(result != FMOD_OK) return 0;
     result = FMOD_Studio_EventDescription_CreateInstance(e, &state->audio.instance);
+    if(result != FMOD_OK) return 0;
     result = FMOD_Studio_EventInstance_Start(state->audio.instance);
+    if(result != FMOD_OK) return 0;
     result = FMOD_Studio_EventInstance_Release(state->audio.instance);
+    if(result != FMOD_OK) return 0;
     uint32_t id = state->audio.instance_id.next_id++;
-    FMOD_Studio_EventInstance_SetUserData(state->audio.instance, (void*)(uintptr_t)id);
+    result = FMOD_Studio_EventInstance_SetUserData(state->audio.instance, (void*)(uintptr_t)id);
+    if(result != FMOD_OK) return 0;
     return id;
 }
 

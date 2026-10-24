@@ -3,7 +3,10 @@ static struct {
 } cmp_state;
 
 static void cmp_compile(arena_t* arena, ng_string_t filename, ng_pack_data data);
+#if 0
 static void dump_func(dk_func_t * func);
+#endif
+
 static void cmp_add_opcode(dk_opcodes* opcodes, uint32_t line_number, uint32_t op);
 static void cmp_add_opcode1(dk_opcodes* opcodes, uint32_t line_number, uint32_t op, uint32_t operand1);
 static void cmp_add_opcode2(dk_opcodes* opcodes, uint32_t line_number, uint32_t op, uint32_t operand1, uint32_t operand2);
@@ -863,6 +866,8 @@ static uint32_t cmp_func_add_const_string(dk_func_t* func, ng_string_t value) {
     return func->const_count - 1;
 }
 
+#if 0
+
 static void cmp_dump_opcode(uint32_t index, dk_opcode* opcode) {
     if(opcode->op == _OP_COMMENT_) {
         printf("[%04u:%04u]   %.*s\n", index, opcode->line_number, opcode->comment.size, opcode->comment.data);
@@ -885,7 +890,6 @@ static void cmp_dump_opcodes(dk_opcodes* opcodes) {
     }
 }
 
-#if 0
 static void dump_func(dk_func_t * func) {
     printf("Compiled function '%.*s' (%.*s) with %u opcodes, %u constants and %u locals:\n", func->name.size, func->name.data, func->guid.size, func->guid.data, func->opcodes.count, func->const_count, func->local_count);
     printf("Constants:\n");

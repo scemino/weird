@@ -11,7 +11,15 @@
 #pragma GCC diagnostic ignored "-Wincompatible-pointer-types-discards-qualifiers"
 #pragma GCC diagnostic ignored "-Wincompatible-pointer-types"
 #endif
+
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
 #include "../libs/fontstash/fontstash.h"
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
 #include "fmod.h"
 #include "fmod_errors.h"
@@ -49,7 +57,16 @@
 
 #define NG_DS_IMPLEMENTATION
 #define CSTR_IMPLEMENTATION
+
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunknown-pragmas"
+#endif
 #include "../libs/mgustavsson/cstr.h"
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+
 #define DIR_IMPLEMENTATION
 #ifdef WIN32
 #define DIR_WINDOWS
@@ -97,7 +114,6 @@
 #include "font.h"
 #include "ngdink.h"
 #include "yack.h"
-#include "yack_to_str.h"
 #include "spritesheet.h"
 #include "tsv.h"
 #include "spine.h"

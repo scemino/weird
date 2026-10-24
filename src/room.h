@@ -2,16 +2,11 @@
 #define MAX_ASPECT_RATIO (16.f/9.f)
 
 static void room_exit(arena_t *arena, ng_room* room);
-static entity_t* scene_get_actor(void);
 static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
 static void room_remove_all_triggers(ng_room* self);
 static ng_value_t savegame_load_value(ng_value_t obj);
 static void room_lazy_init(ng_room* this);
 static void room_rebuild_walkbox_graph(ng_room* this, uint8_t force);
-
-static ng_id* ng_room_next_id(void) {
-    return &state->next_room_id;
-}
 
 static ng_room* ng_room_by_id(uint32_t id) {
   for (uint32_t i = 0; i < state->rooms.count; i++) {
@@ -123,10 +118,12 @@ static void ng_load_ktx(ng_string_t entry, sg_view view) {
   ng_load_ktx_data(data, entry, view);
 }
 
+#if 0
 static void ng_load_png(ng_string_t entry, sg_view view) {
   ng_pack_data data = ng_packs_read(entry);
   ng_load_png_data(data, entry, view);
 }
+#endif
 
 static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
   ng_value_t j_parallax = ng_dict_get(j_layer, NG_STRING("parallax"));
@@ -268,10 +265,11 @@ static void room_create_images(arena_t *arena, ng_room *room, uint8_t just_backg
       ng_value_t layer_name = ng_dict_get(ng_dict(j_layer), NG_STRING("name"));
       if(layer_name.type == NGString) {
         ng_image *layer_image = room_get_image(arena, room->sheet, ng_str(layer_name));
-        if(!layer_image)
+        if(!layer_image) {
           continue;
-          layer_image->offset = room->layer_offset[zsort+5];
-          _ng_image_add(&room->layer_images[zsort+5], layer_image);
+        }
+        layer_image->offset = room->layer_offset[zsort+5];
+        _ng_image_add(&room->layer_images[zsort+5], layer_image);
       } else if(layer_name.type == NGArray) {
         for (uint32_t j = 0; j < ng_arr_count(ng_arr(layer_name)); j++) {
           ng_value_t j_name = ng_arr_v(ng_arr(layer_name), j);
@@ -999,6 +997,7 @@ static void room_render(ng_room* room, ng_point_t camera_pos) {
   free(nodes);
 }
 
+#if 0
 static void room_remove_entity(ng_room* room, int layer, entity_t* e) {
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     if(room->layer_entities.data[i] == e) {
@@ -1008,6 +1007,7 @@ static void room_remove_entity(ng_room* room, int layer, entity_t* e) {
     }
   }
 }
+#endif
 
 static void room_add_entity(ng_room* room, int layer, entity_t* e) {
   NG_ASSERT(room->layer_entities.count<MAX_OBJECTS_BY_LAYER);

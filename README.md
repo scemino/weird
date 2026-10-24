@@ -34,8 +34,6 @@ Then build executable
 
 * [ ] fix arena usage
 * [ ] fix mem usage
-* [ ] compile with C99
-* [ ] fix warnings
 * [ ] clean code
 * [ ] savegames
 * [ ] sound
@@ -47,6 +45,8 @@ Then build executable
   * [ ] gamepad
   * [ ] touch
   * [x] keyboards
+* [x] compile with C99
+* [x] fix warnings
 * [x] emitters
 * [x] sprite animation
 * [x] yack

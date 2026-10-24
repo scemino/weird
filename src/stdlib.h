@@ -237,7 +237,7 @@ static int32_t cmdArrayRSort(dink_thread_t *thread, uint32_t num_params) {
     ng_array_t *arr = ng_arr(vm_get(thread, 0));
     ng_value_t func = vm_get(thread, 1);
     _default_func = func;
-    qsort(arr->data, arr->size, sizeof(ng_value_t), ng_arr_sort_func_ex);
+    qsort(arr->data, arr->size, sizeof(ng_value_t), ng_arr_rsort_func_ex);
   }
   return 0;
 }
@@ -1109,6 +1109,7 @@ static void stdlib_init(void) {
     vm_add_native_func("syncprefs", 0, 0, cmdSyncPrefs);
     vm_add_native_func("arrayadd", 2, 2, cmdArrayAdd);
     vm_add_native_func("arrayinsertbefore", 3, 3, cmdArrayInsertBefore);
+    vm_add_native_func("arrayinsertafter", 3, 3, cmdArrayInsertAfter);
     vm_add_native_func("arraylast", 1, 1, cmdArrayLast);
     vm_add_native_func("strfindi", 2, 2, cmdStringFindi);
     vm_add_native_func("chr", 1, 1, cmdChr);

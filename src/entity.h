@@ -28,7 +28,6 @@ static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheet
 static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static void ng_load_ktx(ng_string_t entry, sg_view view);
-static void ng_load_png(ng_string_t entry, sg_view view);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
 static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
@@ -1730,7 +1729,6 @@ static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheet
     e->offset.y = 0.0f;
 
     ng_string_t costumeName = filename;
-    ng_string_t sheetName = sheetname;
 
     if (!spine) {
         // Mode 1: Animated Sprite / Sprite Sheet
@@ -1741,7 +1739,6 @@ static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheet
         if (filename.size) {
             str_find_result_t res = str_find(filename, ':');
             if (res.found) {
-                sheetName = (ng_string_t){filename.data, res.index};
                 costumeName = (ng_string_t){filename.data + res.index + 1, filename.size - res.index - 1};
             } else {
                 costumeName = (ng_string_t){0, 0};
@@ -2324,7 +2321,6 @@ static void obj_lip_sync_data(entity_t* e, ng_value_t data) {
         }
     }
 
-    int32_t status = 0;
     if (valid_entries > 0) {
         e->lip_sync_data[valid_entries].time = 0.0f;
         e->lip_sync_data[valid_entries].mouth = 0;
@@ -2489,11 +2485,13 @@ static void room_update_render_entity(ng_room* room, entity_t* e) {
 }
 
 static void obj_update_zsort(entity_t* e) {
-    if (!e->zsort_fixed)
+    if (!e->zsort_fixed) {
         e->zsort = (int)e->pos.y;
+    }
 
-        if (!obj_is_in_current_room(e))
-            return;
+    if (!obj_is_in_current_room(e)) {
+        return;
+    }
 
     return room_update_render_entity(state->scene.room, e);
 }
@@ -2670,14 +2668,10 @@ static void obj_put_at(entity_t* this, ng_point_t pos, int32_t dir) {
     ng_point_t final_pos = pos;
     if (this->room_id != 0 && this->use_walkbox_set != 0) {
         if (this->room) {
-            ng_point_t clamped_point = (ng_point_t){ 0.0f, 0.0f };
-            // TODO: room_find_walk_point(
-            //     this->room, 
-            //     &clamped_point,
-            //     this->use_walkbox_set, 
-            //     pos
-            // );
-            // final_pos = clamped_point;
+            // TODO:
+            // ng_point_t clamped_point = (ng_point_t){ 0.0f, 0.0f };
+            // wb_room_find_walk_point(this->room, &clamped_point, this->use_walkbox_set, pos);
+            // final_pos = clamped_point;        
         }
     }
 
