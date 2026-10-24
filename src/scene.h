@@ -1323,6 +1323,19 @@ static void scene_camera_rotate_from_to(int32_t type, float time, float from, fl
     state->scene.camera_rotate_angle_value = from;
     state->scene.camera_rotate_offset_value.x = 0;
     state->scene.camera_rotate_offset_value.y = 0;
+    ng_motor_from_to_float(&state->scene.camera_rotate_motor, from, to, time, type);
+}
 
-    ng_motor_from_to_float(&state->scene.camera_rotate_motor, type, time, from, to);
+static void scene_camera_offset_from_to(int32_t type, float time, ng_point_t from, ng_point_t to) {
+    if (time == 0.0f) {
+        state->scene.camera_offset_value = to;
+        return;
+    }
+
+    if (from.x == -1234567.0f && from.y == -1234567.0f) {
+        from = state->scene.camera_offset_value;
+    }
+
+    state->scene.camera_offset_value = from;
+    ng_motor_from_to_point(&state->scene.camera_offset_motor, from, to, time, type);
 }

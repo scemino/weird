@@ -263,8 +263,6 @@ Then build executable
 
 ### [ ] RoomLib
 
-* [ ] cameraOffset
-* [ ] cameraOffsetFromTo
 * [ ] cameraShipMotion
 * [ ] cameraStopShipMotion
 * [ ] cameraBounds
@@ -277,6 +275,8 @@ Then build executable
 * [ ] clampInWalkbox
 * [ ] preloadRoom
 * [ ] preloadSheet
+* [x] cameraOffset
+* [x] cameraOffsetFromTo
 * [x] cameraRotate
 * [x] cameraRotateFromTo
 * [x] walkboxHidden
@@ -472,12 +472,12 @@ Then build executable
 * [ ] _receiveMouseWheel
 * [ ] _receiveAnimatonViewer
 * [ ] receivePreSaveGame
-* [ ] receivePostLoadGame
 * [ ] _receivePreSaveGame
 * [ ] _receiveSaveUI
 * [ ] _receiveSaveUI2
 * [ ] _receiveControllerPos
 * [ ] _receiveSwipe
+* [x] receivePostLoadGame
 * [x] _receivePostLoadGame
 * [x] _receiveKeyDown
 * [x] _receiveKeyUp

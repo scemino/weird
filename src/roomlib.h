@@ -435,6 +435,24 @@ static int32_t cmdCameraRotateFromTo(dink_thread_t *th, int32_t num_params) {
   return 0;
 }
 
+static int32_t cmdCameraOffsetFromTo(dink_thread_t* th, int32_t num_params) {
+  // cameraOffset(point) | cameraOffsetFromTo([type,]time,point,point)
+  if (num_params == 1) {
+      ng_point_t from = {0.0f, 0.0f};
+      ng_point_t to = vm_get_point(th, 0);
+      scene_camera_offset_from_to(0, 0.0f, from, to);
+      return 0;
+  }
+
+  int32_t type = (num_params != 4) ? 1 : to_int(vm_get(th, 0));
+  float time = to_float(vm_get(th, (num_params != 4) ? 0 : 1));
+  ng_point_t from = vm_get_point(th, (num_params != 4) ? 1 : 2);
+  ng_point_t to = vm_get_point(th, (num_params != 4) ? 2 : 3);
+
+  scene_camera_offset_from_to(type, time, from, to);
+  return 0;
+}
+
 static void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
@@ -464,4 +482,6 @@ static void roomlib_init(void) {
     vm_add_native_func("cameraMagnetEnabled", 2, 2, cmdCameraMagnetEnabled);
     vm_add_native_func("cameraRotate", 0, 1, cmdCameraRotateFromTo);
     vm_add_native_func("cameraRotateFromTo", 3, 4, cmdCameraRotateFromTo);
+    vm_add_native_func("cameraOffset", 1, 1, cmdCameraOffsetFromTo);
+    vm_add_native_func("cameraOffsetFromTo", 3, 4, cmdCameraOffsetFromTo);
 }

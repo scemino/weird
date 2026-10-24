@@ -63,7 +63,6 @@
 		5D27C50A301B63DA00832EF7 /* cimgui.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5D27C36B301B519000832EF7 /* cimgui.cpp */; };
 		5D27C50D301B63F300832EF7 /* libdcimgui.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D27C500301B63C400832EF7 /* libdcimgui.a */; };
 		5D27C510301B671D00832EF7 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D27C335301B515400832EF7 /* main.m */; };
-		5D27C512301B68A900832EF7 /* libc++.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D27C511301B68A900832EF7 /* libc++.tbd */; };
 		5D27C51D3024C31800832EF7 /* libfmod.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D27C5133024C01A00832EF7 /* libfmod.dylib */; };
 		5D27C5203024C3EC00832EF7 /* libfmod.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = 5D27C5133024C01A00832EF7 /* libfmod.dylib */; };
 		5D27C5233024F2A800832EF7 /* libfmodstudio.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D27C5223024F2A800832EF7 /* libfmodstudio.dylib */; };
@@ -162,7 +161,6 @@
 		5D27C34B301B515400832EF7 /* vm.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = vm.h; sourceTree = "<group>"; };
 		5D27C34C301B515400832EF7 /* vmlib.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = vmlib.h; sourceTree = "<group>"; };
 		5D27C34D301B515400832EF7 /* yack.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = yack.h; sourceTree = "<group>"; };
-		5D27C34E301B515400832EF7 /* yack_to_str.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = yack_to_str.h; sourceTree = "<group>"; };
 		5D27C354301B519000832EF7 /* build.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = build.yml; sourceTree = "<group>"; };
 		5D27C355301B519000832EF7 /* release.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = release.yml; sourceTree = "<group>"; };
 		5D27C358301B519000832EF7 /* cimgui.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = cimgui.h; sourceTree = "<group>"; };
@@ -389,7 +387,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5D27C512301B68A900832EF7 /* libc++.tbd in Frameworks */,
 				5D27C50D301B63F300832EF7 /* libdcimgui.a in Frameworks */,
 				5D27C5233024F2A800832EF7 /* libfmodstudio.dylib in Frameworks */,
 				5D27C4FB301B638C00832EF7 /* libspine.a in Frameworks */,
@@ -505,7 +502,6 @@
 				5D27C34B301B515400832EF7 /* vm.h */,
 				5D27C34C301B515400832EF7 /* vmlib.h */,
 				5D27C34D301B515400832EF7 /* yack.h */,
-				5D27C34E301B515400832EF7 /* yack_to_str.h */,
 			);
 			name = src;
 			path = /Users/scemino/Projects/c/weird/src;
@@ -881,7 +877,6 @@
 		5D27C429301B519000832EF7 /* libs */ = {
 			isa = PBXGroup;
 			children = (
-				5DDE696D306850B70099D7EA /* New Group */,
 				5D27C385301B519000832EF7 /* dcimgui */,
 				5D27C388301B519000832EF7 /* fontstash */,
 				5D27C38B301B519000832EF7 /* mgustavsson */,
@@ -912,13 +907,6 @@
 				5D27C46E301B51C100832EF7 /* Cocoa.framework */,
 			);
 			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		5DDE696D306850B70099D7EA /* New Group */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = "New Group";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -1272,10 +1260,7 @@
 					../../libs/fmod/core/lib,
 					../../libs/fmod/studio/lib,
 				);
-				OTHER_LDFLAGS = (
-					"-lfmod",
-					"-lfmodstudio",
-				);
+				OTHER_LDFLAGS = "";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SYSTEM_FRAMEWORK_SEARCH_PATHS = "";
 			};
@@ -1300,10 +1285,7 @@
 					../../libs/fmod/core/lib,
 					../../libs/fmod/studio/lib,
 				);
-				OTHER_LDFLAGS = (
-					"-lfmod",
-					"-lfmodstudio",
-				);
+				OTHER_LDFLAGS = "";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SYSTEM_FRAMEWORK_SEARCH_PATHS = "";
 			};
