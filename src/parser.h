@@ -729,6 +729,11 @@ dk_expr* parser_parse_factor(dk_parser* parser) {
     } else if(parser_match(parser, DK_TOKEN_LEFTCURLY, -1)) {
         expr->type = DK_EXPR_TABLE;
         expr->table = parser_table(parser);
+    } else if(parser_match(parser, DK_TOKEN_LEFTPAREN, -1)) {
+        dk_token tmp;
+        parser_read_token(parser, &tmp); // consume ( token
+        expr = parser_parse_expression(parser);
+        parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
     } else if(parser_match(parser, DK_TOKEN_NOT, -1)) {
         dk_token tmp;
         parser_read_token(parser, &tmp); // consume ! token
@@ -1270,13 +1275,13 @@ dk_statements* parser_parse_statements(dk_parser* parser) {
 /// @param parser The parser to read from.
 /// @return The parsed if statement node.
 dk_if_statement* parser_parse_if(dk_parser* parser) {
-    dk_lexer_state state = lex_save_state(&parser->lexer);
     parser_expect_token(parser, DK_TOKEN_IF); // consume 'if' keyword
     dk_if_statement* if_stmt = ARENA_ALLOC(parser->arena, dk_if_statement);
     if_stmt->line_number = parser_line_number(parser);
     parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
     if_stmt->condition = parser_parse_expression(parser);
     parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
+    dk_lexer_state state = lex_save_state(&parser->lexer);
     dk_token tmp;
     parser_read_token(parser, &tmp); // consume '{'
     if(tmp.id != DK_TOKEN_LEFTCURLY) {

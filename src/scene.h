@@ -1307,3 +1307,22 @@ static uint8_t scene_key_up(int32_t key, int32_t raw_flags) {
 
     return 1;
 }
+
+static void scene_camera_rotate_from_to(int32_t type, float time, float from, float to) {
+    if (time == 0.0f) {
+        state->scene.camera_rotate_angle_value = to;
+        state->scene.camera_rotate_offset_value.x = 0;
+        state->scene.camera_rotate_offset_value.y = 0;
+        return;
+    }
+
+    if (from == -1234567.0f) {
+        from = state->scene.camera_rotate_angle_value;
+    }
+
+    state->scene.camera_rotate_angle_value = from;
+    state->scene.camera_rotate_offset_value.x = 0;
+    state->scene.camera_rotate_offset_value.y = 0;
+
+    ng_motor_from_to_float(&state->scene.camera_rotate_motor, type, time, from, to);
+}

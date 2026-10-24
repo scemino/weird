@@ -378,11 +378,9 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
         obj_load_dict(actor, actor_dict);
     }
     
-    // TODO:
-    // class GGObject* yackErr = j_Yack::loadWithDictionary(j_GGDictionary::dictionaryForKey(dict, "yack", nullptr));
-    // if (j__is_error(yackErr)) {
-    //     return j__ggthrow(yackErr);
-    // }
+    ng_dictionary_t* yack_dict = ng_dict_dict(ng_dict(dict), NG_STRING("yack"));
+    state->first_dict = ng_dict_get(yack_dict, NG_STRING("once"));
+    state->temp_first_dict = ng_dict_get(yack_dict, NG_STRING("temponce"));
 
     ng_value_t* inv_result = find_raw_value(root_table, NG_STRING("Inventory"));
     if (!inv_result || inv_result->type != NGDictionary) {

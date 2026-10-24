@@ -263,8 +263,6 @@ Then build executable
 
 ### [ ] RoomLib
 
-* [ ] cameraRotateFromTo
-* [ ] cameraRotate
 * [ ] cameraOffset
 * [ ] cameraOffsetFromTo
 * [ ] cameraShipMotion
@@ -279,6 +277,8 @@ Then build executable
 * [ ] clampInWalkbox
 * [ ] preloadRoom
 * [ ] preloadSheet
+* [x] cameraRotate
+* [x] cameraRotateFromTo
 * [x] walkboxHidden
 * [x] cameraMagnetEnabled
 * [x] cameraMoveTo

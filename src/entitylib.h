@@ -406,13 +406,6 @@ static int32_t cmdIsActorInRoom(dink_thread_t *thread, uint32_t num_params) {
     return 1;
 }
 
-static int32_t cmdActorSetCameraOffset(dink_thread_t *thread, uint32_t num_params) {
-  // entity_t* e = vm_get_entity(thread, 0);
-  // TODO: cmdActorSetCameraOffset
-  fprintf(stderr, "TODO: actorSetCameraOffset\n");
-  return 0;
-}
-
 static int32_t cmdActorCameraOffset(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if (num_params == 1) {
@@ -1222,7 +1215,6 @@ static void entitylib_init(void) {
     vm_add_native_func("actorWalkTo", 2, 3, cmdActorWalkTo);
     vm_add_native_func("isActorWalking", 1, 1, cmdIsActorWalking);
     vm_add_native_func("isActorInRoom", 0, 2, cmdIsActorInRoom);
-    vm_add_native_func("setCameraOffset", 1, 2, cmdActorSetCameraOffset);
     vm_add_native_func("sayLine", 0, 0x63, cmdSayLine);
     vm_add_native_func("playAnimation", 1, 5, cmdPlayAnimation);
     vm_add_native_func("actorStopWalking", 1, 1, cmdActorStopWalking);

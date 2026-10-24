@@ -742,6 +742,21 @@ static void vm_math_ref(dink_thread_t* thread, uint8_t opcode, ng_value_t* a, ng
         NG_ASSERT(0 && "Invalid types for AND");
       }
     break;
+    case '*': // mul
+      if(a->type == NGInteger && b->type == NGInteger) {
+        vm_push(thread, ng_integer(a->value.integer *= b->value.integer));
+      } else if(a->type == NGFloat && b->type == NGFloat) {
+        vm_push(thread, ng_float(a->value.fvalue *= b->value.fvalue));
+      } else if(a->type == NGFloat && b->type == NGInteger) {
+        vm_push(thread, ng_float(a->value.fvalue *= b->value.integer));
+      } else if(a->type == NGInteger && b->type == NGFloat) {
+        a->type = NGFloat;
+        a->value.fvalue = (float)a->value.integer * b->value.fvalue;
+        vm_push(thread, *a);
+      } else {
+        NG_ASSERT(0 && "Invalid types for MUL");
+      }
+    break;
     default:
     NG_ASSERT(0 && "Math operation not implemented");
   }
