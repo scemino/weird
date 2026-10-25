@@ -623,6 +623,8 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
 
   if(skin_name.size) {
     obj_set_skin(entity, skin_name);
+  } else if(spine_file.size) {
+    obj_set_skin(entity, spine_file);
   }
 
   // load 1st animation if any
