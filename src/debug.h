@@ -821,11 +821,12 @@ static void dbg_actors(void) {
     for(uint32_t i = 0; i < state->entities.count; i++) {
         entity_t* e = &state->entities.data[i];
         if(e->type != ENTITY_TYPE_ACTOR || !e->spine || !e->sprite) continue;
+        ng_string_t skin = e->spine_skin;
         ng_string_t current_name = spine_get_track(&e->sprite->spine, 0);
         if(current_name.size == 0) {
           current_name = NG_STRING("(none)");
         }
-        igText("%.*s (%u): %.*s", (int)e->key.size, e->key.data, e->id, current_name.size, current_name.data);
+        igText("%.*s (%u): %.*s (skin: %.*s)", (int)e->key.size, e->key.data, e->id, current_name.size, current_name.data, (int)skin.size, skin.data);
     }
   }
   igEnd();
