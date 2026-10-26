@@ -153,7 +153,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	FONSglyph* glyph = 0;
 	FONSquad q;
 	FONSfont* fons_font = fs->fonts[font->font];
-	
+
 	uint32_t color = 0xFFFFFFFF; // default color
 	uint8_t escaped = 0; // 0: normal, 1: escaped
 	unsigned int codepoint = 0;
@@ -180,15 +180,14 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	// parse the text and split into words, while also handling color codes
 	for (uint32_t i = 0; i < str.size; i++) {
 		if(str.data[i]=='#') {
-			// enter escaped mode
 			escaped = 1;
 			continue;
 		} else if(escaped == 1 && str.data[i]=='{') {
-			// exit escaped mode: parse color
 			escaped = 0;
 			if((i+1) < str.size && str.data[i+1] == '}') {
 				uint32_t word_size = i - last_word_index - 1; // exclude the '#{}'
 				if(word_size) {
+					NG_ASSERT(word_count < 256);
 					words[word_count].text.data = &str.data[last_word_index];
 					words[word_count].text.size = word_size;
 					words[word_count].color = color;
@@ -197,15 +196,11 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 				}
 				x = 0;
 				prev_glyph_index = -1;
-				last_word_index = i + 2; // start of the next word
-				// revert to default color
+				last_word_index = i + 2;
 				color = 0xFFFFFFFF;
 				i++;
 			} else if((i + 7) < str.size) {
-				// save the current word before changing color
-				last_word_index = i + 8; // start of the next word
-				
-				// parse hex color code
+				last_word_index = i + 8;
 				char* end = (char*)&str.data[i+7];
 				// TODO: create a function to parse hex color from string
 				color = (uint32_t)strtoul((char*)&str.data[i+1], &end, 16);
@@ -214,19 +209,17 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 			}
 			escaped = 0;
 		} else if(escaped == 0) {
-			// normal mode: get codepoint
 			codepoint = 0;
 			utf8state = 0;
 			while (i < str.size && fons__decutf8(&utf8state, &codepoint, str.data[i])) {
 				i++;
 			}
-			// check if the codepoint is an icon
 			ng_font_image_entry_t* entry = ng_hmgetp_null(font->images, codepoint);
 			if(entry) {
-				// save the current word before adding icon
 				x += entry->value.image->ss_img->sourceSize.x + entry->value.advance;
 				uint32_t word_size = i - last_word_index;
 				if(word_size) {
+					NG_ASSERT(word_count < 256);
 					words[word_count].text.data = &str.data[last_word_index];
 					words[word_count].text.size = word_size;
 					words[word_count].color = color;
@@ -234,16 +227,16 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 					word_count++;
 					x = 0;
 				}
-				last_word_index = i + 1; // start of the next word
+				last_word_index = i + 1;
 				prev_glyph_index = -1;
 				continue;
 			}
-			// get glyph for codepoint
 			glyph = fons__getGlyph(fs, fons_font, codepoint, isize, iblur);
 			if (glyph != NULL) {
 				fons__getQuad(fs, fons_font, prev_glyph_index, glyph, scale, fons_state->spacing, &x, &y, &q);
-				
+
 				if(codepoint == ' ' || codepoint == '\t' || codepoint == '\n') {
+					NG_ASSERT(word_count < 256);
 					words[word_count].text.data = &str.data[last_word_index];
 					words[word_count].text.size = i - last_word_index;
 					words[word_count].color = color;
@@ -258,8 +251,9 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 			prev_glyph_index = glyph != NULL ? glyph->index : -1;
 		}
 	}
-	
+
 	// save the last word
+	NG_ASSERT(word_count < 256);
 	words[word_count].text.data = &str.data[last_word_index];
 	words[word_count].text.size = str.size - last_word_index;
 	words[word_count].color = color;
@@ -271,7 +265,7 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 		uint32_t index;
 		float width;
 	} line_t;
-	
+
 	line_t lines[32];
 	uint16_t line_count = 0;
 	uint16_t last_word_count = 0;
@@ -280,7 +274,6 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	for (uint32_t i = 0; i < word_count; i++) {
 		if((max_width > 0) && ((x + words[i].width) > max_width) && (last_word_count != i)) {
 			NG_ASSERT(line_count < 32);
-			// wrap to next line
 			lines[line_count].index = i - 1;
 			lines[line_count].width = x;
 			last_word_count = i;
@@ -304,7 +297,6 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	char_count = 0;
 
 	for (uint32_t i = 0; i < line_count; i++) {
-		// add a space for the next line
 		if(align & FONS_ALIGN_CENTER) {
 			x = -lines[i].width * 0.5f;
 		} else if(align & FONS_ALIGN_RIGHT) {
@@ -318,12 +310,11 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 			prev_glyph_index = -1;
 			for(uint32_t k = 0; k <= w->text.size; k++) {
 				if(k >= w->text.size) {
-					// end of word, add space
 					codepoint = ' ';
 				} else {
 					codepoint = 0;
 					utf8state = 0;
-					while (k <= w->text.size && fons__decutf8(&utf8state, &codepoint, w->text.data[k])) {
+					while (k < w->text.size && fons__decutf8(&utf8state, &codepoint, w->text.data[k])) {
 						k++;
 					}
 				}
@@ -348,34 +339,34 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 					fons__getQuad(fs, fons_font, prev_glyph_index, glyph, scale, fons_state->spacing, &x, &y, &q);
 					prev_glyph_index = glyph->index;
 				}
-				
-				uint32_t k = char_count*12;
-				NG_ASSERT(k + 12 <= FONS_VERTEX_COUNT*2);
-				v[k+0] = q.x0;
-				v[k+1] = q.y0;
-				v[k+2] = q.x1;
-				v[k+3] = q.y0;
-				v[k+4] = q.x1;
-				v[k+5] = q.y1;
-				v[k+6] = q.x0;
-				v[k+7] = q.y0;
-				v[k+8] = q.x1;
-				v[k+9] = q.y1;
-				v[k+10] = q.x0;
-				v[k+11] = q.y1;
 
-				t[k+0] = q.s0;
-				t[k+1] = q.t0;
-				t[k+2] = q.s1;
-				t[k+3] = q.t0;
-				t[k+4] = q.s1;
-				t[k+5] = q.t1;
-				t[k+6] = q.s0;
-				t[k+7] = q.t0;
-				t[k+8] = q.s1;
-				t[k+9] = q.t1;
-				t[k+10] = q.s0;
-				t[k+11] = q.t1;
+				uint32_t o = char_count*12;
+				NG_ASSERT(o + 12 <= FONS_VERTEX_COUNT*2);
+				v[o+0] = q.x0;
+				v[o+1] = q.y0;
+				v[o+2] = q.x1;
+				v[o+3] = q.y0;
+				v[o+4] = q.x1;
+				v[o+5] = q.y1;
+				v[o+6] = q.x0;
+				v[o+7] = q.y0;
+				v[o+8] = q.x1;
+				v[o+9] = q.y1;
+				v[o+10] = q.x0;
+				v[o+11] = q.y1;
+
+				t[o+0] = q.s0;
+				t[o+1] = q.t0;
+				t[o+2] = q.s1;
+				t[o+3] = q.t0;
+				t[o+4] = q.s1;
+				t[o+5] = q.t1;
+				t[o+6] = q.s0;
+				t[o+7] = q.t0;
+				t[o+8] = q.s1;
+				t[o+9] = q.t1;
+				t[o+10] = q.s0;
+				t[o+11] = q.t1;
 
 				c[char_count] = w->color | 0xFF000000;
 				char_count++;
@@ -385,6 +376,18 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 		last_word_index = lines[i].index + 1;
 		y -= lineh;
 		bounds_w = NG_MAX(bounds_w, lines[i].width);
+	}
+
+	if (char_count) {
+		float ymin = 1e9f, ymax = -1e9f;
+		for (uint32_t i = 0; i < char_count*6; i++) {
+			float yy = verts_buf[i*2+1];
+			if (yy < ymin) ymin = yy;
+			if (yy > ymax) ymax = yy;
+		}
+		float dy = roundf(-(ymin + ymax) * 0.5f);
+		for (uint32_t i = 0; i < char_count*6; i++) verts_buf[i*2+1] += dy;
+		for (uint32_t i = 0; i < icon_count; i++) icons_buf[i].pos.y += dy;
 	}
 
 	_sfons_t* sfons = (_sfons_t*) state->font.fons->params.userPtr;
@@ -401,11 +404,11 @@ static ng_text_t* font_text(arena_t* arena, ng_font* font, ng_string_t str, uint
 	result->bounds_h = (line_count * lineh);
 	result->verts = ARENA_ALLOC_ARRAY(arena, float, char_count*6*2);
 	result->tcoords = ARENA_ALLOC_ARRAY(arena, float, char_count*6*2);
-	result->colors = ARENA_ALLOC_ARRAY(arena, uint32_t, char_count*6);
+	result->colors = ARENA_ALLOC_ARRAY(arena, uint32_t, char_count);
 	result->icons = ARENA_ALLOC_ARRAY(arena, ng_text_icon_t, icon_count);
 	memcpy(result->verts, verts_buf, char_count*6*2*sizeof(float));
 	memcpy(result->tcoords, tcoords_buf, char_count*6*2*sizeof(float));
-	memcpy(result->colors, colors_buf, char_count*6*sizeof(uint32_t));
+	memcpy(result->colors, colors_buf, char_count*sizeof(uint32_t));
 	memcpy(result->icons, icons_buf, icon_count*sizeof(ng_text_icon_t));
 	return result;
 }
