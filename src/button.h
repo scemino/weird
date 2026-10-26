@@ -15,10 +15,18 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
         bounds[2] = 0.0f;
         bounds[3] = 0.0f;
     } else if(img->type == IMG_TEXT) {
-        bounds[0] = -img->text->bounds_w * 0.5f;
-        bounds[1] = -img->text->bounds_h * 0.5f;
-        bounds[2] = img->text->bounds_w * 0.5f;
-        bounds[3] = img->text->bounds_h * 0.5f;
+        ng_text_t* t = img->text;
+        float w = t->bounds_w, h = t->bounds_h;
+        float x0;
+        switch(t->flags & 0x70000000) {
+            case ALIGN_LEFT: x0 = 0.0f; break;
+            case ALIGN_RIGHT: x0 = -w; break;
+            default: x0 = -w * 0.5f; break;
+        }
+        bounds[0] = x0;
+        bounds[2] = x0 + w;
+        bounds[1] = -h * 0.5f;
+        bounds[3] =  h * 0.5f;
     } else if(img->type == IMG_LINE) {
         bounds[0] = img->line.p1.x;
         bounds[1] = img->line.p1.y;

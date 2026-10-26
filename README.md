@@ -64,10 +64,10 @@ Then build executable
 * [ ] voodoolady is drawn twice
 * [ ] vendor text bubble not visible
 * [ ] actor glitch when turning
-* [ ] dialog choices hit tests are incorrects
 * [ ] cannot grab inventory item just by clicking on it and move mouse
 * [ ] invalid color icon in settings
 * [ ] invalid direction of boybrush on the bench
+* [x] dialog choices hit tests are incorrects
 * [x] some texts are outside the bubbles
 * [x] weird spine render sometimes (ex: guybrush on the bench)  
 * [x] weird spine render sometimes (ex: duck)  
