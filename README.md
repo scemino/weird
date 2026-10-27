@@ -63,9 +63,9 @@ Then build executable
 
 * [ ] voodoolady is drawn twice
 * [ ] vendor text bubble not visible
-* [ ] actor glitch when turning
 * [ ] cannot grab inventory item just by clicking on it and move mouse
 * [ ] invalid color icon in settings
+* [x] actor glitch when turning
 * [x] invalid direction of boybrush on the bench
 * [x] dialog choices hit tests are incorrects
 * [x] some texts are outside the bubbles

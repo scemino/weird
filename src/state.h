@@ -1096,6 +1096,9 @@ typedef struct ng_spine_t {
 	ng_value_t random_loops;
 	ng_string_t name;
 	ng_string_t skin_name;
+	uint16_t half_update_interval;
+	uint16_t update_interval;
+	uint8_t world_dirty;
 } ng_spine_t;
 
 typedef struct ng_animation_frame_t {
@@ -1741,6 +1744,8 @@ typedef struct app_state_t{
 	ng_button* down_button;
 	uint8_t touchmoved;
 	ng_point_t touchbegan_pos;
+	uint32_t frame_count;
+	uint32_t max_update_intervals;
 
 	float wb_long_edge_length;
 	float wb_edge_sliding_limit;

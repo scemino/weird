@@ -682,6 +682,10 @@ static void dbg_room(void) {
       state->game.game_speed = 0.0f;
     }
     igSameLine();
+    if(igSmallButton("x0.25")) {
+      state->game.game_speed = 0.25f;
+    }
+    igSameLine();
     if(igSmallButton("x1")) {
       state->game.game_speed = 1.0f;
     }
@@ -692,6 +696,10 @@ static void dbg_room(void) {
     igSameLine();
     if(igSmallButton("x10")) {
       state->game.game_speed = 10.0f;
+    }
+    igSameLine();
+    if(igSmallButton("x25")) {
+      state->game.game_speed = 25.0f;
     }
     igCheckbox("Snap camera", &state->scene.snap_camera);
     igCheckbox("Camera detached", &state->scene.camera_detached);

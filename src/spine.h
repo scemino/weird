@@ -60,10 +60,10 @@ static void _spine_trigger_actor_anim(entity_t* actor, const char* anim_name) {
 
 static void _spine_event_listener(spAnimationState* sp_anim_state, spEventType sp_event_type, spTrackEntry* sp_track_entry, spEvent* sp_event) {
     ng_spine_t* spine = (ng_spine_t*)sp_anim_state->userData;
-    entity_t* actor = spine->actor;
-    if (!actor)
+    if (!spine || !spine->actor)
         return;
 
+    entity_t* actor = spine->actor;
     bool enable_logging = 0;
     spAnimation* animation = sp_track_entry ? sp_track_entry->animation : NULL;
     const char* anim_name = (sp_track_entry && animation) ? animation->name : "";
@@ -157,28 +157,6 @@ static void spine_make_instance(ng_spine_t* spine) {
   spine->vertices = spFloatArray_create(12);
 }
 
-#if 0
-static int spine_skin_by_name(ng_spine_t* spine, ng_string_t name) {
-    for (int i = 0; i < spine->sp_skel_data->skinsCount; i++) {
-        if (str_cequals(name, spine->sp_skel_data->skins[i]->name)) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-static void spine_set_skin(ng_spine_t* spine, int skin_index) {
-    if (skin_index < 0 || skin_index >= spine->sp_skel_data->skinsCount) {
-        return;
-    }
-    spSkin* skin = spine->sp_skel_data->skins[skin_index];
-    spSkeleton_setSkin(spine->sp_skel, 0);
-    spSkeleton_setSkin(spine->sp_skel, skin);
-    spSkeleton_setSlotsToSetupPose(spine->sp_skel);
-    spAnimationState_apply(spine->sp_anim_state, spine->sp_skel);
-}
-#endif
-
 static void spine_set_anim_index(ng_spine_t* instance, int track_index, int index, int loop) {
     NG_ASSERT(index >= 0 && index < instance->sp_skel->data->animationsCount);
     spAnimation* sp_anim = instance->sp_skel->data->animations[index];
@@ -225,12 +203,71 @@ static void _spine_rewind_triggered_events(ng_spine_t* instance) {
     _spine_clear(instance->triggered_events, sizeof(instance->triggered_events));
 }
 
-static void spine_update(ng_spine_t* instance, float delta_time) {
-    _spine_rewind_triggered_events(instance);
-    spAnimationState_update(instance->sp_anim_state, delta_time);
-    spAnimationState_apply(instance->sp_anim_state, instance->sp_skel);
-    spSkeleton_update(instance->sp_skel, delta_time);
-    spSkeleton_updateWorldTransform(instance->sp_skel);
+static uint32_t spine_max_update_intervals(void) {
+    uint32_t max_intervals = state->max_update_intervals;
+    
+    if (max_intervals == 0) {
+        int32_t app_mode = 2; // TODO: app_render_quality();
+        
+        int32_t default_value;
+        if (app_mode == 0) {
+            default_value = 3;
+        } else if (app_mode == 1 || app_mode == 2) {
+            default_value = 2;
+        } else {
+            default_value = 1;
+        }
+        
+        max_intervals = ng_dict_int_or(ng_dict(state->default_prefs.data), NG_STRING("spineUpdateIntervals"), default_value);
+        if (max_intervals == 0) {
+            max_intervals = 1;
+        }
+        
+        state->max_update_intervals = max_intervals;
+    }
+    
+    return max_intervals;
+}
+
+static uint16_t spine_frame_interval(int32_t factor) {
+    return (state->frame_count % spine_max_update_intervals() * factor) + 1;
+}
+
+static void spine_update(entity_t* e, ng_spine_t* this, float delta, uint8_t hidden) {
+    spAnimationState_update(this->sp_anim_state, delta);
+    
+    uint32_t flags = e->flags;
+    bool perform_full_update = false;
+    
+    if (!((flags >> 2) & 1)) {
+        perform_full_update = true;
+    } 
+    else if (hidden || ((flags >> 4) & 1)) {
+        uint16_t target_interval = spine_frame_interval(2);
+        if (this->half_update_interval == target_interval) {
+            perform_full_update = true;
+        }
+    } 
+    else {
+        if (!((flags >> 1) & 1)) {
+            perform_full_update = true;
+        } else {
+            uint16_t target_interval = spine_frame_interval(1);
+            if (this->update_interval == target_interval) {
+                perform_full_update = true;
+            }
+        }
+    }
+    
+    if (perform_full_update) {
+        _spine_rewind_triggered_events(this); // TODO: check this
+        spAnimationState_apply(this->sp_anim_state, this->sp_skel);
+        spSkeleton_updateWorldTransform(this->sp_skel);
+        this->world_dirty = 0;
+        // GGSpineSprite__update_drawables(this);
+        
+        e->flags |= 0xc;
+    }
 }
 
 static ng_string_t spine_get_track(ng_spine_t* instance, int track_index) {
@@ -383,4 +420,5 @@ static spSkin* spine_get_skin_by_name(ng_spine_t* instance, ng_string_t name) {
 static void spine_update_state(ng_spine_t* instance) {
     spAnimationState_update(instance->sp_anim_state, 0);
     spAnimationState_apply(instance->sp_anim_state, instance->sp_skel);
+    instance->world_dirty = 1;
 }

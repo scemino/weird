@@ -33,7 +33,7 @@ static void scene_detach_image(ng_game_image* image);
 static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
 static ng_value_t vm_call_root_func(ng_string_t name, ...);
 static ng_value_t vm_call_table_func(ng_value_t table, ng_string_t name, ...);
-static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration);
+static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac);
 static void obj_play_stand(entity_t* e, uint8_t dir);
 static void dump(ng_value_t value, int type);
 static void qd_normalize(ng_quad_t* quad);
@@ -60,7 +60,7 @@ static void ps_particle_system_update(particle_system_t* self, float delta);
 static void ps_particle_system_restart(particle_system_t* self);
 static void ps_particle_system_fast_forward(particle_system_t* self, float seconds);
 static void ps_particle_system_stop(particle_system_t* self);
-static uint8_t obj_play_spine_anim(entity_t* e, int track_index, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration);
+static uint8_t obj_play_spine_anim_with_track(entity_t* e, int track_index, ng_string_t anim_name, float start_frac, float end_frac, int flags, float mix_duration);
 static void obj_update_zsort(entity_t* e);
 static void obj_check_triggers(entity_t* self, uint8_t do_callback);
 
@@ -239,7 +239,7 @@ static void obj_start_talking_animation(entity_t* self, uint8_t force) {
         ng_string_t name = obj_get_animation_real_name(self, NG_STRING("talk"));
 
         if (name.size) {
-            obj_play_spine_anim(self, 1, name, 0x100, 0.0f, 1.0f, 0.2f);
+            obj_play_spine_anim_with_track(self, 1, name, 0.0f, 1.0f, 0x100, 0.2f);
         }
     }
 
@@ -397,7 +397,7 @@ static void obj_set_talk_frame(entity_t* this, int32_t frame) {
                 ng_string_t realAnimName = obj_get_animation_real_name(this, mouthAnimName);
 
                 // Play mouth animation on track 2 (no loop, 1.0x speed, 0 delay, 0.0s mix)
-                obj_play_spine_anim(this, 2, realAnimName, 0, 0.0f, 1.0f, 0.0f);
+                obj_play_spine_anim_with_track(this, 2, realAnimName, 0.0f, 1.0f, 0, 0.0f);
                 return;
             }
 
@@ -458,7 +458,7 @@ static void obj_stop_talking_animation(entity_t* this) {
 
     // If entity relies on explicit "empty" animation pose, blend into track 1
     if (this->has_empty_anim) {
-        obj_play_spine_anim(this, 1, NG_STRING("empty"), 0, 1.0f, 0, 0.5f);
+        obj_play_spine_anim_with_track(this, 1, NG_STRING("empty"), 0.0f, 1.0f, 0, 0.5f);
         return;
     }
 
@@ -484,10 +484,9 @@ static void obj_fast_walk(entity_t* e, uint8_t fast) {
         return;
     }
 
-    ng_string_t animName = obj_get_animation_real_name(e, NG_STRING("walk_lean"));
-
-    if (obj_has_animation(e, animName)) {
-        obj_play_spine_anim(e, 3, animName, 0x100, 0.0f, 1.0f, 0.f);
+    ng_string_t anim_name = obj_get_animation_real_name(e, NG_STRING("walk_lean"));
+    if (obj_has_animation(e, anim_name)) {
+        obj_play_spine_anim_with_track(e, 3, anim_name, 0.0f, 1.0f, 0x100, 0.f);
     }
 }
 
@@ -497,7 +496,7 @@ static void obj_play_stand(entity_t* e, uint8_t dir) {
 
     e->facing_dir = dir;
     obj_fast_walk(e, 0);
-    if(!obj_play_anim(e, NG_STRING("stand"), 0x100, 0.f, 1.f, 0.f) && e->talking_flag) {
+    if(!obj_play_anim(e, NG_STRING("stand"), 0x100, 0.f, 1.f) && e->talking_flag) {
         obj_start_talking_animation(e, 1);
     }
 }
@@ -510,7 +509,7 @@ static void obj_play_walk(entity_t* e, uint8_t dir) {
         dir = e->facing_dir;
 
     e->facing_dir = dir;
-    if(!obj_play_anim(e, NG_STRING("walk"), 0x100, 0.f, 1.f, 0.f) && e->talking_flag) {
+    if(!obj_play_anim(e, NG_STRING("walk"), 0x100, 0.f, 1.f) && e->talking_flag) {
         obj_start_talking_animation(e, 1);
     }
 }
@@ -610,7 +609,7 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   ng_pack_data atlas_data = ng_packs_read(atlas);
 
   // create atlas from file data
-  entity->sprite = ARENA_ALLOC(arena, ng_game_image);
+  entity->sprite = ARENA_ZALLOC(arena, ng_game_image);
   entity->sprite->spine.actor = entity;
   entity->sprite->type = IMG_SPINE;
   entity->sprite->spine.sp_atlas = spine_make_atlas(arena, atlas_data);
@@ -619,9 +618,11 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   entity->sprite->color = (color_t){1.f, 1.f, 1.f, 1.f};
   spine_make_skeleton(&entity->sprite->spine, arena, spine_file);
   spine_make_instance(&entity->sprite->spine);
+  entity->sprite->spine.sp_skel->x = 0.0f;
+  entity->sprite->spine.sp_skel->y = 0.0f;
   obj_spine_sprite_set_skin(entity, res.found ? skin_name: spine_file);
-
-  // TODO: j_GGSpineSprite::_setBlendArray
+  // TODO: ng_string_t filename = str_format(arena, "%.*s.blend", (int)spine_file.size, spine_file.data);
+  // obj_spine_sprite_set_blend_array(entity, entity->sprite->spine.blend);
 }
 
 static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
@@ -885,7 +886,6 @@ static uint8_t clamp_facing_dir(entity_t* e, uint8_t dir) {
 static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_name) {
     ng_string_t result = anim_name;
 
-    // 1. Validation de l'état de l'entité et des pointeurs de sprites
     if ((!e->sprite) || (!e->is_animated_sprite && !e->spine) || anim_name.size == 0) {
         return (ng_string_t){0, 0};
     }
@@ -957,12 +957,11 @@ static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_nam
     return result;
 }
 
-static uint8_t obj_play_spine_anim(entity_t* e, int track_index, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration) {
+static uint8_t obj_play_spine_anim_with_track(entity_t* e, int track_index, ng_string_t name, float start_frac, float end_frac, int flags, float mix_duration) {
     ng_game_image* img = e->sprite;
-    ng_string_t real_anim_name = obj_get_animation_real_name(e, anim_name);
-    int anim_index = spine_anim_by_name(&img->spine, real_anim_name);
+    int anim_index = spine_anim_by_name(&img->spine, name);
     if(anim_index == -1) {
-        fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", real_anim_name.size, real_anim_name.data, e->key.size, e->key.data);
+        fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", name.size, name.data, e->key.size, e->key.data);
         fprintf(stderr, "Available animations:\n");
         for (int i = 0; i < img->spine.sp_skel->data->animationsCount; i++) {
             char* anim = img->spine.sp_skel->data->animations[i]->name;
@@ -971,7 +970,7 @@ static uint8_t obj_play_spine_anim(entity_t* e, int track_index, ng_string_t ani
         return 0;
     }
 
-    if(obj_is_animation_playing_spine(e, real_anim_name, track_index)) {
+    if(obj_is_animation_playing_spine(e, name, track_index)) {
         return 0;
     }
 
@@ -996,7 +995,15 @@ static uint8_t obj_play_spine_anim(entity_t* e, int track_index, ng_string_t ani
     return 1;
 }
 
-static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac, float mix_duration) {
+static uint8_t obj_play_spine_anim(entity_t* e, ng_string_t name, float start, float end, int flags, float mix) {
+    int32_t track = flags & 0xf;
+    if (!(flags & 0x200000)) {
+        track = 0;
+    }
+    return obj_play_spine_anim_with_track(e, track, name, start, end, flags, mix);
+}
+
+static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac) {
   if (obj_is_in_current_room(e))
         obj_create_sprite(e);
   
@@ -1013,11 +1020,15 @@ static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, floa
   } else if(img->type == IMG_IMAGE) {
     img->image.image = room_get_image(state->arena, e->room->sheet, anim_name);
   } else if(img->type == IMG_SPINE) {
-    ng_value_t adjusted_start = vm_call_root_func(NG_STRING("_receiveStartedAnimation"), e->table, ng_string(state->arena, anim_name.data, anim_name.size), 0);
-    result = obj_play_spine_anim(e, 0, anim_name, flags, to_float(adjusted_start), end_frac, mix_duration);
+    ng_string_t real_name = obj_get_animation_real_name(e, anim_name);
+    if(!obj_has_animation(e, real_name)) {
+        return 0;
+    }
+    vm_call_root_func(NG_STRING("_receiveStartedAnimation"), e->table, ng_string(state->arena, real_name.data, real_name.size), 0);
+    result = obj_play_spine_anim(e, real_name, start_frac, end_frac, flags, 0.0f);
     spine_update_state(&img->spine);
+    e->last_anim = anim_name;
   }
-  e->last_anim = anim_name;
   return result;
 }
 
@@ -1111,8 +1122,11 @@ static void obj_stop_walking(entity_t* self) {
 }
 
 static void obj_clear_animation(entity_t* e, uint8_t track_index, float mix_duration) {
-    if(!e->sprite) return;
-    spAnimationState_setEmptyAnimation(e->sprite->spine.sp_anim_state, track_index, mix_duration);
+    e->flags = e->flags & 0xfffffffb;
+    
+    if (e->sprite && e->sprite->spine.sp_anim_state) {
+        spAnimationState_setEmptyAnimation(e->sprite->spine.sp_anim_state, track_index, mix_duration);
+    }
 }
 
 static void obj_turn_update(entity_t* self) {
@@ -2416,7 +2430,7 @@ static void obj_reset_animation(entity_t* e) {
     }
 
     if (e->has_empty_anim) {
-        obj_play_spine_anim(e, 1, NG_STRING("empty"), 0, 0.0f, 1.0f, 0.4f);
+        obj_play_spine_anim_with_track(e, 1, NG_STRING("empty"), 0.0f, 1.0f, 0, 0.4f);
     }
 }
 
@@ -2431,8 +2445,8 @@ static void obj_update_talking(entity_t* e, float elapsed_s) {
         return;
 
     if (!e->lip_sync_data) {
-        e->talk_counter = 0.1f; // Nouvelle frame toutes les 100ms
-        state->rand_seed = state->rand_seed * 0x343fd + 0x269ec3; // Générateur pseudo-aléatoire LCG
+        e->talk_counter = 0.1f;
+        state->rand_seed = state->rand_seed * 0x343fd + 0x269ec3;
         int32_t randomFrame = ((state->rand_seed >> 16) % 5) + 1;
 
         obj_set_talk_frame(e, randomFrame);
@@ -2653,7 +2667,7 @@ static void obj_update(entity_t* entity, float elapsed_s) {
     }
 
     if(entity->sprite && entity->sprite->type == IMG_SPINE) {
-        spine_update(&entity->sprite->spine, elapsed_s);
+        spine_update(entity, &entity->sprite->spine, elapsed_s, entity->hidden);
     }
 }
 

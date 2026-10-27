@@ -810,6 +810,7 @@ static void app_frame(void) {
     audio_update();
     
     if(!(state->game.game_running_state & 0x780)) {
+        state->frame_count++;
         ng_room *room = state->scene.room;
 
         // update

@@ -563,7 +563,7 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
   }
   if(anim_value.type == NGString) {
     ng_string_t anim = ng_str(anim_value);
-    obj_play_anim(e, anim, flags, start_frac, end_frac, 0.f);
+    obj_play_anim(e, anim, flags, start_frac, end_frac);
   } else if(anim_value.type == NGArray) {
     ng_array_t* anims = ng_arr(anim_value);
     obj_play_anims(thread->vm->arena, e, anims, flags, start_frac, end_frac, 0.f);
