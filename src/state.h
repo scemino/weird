@@ -1094,6 +1094,8 @@ typedef struct ng_spine_t {
 	int cur_triggered_event_index;
     ng_spine_triggered_event_info_t triggered_events[SPINE_MAX_TRIGGERED_EVENTS];
 	ng_value_t random_loops;
+	ng_string_t name;
+	ng_string_t skin_name;
 } ng_spine_t;
 
 typedef struct ng_animation_frame_t {

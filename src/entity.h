@@ -42,7 +42,7 @@ static uint8_t obj_has_animation(entity_t* entity, ng_string_t anim);
 static void spine_set_animation_ex(ng_spine_t* instance, int anim_index, int track_index, bool loop, float start_time, float end_time, float mix_duration);
 static float room_scale_at_pos(ng_room* room, ng_point_t pos);
 static void stop_talking(entity_t* actor);
-static void obj_set_skin(entity_t *e, ng_string_t skin);
+static void obj_spine_sprite_set_skin(entity_t *e, ng_string_t skin);
 static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance);
 static particle_system_t* ps_new_with_name(ng_string_t name, uint8_t no_cache);
 static void ps_render_group(particle_system_t* self, uint32_t render_group);
@@ -205,7 +205,7 @@ static void obj_create_sprite(entity_t* this) {
             obj_load_spine(state->vm.vm->arena, this->costume_name, this);
 
             if (this->spine_skin.size) {
-                obj_set_skin(this, this->spine_skin);
+                obj_spine_sprite_set_skin(this, this->spine_skin);
             }
             this->flags &= 0xfffeffff;
 
@@ -597,6 +597,7 @@ static entity_t* obj_from_key(ng_string_t key) {
     return 0;
 }
 
+// j_GGSpineSprite::newWithName
 static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity) {
   entity->spine = 1;
   str_find_result_t res = str_find(spine_file, ':');
@@ -613,22 +614,14 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   entity->sprite->spine.actor = entity;
   entity->sprite->type = IMG_SPINE;
   entity->sprite->spine.sp_atlas = spine_make_atlas(arena, atlas_data);
+  entity->sprite->spine.name = spine_file;
 
   entity->sprite->color = (color_t){1.f, 1.f, 1.f, 1.f};
-  // create a skeleton object, the skeleton data might be either JSON or binary
   spine_make_skeleton(&entity->sprite->spine, arena, spine_file);
-
-  // create a skeleton instance
   spine_make_instance(&entity->sprite->spine);
+  obj_spine_sprite_set_skin(entity, res.found ? skin_name: spine_file);
 
-  if(skin_name.size) {
-    obj_set_skin(entity, skin_name);
-  } else if(spine_file.size) {
-    obj_set_skin(entity, spine_file);
-  }
-
-  // load 1st animation if any
-  spine_set_anim_index(&entity->sprite->spine, 0, 0, 1);
+  // TODO: j_GGSpineSprite::_setBlendArray
 }
 
 static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
@@ -1709,7 +1702,6 @@ static void obj_stop_all_motors(entity_t* e) {
 }
 
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine) {
-    // CASE 1: Reset / Remove costume (filename == NULL)
     if (!filename.size) {
         // GGRelease(this->costume_sheet);
         // GGRelease(this->costume_name); 
@@ -1733,11 +1725,9 @@ static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheet
     ng_string_t costumeName = filename;
 
     if (!spine) {
-        // Mode 1: Animated Sprite / Sprite Sheet
         e->spine = 0;
         e->is_animated_sprite = 1;
 
-        // Parse "Sheet:Costume" syntax in the filename string
         if (filename.size) {
             str_find_result_t res = str_find(filename, ':');
             if (res.found) {
@@ -1803,7 +1793,7 @@ static void obj_find_mouth(entity_t* this) {
             char mouthName[16];
             snprintf(mouthName, sizeof(mouthName), "MOUTH%d", i);
             if (!spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "FRONT_MOUTH", mouthName)) {
-                fprintf(stderr, "%.*s missing FRONT_MOUTH:%s\n", (int)this->spine_skin.size, this->spine_skin.data, mouthName);
+                fprintf(stderr, "%.*s missing FRONT_MOUTH:%s\n", (int)this->sprite->spine.skin_name.size, this->sprite->spine.skin_name.data, mouthName);
                 hasMissingAttachment = true;
             }
         }
@@ -1820,24 +1810,26 @@ static void obj_find_mouth(entity_t* this) {
             char mouthName[16];
             snprintf(mouthName, sizeof(mouthName), "MOUTH%d", i);
             if (!spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "SIDE_MOUTH", mouthName)) {
-                fprintf(stderr, "%.*s missing SIDE_MOUTH:%s\n", (int)this->spine_skin.size, this->spine_skin.data, mouthName);
+                fprintf(stderr, "%.*s missing SIDE_MOUTH:%s\n", (int)this->sprite->spine.skin_name.size, this->sprite->spine.skin_name.data, mouthName);
                 hasMissingAttachment = true;
             }
         }
     }
 }
 
-static void obj_set_skin(entity_t *e, ng_string_t skin) {
-    e->spine_skin = skin;
+static void obj_spine_sprite_set_skin(entity_t *e, ng_string_t skin) {
+    e->flags &= 0xfffffffb;
     if(!e->sprite || e->sprite->type != IMG_SPINE) return;
+    spSkeleton_setSkin(e->sprite->spine.sp_skel, 0);
     
     spSkin* sp_skin = spine_get_skin_by_name(&e->sprite->spine, skin);
     if(sp_skin) {
-        spSkeleton_setSkin(e->sprite->spine.sp_skel, 0);
         spSkeleton_setSkin(e->sprite->spine.sp_skel, sp_skin);
         spSkeleton_setSlotsToSetupPose(e->sprite->spine.sp_skel);
         spAnimationState_apply(e->sprite->spine.sp_anim_state, e->sprite->spine.sp_skel);
     }
+
+    e->sprite->spine.skin_name = skin;
 
     obj_find_mouth(e);
     // TODO: this->_init_drawables();
@@ -1845,6 +1837,15 @@ static void obj_set_skin(entity_t *e, ng_string_t skin) {
     // TODO: Look up specific transform constraint for head pivot adjustments
     // spine::String constraintName("PUTRA_FRONT_HEAD_PIVOT_ADJ");
     // this->_skeleton->findTransformConstraint(constraintName);
+}
+
+// GGSpineSprite::_setSkinName
+static void obj_set_skin(entity_t *e, ng_string_t skin) {
+    e->spine_skin = skin;
+
+    if(e->spine && e->sprite) {
+        obj_spine_sprite_set_skin(e, skin);
+    }
 }
 
 static void obj_render(entity_t* entity) {
@@ -2395,7 +2396,7 @@ static void obj_reset_animation_state(entity_t* e) {
     e->sprite->spine.sp_anim_state->userData = (void*)(uintptr_t)&e->sprite->spine;
     e->sprite->spine.sp_anim_state->timeScale = time_scale;
 
-    obj_set_skin(e, e->spine_skin.size ? e->spine_skin : e->key);
+    obj_spine_sprite_set_skin(e, e->sprite->spine.skin_name.size ? e->sprite->spine.skin_name : e->key);
     // TODO: obj_apply_blends(e);
 }
 
