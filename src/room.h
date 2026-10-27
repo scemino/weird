@@ -402,6 +402,9 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
       obj->type = ENTITY_TYPE_SPOT;
       ng_point_t use_pos = ng_use_pos(obj);
       ng_dict_set(arena, ng_dict(obj_table), NG_STRING("point"), ng_point(use_pos.x, use_pos.y));
+      ng_dict_set(arena, ng_dict(obj_table), NG_STRING("x"), ng_float(use_pos.x));
+      ng_dict_set(arena, ng_dict(obj_table), NG_STRING("y"), ng_float(use_pos.y));
+      ng_dict_set(arena, ng_dict(obj_table), NG_STRING("dir"), ng_float(obj->use_dir));
     } else if(ng_int(ng_dict_get(j_object, NG_STRING("trigger")))) {
       obj->type = ENTITY_TYPE_TRIGGER;
     } else if(ng_int(ng_dict_get(j_object, NG_STRING("emitter")))) {

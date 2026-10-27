@@ -66,7 +66,7 @@ Then build executable
 * [ ] actor glitch when turning
 * [ ] cannot grab inventory item just by clicking on it and move mouse
 * [ ] invalid color icon in settings
-* [ ] invalid direction of boybrush on the bench
+* [x] invalid direction of boybrush on the bench
 * [x] dialog choices hit tests are incorrects
 * [x] some texts are outside the bubbles
 * [x] weird spine render sometimes (ex: guybrush on the bench)  
