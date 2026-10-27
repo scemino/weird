@@ -7,6 +7,7 @@ static void room_remove_all_triggers(ng_room* self);
 static ng_value_t savegame_load_value(ng_value_t obj);
 static void room_lazy_init(ng_room* this);
 static void room_rebuild_walkbox_graph(ng_room* this, uint8_t force);
+static double ps_perlin_noise_ex(double x, double persistence);
 
 static ng_room* ng_room_by_id(uint32_t id) {
   for (uint32_t i = 0; i < state->rooms.count; i++) {
@@ -753,18 +754,35 @@ static void room_exit(arena_t *arena, ng_room* room) {
 
 static void img_update(ng_game_image* img, float elapsed_s) {
   if(img->frozen) return;
-    if(img->alpha_motor.enabled) {
-        ng_motor_update(&img->alpha_motor, elapsed_s);
-        img->color.a = img->alpha_motor.float_value;
-    }
-    if(img->pos_motor.enabled) {
-        ng_motor_update(&img->pos_motor, elapsed_s);
-        img->pos = img->pos_motor.point_value;
-    }
-    if(img->offset_motor.enabled) {
-        ng_motor_update(&img->offset_motor, elapsed_s);
-        img->offset = img->offset_motor.point_value;
-    }
+
+  if(img->alpha_motor.enabled) {
+      ng_motor_update(&img->alpha_motor, elapsed_s);
+      img->color.a = img->alpha_motor.float_value;
+  }
+  if(img->pos_motor.enabled) {
+      ng_motor_update(&img->pos_motor, elapsed_s);
+      img->pos = img->pos_motor.point_value;
+  }
+  if(img->offset_motor.enabled) {
+      ng_motor_update(&img->offset_motor, elapsed_s);
+      img->offset = img->offset_motor.point_value;
+  }
+
+  if (img->noise_value == 0.0f) {
+      return;
+  }
+
+  float scaled_delta = elapsed_s * img->noise_speed;
+  img->noise_time += scaled_delta;
+
+  double noise_base_offset = (double)img->noise_offset;
+  double noise_val_double = (double)img->noise_value;
+
+  double noise_x = ps_perlin_noise_ex(noise_base_offset + (double)img->noise_time, 0.0);
+  img->offset.x = (float)(noise_x * noise_val_double);
+
+  double noise_y = ps_perlin_noise_ex(noise_base_offset + (double)img->noise_time + 1000.0, 0.5);
+  img->offset.y = (float)(noise_y * noise_val_double);
 }
 
 static void room_rebuild_walkbox_graph(ng_room* this, uint8_t force) {

@@ -347,8 +347,9 @@ static int32_t cmdImageAlign(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImageOffsetNoise(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdImageOffsetNoise
-  fprintf(stderr, "TODO: cmdImageOffsetNoise\n");
+  ng_game_image* game_image = to_image(vm_get(thread, 0));
+  float amount = to_float(vm_get(thread, 1));
+  img_offset_noise(game_image, amount);
   return 0;
 }
 

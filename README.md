@@ -310,8 +310,8 @@ Then build executable
 * [ ] imageName
 * [ ] imageTextOutline
 * [ ] imageAlign
-* [ ] imageOffsetNoise
 * [ ] buttonAdjust
+* [x] imageOffsetNoise
 * [x] findButtonAt
 * [x] createImage
 * [x] createTextImage

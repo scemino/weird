@@ -1339,3 +1339,11 @@ static void scene_camera_offset_from_to(int32_t type, float time, ng_point_t fro
     state->scene.camera_offset_value = from;
     ng_motor_from_to_point(&state->scene.camera_offset_motor, from, to, time, type);
 }
+
+static void img_offset_noise(ng_game_image* this, float v) {
+    this->noise_value = v;
+    this->noise_speed = 1.0f;
+    double offset = (double)rand() / 32767.0;
+    offset *= 1000.0;
+    this->noise_offset = (float)offset;
+}
