@@ -497,7 +497,7 @@ static void vm_math(dink_thread_t* thread, uint8_t opcode, ng_value_t a, ng_valu
       vm_push(thread, ng_float(af + bf));
     } else if(a.type == NGPoint || b.type == NGPoint) {
       ng_point_t pa = ng_pt(a);
-      ng_point_t pb = ng_pt(b);
+      ng_point_t pb;
       if(b.type == NGPoint) {
         pb =  ng_pt(b);
       } else {

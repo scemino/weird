@@ -2,8 +2,9 @@
 static void stream_seek(stream_t *s, int pos) { s->pos = pos; }
 
 static int32_t read_int32(stream_t *s) {
-  NG_ASSERT(s->pos < s->data.size);
-  int32_t result = *(int32_t *)(s->data.data + s->pos);
+  NG_ASSERT(s->pos + 4 <= s->data.size);
+  int32_t result;
+  memcpy(&result, s->data.data + s->pos, sizeof result);
   s->pos += 4;
   return result;
 }

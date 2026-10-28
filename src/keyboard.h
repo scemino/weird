@@ -1,4 +1,5 @@
 static void keyboard_map_key(uint32_t key, uint32_t game_key) {
+    NG_ASSERT(key < 356);
     state->input.keys[key] = game_key;
     state->input.inv_keys[game_key] = key;
 }

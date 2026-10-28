@@ -8,15 +8,17 @@ static stream_t stream_init(ng_pack_data data) {
 }
 
 static uint32_t read_uint32(stream_t *s) {
-  NG_ASSERT(s->pos < s->data.size);
-  uint32_t result = *(uint32_t *)(s->data.data + s->pos);
+  NG_ASSERT(s->pos + 4 <= s->data.size);
+  uint32_t result;
+  memcpy(&result, s->data.data + s->pos, sizeof result);
   s->pos += 4;
   return result;
 }
 
 static uint16_t read_uint16(stream_t *s) {
-  NG_ASSERT(s->pos < s->data.size);
-  uint16_t result = *(uint16_t *)(s->data.data + s->pos);
+  NG_ASSERT(s->pos + 2 <= s->data.size);
+  uint16_t result;
+  memcpy(&result, s->data.data + s->pos, sizeof result);
   s->pos += 2;
   return result;
 }

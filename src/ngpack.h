@@ -51,7 +51,8 @@ static char* ng_packs_next(ng_pack_iter* iter);
 #endif
 
 static _ng_pack ng_pack_intern_init(arena_t *arena, uint8_t *data, size_t length) {
-  uint32_t signature = *(uint32_t *)data;
+  uint32_t signature;
+  memcpy(&signature, data, sizeof signature);
   NG_ASSERT(signature == 0x04030201);
   _ng_pack pack = (_ng_pack){.data = (uint8_t *)data,
                              .length = length,
@@ -60,26 +61,31 @@ static _ng_pack ng_pack_intern_init(arena_t *arena, uint8_t *data, size_t length
 
   uint8_t *beg = (uint8_t *)pack.data;
   data += sizeof(uint32_t);  // skip signature
-  uint32_t strings_marker = *(uint32_t *)data; // read stringlist marker
+  uint32_t strings_marker; // read stringlist marker
+  memcpy(&strings_marker, data, sizeof strings_marker);
   NG_ASSERT(strings_marker == 1);
   data += sizeof(uint32_t);
-  uint32_t string_list_offset = *(uint32_t *)data;
+  uint32_t string_list_offset;
+  memcpy(&string_list_offset, data, sizeof string_list_offset);
   data = beg + string_list_offset;
   uint32_t str_addr;
 
   // read string list
   NG_ASSERT(data[0] == NG_PACK_OFFSETS);
   data++;
-  uint32_t* ptr_offset = (uint32_t *)data;
-  while ((str_addr = *ptr_offset++) != 0xFFFFFFFF) {
+  memcpy(&str_addr, data, sizeof str_addr);
+  while (str_addr != 0xFFFFFFFF) {
     NG_ASSERT(pack.num_strings < NG_MAX_STRINGS);
     pack.string_list[pack.num_strings++] = NG_STRING((char *)(beg + str_addr));
+    data+=4;
+    memcpy(&str_addr, data, sizeof str_addr);
   }
   return pack;
 }
 
 static ng_string_t _ng_pack_read_str(_ng_pack *pack) {
-  uint16_t index = *(uint16_t *)pack->current;
+  uint16_t index;
+  memcpy(&index, pack->current, sizeof index);
   pack->current += 2;
   NG_ASSERT(index < pack->num_strings);
   return pack->string_list[index];
@@ -137,7 +143,8 @@ static ng_value_t _ng_read_dict(_ng_pack *pack) {
   uint8_t type = *pack->current;
   pack->current++;
   NG_ASSERT(type == NG_PACK_DICTIONARY);
-  uint32_t numItems = *(uint32_t *)pack->current;
+  uint32_t numItems;
+  memcpy(&numItems, pack->current, sizeof numItems);
   pack->current += 4;
   for (uint32_t i = 0; i < numItems; i++) {
     ng_string_t key = _ng_pack_read_str(pack);
@@ -156,7 +163,8 @@ static ng_value_t _ng_read_array(_ng_pack *pack) {
   uint8_t type = *pack->current;
   pack->current++;
   NG_ASSERT(type == NG_PACK_ARRAY);
-  uint32_t numItems = *(uint32_t *)pack->current;
+  uint32_t numItems;
+  memcpy(&numItems, pack->current, sizeof numItems);
   pack->current += 4;
   for (uint32_t i = 0; i < numItems; i++) {
     ng_value_t v = ng_pack_read_value(pack);

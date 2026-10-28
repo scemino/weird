@@ -1934,8 +1934,8 @@ typedef struct app_state_t{
 	} debug;
 
 	struct {
-		uint32_t keys[256];
-		uint32_t inv_keys[256];
+		uint32_t keys[356];
+		uint32_t inv_keys[356];
 		ng_modifier_keymap_t modifier_keys[0xc];
 		ng_key_bindings_t key_bindings;
 	} input;

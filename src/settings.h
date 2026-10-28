@@ -1,4 +1,4 @@
-static void settings_init_once() {
+static void settings_init_once(void) {
     ng_settings_t* this = &state->settings;
     ng_dictionary_t* defaultPrefs = ng_dict(state->default_prefs.data);
     this->TIME_SCALE = 1.0f;
