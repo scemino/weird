@@ -70,3 +70,11 @@ NG_STATIC_ASSERT(sizeof(uint64_t) == 8);
 #define NS_IN_SEC 1000000000LL
 #define timespec_diff_ns(x, y) \
     (int64_t)((((x).tv_sec-(y).tv_sec)*NS_IN_SEC)+(x).tv_nsec-(y).tv_nsec)
+
+#define PHASE(name, call) do {                                         \
+    int64_t p0_ = (int64_t)arena_pos(state->arena);                    \
+    call;                                                              \
+    int64_t d_ = (int64_t)arena_pos(state->arena) - p0_;               \
+    if (d_ && state->frame_count > 10)                                 \
+      fprintf(stderr, "[arena] %-22s %+lld\n", name, (long long)d_);   \
+  } while (0)

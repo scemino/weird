@@ -41,7 +41,7 @@ static void ng_log_force(const char *format, ...) {
 }
 
 static void dbg_init(void) {
-  _dbg_state.dbg_arena =  arena_init(MB(512));
+  _dbg_state.dbg_arena =  arena_init(MB(6));
   dbg_add_log("Debug console initialized.");
   ImGuiTextFilter_Clear(&_dbg_state.console.filter);
   ng_arrsetcap(_dbg_state.console.items, 1024*1024);

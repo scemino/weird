@@ -1,6 +1,6 @@
 static int32_t cmdDefineSound(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t name = ng_str(vm_get(thread, 0));
-  int id = state->audio.id.next_id++;
+  int id = state->sound_id.next_id++;
   ng_hmput(state->audio.event_id_map, id, name);
   vm_push(thread, ng_integer(id));
   return 1;

@@ -25,7 +25,7 @@ static ng_value_t ng_point(float x, float y);
 static ng_value_t ng_function(dink_func_closure_t* func);
 static ng_value_t ng_nat_function(int nat_func);
 static ng_value_t ng_pointer(void *ptr);
-static ng_value_t ng_reference(ng_value_t* value, ng_string_t name);
+static ng_value_t ng_reference(ng_value_t* value);
 
 static ng_string_t ng_str(ng_value_t value);
 static int ng_int(ng_value_t value);
@@ -702,11 +702,10 @@ static ng_value_t ng_pointer(void *ptr) {
   return new_value; 
 }
 
-static ng_value_t ng_reference(ng_value_t* value, ng_string_t name) {
+static ng_value_t ng_reference(ng_value_t* value) {
   ng_value_t new_value;
   new_value.type = NGReference;
-  new_value.value.ref_value.value = value;
-  new_value.value.ref_value.name = name;
+  new_value.value.ref_value = value;
   return new_value;
 }
 
@@ -812,14 +811,4 @@ static uint64_t ng_hash(ng_value_t value, uint8_t depth) {
     default:
       return (uint64_t)(value.type) * HASH_TYPE_MULT;
   }
-}
-
-static entity_t* obj_by_name(ng_string_t name) {
-  for (uint32_t i = 0; i < state->entities.count; i++) {
-    ng_string_t key = state->entities.data[i].key;
-    if(str_equals(key, name)) {
-      return &state->entities.data[i]; 
-    }
-  }
-  return 0;
 }

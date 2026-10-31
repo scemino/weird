@@ -226,20 +226,20 @@ typedef enum ng_render_group {
 } ng_render_group;
 
 typedef struct KTXTextureHeader {
-		uint8_t  identifier[12];
-		uint32_t endianness;
-		uint32_t glType;
-		uint32_t glTypeSize;
-		uint32_t glFormat;
-		uint32_t glInternalFormat;
-		uint32_t glBaseInternalFormat;
-		uint32_t pixelWidth;
-		uint32_t pixelHeight;
-		uint32_t pixelDepth;
-		uint32_t numberOfArrayElements;
-		uint32_t numberOfFaces;
-		uint32_t numberOfMipmapLevels;
-		uint32_t bytesOfKeyValueData;
+	uint8_t  identifier[12];
+	uint32_t endianness;
+	uint32_t glType;
+	uint32_t glTypeSize;
+	uint32_t glFormat;
+	uint32_t glInternalFormat;
+	uint32_t glBaseInternalFormat;
+	uint32_t pixelWidth;
+	uint32_t pixelHeight;
+	uint32_t pixelDepth;
+	uint32_t numberOfArrayElements;
+	uint32_t numberOfFaces;
+	uint32_t numberOfMipmapLevels;
+	uint32_t bytesOfKeyValueData;
 } KTXTextureHeader;
 
 typedef struct ng_string_t {
@@ -293,12 +293,8 @@ typedef union ng_value_value {
 	ng_rect_t rect;
 	ng_quad_t quad;
 	struct dink_func_closure_t* function;
-	struct ng_game_image* image;
 	void* nat_ptr;
-	struct {
-		struct ng_value_t* value;
-		ng_string_t name;
-	} ref_value;
+	struct ng_value_t* ref_value;
 } ng_value_value;
 
 typedef enum ng_value_type {
@@ -1081,7 +1077,6 @@ typedef struct ng_spine_triggered_event_info_t {
     ng_spine_string name;
 } ng_spine_triggered_event_info_t;
 
-
 typedef struct ng_spine_t {
 	entity_t* actor;
 	spAtlas* sp_atlas;
@@ -1215,8 +1210,8 @@ typedef struct ng_pack_file_info {
 } ng_pack_file_info;
 
 typedef struct map_ng_pack_file_info_t {
-		ng_string_t key;
-		ng_pack_file_info value;
+	ng_string_t key;
+	ng_pack_file_info value;
 } map_ng_pack_file_info_t;
 
 typedef struct ng_pack {
@@ -1299,9 +1294,6 @@ typedef struct translate_t {
 } translate_t;
 
 typedef struct dink_thread_t {
-	uint32_t id;
-	struct dink_vm_t* vm;
-	struct dink_func_closure_t* closure;
 	struct {
 		struct ng_value_t data[MAX_STACK];
 		uint32_t count;
@@ -1310,15 +1302,18 @@ typedef struct dink_thread_t {
 		struct dink_func_closure_t* data[MAX_CALLSTACK];
 		uint32_t count;
 	} callstack;
-	dink_thread_state_t state;
 
-	float break_time;
-	int break_frames;
-	break_kind_t break_kind;
+	struct dink_vm_t* vm;
+	struct dink_func_closure_t* closure;
 	ng_value_t break_object;
 	ng_value_t break_object2;
+	float break_time;
+	int break_frames;
 	int break_id;
+	uint32_t id;
 	uint32_t paused;
+	break_kind_t break_kind;
+	dink_thread_state_t state;
 	uint8_t dying;
 	uint8_t global;
 	uint8_t pauseable;
@@ -1333,8 +1328,7 @@ typedef struct dink_vm_t {
 	arena_t* arena;
 	ng_value_t root_table;
 	dink_t *dink;
-	struct 
-	{
+	struct {
 		dink_nat_func_t data[MAX_NAT_FUNCS];
 		uint32_t count;
 	} nat_funcs;
@@ -1342,8 +1336,8 @@ typedef struct dink_vm_t {
 } dink_vm_t;
 
 typedef struct stream_t {
-		ng_pack_data data;
-		uint32_t pos;
+	ng_pack_data data;
+	uint32_t pos;
 } stream_t;
 
 enum yack_opcode_t {
@@ -1388,106 +1382,6 @@ typedef struct yack_t {
     size_t num_statements;
 } yack_t;
 
-typedef struct yack_label_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* label;
-    const char* condition;
-} yack_label_t;
-
-typedef struct yack_code_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* code;
-    const char* condition;
-} yack_code_t;
-
-typedef struct yack_goto_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* label;
-    const char* condition;
-} yack_goto_t;
-
-typedef struct yack_say_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* actor;
-    const char* text;
-    const char* condition;
-} yack_say_t;
-
-typedef struct yack_waitfor_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* actor;
-    const char* condition;
-} yack_waitfor_t;
-
-typedef struct yack_if_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* label;
-    const char* condition;
-} yack_if_t;
-
-typedef struct yack_choice_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* label;
-    const char* text;
-    const char* condition;
-} yack_choice_t;
-
-typedef struct yack_pause_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* condition;
-    double time;
-} yack_pause_t;
-
-typedef struct yack_assign_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* left;
-    const char* right;
-    const char* condition;
-} yack_assign_t;
-
-typedef struct yack_parrot_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* enabled;
-    const char* condition;
-} yack_parrot_t;
-
-typedef struct yack_waitfortalking_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* condition;
-} yack_waitfortalking_t;
-
-typedef struct yack_limit_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    int limit;
-    const char* condition;
-} yack_limit_t;
-
-typedef struct yack_override_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* label;
-    const char* condition;
-} yack_override_t;
-
-typedef struct yack_shutup_t {
-    enum yack_opcode_t opcode;
-    uint32_t line;
-    const char* actor;
-    const char* condition;
-} yack_shutup_t;
-
 typedef struct ng_rooms {
 	ng_room data[MAX_ROOMS];
 	uint32_t count;
@@ -1515,30 +1409,30 @@ typedef struct dict_reader_t {
 } dict_reader_t;
 
 typedef struct dict_writer_t {
-		arena_t* arena;
-		ng_value_t dict;
-		uint32_t level;
-		uint8_t new_line;
-		FILE* file;
+	arena_t* arena;
+	ng_value_t dict;
+	uint32_t level;
+	uint8_t new_line;
+	FILE* file;
 } dict_writer_t;
 
 typedef enum rwd_token_type_t {
-		RWD_TOKEN_STRING,
-		RWD_TOKEN_SPACE,
-		RWD_TOKEN_NUMBER,
-		RWD_TOKEN_COLON,
-		RWD_TOKEN_COMMA,
-		RWD_TOKEN_LBRACE,
-		RWD_TOKEN_RBRACE,
-		RWD_TOKEN_LBRACKET,
-		RWD_TOKEN_RBRACKET,
-		RWD_TOKEN_EOF
+	RWD_TOKEN_STRING,
+	RWD_TOKEN_SPACE,
+	RWD_TOKEN_NUMBER,
+	RWD_TOKEN_COLON,
+	RWD_TOKEN_COMMA,
+	RWD_TOKEN_LBRACE,
+	RWD_TOKEN_RBRACE,
+	RWD_TOKEN_LBRACKET,
+	RWD_TOKEN_RBRACKET,
+	RWD_TOKEN_EOF
 } rwd_token_type_t;
 
 typedef struct rwd_token_t {
-		rwd_token_type_t type;
-		uint32_t start;
-		uint32_t len;
+	rwd_token_type_t type;
+	uint32_t start;
+	uint32_t len;
 } rwd_token_t;
 
 typedef struct sayline_t {
@@ -1738,7 +1632,6 @@ typedef struct app_state_t{
 	ng_button* hover_button;
 	ng_game_image* hover_image;
 	uint32_t rand_seed;
-	ng_id next_room_id;
 	ng_rooms rooms;
 	float ignore_next_click_time;
 	ng_button* down_button;
@@ -1751,6 +1644,13 @@ typedef struct app_state_t{
 	float wb_edge_sliding_limit;
 	float wb_edge_sliding_margin;
 	float wb_edge_sliding_deadzone;
+
+	ng_id next_room_id;
+	ng_id object_id;
+	ng_id actor_id;
+	ng_id thread_id;
+	ng_id sound_id;
+	ng_id audio_instance_id;
 
 	struct {
 		ng_font data[MAX_FONTS];
@@ -1867,7 +1767,6 @@ typedef struct app_state_t{
 	struct {
 		dink_vm_t* vm;
 		FILE* log_file;
-		ng_id thread_id;
 		exec_code_cache_t* exec_code;
 		uint8_t booted;
 	} vm;
@@ -1875,8 +1774,6 @@ typedef struct app_state_t{
 	struct {
 		entity_t data[MAX_ENTITIES];
 		uint32_t count;
-		ng_id object_id;
-		ng_id actor_id;
 	} entities;
 
 	sayline_slot_t say_lines[MAX_SAY_LINES];
@@ -1907,8 +1804,6 @@ typedef struct app_state_t{
         FMOD_STUDIO_BANK* banks[MAX_BANKS];
         uint8_t bank_count;
         FMOD_STUDIO_EVENTINSTANCE* instance;
-		ng_id id;
-		ng_id instance_id;
 		event_id_map_item* event_id_map;
 		active_event_id_map_item* active_event_instance_map;
 		event_cached_event_map_item* event_cached_event_map;

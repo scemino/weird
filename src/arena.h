@@ -1,6 +1,12 @@
 /// @file arena.h
 /// @brief Memory arena for efficient memory allocation.
 
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <sys/mman.h>
+#endif
+
 #define ARENA_HEADER_SIZE 128
 
 typedef struct arena_t arena_t;
@@ -14,14 +20,34 @@ struct arena_t {
   arena_t *prev;    /// Pointer to the previous arena in the linked list (if any).
 };
 
+/// @brief Get zero-filled, lazily committed memory from the OS.
+static void *arena_os_reserve(uint64_t n) {
+#if defined(_WIN32)
+  return VirtualAlloc(NULL, (SIZE_T)n, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+#else
+  void *p = mmap(NULL, (size_t)n, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
+  return p == MAP_FAILED ? NULL : p;
+#endif
+}
+
+/// @brief Give a block obtained with arena_os_reserve back to the OS.
+static void arena_os_release(void *p, uint64_t n) {
+#if defined(_WIN32)
+  (void)n;
+  VirtualFree(p, 0, MEM_RELEASE);
+#else
+  munmap(p, (size_t)n);
+#endif
+}
+
 /// @brief Initialize a memory arena.
 /// @param size Size of the memory arena in bytes.
 /// @return Pointer to the initialized arena.
 static arena_t *arena_init(uint64_t size) {
   uint64_t total_size = size + ARENA_HEADER_SIZE;
-  uint8_t *memory = (uint8_t *)malloc(total_size);
+  uint8_t *memory = (uint8_t *)arena_os_reserve(total_size);
   NG_ASSERT(memory && "Failed to allocate memory for arena");
-  memset(memory, 0, total_size);
+  // No memset: fresh OS pages are already zero.
 
   arena_t *arena = (arena_t *)memory;
   arena->memory = memory;
@@ -76,7 +102,7 @@ static void arena_restore(arena_t *arena, uint64_t pos) {
   arena_t *current = arena->current;
   for (arena_t *prev = 0; current->base_offset >= big_pos; current = prev) {
     prev = current->prev;
-    free(current);
+    arena_os_release(current, current->size + ARENA_HEADER_SIZE);
   }
   arena->current = current;
   uint64_t new_offset = big_pos - current->base_offset;

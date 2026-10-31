@@ -33,12 +33,12 @@ static void app_state_init(arena_t *arena) {
     state->game.game_speed = 1.0f; 
     state->game.language = NG_STRING("en");
     state->game.language_vo = NG_STRING("en");
-    state->vm.thread_id = (ng_id){0x2710, 0x7fffffff, 0x2710};
+    state->thread_id = (ng_id){0x2710, 0x7fffffff, 0x2710};
     state->next_room_id = (ng_id){0x3d0900, 0x7fffffff, 0x3d0900};
-    state->entities.actor_id = (ng_id){0x4c4b40, 0x7fffffff, 0x4c4b40};
-    state->entities.object_id = (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80};
-    state->audio.id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
-    state->audio.instance_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
+    state->actor_id = (ng_id){0x4c4b40, 0x7fffffff, 0x4c4b40};
+    state->object_id = (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80};
+    state->sound_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
+    state->audio_instance_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
     state->scene.device_scale = 1;
     state->scene.effective_max_aspect = sapp_widthf() / sapp_heightf();
     state->scene.virtual_screen_size = (ng_point_t){320, 240};
@@ -68,12 +68,6 @@ static void app_state_init(arena_t *arena) {
 
     os_mutex_init(&state->audio.callback_mutex);
 }
-
-static uint32_t app_alignments[]={
-    ALIGN_LEFT,
-    ALIGN_CENTER,
-    ALIGN_RIGHT,
-};
 
 static void app_quit_now(void) {
     sapp_quit();
@@ -501,13 +495,7 @@ static void _app_init_consts(void) {
 static void app_init(void) {
     ng_packs_init(state->arena, state->pack_path);
     ng_pack_data data = ng_packs_read(NG_STRING("Weird.dink"));
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
     dink_t *dink = dink_parse(state->arena, data);
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    double ns = timespec_diff_ns(t1, t0);
-    printf("Δt = %f ms\n", ns/1000000.0);
-
     dink_vm_t *vm = vm_init(state->arena, dink);
 
     state->default_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Prefs.json"));
@@ -807,7 +795,7 @@ static void _app_update_sound_pos(void) {
 }
 
 static void app_frame(void) {
-    audio_update();
+    PHASE("audio_update", audio_update());
     
     if(!(state->game.game_running_state & 0x780)) {
         state->frame_count++;
@@ -818,14 +806,14 @@ static void app_frame(void) {
         frame_time_s *= state->game.game_speed;
         state->game.game_time += frame_time_s;
         
-        scene_check_events();
-        camera_update(frame_time_s);
-        _app_update_sound_pos();
-        ng_room_update(room, frame_time_s);
-        scene_update(frame_time_s);
-        vm_run_threads(frame_time_s);
-        sayline_update(frame_time_s);
-        app_update_hover();
+        PHASE("scene_check_events", scene_check_events());
+        PHASE("camera_update", camera_update(frame_time_s));
+        PHASE("update_sound_pos", _app_update_sound_pos());
+        PHASE("ng_room_update", ng_room_update(room, frame_time_s));
+        PHASE("scene_update", scene_update(frame_time_s));
+        PHASE("vm_run_threads", vm_run_threads(frame_time_s));
+        PHASE("sayline_update", sayline_update(frame_time_s));
+        PHASE("app_update_hover", app_update_hover());
     }
 
     float dw = sapp_widthf();
@@ -834,7 +822,7 @@ static void app_frame(void) {
     
     // draw
     simgui_new_frame(&(simgui_frame_desc_t){ .width = dw, .height = dh, .delta_time = sapp_frame_duration(), .dpi_scale = dpi });
-    dbg_draw();
+    PHASE("dbg_draw", dbg_draw());
     sgl_defaults();
 
     ng_rect_t viewport;
@@ -845,9 +833,9 @@ static void app_frame(void) {
     sgl_enable_texture();
     font_clear_state();
 
-    scene_render();
+    PHASE("scene_render", scene_render());
 
-    font_flush();
+    PHASE("font_flush", font_flush());
 
     // render
     sg_begin_pass(&(sg_pass){ .action = state->gfx.pass_action, .swapchain = sglue_swapchain() });

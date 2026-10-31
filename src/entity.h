@@ -79,9 +79,9 @@ static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string
     entity_t *e = &state->entities.data[state->entities.count++];
     obj_init_defaults(e);
 
-    NG_ASSERT(state->entities.object_id.next_id < state->entities.object_id.end);
-    e->id = state->entities.object_id.next_id;
-    state->entities.object_id.next_id++;
+    NG_ASSERT(state->object_id.next_id < state->object_id.end);
+    e->id = state->object_id.next_id;
+    state->object_id.next_id++;
     e->key = key;
 
     if (table.type == NGDictionary) {
@@ -524,14 +524,14 @@ static entity_t *obj_new_with_anim(ng_string_t key, ng_string_t filename, uint8_
     entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
     entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
-    NG_ASSERT(state->entities.actor_id.next_id < state->entities.actor_id.end);
-    entity->id = state->entities.actor_id.next_id;
+    NG_ASSERT(state->actor_id.next_id < state->actor_id.end);
+    entity->id = state->actor_id.next_id;
     entity->key = key;
     entity->scale = (ng_point_t){1.0f, 1.0f};
     entity->room_scale = (ng_point_t){1.0f, 1.0f};
     entity->master_scale = (ng_point_t){1.0f, 1.0f};
     entity->walk_speed = (ng_point_t){30.0f, 15.0f};
-    state->entities.actor_id.next_id++;
+    state->actor_id.next_id++;
     obj_set_costume(entity, filename, (ng_string_t){0, 0}, spine);
     obj_play_stand(entity, 0);
     return entity;
@@ -542,8 +542,8 @@ static entity_t *obj_new_with_text(arena_t* arena, ng_font* font, ng_string_t te
     entity_t *entity = &state->entities.data[state->entities.count++];
     memset(entity, 0, sizeof(entity_t));
     entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
-    NG_ASSERT(state->entities.actor_id.next_id < state->entities.actor_id.end);
-    entity->id = state->entities.actor_id.next_id;
+    NG_ASSERT(state->actor_id.next_id < state->actor_id.end);
+    entity->id = state->actor_id.next_id;
     uint8_t* buf = ARENA_ALLOC_ARRAY(arena, uint8_t, 64);
     snprintf((char*)buf, 64, "text-%u", entity->id);
     entity->key = NG_STRING((char*)buf);
@@ -554,7 +554,7 @@ static entity_t *obj_new_with_text(arena_t* arena, ng_font* font, ng_string_t te
     game_image->origin = (ng_point_t){ game_image->text->bounds_w * 0.5f, game_image->text->bounds_h * 0.5f };
     entity->sprite = game_image;
     entity->type = ENTITY_TYPE_OBJECT;
-    state->entities.actor_id.next_id++;
+    state->actor_id.next_id++;
     entity->table = ng_dictionary(arena);
     ng_dict_set(arena, ng_dict(entity->table), NG_STRING("_id"), ng_integer(entity->id));
     ng_dict_set(arena, ng_dict(entity->table), NG_STRING("_key"), ng_string(arena, entity->key.data, entity->key.size));
@@ -575,7 +575,7 @@ static void obj_set_room(entity_t* entity, ng_room* room) {
 }
 
 static entity_t* obj_from_id(uint32_t id) {
-    if((id >= state->entities.object_id.start && id < state->entities.object_id.next_id) || (id >= state->entities.actor_id.start && id < state->entities.actor_id.next_id)) {
+    if((id >= state->object_id.start && id < state->object_id.next_id) || (id >= state->actor_id.start && id < state->actor_id.next_id)) {
         for (uint32_t i = 0; i < state->entities.count; i++) {
             if(state->entities.data[i].id == id) {
                 return &state->entities.data[i];
@@ -3002,4 +3002,14 @@ int32_t obj_attach_emitter(entity_t* this, ng_string_t name,  ng_string_t attach
 
 static void obj_sprite_spine_set_random_loops(ng_spine_t* self, ng_value_t loops) {
     self->random_loops = loops;
+}
+
+static entity_t* obj_by_name(ng_string_t name) {
+  for (uint32_t i = 0; i < state->entities.count; i++) {
+    ng_string_t key = state->entities.data[i].key;
+    if(str_equals(key, name)) {
+      return &state->entities.data[i]; 
+    }
+  }
+  return 0;
 }

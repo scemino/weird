@@ -906,8 +906,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     case OP_PUSH_LOCALREF: {
       NG_ASSERT(NG_PARAM3(inst) < MAX_LOCALS);
       ng_value_t* local = &closure->locals.data[NG_PARAM3(inst)];
-      ng_string_t name = str_format(state->arena, "local_ref_%u", NG_PARAM3(inst));
-      ng_value_t ref_value = ng_reference(local, name);
+      ng_value_t ref_value = ng_reference(local);
       vm_push(thread, ref_value);
       break;
     }
@@ -919,7 +918,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
         vm_dump_callstack(thread);
         return THREAD_ERROR;
       }
-      ng_value_t ref_value = ng_reference(global_value, global_name);
+      ng_value_t ref_value = ng_reference(global_value);
       vm_push(thread, ref_value);
       break;
     }
@@ -932,8 +931,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
         vm_dump_callstack(thread);
         return THREAD_ERROR;
       }
-      ng_string_t name = str_format(state->arena, "upvar_ref_%u_%u", NG_PARAM2(inst), NG_PARAM3(inst));
-      ng_value_t ref_value = ng_reference(var, name);
+      ng_value_t ref_value = ng_reference(var);
       vm_push(thread, ref_value);
       break;
     }
@@ -942,13 +940,12 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       ng_value_t table = _vm_pop(thread);
       NG_ASSERT(table.type == NGDictionary);
       ng_value_t* var = find_value(table, key);
-      ng_string_t name = str_format(state->arena, "indexref_ref_%.*s", (int)key.size, key.data);
       if(var == 0) {
         fprintf(stderr, "Variable not found: %.*s\n", (int)key.size, key.data);
         vm_dump_callstack(thread);
         return THREAD_ERROR;
       }
-      ng_value_t ref_value = ng_reference(var, name);
+      ng_value_t ref_value = ng_reference(var);
       vm_push(thread, ref_value);
       break;
     }
@@ -960,7 +957,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
         vm_dump_callstack(thread);
         return THREAD_ERROR;
       }
-      ng_value_t ref_value = ng_reference(var, key);
+      ng_value_t ref_value = ng_reference(var);
       vm_push(thread, ref_value);
       break;
     }
@@ -1242,11 +1239,10 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
           vm_push(thread, ng_integer(arr.data[idx]));
       } else if (value.type == NGPoint && index.type == NGString) {
           ng_string_t key = ng_str(index);
-          char* slot_key = to_cstr(key);
           ng_point_t point = ng_pt(value);
-          if (!strcmp(slot_key, "x")) {
+          if (str_cequals(key, "x")) {
               vm_push(thread, ng_float(point.x));
-          } else if (!strcmp(slot_key, "y")) {
+          } else if (str_cequals(key, "y")) {
               vm_push(thread, ng_float(point.y));
           } else {
               NG_ASSERT(0 && "Invalid key for POINT");
@@ -1382,7 +1378,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       ng_value_t null = ng_null();
 
       if(c.type == NGReference) {
-        a = c.value.ref_value.value;
+        a = c.value.ref_value;
       } else {
         a = &null;
       }
@@ -1401,7 +1397,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     case OP_INC_REF: {
       ng_value_t c = _vm_pop(thread);
       NG_ASSERT(c.type == NGReference);
-      ng_value_t* a = c.value.ref_value.value;
+      ng_value_t* a = c.value.ref_value;
       ng_value_t b = _vm_get_const(closure->func, NG_PARAM3(inst));
       vm_math_ref(thread, 0x2b, a, &b); // +
       break;
@@ -1409,7 +1405,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     case OP_DEC_REF: {
       ng_value_t c = _vm_pop(thread);
       NG_ASSERT(c.type == NGReference);
-      ng_value_t* a = c.value.ref_value.value;
+      ng_value_t* a = c.value.ref_value;
       ng_value_t b = _vm_get_const(closure->func, NG_PARAM3(inst));
       vm_math_ref(thread, 0x2d, a, &b); // -
       break;
@@ -1493,7 +1489,7 @@ static uint32_t _vm_thread_slot(void) {
 static dink_thread_t* vm_new_thread(void) {
   uint32_t slot = _vm_thread_slot();
   NG_ASSERT(slot < MAX_THREADS && "Thread limit reached");
-  NG_ASSERT(state->vm.thread_id.next_id < state->vm.thread_id.end);
+  NG_ASSERT(state->thread_id.next_id < state->thread_id.end);
   dink_thread_t* thread = &state->vm.vm->threads.data[slot];
   if(slot == state->vm.vm->threads.count) {
     state->vm.vm->threads.count++;
@@ -1502,8 +1498,8 @@ static dink_thread_t* vm_new_thread(void) {
   thread->vm = state->vm.vm;
   thread->pauseable = 1;
   thread->state = THREAD_RUNNING;
-  thread->id = state->vm.thread_id.next_id;
-  state->vm.thread_id.next_id++;
+  thread->id = state->thread_id.next_id;
+  state->thread_id.next_id++;
   return thread;
 }
 
@@ -1530,7 +1526,7 @@ int32_t vm_call_closure(dink_thread_t* self, ng_value_t this_table, dink_func_cl
 }
 
 static dink_thread_t* vm_get_thread(uint32_t id) {
-  if(id >= state->vm.thread_id.start && id < state->vm.thread_id.next_id) {
+  if(id >= state->thread_id.start && id < state->thread_id.next_id) {
     for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
       dink_thread_t* thread = &state->vm.vm->threads.data[i];
       if(thread->id == id && thread->state != THREAD_DEAD) {

@@ -139,7 +139,7 @@ static uint32_t audio_play_event_by_name(const char* name) {
     if(result != FMOD_OK) return 0;
     result = FMOD_Studio_EventInstance_Release(state->audio.instance);
     if(result != FMOD_OK) return 0;
-    uint32_t id = state->audio.instance_id.next_id++;
+    uint32_t id = state->audio_instance_id.next_id++;
     result = FMOD_Studio_EventInstance_SetUserData(state->audio.instance, (void*)(uintptr_t)id);
     if(result != FMOD_OK) return 0;
     return id;
@@ -259,13 +259,13 @@ static FMOD_STUDIO_EVENTDESCRIPTION* _audio_get_fmod_event(uint32_t event_id) {
 }
 
 static uint32_t _audio_track_event_instance(FMOD_STUDIO_EVENTINSTANCE* event_instance) {
-    uint32_t current_id = state->audio.instance_id.next_id;
+    uint32_t current_id = state->audio_instance_id.next_id;
     uint32_t next_id = current_id + 1;
 
-    if (next_id > state->audio.instance_id.end) {
-        next_id = state->audio.instance_id.start;
+    if (next_id > state->audio_instance_id.end) {
+        next_id = state->audio_instance_id.start;
     }
-    state->audio.instance_id.next_id = next_id;
+    state->audio_instance_id.next_id = next_id;
 
     FMOD_Studio_EventInstance_SetUserData(event_instance, (void*)(uintptr_t)(current_id));
     {
@@ -428,7 +428,7 @@ static uint32_t audio_play_talkie(int32_t slot, ng_string_t talkie_id) {
     if (slot > 6) return 0;
 
     char* talk = str_to_cstr(state->audio.arena, talkie_id);
-    uint32_t next_id = state->audio.instance_id.next_id++;
+    uint32_t next_id = state->audio_instance_id.next_id++;
 
     char eventPath[256];
     snprintf(eventPath, sizeof(eventPath), "event:/vo%d", slot);
@@ -466,7 +466,7 @@ static uint32_t audio_play_talkie(int32_t slot, ng_string_t talkie_id) {
 static uint32_t audio_play_talkie_event_at(int32_t slot, ng_string_t talkie_id, float x, float y, float z) {
     if(slot > 6) return 0;
     
-    uint32_t instance_id = state->audio.instance_id.next_id++;
+    uint32_t instance_id = state->audio_instance_id.next_id++;
     char event_path[128];
     snprintf(event_path, sizeof(event_path), "event:/vo%d_spatialized", slot);
 
