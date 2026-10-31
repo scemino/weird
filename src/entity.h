@@ -31,8 +31,7 @@ static void ng_load_ktx(ng_string_t entry, sg_view view);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
 static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);
-static ng_value_t vm_call_root_func(ng_string_t name, ...);
-static ng_value_t vm_call_table_func(ng_value_t table, ng_string_t name, ...);
+static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const ng_value_t* args, int n);
 static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, float start_frac, float end_frac);
 static void obj_play_stand(entity_t* e, uint8_t dir);
 static void dump(ng_value_t value, int type);
@@ -224,7 +223,7 @@ static void obj_create_sprite(entity_t* this) {
                 );
             }
 
-            vm_call_table_func(this->table, NG_STRING("receiveCreatedSpine"), 0);
+            vm_call_table_func(this->table, NG_STRING("receiveCreatedSpine"));
 
             obj_play_stand(this, 0);
         }
@@ -1024,7 +1023,7 @@ static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, floa
     if(!obj_has_animation(e, real_name)) {
         return 0;
     }
-    vm_call_root_func(NG_STRING("_receiveStartedAnimation"), e->table, ng_string(state->arena, real_name.data, real_name.size), 0);
+    vm_call_root_func(NG_STRING("_receiveStartedAnimation"), e->table, ng_string(state->arena, real_name.data, real_name.size));
     result = obj_play_spine_anim(e, real_name, start_frac, end_frac, flags, 0.0f);
     spine_update_state(&img->spine);
     e->last_anim = anim_name;
@@ -2264,7 +2263,7 @@ static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir)
         return;
     }
 
-    ng_value_t script_result = vm_call_root_func(NG_STRING("_receiveActorWalkTo"), this->table, ng_point(target_pos.x, target_pos.y), 0);
+    ng_value_t script_result = vm_call_root_func(NG_STRING("_receiveActorWalkTo"), this->table, ng_point(target_pos.x, target_pos.y));
     int32_t walk_allowed = to_int(script_result);
 
     if (walk_allowed) {
@@ -2291,7 +2290,7 @@ static void obj_walk_to(entity_t* this, ng_point_t target_pos, int32_t dest_dir)
         }
     } 
     else {
-        vm_call_root_func(NG_STRING("_receiveActorWalkToAbort"), 0);
+        vm_call_root_func(NG_STRING("_receiveActorWalkToAbort"));
     }
 }
 
@@ -2363,7 +2362,7 @@ static void obj_exit_room(entity_t* e) {
     }
 
     ng_string_t event_name = (e->type == ENTITY_TYPE_ACTOR) ? NG_STRING("_receiveExitActor") : NG_STRING("_receiveExitObject");
-    vm_call_root_func(event_name, entity_table, 0);
+    vm_call_root_func(event_name, entity_table);
 }
 
 static void obj_reset_animation_state(entity_t* e) {
@@ -2550,7 +2549,7 @@ static void obj_check_triggers(entity_t* self, uint8_t do_callback) {
                     trigger->executing = 1;
                     NG_SET_BIT(self->last_triggers_mask, slot);
 
-                    vm_call_root_func(NG_STRING("_triggerCallback"), trigger->object->table, self->table, trigger->callback, ng_integer(2), 0);
+                    vm_call_root_func(NG_STRING("_triggerCallback"), trigger->object->table, self->table, trigger->callback, ng_integer(2));
                     trigger->executing = 0;
                 }
             }
@@ -2558,7 +2557,7 @@ static void obj_check_triggers(entity_t* self, uint8_t do_callback) {
                 trigger->executing = 1;
                 NG_CLEAR_BIT(self->last_triggers_mask, slot);
 
-                vm_call_root_func(NG_STRING("_triggerCallback"), trigger->object->table, self->table, trigger->callback, ng_integer(4), 0);
+                vm_call_root_func(NG_STRING("_triggerCallback"), trigger->object->table, self->table, trigger->callback, ng_integer(4));
                 trigger->executing = 0;
             }
         }
@@ -2703,9 +2702,9 @@ static void obj_enter_room(entity_t* e) {
     return;
 
   if(e->type == ENTITY_TYPE_ACTOR) {
-    vm_call_root_func(NG_STRING("_receiveEnterActor"), e->table, 0);
+    vm_call_root_func(NG_STRING("_receiveEnterActor"), e->table);
   } else {
-    vm_call_root_func(NG_STRING("_receiveEnterObject"), e->table, 0);
+    vm_call_root_func(NG_STRING("_receiveEnterObject"), e->table);
   }
   if(e->type != ENTITY_TYPE_TRIGGER) {
     // TODO: play default state animation

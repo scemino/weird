@@ -1,7 +1,5 @@
 #define FMOD_SUCCESS(result) ((result) == FMOD_OK)
 
-static ng_value_t vm_call_root_func(ng_string_t name, ...);
-
 static const char* BUS_MUSIC = "music";
 static const char* BUS_VOICE = "voice";
 
@@ -52,7 +50,7 @@ static void show_sound_text(ng_string_t text, entity_t* obj) {
         param_entity_table = obj->table;
     }
 
-    vm_call_root_func(NG_STRING("_soundText"), ng_string(state->arena, text.data, text.size), param_entity_table, 0);
+    vm_call_root_func(NG_STRING("_soundText"), ng_string(state->arena, text.data, text.size), param_entity_table);
 }
 
 static FMOD_RESULT _audio_open(const char *name, unsigned int *filesize, void **handle, void *userdata) {

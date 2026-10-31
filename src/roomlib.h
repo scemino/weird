@@ -7,7 +7,7 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_dict_set(thread->vm->arena, ng_dict(table), NG_STRING("_id"), ng_integer(room->id));
   ng_dict_set(thread->vm->arena, ng_dict(table), NG_STRING("_key"), ng_string(thread->vm->arena, room->key.data, room->key.size));
 
-  vm_call_table_func(table, NG_STRING("preInit"), 0);
+  vm_call_table_func(table, NG_STRING("preInit"));
   room_create_objects(thread->vm->arena, room);
   
   return 0;

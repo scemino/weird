@@ -813,7 +813,7 @@ static ng_value_t* find_raw_value(ng_value_t table, ng_string_t key) {
 static void vm_thread_ended(uint32_t tid) {
   if (tid == state->game.cutscene_id) {
     state->game.cutscene_id = 0;
-    vm_call_root_func(NG_STRING("_endCutscene"), 0);
+    vm_call_root_func(NG_STRING("_endCutscene"));
   }
 }
 
@@ -1791,7 +1791,7 @@ static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
   return _vm_pop(thread);
 }
 
-static ng_value_t vm_call_table_func(ng_value_t table, ng_string_t name, ...) {
+static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const ng_value_t* args, int n) {
     ng_value_t closure_v = ng_null();
     if (table.type == NGDictionary) {
         ng_value_t* raw_value = find_raw_value(table, name);
@@ -1807,18 +1807,12 @@ static ng_value_t vm_call_table_func(ng_value_t table, ng_string_t name, ...) {
     dink_func_closure_t* closure = ng_func(closure_v);
     dink_thread_t* thread = vm_new_thread();
     
-    va_list args;
-    va_start(args, name);
-    int i = 1;
-    ng_value_t* v = 0;
-    while((v = va_arg(args, ng_value_t*))) {
-      NG_ASSERT(i < MAX_LOCALS);
-      vm_push(thread, *v);
-      i++;
+    for (int i = 0; i < n; i++) {
+        NG_ASSERT(i < MAX_LOCALS);
+        vm_push(thread, args[i]);
     }
-    va_end(args);
 
-    int32_t status = vm_call_closure(thread, table, closure,  i-1, 1);
+    int32_t status = vm_call_closure(thread, table, closure,  n, 1);
     if (status == THREAD_ERROR) {
         // breakpoints are unsupported during direct synchronous system calls
         fprintf(stderr, "Breakpoints not allowed in non-threads (i.e. direct system calls)\n");
@@ -1841,7 +1835,7 @@ static ng_value_t vm_call_table_func(ng_value_t table, ng_string_t name, ...) {
     return ng_null();
 }
 
-static ng_value_t vm_call_root_func(ng_string_t name, ...) {
+static ng_value_t vm_call_root_func_a(ng_string_t name, const ng_value_t* args, int n) {
   ng_value_t table = state->vm.vm->root_table;
   ng_value_t closure_v = ng_null();
   if (table.type == NGDictionary) {
@@ -1859,17 +1853,13 @@ static ng_value_t vm_call_root_func(ng_string_t name, ...) {
   dink_thread_t* thread = vm_new_thread();
   closure->locals.data[0] = table;
   
-  va_list args;
-  va_start(args, name);
   int i = 1;
-  ng_value_t* v = 0;
-  while((v = va_arg(args, ng_value_t*))) {
+  for (int j = 0; j < n; j++) {
     NG_ASSERT(i < MAX_LOCALS);
-    closure->locals.data[i] = *v;
-    vm_push(thread, *v);
+    closure->locals.data[i] = args[j];
+    vm_push(thread, args[j]);
     i++;
   }
-  va_end(args);
 
   int32_t status = vm_call_closure(thread, table, closure,  i-1, 1);
   if (status == THREAD_ERROR) {

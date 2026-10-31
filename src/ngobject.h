@@ -210,17 +210,19 @@ static ng_value_t ng_point(float x, float y) {
   return new_value;
 }
 
-static ng_value_t ng_rect(ng_rect_t rect) {
-  ng_value_t new_value;
+static ng_value_t ng_rect(arena_t *arena, ng_rect_t rect) {
+  ng_value_t new_value = {0};
   new_value.type = NGRect;
-  new_value.value.rect = rect;
+  new_value.value.rect = ARENA_ALLOC(arena, ng_rect_t);
+  *new_value.value.rect = rect;
   return new_value;
 }
 
-static ng_value_t ng_quad(ng_quad_t quad) {
-  ng_value_t new_value;
+static ng_value_t ng_quad(arena_t *arena, ng_quad_t quad) {
+  ng_value_t new_value = {0};
   new_value.type = NGQuad;
-  new_value.value.quad = quad;
+  new_value.value.quad = ARENA_ALLOC(arena, ng_quad_t);
+  *new_value.value.quad = quad;
   return new_value;
 }
 
@@ -251,13 +253,13 @@ static ng_point_t ng_pt(ng_value_t value) {
 static ng_rect_t ng_rt(ng_value_t value) {
   NG_ASSERT(value.type == NGNull || value.type == NGRect);
   if(value.type != NGRect) return (ng_rect_t){0, 0, 0, 0};
-  return value.value.rect;
+  return *value.value.rect;
 }
 
 static ng_quad_t ng_quad_or(ng_value_t value, ng_quad_t default_value) {
   NG_ASSERT(value.type == NGNull || value.type == NGQuad);
   if(value.type != NGQuad) return default_value;
-  return value.value.quad;
+  return *value.value.quad;
 }
 
 static ng_dictionary_t *ng_dict(ng_value_t value) {

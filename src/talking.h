@@ -100,7 +100,7 @@ static void sayline_stop(entity_t* actor) {
     entity_t* slot_actor = slot->actor;
 
     if (slot_actor) {
-      vm_call_root_func(NG_STRING("_doneSayline"), slot_actor->table, 0);
+      vm_call_root_func(NG_STRING("_doneSayline"), slot_actor->table);
     }
 
     slot->is_talking = 0;
@@ -132,7 +132,7 @@ static void _sayline_done(int32_t id) {
   sayline_slot_t* slot = &state->say_lines[id];
   if(!slot->actor) return;
 
-  vm_call_root_func(NG_STRING("_doneSayline"), slot->actor->table, 0);
+  vm_call_root_func(NG_STRING("_doneSayline"), slot->actor->table);
 
   uint32_t sid = slot->sid = 0;
 
@@ -209,8 +209,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
         ng_string(state->vm.vm->arena, text.data, text.size),
         ng_integer(flags), 
         ng_integer(0), // extraData
-        ng_integer(id),
-        0);
+        ng_integer(id));
     float time_left = to_float(time_v);
     if (time_left <= 0.0) { 
       _sayline_done(index); 
@@ -264,7 +263,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
         flags |= 0x10000;
     }
 
-    vm_call_root_func(NG_STRING("_startSayline"), actor->table, ng_string(state->arena, text.data, (int)text.size), ng_integer(flags), ng_integer(0), ng_integer(id), 0);
+    vm_call_root_func(NG_STRING("_startSayline"), actor->table, ng_string(state->arena, text.data, (int)text.size), ng_integer(flags), ng_integer(0), ng_integer(id));
   }
 
   return DISPATCH_RESULT_OK;
@@ -279,7 +278,7 @@ static void _say_line(entity_t* actor, ng_string_t text) {
   }
 
   sayline_t line = parse_sayline(text);
-  ng_value_t script_result = vm_call_root_func(NG_STRING("_sayingLine"), actor->table, ng_string(state->arena, line.text.data, line.text.size), 0);
+  ng_value_t script_result = vm_call_root_func(NG_STRING("_sayingLine"), actor->table, ng_string(state->arena, line.text.data, line.text.size));
   if(script_result.type == NGString) {
     ng_string_t new_text = ng_str(script_result);
     if(new_text.size > 0) {

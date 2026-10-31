@@ -277,7 +277,7 @@ static void scene_update(float elapsed_s) {
 
         if (state->scene.input_on_delay <= 0) {
             state->scene.input_on_delay = 0;
-            vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
+            vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state));
 
             printf("Input Delayed: OFF\n");
         }
@@ -409,7 +409,7 @@ static void scene_set_actor(entity_t* e) {
     if(state->scene.actor == e)
         return;
     state->scene.actor = e;
-    vm_call_root_func(NG_STRING("_selectedActorChanged"), e ? e->table : ng_null(), 0);
+    vm_call_root_func(NG_STRING("_selectedActorChanged"), e ? e->table : ng_null());
 }
 
 static ng_button* scene_find_button_at(ng_point_t pos) {
@@ -445,7 +445,7 @@ static ng_game_image* scene_find_image_at(ng_point_t pos) {
 static void scene_skip_cutscene(void) {
     NG_ASSERT(state->game.cutscene_id  && !state->game.doing_override && state->game.cutscene_override_code.type != NGNull);
     state->game.doing_override = 1;
-    vm_call_root_func(NG_STRING("_overrideCutscene"), ng_integer(1), 0);
+    vm_call_root_func(NG_STRING("_overrideCutscene"), ng_integer(1));
     vm_get_thread(state->game.cutscene_id)->dying = 1;
 
     uint32_t tid = vm_start_thread(ng_func(state->game.cutscene_override_code));
@@ -529,7 +529,7 @@ static void scene_check_events(void) {
         for (size_t j = 0; j < e->sprite->spine.cur_triggered_event_index; j++) {
             ng_spine_triggered_event_info_t* event = &e->sprite->spine.triggered_events[j];
             scene_event_triggered(e, (ng_string_t){(uint8_t*)event->name.cstr, event->name.len});
-            vm_call_root_func(NG_STRING("_triggerEvent"), e->table, ng_string(state->arena, (uint8_t*)event->name.cstr, event->name.len), 0);
+            vm_call_root_func(NG_STRING("_triggerEvent"), e->table, ng_string(state->arena, (uint8_t*)event->name.cstr, event->name.len));
         }
     }
 }
@@ -983,7 +983,7 @@ static void scene_input_state(uint32_t new_state) {
             return;
         }
 
-        vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state), 0);
+        vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state));
         return;
     }
 
@@ -1004,7 +1004,7 @@ static void scene_input_state(uint32_t new_state) {
     if (prev_input_state == INPUT_OFF && extracted_state != prev_input_state) {
         state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
     } else {
-        vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(extracted_state), 0);
+        vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(extracted_state));
     }
 
     // if (state->settings.DEBUG_INPUT) {
@@ -1052,11 +1052,11 @@ static void scene_pause_game(uint8_t pause, uint32_t flag) {
         }
 
         const uint32_t current_pause_bits = state->game.game_running_state & 0x780;
-        vm_call_root_func(NG_STRING("_receivePauseGame"), ng_integer(current_pause_bits), 0);
+        vm_call_root_func(NG_STRING("_receivePauseGame"), ng_integer(current_pause_bits));
         if (pause) {
             if (prev_pause_bits == 0 && current_pause_bits != 0) {
                 if (can_pause || is_forced_pause) {
-                    ng_value_t sound_ret = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), ng_integer(1), 0);
+                    ng_value_t sound_ret = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), ng_integer(1));
                     if (!to_int(sound_ret)) {
                         audio_pause_all_sounds(NG_STRING("master"), true);
                     }
@@ -1065,7 +1065,7 @@ static void scene_pause_game(uint8_t pause, uint32_t flag) {
             }
         } else {
             if (prev_pause_bits != 0 && current_pause_bits == 0) {
-                ng_value_t sound_ret = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), ng_integer(0), 0);
+                ng_value_t sound_ret = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), ng_integer(0));
                 if (!to_int(sound_ret)) {
                     audio_pause_all_sounds(NG_STRING("master"), false);
                 }
@@ -1102,7 +1102,7 @@ static void scene_post_load(ng_value_t dict) {
     ng_dict_set(state->arena, ng_dict(dinky_table), NG_STRING("savegame_date"), ng_integer(savegame_unix_time));
     ng_dict_set(state->arena, ng_dict(dinky_table), NG_STRING("follow"), ng_string(state->arena, actor.data, actor.size));
 
-    vm_call_root_func(NG_STRING("_receivePostLoadGame"), dinky_table, 0);
+    vm_call_root_func(NG_STRING("_receivePostLoadGame"), dinky_table);
 
     state->scene.last_click_time = 0.0f;
 }
@@ -1113,7 +1113,7 @@ static void scene_end_yack(void) {
     state->dialog.deleted = 1;
     state->dialog.pause_yack = 0;
 
-    vm_call_root_func(NG_STRING("_receiveEndYack"), 0);
+    vm_call_root_func(NG_STRING("_receiveEndYack"));
 }
 
 #if 0
@@ -1270,7 +1270,7 @@ static uint8_t scene_key_down(uint32_t key, uint32_t raw_flags) {
                         if (!((running_state & 0x11) && !((running_state >> 3) & 1)) && 
                             (!state->scene.input_on_delay && (state->game.input_state & 2))) {
                             
-                            ng_value_t ret_val = vm_call_root_func(NG_STRING("_receiveKeyDown"), ng_integer(combined_key), 0);
+                            ng_value_t ret_val = vm_call_root_func(NG_STRING("_receiveKeyDown"), ng_integer(combined_key));
                             int vm_handled = ng_int(ret_val);
                             if (vm_handled != 1) {
                                 return 0;
@@ -1302,7 +1302,7 @@ static uint8_t scene_key_up(int32_t key, int32_t raw_flags) {
         !state->scene.input_on_delay && 
         (state->game.input_state & 2)) {
         
-        vm_call_root_func(NG_STRING("_receiveKeyUp"), ng_integer(key | raw_flags), 0);
+        vm_call_root_func(NG_STRING("_receiveKeyUp"), ng_integer(key | raw_flags));
     }
 
     return 1;

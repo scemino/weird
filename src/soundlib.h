@@ -122,7 +122,7 @@ static int32_t cmdSoundListenerAt(dink_thread_t *thread, uint32_t num_params) {
         return THREAD_ERROR;
     }
 
-    if (str_cequals(listener, "player")) {
+    if (str_cequals(listener, "actor")) {
         state->scene.sound_listener = 0x10000000;
     } else if (str_cequals(listener, "camera")) {
         state->scene.sound_listener = 0x20000000;

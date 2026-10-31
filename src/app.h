@@ -128,20 +128,20 @@ static void app_update_hover(void) {
                 vm_call_root_func(NG_STRING("_hoverObject"), 
                     ng_integer(HOVER_LEAVE),
                     state->hover_entity->table,
-                    ng_point(room_pos.x, room_pos.y), 0);
+                    ng_point(room_pos.x, room_pos.y));
             }
             if(e) {
                 // mouse enter  
                 vm_call_root_func(NG_STRING("_hoverObject"), 
                     ng_integer(HOVER_ENTER),
                     e->table,
-                    ng_point(room_pos.x, room_pos.y), 0);
+                    ng_point(room_pos.x, room_pos.y));
             }
         } else if(e) {
             vm_call_root_func(NG_STRING("_hoverObject"), 
                 ng_integer(HOVER_LOITER),
                 e->table,
-                ng_point(room_pos.x, room_pos.y), 0);
+                ng_point(room_pos.x, room_pos.y));
         }
         state->hover_entity = e;
     }
@@ -668,7 +668,7 @@ static void app_event(const sapp_event* event) {
         case SAPP_EVENTTYPE_FOCUSED:
         case SAPP_EVENTTYPE_UNFOCUSED: {
             int focus_state = event->type == SAPP_EVENTTYPE_FOCUSED;
-            vm_call_root_func(NG_STRING("_receiveGameFocus"), ng_integer(focus_state), 0);
+            vm_call_root_func(NG_STRING("_receiveGameFocus"), ng_integer(focus_state));
             scene_pause_game(focus_state ^ 1, 0x100);
             break;
         }
@@ -738,7 +738,7 @@ static void app_event(const sapp_event* event) {
 
                 if (!(state->game.input_state & 1)) {
                     const char* func_name = is_down ? "_receiveClickedDownOffButton" : "_receiveClickedUpOffButton";
-                    vm_call_root_func(NG_STRING(func_name), ng_point((float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y), 0);
+                    vm_call_root_func(NG_STRING(func_name), ng_point((float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y));
                     break;
                 }
             } else if (!(state->game.input_state & 1)) {
@@ -751,7 +751,7 @@ static void app_event(const sapp_event* event) {
 
             ng_point_t sp = (ng_point_t){(float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y};
             const char* func_name = is_down ? "_receiveClickedDownAt" : "_receiveClickedUpAt";
-            vm_call_root_func(NG_STRING(func_name), ng_point(sp.x, sp.y), e ? e->table : ng_null(), ng_integer(flags), 0);
+            vm_call_root_func(NG_STRING(func_name), ng_point(sp.x, sp.y), e ? e->table : ng_null(), ng_integer(flags));
             break;
         }
         case SAPP_EVENTTYPE_KEY_DOWN:

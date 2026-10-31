@@ -303,7 +303,7 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 
     for (uint32_t i = 0; i < state->rooms.count; i++) {
         ng_room* room = &state->rooms.data[i];
-        vm_call_table_func(room->table, NG_STRING("receivePreLoadGame"), 0);
+        vm_call_table_func(room->table, NG_STRING("receivePreLoadGame"));
     }
 
     for (uint32_t room_i = 0; room_i < state->rooms.count; room_i++) {
@@ -313,7 +313,7 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
             if (entity->type == ENTITY_TYPE_ACTOR) {
                 stop_talking(entity);
                 obj_stop_walking(entity);
-                vm_call_table_func(entity->table, NG_STRING("receivePreLoadGame"), 0);
+                vm_call_table_func(entity->table, NG_STRING("receivePreLoadGame"));
             }
             obj_stop_all_motors(entity);
         }
@@ -424,13 +424,13 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 
     for (uint32_t i = 0; i < state->rooms.count; i++) {
         ng_room* room = &state->rooms.data[i];
-        vm_call_table_func(room->table, NG_STRING("receivePostLoadGame"), 0);
+        vm_call_table_func(room->table, NG_STRING("receivePostLoadGame"));
     }
 
     for (uint32_t i = 0; i < state->entities.count; i++) {
         entity_t* entity = &state->entities.data[i];
         if(entity->type == ENTITY_TYPE_ACTOR) {
-            vm_call_table_func(entity->table, NG_STRING("receivePostLoadGame"), 0);
+            vm_call_table_func(entity->table, NG_STRING("receivePostLoadGame"));
         }
     }
 

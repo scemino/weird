@@ -114,13 +114,13 @@ static ng_value_t ng_pack_read_value(_ng_pack *pack) {
     pack->current++;
     ng_string_t str = _ng_pack_read_str(pack);
     ng_rect_t r = str_parse_rect(str);
-    return ng_rect(r);
+    return ng_rect(pack->arena, r);
   }
   case NG_PACK_QUAD: {
     pack->current++;
     ng_string_t str = _ng_pack_read_str(pack);
     ng_quad_t q = str_parse_quad(str);
-    return ng_quad(q);
+    return ng_quad(pack->arena, q);
   }
   case NG_PACK_STRING:
     pack->current++;

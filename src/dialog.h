@@ -248,7 +248,7 @@ static uint8_t _dlg_exec(void) {
                 }
 
                 ng_string_t text = (opcode == YACK_SAYLINE_EXPANSION) ? yack_expand_string(cmd->param2) : cmd->param2;
-                ng_value_t ret = vm_call_root_func(NG_STRING("_receiveYackSayLine"), actor->table, ng_string(state->arena, text.data, text.size), 0);
+                ng_value_t ret = vm_call_root_func(NG_STRING("_receiveYackSayLine"), actor->table, ng_string(state->arena, text.data, text.size));
                 int32_t handled_by_script = to_int(ret);
                 if (!handled_by_script && actor) {
                     _say_line(actor, text);
@@ -339,7 +339,7 @@ static uint8_t _dlg_exec(void) {
             case YACK_END_CHOICES: {
                  // Show Choices
                 if (this->choice_count > 0) {
-                    vm_call_root_func(NG_STRING("_receiveShowYackChoices"), 0);
+                    vm_call_root_func(NG_STRING("_receiveShowYackChoices"));
                     this->showing_choices = 1;
                     this->choice_limit = 0;
                     return 0;
@@ -358,7 +358,7 @@ static uint8_t _dlg_exec(void) {
                 this->choice_count = 0;
                 memset(&this->choice_redirect, 0xFF, sizeof(this->choice_redirect));
 
-                vm_call_root_func(NG_STRING("_receiveBeginYackChoices"), 0);
+                vm_call_root_func(NG_STRING("_receiveBeginYackChoices"));
                 break;
             }
 
@@ -412,7 +412,7 @@ static uint8_t _dlg_exec(void) {
                             ng_value_t p3 = ng_string(state->arena, sayline.text.data, sayline.text.size);
                             ng_value_t p4 = ng_string(state->arena, cmd->param2.data, cmd->param2.size);
 
-                            vm_call_root_func(NG_STRING("_receiveAddYackChoice"), p1, p2, p3, p4, 0);
+                            vm_call_root_func(NG_STRING("_receiveAddYackChoice"), p1, p2, p3, p4);
 
                             if (state->game.game_running_state & 1) {
                                 return 0;
@@ -451,7 +451,7 @@ static void dlg_start(ng_string_t name, entity_t* e1, entity_t* e2) {
 
     if(!str_cequals(node, "init")) {
         state->dialog.yack_started = 1;
-        vm_call_root_func(NG_STRING("_receiveStartYack"), e1 ? e1->table : ng_null(), e2 ? e2->table : ng_null(), 0);
+        vm_call_root_func(NG_STRING("_receiveStartYack"), e1 ? e1->table : ng_null(), e2 ? e2->table : ng_null());
     }
   
     state->dialog.actor1 = e1 ? e1->key : (ng_string_t){0};
@@ -475,7 +475,7 @@ static void dlg_end_choices(void) {
     }
 
     state->dialog.choice_count = 0;
-    vm_call_root_func(NG_STRING("_receiveEndYackChoices"),0);
+    vm_call_root_func(NG_STRING("_receiveEndYackChoices"));
     state->dialog.showing_choices = 0;
 
     for (int i = 0; i < 50; ++i) {
@@ -509,12 +509,12 @@ static int32_t dlg_choose_choice(int32_t index) {
     _dlg_check_conditions(cmd, 1);
     
     ng_string_t expanded_text = dlg_expand_string(cmd->param1);
-    vm_call_root_func(NG_STRING("_receiveYackChoice"), ng_integer(choice_id), ng_string(state->arena, expanded_text.data, expanded_text.size), 0);
+    vm_call_root_func(NG_STRING("_receiveYackChoice"), ng_integer(choice_id), ng_string(state->arena, expanded_text.data, expanded_text.size));
 
     if (state->dialog.parrot_choices && state->dialog.actor1.size)  {
         entity_t* actor = vm_get_entity_by_key(state->dialog.actor1);
         ng_value_t param_actor = actor ? actor->table : ng_null();
-        ng_value_t return_value = vm_call_root_func(NG_STRING("_receiveYackSayLine"), param_actor, ng_string(state->arena, expanded_text.data, expanded_text.size), 0);
+        ng_value_t return_value = vm_call_root_func(NG_STRING("_receiveYackSayLine"), param_actor, ng_string(state->arena, expanded_text.data, expanded_text.size));
 
         int32_t handled_by_script = to_float(return_value);
         if (!handled_by_script && actor) {

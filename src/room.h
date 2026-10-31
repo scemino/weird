@@ -632,7 +632,7 @@ static void room_enter(arena_t *arena, ng_room* room) {
     obj_reset_animation(e);
   }
 
-  vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(1), 0);
+  vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(1));
 
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* e = room->layer_entities.data[i];
@@ -658,7 +658,7 @@ static void room_enter(arena_t *arena, ng_room* room) {
     // }
   }
 
-  vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(2), 0);
+  vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(2));
 
   for (uint32_t i = 0; i < room->layer_entities.count; i++) {
     entity_t* e = room->layer_entities.data[i];
@@ -678,7 +678,7 @@ static void room_enter(arena_t *arena, ng_room* room) {
     obj_check_triggers(e, 1);
   }
 
-  vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(3), 0);
+  vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(3));
 }
 
 static void stop_local_threads(void) {
@@ -708,7 +708,7 @@ static void room_exit(arena_t *arena, ng_room* room) {
   room_release_images(room);
 
   ng_log("Exiting room stage 1\n");
-  vm_call_root_func(NG_STRING("_receiveExitRoom"), room->table, ng_integer(1), 0);
+  vm_call_root_func(NG_STRING("_receiveExitRoom"), room->table, ng_integer(1));
 
   // for all objects:
   // - stop emitter if any
@@ -739,7 +739,7 @@ static void room_exit(arena_t *arena, ng_room* room) {
     obj_exit_room(e);
   }
 
-  vm_call_root_func(NG_STRING("_receiveExitRoom"), room->table, ng_integer(2), 0);
+  vm_call_root_func(NG_STRING("_receiveExitRoom"), room->table, ng_integer(2));
 
   // TODO: clear render queue ?
 
@@ -890,7 +890,7 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
       }
 
       arrived_actor->has_arrived = 0;
-      vm_call_root_func(NG_STRING("_receiveActorArrived"), arrived_actor->table, 0);
+      vm_call_root_func(NG_STRING("_receiveActorArrived"), arrived_actor->table);
   }
 }
 

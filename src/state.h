@@ -290,8 +290,8 @@ typedef union ng_value_value {
 	ng_array_t* array;
 	struct ng_dictionary_t* dictionary;
 	ng_point_t point;
-	ng_rect_t rect;
-	ng_quad_t quad;
+	ng_rect_t* rect;
+	ng_quad_t* quad;
 	struct dink_func_closure_t* function;
 	void* nat_ptr;
 	struct ng_value_t* ref_value;

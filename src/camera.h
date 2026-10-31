@@ -323,7 +323,7 @@ static void camera_update(float delta) {
         // } else 
         {
             ng_point_t screen_pos = room_to_screen(state->cursor.pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
-            vm_call_root_func(NG_STRING("_receiveCameraMoved"), ng_point(screen_pos.x, screen_pos.y), 0);
+            vm_call_root_func(NG_STRING("_receiveCameraMoved"), ng_point(screen_pos.x, screen_pos.y));
         }
     }
 
