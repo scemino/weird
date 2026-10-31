@@ -1,6 +1,5 @@
 static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t global) {
   dink_thread_t *new_thread = vm_new_thread();
-  new_thread->vm = thread->vm;
   new_thread->global = global;
   ng_value_t v = vm_get(thread, 0);
   ng_value_t this_table;
@@ -274,8 +273,8 @@ static int32_t cmdBreakWhileSound(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
   int tid = ng_int(vm_get(thread, 0));
   int alive = 0;
-  for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
-    if(state->vm.vm->threads.data[i].id == tid && state->vm.vm->threads.data[i].state != THREAD_DEAD) {
+  for (uint32_t i = 0; i < state->vm.threads.count; i++) {
+    if(state->vm.threads.data[i].id == tid && state->vm.threads.data[i].state != THREAD_DEAD) {
       alive = 1;
       break;
     }
@@ -288,8 +287,8 @@ static int32_t cmdThreadPauseGlobal(dink_thread_t *thread, uint32_t num_params) 
   int pause = ng_int(vm_get(thread, 0)) > 0 ? 1 : -1;
   int count = 0;
   // TODO: filter running thread
-  for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
-    dink_thread_t* t = &state->vm.vm->threads.data[i];
+  for (uint32_t i = 0; i < state->vm.threads.count; i++) {
+    dink_thread_t* t = &state->vm.threads.data[i];
     if(t->state != THREAD_DEAD && t->global && t->pauseable) {
       count++;
       t->paused += pause;
@@ -303,8 +302,8 @@ static int32_t cmdThreadPauseLocal(dink_thread_t *thread, uint32_t num_params) {
   int pause = ng_int(vm_get(thread, 0)) > 0 ? 1 : -1;
   int count = 0;
   // TODO: filter running thread
-  for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
-    dink_thread_t* t = &state->vm.vm->threads.data[i];
+  for (uint32_t i = 0; i < state->vm.threads.count; i++) {
+    dink_thread_t* t = &state->vm.threads.data[i];
     if(t->state != THREAD_DEAD && !t->global && t->pauseable) {
       count++;
       t->paused += pause;
@@ -324,8 +323,8 @@ static int32_t cmdThreadPause(dink_thread_t *thread, uint32_t num_params) {
     }
   } else {
     // TODO: filter running thread
-    for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
-      dink_thread_t* t = &state->vm.vm->threads.data[i];
+    for (uint32_t i = 0; i < state->vm.threads.count; i++) {
+      dink_thread_t* t = &state->vm.threads.data[i];
       if(t->state != THREAD_DEAD && t->pauseable) {
         t->paused += pause;
       }

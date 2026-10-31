@@ -229,7 +229,7 @@ static ng_value_t savegame_load_value(ng_value_t obj) {
 
             if (parts.success) {
                 ng_string_t actorKeyVal = parts.value;
-                ng_value_t root_table = state->vm.vm->root_table;
+                ng_value_t root_table = state->vm.root_table;
                 ng_value_t actorTableVal = ng_dict_get(ng_dict(root_table), actorKeyVal);
 
                 if (actorTableVal.type == NGDictionary) {
@@ -326,7 +326,7 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
     int valTime = ng_dict_int_or(ng_dict(dict), NG_STRING("savegameUnixTime"), 0);
     int valBuild = ng_dict_int_or(ng_dict(dict), NG_STRING("savegameBuild"), 0);
 
-    ng_value_t root_table = state->vm.vm->root_table;
+    ng_value_t root_table = state->vm.root_table;
     ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SAVEGAME_TIME"), ng_integer(valTime));
     ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SAVEGAME_VERSION"), ng_integer(valVersion));
     ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SAVEGAME_BUILD"), ng_integer(valBuild));

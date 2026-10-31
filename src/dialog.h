@@ -114,7 +114,7 @@ static int32_t _dlg_find_label(ng_string_t label) {
 }
 
 static ng_string_t dlg_expand_string(ng_string_t text) {
-    return translate(state->vm.vm->arena, text).text;
+    return translate(state->arena, text).text;
 }
 
 static void yack_override_label(dialog_t* self, ng_string_t label) {
@@ -239,7 +239,7 @@ static uint8_t _dlg_exec(void) {
 
                 entity_t* actor = vm_get_entity_by_key(cmd->param1);
                 if (!actor) {
-                    ng_value_t ret = ng_dict_get(ng_dict(state->vm.vm->root_table), cmd->param1);
+                    ng_value_t ret = ng_dict_get(ng_dict(state->vm.root_table), cmd->param1);
                     actor = vm_get_entity_by_id(to_int(ret));
                 }
 

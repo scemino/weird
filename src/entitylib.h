@@ -88,15 +88,15 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t state_value = vm_get(thread, 1);
   if(state_value.type == NGInteger || state_value.type == NGFloat) {
     int state_i = to_int(state_value);
-    set_anim_index(thread->vm->arena, e, state_i);
+    set_anim_index(state->arena, e, state_i);
     e->zsort_id = ++state->game.zsort_id;
     printf("%s:%d Set anim %d for entity %.*s\n", thread->closure->func->name, thread->closure->pc, state_i, (int)e->key.size, e->key.data);
     // TODO:
   } else if(state_value.type == NGString) {
     // TODO:
-    vm_set(thread->vm->arena, e->table, NG_STRING("state"), state_value);
+    vm_set(state->arena, e->table, NG_STRING("state"), state_value);
     e->zsort_id = ++state->game.zsort_id;
-    set_anim(thread->vm->arena, e, ng_str(state_value));
+    set_anim(state->arena, e, ng_str(state_value));
     printf("%s:%d Set anim %.*s for entity %.*s\n", thread->closure->func->name, thread->closure->pc, (int)ng_str(state_value).size, ng_str(state_value).data, (int)e->key.size, e->key.data);
   }
   if(num_params == 3) {
@@ -433,9 +433,9 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
   entity_t *e = obj_new_with_anim(key, anim, 0);
   e->table = table;
   e->type = ENTITY_TYPE_ACTOR;
-  ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_id"), ng_integer(e->id));
-  ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_key"), ng_string(state->vm.vm->arena, key.data, key.size));
-  ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_type"), ng_integer((int)e->type));
+  ng_dict_set(state->arena, ng_dict(e->table), NG_STRING("_id"), ng_integer(e->id));
+  ng_dict_set(state->arena, ng_dict(e->table), NG_STRING("_key"), ng_string(state->arena, key.data, key.size));
+  ng_dict_set(state->arena, ng_dict(e->table), NG_STRING("_type"), ng_integer((int)e->type));
   ng_room* room = state->scene.room;
   if(room) {
     room_add_entity(room, 0, e);
@@ -469,9 +469,9 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
   entity_t *e = obj_new_with_anim(key, anim, 1);
   e->table = table;
   e->type = ENTITY_TYPE_ACTOR;
-  ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_id"), ng_integer(e->id));
-  ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_key"), ng_string(state->vm.vm->arena, key.data, key.size));
-  ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_type"), ng_integer((int)e->type));
+  ng_dict_set(state->arena, ng_dict(e->table), NG_STRING("_id"), ng_integer(e->id));
+  ng_dict_set(state->arena, ng_dict(e->table), NG_STRING("_key"), ng_string(state->arena, key.data, key.size));
+  ng_dict_set(state->arena, ng_dict(e->table), NG_STRING("_type"), ng_integer((int)e->type));
   ng_room* room = state->scene.room;
   if(room) {
     room_add_entity(room, 0, e);
@@ -482,12 +482,12 @@ static int32_t cmdCreateSpineActor(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdEntityHotspot(dink_thread_t *thread, uint32_t num_params) {
   entity_t* e = vm_get_entity(thread, 0);
   if(num_params == 1) {
-    ng_value_t arr_v = ng_array(thread->vm->arena);
+    ng_value_t arr_v = ng_array(state->arena);
     ng_array_t* arr = ng_arr(arr_v);
-    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p1.x, e->hotspot.p1.y));
-    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p2.x, e->hotspot.p2.y));
-    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p3.x, e->hotspot.p3.y));
-    ng_arr_append(thread->vm->arena, arr, ng_point(e->hotspot.p4.x, e->hotspot.p4.y));
+    ng_arr_append(state->arena, arr, ng_point(e->hotspot.p1.x, e->hotspot.p1.y));
+    ng_arr_append(state->arena, arr, ng_point(e->hotspot.p2.x, e->hotspot.p2.y));
+    ng_arr_append(state->arena, arr, ng_point(e->hotspot.p3.x, e->hotspot.p3.y));
+    ng_arr_append(state->arena, arr, ng_point(e->hotspot.p4.x, e->hotspot.p4.y));
     vm_push(thread, arr_v);
   } else {
     ng_point_t p1 = ng_pt(vm_get(thread, 1));
@@ -566,7 +566,7 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
     obj_play_anim(e, anim, flags, start_frac, end_frac);
   } else if(anim_value.type == NGArray) {
     ng_array_t* anims = ng_arr(anim_value);
-    obj_play_anims(thread->vm->arena, e, anims, flags, start_frac, end_frac, 0.f);
+    obj_play_anims(state->arena, e, anims, flags, start_frac, end_frac, 0.f);
   }
   return 0;
 }
@@ -598,7 +598,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t text_value = vm_get(thread, 1);
   ng_string_t text = text_value.type == NGString ? ng_str(text_value) : (ng_string_t){0};
   uint32_t flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
-  entity_t* e = obj_new_with_text(state->vm.vm->arena, font, text, flags);
+  entity_t* e = obj_new_with_text(state->arena, font, text, flags);
   e->temporary = 1;
   ng_room* current_room = state->scene.room;
   NG_ASSERT(current_room);
@@ -607,7 +607,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   e->layer = 0;
   e->room = current_room;
   e->room_id = current_room->id;
-  ng_dict_set(state->vm.vm->arena, ng_dict(e->table), NG_STRING("_room_id"), ng_integer(e->room_id));
+  ng_dict_set(state->arena, ng_dict(e->table), NG_STRING("_room_id"), ng_integer(e->room_id));
   
   vm_push(thread, e->table);
   return 1;
@@ -890,7 +890,7 @@ static int32_t cmdActorAnimationPlaying(dink_thread_t *thread, uint32_t num_para
 
   int track_index = (num_params==2) ? to_int(vm_get(thread, 1)) : 0;
   ng_string_t track_name = spine_get_track(&e->sprite->spine, track_index);
-  vm_push(thread, ng_string(thread->vm->arena, track_name.data, track_name.size));
+  vm_push(thread, ng_string(state->arena, track_name.data, track_name.size));
   return 1;
 }
 

@@ -178,7 +178,7 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
       if(j_spritesheet.type == NGNull) continue;
       ng_dictionary_t *j_spritesheet_obj = ng_dict(j_spritesheet);
       spritesheet = ng_read_spritesheet(j_spritesheet_obj);
-      ng_dict_set(state->vm.vm->arena, &state->cache.spritesheets, spritesheet_name, ng_pointer(spritesheet));
+      ng_dict_set(state->arena, &state->cache.spritesheets, spritesheet_name, ng_pointer(spritesheet));
     }
 
     // TODO: check settings to use the correct quality: sd, hd, 4k
@@ -368,7 +368,7 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
     }
     entity_t *obj = obj_new_from_table(key, obj_table, room->sheet);
     obj->j_dict = j_entt;
-    ng_dict_set(state->vm.vm->arena, ng_dict(obj_table), NG_STRING("_id"), ng_integer(obj->id));
+    ng_dict_set(state->arena, ng_dict(obj_table), NG_STRING("_id"), ng_integer(obj->id));
 
     obj_set_room(obj, room);
     ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_key"), ng_string(arena, key.data, key.size));
@@ -416,8 +416,8 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
       obj->emitter_data.name = ng_dict_str(ng_dict(j_entt), NG_STRING("emitterName"));
       obj->emitter_data.prime = ng_dict_float_or(ng_dict(j_entt), NG_STRING("emitterPrime"), 0.f);
     }
-    ng_dict_set(state->vm.vm->arena, ng_dict(obj->table), NG_STRING("_type"), ng_integer((int)obj->type));
-    ng_dict_set(state->vm.vm->arena, ng_dict(obj->table), NG_STRING("_room_id"), ng_integer(room->id));
+    ng_dict_set(state->arena, ng_dict(obj->table), NG_STRING("_type"), ng_integer((int)obj->type));
+    ng_dict_set(state->arena, ng_dict(obj->table), NG_STRING("_room_id"), ng_integer(room->id));
 
     if(obj->type != ENTITY_TYPE_EMITTER) {
       // normalize hotspot
@@ -682,8 +682,8 @@ static void room_enter(arena_t *arena, ng_room* room) {
 }
 
 static void stop_local_threads(void) {
-  for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
-    dink_thread_t* t = &state->vm.vm->threads.data[i];
+  for (uint32_t i = 0; i < state->vm.threads.count; i++) {
+    dink_thread_t* t = &state->vm.threads.data[i];
     if(!t->global) {
       t->dying = 1;
     }

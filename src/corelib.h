@@ -14,7 +14,7 @@ static int32_t cmdDump(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdRootTable(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, thread->vm->root_table);
+  vm_push(thread, state->vm.root_table);
   return 1;
 }
 
@@ -95,7 +95,7 @@ static int32_t cmdSetDelegate(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdArray(dink_thread_t *thread, uint32_t num_params) {
   int size = num_params == 0 ? 0 : ng_int(vm_get(thread, 0));
   ng_value_t v = num_params == 2 ? vm_get(thread, 1) : ng_null();
-  ng_value_t array = ng_array_with_size(thread->vm->arena, size, v);
+  ng_value_t array = ng_array_with_size(state->arena, size, v);
   vm_push(thread, array);
   return 1;
 }

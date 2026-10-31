@@ -509,8 +509,8 @@ static void scene_event_triggered(entity_t* actor, ng_string_t event_name) {
         }
     }
 
-    for (uint32_t i = 0; i < state->vm.vm->threads.count; i++) {
-        dink_thread_t* thread = &state->vm.vm->threads.data[i];
+    for (uint32_t i = 0; i < state->vm.threads.count; i++) {
+        dink_thread_t* thread = &state->vm.threads.data[i];
         if(thread->state != THREAD_PAUSED || thread->break_kind != BK_UNTIL_EVENT) continue;
         if(thread->break_object2.type != NGNull && vm_entity_from_value(thread->break_object2) != actor) continue;
 
@@ -777,7 +777,7 @@ static void scene_on_layout_changed(void) {
     int32_t center_x = width / 2;
     int32_t center_y = height / 2;
 
-    ng_value_t root_table = state->vm.vm->root_table;
+    ng_value_t root_table = state->vm.root_table;
     ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_LEFT"), ng_integer(0));
     ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_RIGHT"), ng_integer(width));
     ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_TOP"), ng_integer(height));
@@ -1161,7 +1161,7 @@ static void scene_press_to_continue(uint8_t active) {
 }
 
 static uint8_t scene_is_app_quit_ok(void) {
-    if (!(state->game.game_running_state & 0x11) && ng_dict_has_key(ng_dict(state->vm.vm->root_table), NG_STRING("_quitGame"))) {
+    if (!(state->game.game_running_state & 0x11) && ng_dict_has_key(ng_dict(state->vm.root_table), NG_STRING("_quitGame"))) {
         ng_value_t ret_value = vm_call_root_func(NG_STRING("_quitGame"), 0);
         int32_t iValue = to_int(ret_value);
 

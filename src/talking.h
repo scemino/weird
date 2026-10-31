@@ -26,7 +26,7 @@ static ng_string_t _parse_until(ng_string_t text, uint8_t c) {
 
 static sayline_t parse_sayline(ng_string_t text) {
   uint32_t i = 0;
-  translate_t text_info = translate(state->vm.vm->arena, text);
+  translate_t text_info = translate(state->arena, text);
   ng_string_t t = text_info.text;
   char buffer[256];
   uint32_t buf_len = 0;
@@ -83,7 +83,7 @@ static sayline_t parse_sayline(ng_string_t text) {
       i++;
     }
   }
-  uint8_t* str = ARENA_ALLOC_ARRAY(state->vm.vm->arena, uint8_t, buf_len);
+  uint8_t* str = ARENA_ALLOC_ARRAY(state->arena, uint8_t, buf_len);
   memcpy(str, buffer, buf_len);
   return (sayline_t){(ng_string_t){str, buf_len}, anim, flags, text_info.id};
 }
@@ -206,7 +206,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
     obj_lip_sync_data(actor, ng_null()); // reset lipsync
     ng_value_t time_v = vm_call_root_func(NG_STRING("_startSayline"), 
         actor->table,
-        ng_string(state->vm.vm->arena, text.data, text.size),
+        ng_string(state->arena, text.data, text.size),
         ng_integer(flags), 
         ng_integer(0), // extraData
         ng_integer(id));
@@ -225,7 +225,7 @@ static dispatch_result_t sayline_dispatch(entity_t* actor, ng_string_t text, ng_
   } else {
     // audio mode
     ng_string_t talkie_symbol = ng_dict_str(ng_dict(actor->table), NG_STRING("_talkie_symbol"));
-    ng_string_t audio_path = str_format(state->vm.vm->arena, "%.*s/%.*s_%d", (int)talkie_symbol.size, talkie_symbol.data, (int)talkie_symbol.size, talkie_symbol.data, id);
+    ng_string_t audio_path = str_format(state->arena, "%.*s/%.*s_%d", (int)talkie_symbol.size, talkie_symbol.data, (int)talkie_symbol.size, talkie_symbol.data, id);
     
     sayline_slot_t* slot = &state->say_lines[index];
     slot->flags = flags; 

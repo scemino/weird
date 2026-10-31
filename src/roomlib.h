@@ -1,14 +1,14 @@
 static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t table = vm_get(thread, 0);
   ng_string_t sheet = ng_dict_str(ng_dict(table), NG_STRING("_sheet"));
-  ng_room* room  = room_add_with_name(thread->vm->arena, sheet);
+  ng_room* room  = room_add_with_name(state->arena, sheet);
   room->table = table;
 
-  ng_dict_set(thread->vm->arena, ng_dict(table), NG_STRING("_id"), ng_integer(room->id));
-  ng_dict_set(thread->vm->arena, ng_dict(table), NG_STRING("_key"), ng_string(thread->vm->arena, room->key.data, room->key.size));
+  ng_dict_set(state->arena, ng_dict(table), NG_STRING("_id"), ng_integer(room->id));
+  ng_dict_set(state->arena, ng_dict(table), NG_STRING("_key"), ng_string(state->arena, room->key.data, room->key.size));
 
   vm_call_table_func(table, NG_STRING("preInit"));
-  room_create_objects(thread->vm->arena, room);
+  room_create_objects(state->arena, room);
   
   return 0;
 }
@@ -93,14 +93,14 @@ static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
   if(!room) {
     room = state->scene.room;
   }
-  ng_value_t v_arr = ng_array(thread->vm->arena);
+  ng_value_t v_arr = ng_array(state->arena);
   if(room) {
     ng_log("Finding all objects in room: %s\n", to_cstr(room->key));
     ng_array_t *arr = ng_arr(v_arr);
     for (uint32_t i = 0; i < room->layer_entities.count; i++) {
       ng_string_t key = ng_dict_str(ng_dict(room->layer_entities.data[i]->table), NG_STRING("_key"));
       ng_log("Adding object to array: %s (%.*s) [0x%x]\n", to_cstr(room->layer_entities.data[i]->key), (int)key.size, key.data, room->layer_entities.data[i]->id);
-      ng_arr_append(thread->vm->arena, arr, room->layer_entities.data[i]->table);
+      ng_arr_append(state->arena, arr, room->layer_entities.data[i]->table);
     }
   }
   vm_push(thread, v_arr);

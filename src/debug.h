@@ -181,7 +181,7 @@ void ExecCommand(const char* command_line)
     if (strcmp(command_line, "CLEAR") == 0) {
         dbg_clear_log();
     } else if (!strncmp(command_line, "watch ", 6)) {
-      ng_value_t value = ng_dict_get(ng_dict(state->vm.vm->root_table), NG_STRING(command_line+6));
+      ng_value_t value = ng_dict_get(ng_dict(state->vm.root_table), NG_STRING(command_line+6));
       _dbg_add_var(NG_STRING(command_line+6), value);
     }
     // else if (Stricmp(command_line, "HELP") == 0)
@@ -366,7 +366,7 @@ static void dbg_objects(void) {
           if(igSmallButton("Table...")) {
             char* obj_key = cstr_format("%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
             uint32_t len = strlen(obj_key);
-            ng_string_t var_key = {ARENA_ALLOC_ARRAY(state->vm.vm->arena, uint8_t, len), len};
+            ng_string_t var_key = {ARENA_ALLOC_ARRAY(state->arena, uint8_t, len), len};
             memcpy(var_key.data, obj_key, len);
             _dbg_add_var(var_key, ent->table);
           }
@@ -464,7 +464,7 @@ static void _dbg_var_value(ng_value_t* value, bool filter) {
     break;
   }
   case NGNatFunction: 
-    igText("(native function: %.*s)", state->vm.vm->nat_funcs.data[value->value.integer].name.size, state->vm.vm->nat_funcs.data[value->value.integer].name.data);
+    igText("(native function: %.*s)", state->vm.nat_funcs.data[value->value.integer].name.size, state->vm.nat_funcs.data[value->value.integer].name.data);
     break;
   case NGNatPtr: 
     igText("(native pointer: 0x%p)", value->value.nat_ptr);
@@ -778,8 +778,8 @@ static void dbg_threads(void) {
       igTableSetupColumnEx("Filename", 0, 200, 0);
       igTableSetupColumnEx("Break", 0, 100, 0);
       igTableHeadersRow();
-      for (size_t i = 0; i < state->vm.vm->threads.count; i++) {
-          dink_thread_t* thread = &state->vm.vm->threads.data[i];
+      for (size_t i = 0; i < state->vm.threads.count; i++) {
+          dink_thread_t* thread = &state->vm.threads.data[i];
           if(thread->state == THREAD_DEAD || !thread->closure) continue;
           igTableNextRow();
           igTableNextColumn();

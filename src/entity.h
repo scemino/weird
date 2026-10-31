@@ -201,7 +201,7 @@ static void obj_create_sprite(entity_t* this) {
         }
     } else {
         if (!this->sprite && this->costume_name.size) {
-            obj_load_spine(state->vm.vm->arena, this->costume_name, this);
+            obj_load_spine(state->arena, this->costume_name, this);
 
             if (this->spine_skin.size) {
                 obj_spine_sprite_set_skin(this, this->spine_skin);

@@ -62,7 +62,6 @@ struct ng_game_image;
 struct ng_room;
 struct ng_image;
 struct ng_spritesheet_image;
-struct dink_vm_t;
 struct dink_thread_t;
 
 typedef enum ng_key_t : uint32_t {
@@ -1303,7 +1302,6 @@ typedef struct dink_thread_t {
 		uint32_t count;
 	} callstack;
 
-	struct dink_vm_t* vm;
 	struct dink_func_closure_t* closure;
 	ng_value_t break_object;
 	ng_value_t break_object2;
@@ -1323,17 +1321,6 @@ typedef struct dink_threads_t {
 	dink_thread_t data[MAX_THREADS];
 	uint32_t count;
 } dink_threads_t;
-
-typedef struct dink_vm_t {
-	arena_t* arena;
-	ng_value_t root_table;
-	dink_t *dink;
-	struct {
-		dink_nat_func_t data[MAX_NAT_FUNCS];
-		uint32_t count;
-	} nat_funcs;
-	dink_threads_t threads;
-} dink_vm_t;
 
 typedef struct stream_t {
 	ng_pack_data data;
@@ -1765,7 +1752,13 @@ typedef struct app_state_t{
 	} scene;
 
 	struct {
-		dink_vm_t* vm;
+		ng_value_t root_table;
+		dink_t *dink;
+		struct {
+			dink_nat_func_t data[MAX_NAT_FUNCS];
+			uint32_t count;
+		} nat_funcs;
+		dink_threads_t threads;
 		FILE* log_file;
 		exec_code_cache_t* exec_code;
 		uint8_t booted;

@@ -65,8 +65,7 @@ static void settings_init_once(void) {
     this->SHOW_ACHIEVEMENTS = ng_dict_int_or(defaultPrefs, NG_STRING("showAchievements"), true);
 
     // Mutual exclusion: forced touch overrides controller input
-    if (this->FORCE_TOUCH)
-    {
+    if (this->FORCE_TOUCH) {
         this->FORCE_CONTROLLER = false;
     }
 

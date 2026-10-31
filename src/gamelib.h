@@ -12,7 +12,7 @@ static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGetLanguage(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_string(thread->vm->arena, state->game.language.data, state->game.language.size));
+  vm_push(thread, ng_string(state->arena, state->game.language.data, state->game.language.size));
   return 1;
 }
 
@@ -38,7 +38,7 @@ static int32_t cmdSetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdGetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
-  vm_push(thread, ng_string(thread->vm->arena, state->game.language_vo.data, state->game.language_vo.size));
+  vm_push(thread, ng_string(state->arena, state->game.language_vo.data, state->game.language_vo.size));
   return 1;
 }
 
@@ -122,7 +122,7 @@ static int32_t cmdFontAddImage(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t img_name = ng_str(vm_get(thread, 2));
   ng_point_t offset = ng_pt(vm_get(thread, 3));
   int advance = to_int(vm_get(thread, 4));
-  font_add_image(thread->vm->arena, font, codepoint, img_name, offset, advance);
+  font_add_image(state->arena, font, codepoint, img_name, offset, advance);
   return 0;
 }
 
@@ -140,14 +140,14 @@ static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
       return 1;
    } else if(value.type == NGInteger || value.type == NGFloat) {
       int text_id = to_int(value);
-      translated_text = translate_id(thread->vm->arena, text_id);
+      translated_text = translate_id(state->arena, text_id);
    } else if(value.type == NGString) {
       ng_string_t text = ng_str(value);
-      translated_text = translate_text(thread->vm->arena, text);
+      translated_text = translate_text(state->arena, text);
    } else {
       NG_ASSERT(0 && "Invalid type for translate");
    }
-   vm_push(thread, ng_string(thread->vm->arena, translated_text.data, translated_text.size));
+   vm_push(thread, ng_string(state->arena, translated_text.data, translated_text.size));
    return 1;
 }
 
