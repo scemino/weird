@@ -140,6 +140,7 @@ static int32_t cmdArrayRemoveIndex(dink_thread_t *thread, uint32_t num_params) {
     ng_value_t v = ng_arr_v(arr, index);
     arr_remove_at(arr, index);
     vm_push(thread, v);
+    return 1;
   }
   return 0;
 }
