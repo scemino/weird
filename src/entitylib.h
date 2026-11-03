@@ -603,7 +603,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
   ng_room* current_room = state->scene.room;
   NG_ASSERT(current_room);
   // TODO create method attach to layer
-  current_room->layer_entities.data[current_room->layer_entities.count++] = e;
+  current_room->entities.data[current_room->entities.count++] = e;
   e->layer = 0;
   e->room = current_room;
   e->room_id = current_room->id;

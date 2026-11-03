@@ -433,8 +433,8 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
       };
     }
 
-    NG_ASSERT(room->layer_entities.count<MAX_OBJECTS_BY_LAYER);
-    room->layer_entities.data[room->layer_entities.count++] = obj;
+    NG_ASSERT(room->entities.count<MAX_OBJECTS_BY_ROOM);
+    room->entities.data[room->entities.count++] = obj;
     obj->layer = layer;
   }
 
@@ -624,8 +624,8 @@ static void room_enter(arena_t *arena, ng_room* room) {
   room_create_images(arena, room, 0);
   room_rebuild_walkbox_graph(room, 0);
 
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* e = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* e = room->entities.data[i];
     if(e->type != ENTITY_TYPE_ACTOR) continue;
     ng_point_t pos = (ng_point_t){0, 0};
     obj_set_room_position(e, *obj_room_position(e, &pos), 0);
@@ -634,15 +634,15 @@ static void room_enter(arena_t *arena, ng_room* room) {
 
   vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(1));
 
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* e = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* e = room->entities.data[i];
     if(e->type == ENTITY_TYPE_ACTOR) continue;
     obj_create_images(arena, e);
     e->deleted = 0;
   }
 
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* e = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* e = room->entities.data[i];
     if(e->type == ENTITY_TYPE_ACTOR) continue;
     if(e->type == ENTITY_TYPE_EMITTER) {
       if(e->emitter_data.autostart) {
@@ -660,8 +660,8 @@ static void room_enter(arena_t *arena, ng_room* room) {
 
   vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(2));
 
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* e = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* e = room->entities.data[i];
     if(e->type != ENTITY_TYPE_ACTOR) continue;
     // if (e->layer == 0) {
     //   obj_update_render_entity(e);
@@ -670,8 +670,8 @@ static void room_enter(arena_t *arena, ng_room* room) {
     // }
   }
 
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* e = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* e = room->entities.data[i];
     if(e->type != ENTITY_TYPE_ACTOR) continue;
     obj_enter_room(e);
     e->last_triggers_mask = 0;
@@ -715,8 +715,8 @@ static void room_exit(arena_t *arena, ng_room* room) {
   // - detach from layer
   // - release images
   // - exit room
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* e = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* e = room->entities.data[i];
     if (e->type == ENTITY_TYPE_ACTOR) continue;
     // TODO: stop emitter
     // if(e->type == ENTITY_TYPE_EMITTER) {
@@ -731,8 +731,8 @@ static void room_exit(arena_t *arena, ng_room* room) {
   // - detach from layer
   // - stop walking
   // - exit room
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* e = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* e = room->entities.data[i];
     if (e->type != ENTITY_TYPE_ACTOR) continue;
     // TODO: room_attach_to_layer(room, e, 0xFFFFFC19); ?
     obj_stop_walking(e);
@@ -743,8 +743,8 @@ static void room_exit(arena_t *arena, ng_room* room) {
 
   // TODO: clear render queue ?
 
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* e = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* e = room->entities.data[i];
     if(e->temporary) {
       printf("**** Deleting temporary entity with key: %.*s\n", (int)e->key.size, e->key.data);
       ng_dict_rm(ng_dict(room->table), e->key);
@@ -850,8 +850,8 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
 
   ng_room* room_snapshot = state->scene.room;
 
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* entity = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* entity = room->entities.data[i];
     if(entity->type == ENTITY_TYPE_ACTOR) continue;
     obj_update(entity, elapsed_s);
     if (room_snapshot != state->scene.room) {
@@ -859,8 +859,8 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
     }
   }
 
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* entity = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* entity = room->entities.data[i];
     if(entity->type != ENTITY_TYPE_ACTOR) continue;
     if (walkboxes_dirty) {
       obj_rebuilt_walkboxes(entity);
@@ -876,8 +876,8 @@ static void ng_room_update(ng_room* room, float elapsed_s) {
   while (room_snapshot == state->scene.room) {
       entity_t* arrived_actor = NULL;
 
-      for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-        entity_t* entity = room->layer_entities.data[i];
+      for (uint32_t i = 0; i < room->entities.count; i++) {
+        entity_t* entity = room->entities.data[i];
         if(entity->type != ENTITY_TYPE_ACTOR) continue;
         if (entity->has_arrived) {
             arrived_actor = entity;
@@ -948,7 +948,7 @@ static void room_render_layer(ng_room* room, sort_entity_t* entities, int32_t la
 
   // draw objects of the layer
   if (layer != 5) {
-    for (uint32_t obj_index = 0; obj_index < room->layer_entities.count; obj_index++) {
+    for (uint32_t obj_index = 0; obj_index < room->entities.count; obj_index++) {
       entity_t* entity = entities[obj_index].e;
       if(entity->screen_space || (entity->layer + 5) != layer) continue;
 
@@ -967,15 +967,15 @@ static void room_render(ng_room* room, ng_point_t camera_pos) {
     return;
   
     // sort objects
-  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->layer_entities.count);
+  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*room->entities.count);
   NG_ASSERT(nodes);
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* e = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* e = room->entities.data[i];
     nodes[i].e = e;
     nodes[i].index = i;
     nodes[i].zsort_id = e->zsort_id;
   }
-  qsort(nodes, room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
+  qsort(nodes, room->entities.count, sizeof(nodes[0]), _sort_objects);
   
   // render background layers
   for (int32_t layer = 10; layer >= 6; layer--) {
@@ -998,7 +998,7 @@ static void room_render(ng_room* room, ng_point_t camera_pos) {
   sgl_translate(center_offset.x, center_offset.y, 0);
 
   // draw objects of the layer
-  for (uint32_t obj_index = 0; obj_index < room->layer_entities.count; obj_index++) {
+  for (uint32_t obj_index = 0; obj_index < room->entities.count; obj_index++) {
     entity_t* entity = nodes[obj_index].e;
     if(entity->screen_space || entity->layer) continue;
 
@@ -1031,11 +1031,11 @@ static void room_remove_entity(ng_room* room, int layer, entity_t* e) {
 #endif
 
 static void room_add_entity(ng_room* room, int layer, entity_t* e) {
-  NG_ASSERT(room->layer_entities.count<MAX_OBJECTS_BY_LAYER);
+  NG_ASSERT(room->entities.count<MAX_OBJECTS_BY_ROOM);
   e->room = room;
   e->room_id = room->id;
   e->layer = layer;
-  room->layer_entities.data[room->layer_entities.count++] = e;
+  room->entities.data[room->entities.count++] = e;
 }
 
 static void adjust_camera_magnets(ng_room* room, entity_t* actor) {
@@ -1169,8 +1169,8 @@ static float room_scale_at_pos(ng_room* room, ng_point_t pos) {
 }
 
 static entity_t* room_find_actor_at(ng_room* room, ng_point_t room_pos, entity_t* exclude_actor, bool ignore_touchable, float epsilon) {
-    for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-        entity_t* e = room->layer_entities.data[i];
+    for (uint32_t i = 0; i < room->entities.count; i++) {
+        entity_t* e = room->entities.data[i];
         if(e->deleted || e->type != ENTITY_TYPE_ACTOR) continue;
 
         if (e == exclude_actor) {
@@ -1292,10 +1292,10 @@ static void room_remove_actor(ng_room* this, entity_t* actor) {
       return;
   }
 
-  for (uint32_t i = 0; i < this->layer_entities.count; i++) {
-      if (this->layer_entities.data[i] == actor) {
-          this->layer_entities.data[i] = this->layer_entities.data[this->layer_entities.count - 1];
-          this->layer_entities.count--;
+  for (uint32_t i = 0; i < this->entities.count; i++) {
+      if (this->entities.data[i] == actor) {
+          this->entities.data[i] = this->entities.data[this->entities.count - 1];
+          this->entities.count--;
           break;
       }
   }
@@ -1325,7 +1325,7 @@ static void room_add_actor(ng_room* this, entity_t* actor) {
       obj_create_sprite(actor);
     }
 
-    this->layer_entities.data[this->layer_entities.count++] = actor;
+    this->entities.data[this->entities.count++] = actor;
     // TODO: room_add_sorted_object(this, actor, &this->_actor_list);
   }
 }
@@ -1381,16 +1381,16 @@ ng_value_t room_find_objects_around(ng_room* this, ng_point_t room_pos, ng_point
     ng_value_t result = ng_array(state->arena);
     ng_array_t* arr = ng_arr(result);
 
-    for (uint32_t i = 0; i < this->layer_entities.count; i++) {
-        _room_process_entity(this->layer_entities.data[i], room_pos, camera_pos, dist, arr);
+    for (uint32_t i = 0; i < this->entities.count; i++) {
+        _room_process_entity(this->entities.data[i], room_pos, camera_pos, dist, arr);
     }
 
     return result;
 }
 
 static entity_t* room_find_object(ng_room* room, ng_string_t key_str) {
-  for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-    entity_t* e = room->layer_entities.data[i];
+  for (uint32_t i = 0; i < room->entities.count; i++) {
+    entity_t* e = room->entities.data[i];
     if (str_equals(e->key, key_str)) {
       return e;
     }

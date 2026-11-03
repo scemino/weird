@@ -162,24 +162,6 @@ static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string
     return e;
 }
 
-// static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
-//     NG_ASSERT(state->entities.count < MAX_ENTITIES);
-//     entity_t *entity = &state->entities.data[state->entities.count++];
-//     memset(entity, 0, sizeof(entity_t));
-//     entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
-//     NG_ASSERT(state->entities.object_id.next_id < state->entities.object_id.end);
-//     entity->id = state->entities.object_id.next_id;
-//     entity->table = table;
-//     entity->key = key;
-//     entity->layer = ng_dict_int(ng_dict(table), NG_STRING("layer"));
-//     NG_ASSERT(entity->layer>=-5 && entity->layer<(MAX_LAYERS-5));
-//     entity->sheet = sheet;
-//     ng_point_t default_scale = {1.0f, 1.0f};
-//     entity->room_scale = ng_dict_point_or(ng_dict(table), NG_STRING("scale"), default_scale);
-//     state->entities.object_id.next_id++;
-//     return entity;
-// }
-
 static void obj_create_sprite(entity_t* this) {
     // Synchronize entity transition count with current room state
     // TODO: this->transition_count = Room::_room_transition_count;

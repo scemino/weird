@@ -1,7 +1,7 @@
 #define MAX_ENTITIES                  (1024*10)
 #define MAX_LAYERS                    (11)
 #define MAX_ZOOM_MAGNETS              (5)
-#define MAX_OBJECTS_BY_LAYER          (200)
+#define MAX_OBJECTS_BY_ROOM          (200)
 #define MAX_FUNCS                     (8192)
 #define MAX_STRINGS                   (512)
 #define MAX_INST_SEGMENTS             (4096)
@@ -255,12 +255,6 @@ typedef struct ng_point_t {
 	float x;
 	float y;
 } ng_point_t;
-
-typedef struct ng_vec3_t {
-	float x;
-	float y;
-	float z;
-} ng_vec3_t;
 
 typedef struct ng_quad_t {
 	ng_point_t p1;
@@ -729,11 +723,6 @@ typedef struct entity_t {
 	color_t color;
 } entity_t;
 
-typedef struct ng_entities_t {
-	entity_t* data[MAX_OBJECTS_BY_LAYER];
-	uint32_t count;
-} ng_entities_t;
-
 typedef struct ng_zoom_magnet_t {
 	uint8_t enabled;
     uint8_t wait_for_stand;
@@ -837,7 +826,10 @@ typedef struct ng_room {
 	ng_point_t layer_offset[MAX_LAYERS];
 	struct ng_image* layer_images[MAX_LAYERS];
 	fit_type_t layer_fit[MAX_LAYERS];
-	ng_entities_t layer_entities;
+	struct {
+		entity_t* data[MAX_OBJECTS_BY_ROOM];
+		uint32_t count;
+	} entities;
 	ng_value_t table;
 	ng_value_t j_room;
 	struct ng_image *render_list;
@@ -1317,11 +1309,6 @@ typedef struct dink_thread_t {
 	uint8_t pauseable;
 } dink_thread_t;
 
-typedef struct dink_threads_t {
-	dink_thread_t data[MAX_THREADS];
-	uint32_t count;
-} dink_threads_t;
-
 typedef struct stream_t {
 	ng_pack_data data;
 	uint32_t pos;
@@ -1369,11 +1356,6 @@ typedef struct yack_t {
     size_t num_statements;
 } yack_t;
 
-typedef struct ng_rooms {
-	ng_room data[MAX_ROOMS];
-	uint32_t count;
-} ng_rooms;
-
 typedef struct sort_entity_t {
 	entity_t* e;
 	uint32_t index;
@@ -1391,8 +1373,8 @@ typedef struct func_params {
 } func_params;
 
 typedef struct dict_reader_t {
-		ng_pack_data data;
-		uint32_t pos;
+	ng_pack_data data;
+	uint32_t pos;
 } dict_reader_t;
 
 typedef struct dict_writer_t {
@@ -1619,7 +1601,10 @@ typedef struct app_state_t{
 	ng_button* hover_button;
 	ng_game_image* hover_image;
 	uint32_t rand_seed;
-	ng_rooms rooms;
+	struct {
+		ng_room data[MAX_ROOMS];
+		uint32_t count;
+	} rooms;
 	float ignore_next_click_time;
 	ng_button* down_button;
 	uint8_t touchmoved;
@@ -1758,7 +1743,10 @@ typedef struct app_state_t{
 			dink_nat_func_t data[MAX_NAT_FUNCS];
 			uint32_t count;
 		} nat_funcs;
-		dink_threads_t threads;
+		struct {
+			dink_thread_t data[MAX_THREADS];
+			uint32_t count;
+		} threads;
 		FILE* log_file;
 		exec_code_cache_t* exec_code;
 		uint8_t booted;

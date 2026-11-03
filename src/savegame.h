@@ -308,8 +308,8 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 
     for (uint32_t room_i = 0; room_i < state->rooms.count; room_i++) {
         ng_room* room = &state->rooms.data[room_i];
-        for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-            entity_t* entity = room->layer_entities.data[i];
+        for (uint32_t i = 0; i < room->entities.count; i++) {
+            entity_t* entity = room->entities.data[i];
             if (entity->type == ENTITY_TYPE_ACTOR) {
                 stop_talking(entity);
                 obj_stop_walking(entity);

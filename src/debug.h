@@ -69,7 +69,6 @@ void dbg_add_logv(const char *fmt, va_list args) {
 
 static void dbg_clear_log(void) {
   ng_arrsetlen(_dbg_state.console.items, 0);
-  arena_reset(_dbg_state.dbg_arena);
 }
 
 int TextEditCallback(ImGuiInputTextCallbackData* data) {
@@ -330,32 +329,32 @@ static const char* _dbg_get_entity_type_str(entity_type_t type) {
   }
 }
 
-static void dbg_objects(void) {
-  static bool objects_open = true;
+static void dbg_room_objects(void) {
+  static bool room_objects_open = true;
   static int hidden = 2;
     
     if(!state->scene.room) return;
 
   // sort objects
-  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*state->scene.room->layer_entities.count);
+  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*state->scene.room->entities.count);
   NG_ASSERT(nodes);
-  for (uint32_t i = 0; i < state->scene.room->layer_entities.count; i++) {
-    entity_t* e = state->scene.room->layer_entities.data[i];
+  for (uint32_t i = 0; i < state->scene.room->entities.count; i++) {
+    entity_t* e = state->scene.room->entities.data[i];
     nodes[i].e = e;
     nodes[i].index = i;
     nodes[i].zsort_id = e->zsort_id;
   }
-  qsort(nodes, state->scene.room->layer_entities.count, sizeof(nodes[0]), _sort_objects);
+  qsort(nodes, state->scene.room->entities.count, sizeof(nodes[0]), _sort_objects);
 
   igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
-  if(igBegin("Objects", &objects_open, 0)) {
+  if(igBegin("Room Objects", &room_objects_open, 0)) {
     if(igSmallButton("hidden")) {
       hidden = (hidden+1)%3;
     }
     ImGuiTextFilter_Draw(&_dbg_state.objs.filter, "Filter (\"incl,-excl\") (\"error\")", 180);
     if(state->scene.room) {
-      for (uint32_t i = 0; i < state->scene.room->layer_entities.count; i++) {
+      for (uint32_t i = 0; i < state->scene.room->entities.count; i++) {
         entity_t* ent = nodes[i].e;
         if(ent->deleted || ent->hidden == hidden) continue;
         ng_string_t key = ng_dict_str(ng_dict(ent->table), NG_STRING("_key"));
@@ -365,6 +364,66 @@ static void dbg_objects(void) {
         if(igTreeNodePtr(ent, "Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id)) {
           if(igSmallButton("Table...")) {
             char* obj_key = cstr_format("%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
+            uint32_t len = strlen(obj_key);
+            ng_string_t var_key = {ARENA_ALLOC_ARRAY(state->arena, uint8_t, len), len};
+            memcpy(var_key.data, obj_key, len);
+            _dbg_add_var(var_key, ent->table);
+          }
+          igText("Type: %s", _dbg_get_entity_type_str(ent->type));
+          igDragFloat2("Room position", &ent->pos.x);
+          igDragFloat2("Origin", &ent->origin.x);
+          igDragFloat2Ex("Scale", &ent->scale.x, 0.1f, 0.01f, 10.f, "%.2f", ImGuiSliderFlags_None);
+          igDragFloat2Ex("Room Scale", &ent->room_scale.x, 0.1f, 0.01f, 10.f, "%.2f", ImGuiSliderFlags_None);
+          igDragFloat2Ex("Master Scale", &ent->master_scale.x, 0.1f, 0.01f, 10.f, "%.2f", ImGuiSliderFlags_None);
+          igDragInt("Zsort", &ent->zsort);
+          igText("Layer %u", ent->layer);
+          igCheckbox("hidden", &ent->hidden);
+          igCheckbox("untouchable", &ent->untouchable);
+          if(ent->sprite) {
+            igColorEdit4("Color", (float*)&ent->sprite->color.r, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
+          }
+          _dbg_img_node(ent->sprite);
+          igTreePop();
+        }
+      }
+    }
+  }
+  igEnd();
+}
+
+static void dbg_objects(void) {
+  static bool objects_open = true;
+  static int hidden = 2;
+    
+  // sort objects
+  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*state->entities.count);
+  NG_ASSERT(nodes);
+  for (uint32_t i = 0; i < state->entities.count; i++) {
+    entity_t* e = &state->entities.data[i];
+    nodes[i].e = e;
+    nodes[i].index = i;
+    nodes[i].zsort_id = e->zsort_id;
+  }
+  qsort(nodes, state->entities.count, sizeof(nodes[0]), _sort_objects);
+
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
+  if(igBegin("Objects", &objects_open, 0)) {
+    if(igSmallButton("hidden")) {
+      hidden = (hidden+1)%3;
+    }
+    ImGuiTextFilter_Draw(&_dbg_state.objs.filter, "Filter (\"incl,-excl\") (\"error\")", 180);
+    if(state->entities.count) {
+      for (uint32_t i = 0; i < state->entities.count; i++) {
+        entity_t* ent = nodes[i].e;
+        if(ent->deleted || ent->hidden == hidden) continue;
+        ng_string_t key = ng_dict_str(ng_dict(ent->table), NG_STRING("_key"));
+        if (!ImGuiTextFilter_PassFilter(&_dbg_state.objs.filter, (char*)key.data, (char*)key.data+key.size))
+          continue;
+
+        if(igTreeNodePtr(ent, "Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id)) {
+          if(igSmallButton("Table...")) {
+            char* obj_key = cstr_format("%.*s", (int)key.size, key.data);
             uint32_t len = strlen(obj_key);
             ng_string_t var_key = {ARENA_ALLOC_ARRAY(state->arena, uint8_t, len), len};
             memcpy(var_key.data, obj_key, len);
@@ -893,12 +952,82 @@ static void dbg_attachments(void) {
   igEnd();
 }
 
+static ng_string_t _format_size(uint64_t size) {
+  // convert size to a human-readable string (e.g., KB, MB, etc.)
+  const char* units[] = { "B", "KB", "MB", "GB" };
+  float fsize = (float)size;
+  int unit_index = 0;
+  while(fsize >= 1024.0f && unit_index < 3) {
+    fsize /= 1024.0f;
+    unit_index++;
+  }
+  uint8_t* buf_copy = ARENA_ALLOC_ARRAY(_dbg_state.dbg_arena, uint8_t, 64);
+  snprintf((char*)buf_copy, 64, "%.2f %s", fsize, units[unit_index]);
+  return (ng_string_t){ .data = buf_copy, .size = strlen((char*)buf_copy) };
+}
+
+static uint64_t _dbg_total_arena_size(arena_t* arena) {
+  uint64_t total_size = 0;
+  // return the total size of all arenas in the chain
+  arena_t* a = arena->current;
+  while(a) {
+    total_size += a->size;
+    a = a->prev;
+  }
+  return total_size;
+}
+
+static uint64_t _dbg_total_arena_used(arena_t* arena) {
+  arena_t* a = arena->current;
+  return a->offset + a->base_offset;
+}
+
+static void dbg_stats(void) {
+  static bool stats_open = true;
+
+  igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
+  igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
+  if(igBegin("Stats", &stats_open, 0)) {
+    igText("Entities: %u/%u", state->entities.count, MAX_ENTITIES);
+    igText("Threads: %u/%u", state->vm.threads.count, MAX_THREADS);
+    igText("Rooms: %u/%u", state->rooms.count, MAX_ROOMS);
+    igSeparator();
+    
+    ng_string_t str_used_arena = _format_size(_dbg_total_arena_used(state->arena));
+    ng_string_t str_size_arena = _format_size(_dbg_total_arena_size(state->arena));
+    igText("Arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
+    str_used_arena = _format_size(_dbg_state.dbg_arena->offset + _dbg_state.dbg_arena->base_offset);
+    str_size_arena = _format_size(_dbg_state.dbg_arena->size);
+    igText("Debug Arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
+    igSeparator();
+    
+    ng_string_t str_state = _format_size((uint32_t)sizeof(*state));
+    igText("sizeof(state): %.*s", (int)str_state.size, str_state.data);
+    ng_string_t str_vm = _format_size((uint32_t)sizeof(state->vm));
+    igText("sizeof(vm): %.*s", (int)str_vm.size, str_vm.data);
+    ng_string_t str_say_lines = _format_size((uint32_t)sizeof(state->say_lines));
+    igText("sizeof(say_lines): %.*s", (int)str_say_lines.size, str_say_lines.data);
+    ng_string_t str_image = _format_size((uint32_t)sizeof(ng_game_image));
+    igText("sizeof(ng_game_image): %.*s", (int)str_image.size, str_image.data);
+    ng_string_t str_anim_sprite = _format_size((uint32_t)sizeof(ng_anim_sprite));
+    igText("sizeof(ng_anim_sprite): %.*s", (int)str_anim_sprite.size, str_anim_sprite.data);
+    ng_string_t str_spine = _format_size((uint32_t)sizeof(ng_spine_t));
+    igText("sizeof(ng_spine_t): %.*s", (int)str_spine.size, str_spine.data);
+    ng_string_t str_thread = _format_size((uint32_t)sizeof(dink_thread_t));
+    igText("sizeof(dink_thread_t): %.*s", (int)str_thread.size, str_thread.data);
+  }
+  igEnd();
+}
+
 static void dbg_draw(void) {
+  arena_reset(_dbg_state.dbg_arena);
+  dbg_stats();
   dbg_sayline();
   dbg_console();
   dbg_images();
   dbg_fonts();
   dbg_objects();
+  dbg_room_objects();
   dbg_vars();
   dbg_room();
   dbg_threads();

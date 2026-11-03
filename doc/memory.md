@@ -10,6 +10,7 @@ Here are the objects that exist throughout the application:
 * dinky closures
 * preferences
 * rooms
+* fonts
 
 ## Room
 
@@ -29,3 +30,5 @@ Here are the objects that exist throughout the application:
 * audio
 * emitters
 * global threads
+* buttons
+* images

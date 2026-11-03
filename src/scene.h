@@ -366,8 +366,8 @@ static entity_t* find_object_at(ng_point_t room_pos) {
     int zsort = INT_MAX;
     entity_t* result = 0;
     if(!room) return 0;
-    for (uint32_t i = 0; i < room->layer_entities.count; i++) {
-        entity_t* e = room->layer_entities.data[i];
+    for (uint32_t i = 0; i < room->entities.count; i++) {
+        entity_t* e = room->entities.data[i];
         if(e->deleted || e->hidden || e->untouchable || e->type != ENTITY_TYPE_OBJECT) continue;
         
         ng_quad_t hotspotQuad;
