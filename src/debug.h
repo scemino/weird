@@ -336,7 +336,7 @@ static void dbg_room_objects(void) {
     if(!state->scene.room) return;
 
   // sort objects
-  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*state->scene.room->entities.count);
+  sort_entity_t* nodes = ARENA_ALLOC_ARRAY(_dbg_state.dbg_arena, sort_entity_t, state->scene.room->entities.count);
   NG_ASSERT(nodes);
   for (uint32_t i = 0; i < state->scene.room->entities.count; i++) {
     entity_t* e = state->scene.room->entities.data[i];
@@ -396,8 +396,7 @@ static void dbg_objects(void) {
   static int hidden = 2;
     
   // sort objects
-  sort_entity_t* nodes = malloc(sizeof(sort_entity_t)*state->entities.count);
-  NG_ASSERT(nodes);
+  sort_entity_t* nodes = ARENA_ALLOC_ARRAY(_dbg_state.dbg_arena, sort_entity_t, state->entities.count);
   for (uint32_t i = 0; i < state->entities.count; i++) {
     entity_t* e = &state->entities.data[i];
     nodes[i].e = e;
