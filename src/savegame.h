@@ -80,7 +80,7 @@ static ng_game_image* _savegame_image_with_data(ng_pack_data imageData, ng_strin
 
     ng_game_image* game_image = ARENA_ALLOC(state->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
-    game_image->image.image = img;
+    game_image->image = img;
     game_image->origin = (ng_point_t){0, 0};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     return game_image;

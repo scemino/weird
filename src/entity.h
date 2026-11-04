@@ -627,12 +627,12 @@ static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {
                 ng_array_t *j_frames = ng_dict_arr(j_animation, NG_STRING("frames"));
                 if(ng_arr_count(j_frames)) {
                     ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
-                    entity->sprite->image.image = room_get_image(arena, entity->sheet, j_frame);
+                    entity->sprite->image = room_get_image(arena, entity->sheet, j_frame);
                     return;
                 }    
             }
         }
-        entity->sprite->image.image = 0;
+        entity->sprite->image = 0;
     } else {
         uint8_t loop = ng_dict_int_or(ng_dict(entity->state_loop_dict), anim, 0);
         int anim_index = spine_anim_by_name(&entity->sprite->spine, anim);
@@ -652,12 +652,14 @@ static void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
     if(entity->sprite->type == IMG_ANIM_SPRITE) {
         ng_anim_sprite* as = &entity->sprite->anim_sprite;
         if(anim < 0 || anim >= as->animation_count) return;
-        ng_string_t name = as->animations[anim].name;
+        uint32_t anim_id = as->animations[anim];
+        ng_animation_t* anim = anim_get_by_id(anim_id);
+        ng_string_t name = anim->name;
         if(name.size == 0) {
             name = NG_STRING("default");
         }
         ng_dict_set(arena, ng_dict(entity->table), NG_STRING("state"), ng_string(arena, name.data, name.size));
-        anim_sprite_play_animation(as, as->animations[anim].name, 0);
+        anim_sprite_play_animation(as, anim->name, 0);
     } else if(!entity->spine) {
         ng_array_t *j_animations = ng_dict_arr(ng_dict(entity->j_dict), NG_STRING("animations"));
         if(!ng_arr_count(j_animations)) {
@@ -675,10 +677,10 @@ static void set_anim_index(arena_t* arena, entity_t* entity, int anim) {
         ng_array_t *j_frames = ng_dict_arr(j_animation, NG_STRING("frames"));
         if(ng_arr_count(j_frames)) {
             ng_string_t j_frame = ng_str(ng_arr_v(j_frames, 0));
-            entity->sprite->image.image = room_get_image(arena, entity->sheet, j_frame);
+            entity->sprite->image = room_get_image(arena, entity->sheet, j_frame);
             return;
         }    
-        entity->sprite->image.image = 0;
+        entity->sprite->image = 0;
     } else {
         uint8_t loop = ng_dict_int_or(ng_dict(entity->state_loop_dict), NG_STRING("default"), 0);
         int anim_index = spine_anim_by_name(&entity->sprite->spine, NG_STRING("default"));
@@ -999,7 +1001,7 @@ static uint8_t obj_play_anim(entity_t* e, ng_string_t anim_name, int flags, floa
       result = 1;
     }
   } else if(img->type == IMG_IMAGE) {
-    img->image.image = room_get_image(state->arena, e->room->sheet, anim_name);
+    img->image = room_get_image(state->arena, e->room->sheet, anim_name);
   } else if(img->type == IMG_SPINE) {
     ng_string_t real_name = obj_get_animation_real_name(e, anim_name);
     if(!obj_has_animation(e, real_name)) {

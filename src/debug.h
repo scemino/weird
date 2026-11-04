@@ -590,8 +590,8 @@ static const char* _dbg_img_type_name(ng_game_image_type type) {
 
 static ng_string_t _dbg_img_name(ng_game_image* image) {
   ng_string_t s = {0,0};
-  if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
-    s = image->image.image->ss_img->name;
+  if(image->type == IMG_IMAGE && image->image && image->image->ss_img) {
+    s = image->image->ss_img->name;
   } else if(image->type == IMG_TEXT) {
     s = image->text->text;
   }
@@ -602,8 +602,8 @@ static void _dbg_img_node(ng_game_image* image) {
   if(!image || image->deleted)
       return;
     ng_string_t s = {0,0};
-    if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
-     s = image->image.image->ss_img->name;
+    if(image->type == IMG_IMAGE && image->image && image->image->ss_img) {
+     s = image->image->ss_img->name;
     } else if(image->type == IMG_TEXT) {
       s = image->text->text;
     }
@@ -723,8 +723,8 @@ static void dbg_room(void) {
       ng_string_t s = {0,0};
       ng_game_image* image = state->hover_button->img;
       if(image) {
-        if(image->type == IMG_IMAGE && image->image.image && image->image.image->ss_img) {
-          s = image->image.image->ss_img->name;
+        if(image->type == IMG_IMAGE && image->image && image->image->ss_img) {
+          s = image->image->ss_img->name;
         } else if(image->type == IMG_TEXT) {
           s = image->text->text;
         }
@@ -996,24 +996,27 @@ static void dbg_stats(void) {
     ng_string_t str_used_arena = _format_size(_dbg_total_arena_used(state->arena));
     ng_string_t str_size_arena = _format_size(_dbg_total_arena_size(state->arena));
     igText("Arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
+    str_used_arena = _format_size(state->audio.arena->offset + state->audio.arena->base_offset);
+    str_size_arena = _format_size(state->audio.arena->size);
+    igText("Audio Arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
     str_used_arena = _format_size(_dbg_state.dbg_arena->offset + _dbg_state.dbg_arena->base_offset);
     str_size_arena = _format_size(_dbg_state.dbg_arena->size);
     igText("Debug Arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
     igSeparator();
     
-    ng_string_t str_state = _format_size((uint32_t)sizeof(*state));
+    ng_string_t str_state = _format_size(sizeof(*state));
     igText("sizeof(state): %.*s", (int)str_state.size, str_state.data);
-    ng_string_t str_vm = _format_size((uint32_t)sizeof(state->vm));
+    ng_string_t str_vm = _format_size(sizeof(state->vm));
     igText("sizeof(vm): %.*s", (int)str_vm.size, str_vm.data);
-    ng_string_t str_say_lines = _format_size((uint32_t)sizeof(state->say_lines));
+    ng_string_t str_say_lines = _format_size(sizeof(state->say_lines));
     igText("sizeof(say_lines): %.*s", (int)str_say_lines.size, str_say_lines.data);
-    ng_string_t str_image = _format_size((uint32_t)sizeof(ng_game_image));
+    ng_string_t str_image = _format_size(sizeof(ng_game_image));
     igText("sizeof(ng_game_image): %.*s", (int)str_image.size, str_image.data);
-    ng_string_t str_anim_sprite = _format_size((uint32_t)sizeof(ng_anim_sprite));
+    ng_string_t str_anim_sprite = _format_size(sizeof(ng_anim_sprite));
     igText("sizeof(ng_anim_sprite): %.*s", (int)str_anim_sprite.size, str_anim_sprite.data);
-    ng_string_t str_spine = _format_size((uint32_t)sizeof(ng_spine_t));
+    ng_string_t str_spine = _format_size(sizeof(ng_spine_t));
     igText("sizeof(ng_spine_t): %.*s", (int)str_spine.size, str_spine.data);
-    ng_string_t str_thread = _format_size((uint32_t)sizeof(dink_thread_t));
+    ng_string_t str_thread = _format_size(sizeof(dink_thread_t));
     igText("sizeof(dink_thread_t): %.*s", (int)str_thread.size, str_thread.data);
   }
   igEnd();

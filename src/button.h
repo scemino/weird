@@ -38,8 +38,8 @@ static void img_bounds(ng_game_image* img, float bounds[4]) {
         bounds[2] = rect_width(img->shape.rect) * 0.5f;
         bounds[3] = rect_height(img->shape.rect) * 0.5f;
     } else if(img->type == IMG_IMAGE) {
-        if(img->image.image && img->image.image->ss_img) {
-            ng_spritesheet_image* ss_img = img->image.image->ss_img;
+        if(img->image && img->image->ss_img) {
+            ng_spritesheet_image* ss_img = img->image->ss_img;
             bounds[0] = ss_img->spriteSourceSize.x1 - ss_img->sourceSize.x * 0.5f;
             bounds[1] = ss_img->spriteSourceSize.y1 - ss_img->sourceSize.y * 0.5f;
             bounds[2] = bounds[0] + rect_width(ss_img->spriteSourceSize);
@@ -143,7 +143,7 @@ static uint8_t is_in_button(ng_button* button, ng_point_t cursor_pos) {
 }
 
 static uint8_t is_hover_image(ng_game_image* image, ng_point_t cursor_pos) {
-    if(!image || !image->image.image || (image->type != IMG_IMAGE && image->type != IMG_TEXT)) return 0;
+    if(!image || !image->image || (image->type != IMG_IMAGE && image->type != IMG_TEXT)) return 0;
     float bounds[4] = {0.f};
     _img_bounds(image, bounds);
     if(cursor_pos.x >= (bounds[0]) && cursor_pos.x <= (bounds[2]) &&

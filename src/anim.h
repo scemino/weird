@@ -122,6 +122,11 @@ static ng_game_image* anim_sprite_new_with_animations_file(float fps, ng_string_
     return anim_sprite_new_with_animations_array(fps, anims, sheet, anim_prefix);
 }
 
+static ng_animation_t* anim_get_by_id(uint32_t anim_id) {
+    NG_ASSERT(anim_id < MAX_ANIMATIONS);
+    return &state->animations[anim_id];
+}
+
 static ng_game_image* anim_sprite_new_with_animations_array(float fps, ng_value_t anims, ng_string_t sheet, ng_string_t anim_prefix) {
     ng_game_image* sprite = ARENA_ALLOC(state->arena, ng_game_image);
     sprite->type = IMG_ANIM_SPRITE;
@@ -131,8 +136,12 @@ static ng_game_image* anim_sprite_new_with_animations_array(float fps, ng_value_
     ng_array_t* anims_array = ng_arr(anims);
     sprite->anim_sprite.animation_count = anims_array->size;
     for (uint32_t i = 0; i < anims_array->size; i++) {
-        anim_sprite_init_anim(&sprite->anim_sprite.animations[i], ng_arr_v(anims_array, i), sheet, anim_prefix);
-        ng_shput(sprite->anim_sprite.anim_dict, sprite->anim_sprite.animations[i].name, i);
+        NG_ASSERT(state->animation_count < MAX_ANIMATIONS);
+        sprite->anim_sprite.animations[i] = state->animation_count;
+        ng_animation_t* anim = &state->animations[state->animation_count];
+        anim_sprite_init_anim(anim, ng_arr_v(anims_array, i), sheet, anim_prefix);
+        ng_shput(sprite->anim_sprite.anim_dict, anim->name, state->animation_count);
+        state->animation_count++;
     }
     return sprite;
 }
@@ -226,7 +235,7 @@ static void anim_sprite_play_animation(ng_anim_sprite *this, ng_string_t name, u
         return;
     }
 
-    this->current_animation = &this->animations[anim->value];
+    this->current_animation = anim_get_by_id(anim->value);
     anim_sprite_set_layer_hide_states(this);
 
     ng_animation_t *cur = this->current_animation;

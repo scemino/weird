@@ -29,7 +29,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     ng_image* image = ARENA_ALLOC(state->arena, ng_image);
     ng_game_image* game_image = ARENA_ALLOC(state->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
-    game_image->image.image = image;
+    game_image->image = image;
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
     vm_push(thread, ng_pointer(game_image));
@@ -40,7 +40,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(state->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
-    game_image->image.image = img;
+    game_image->image = img;
     game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
@@ -54,7 +54,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(state->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
-    game_image->image.image = img;
+    game_image->image = img;
     game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     scene_add(game_image);
@@ -73,7 +73,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
     NG_ASSERT(img);
     ng_game_image* game_image = ARENA_ALLOC(state->arena, ng_game_image);
     game_image->type = IMG_IMAGE;
-    game_image->image.image = img;
+    game_image->image = img;
     game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
     game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
     game_image->pos = pos;

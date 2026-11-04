@@ -37,7 +37,8 @@
 #define MAX_POLYGON_POINTS            (256)
 #define MAX_PATH_NODES                (1024)
 #define MAX_HOLES                     (16)
-#define MAX_ANIMATIONS                (64)
+#define MAX_ANIMATIONS                (1024)
+#define MAX_ANIMATIONS_BY_SPRITE      (64)
 #define MAX_ANIMATION_LAYERS          (16)
 #define MAX_ANIMATION_FRAMES          (64)
 
@@ -1137,7 +1138,7 @@ typedef struct ng_anim_sprite {
 	ng_anim_trigger_cb_t trigger_cb;
 	void* user_object;
 	float fps;
-	ng_animation_t animations[MAX_ANIMATIONS];
+	uint32_t animations[MAX_ANIMATIONS_BY_SPRITE];
 	uint8_t animation_count;
 	ng_anim_pair_t* anim_dict;
 	ng_animation_t* current_animation;
@@ -1159,9 +1160,7 @@ typedef struct ng_game_image {
 			float width;
 		} line;
 		ng_spine_t spine;
-		struct {
-			ng_image* image;
-		} image;
+		ng_image* image;
 		ng_anim_sprite anim_sprite;
 	};
 
@@ -1815,6 +1814,10 @@ typedef struct app_state_t{
 		ng_modifier_keymap_t modifier_keys[0xc];
 		ng_key_bindings_t key_bindings;
 	} input;
+
+	ng_animation_t animations[MAX_ANIMATIONS];
+	uint32_t animation_count;
+	// pool_t images_pool;
 
 } app_state_t;
 

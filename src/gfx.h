@@ -202,8 +202,8 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x) {
         sgl_v2f(p1.x - n.x, p1.y - n.y);
         sgl_end();
     } else if(img->type == IMG_IMAGE) {
-        if(img->image.image) {
-            gfx_draw_sprite(img->image.image, color);
+        if(img->image) {
+            gfx_draw_sprite(img->image, color);
         }
     } else if(img->type == IMG_ANIM_SPRITE) {
         gfx_draw_anim_sprite(&img->anim_sprite, color);
