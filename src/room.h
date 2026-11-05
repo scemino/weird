@@ -40,9 +40,6 @@ static ng_room* ng_room_by_table(ng_value_t table) {
 }
 
 static void ng_load_ktx_data(ng_pack_data data, ng_string_t label, sg_view view) {
-  /* the file data has been fetched, since we provided a big-enough
-  buffer we can be sure that all data has been loaded here
-  */
   const uint8_t ktx1Identifier[12] = {0xAB, 0x4B, 0x54, 0x58, 0x20, 0x31,
                                 0x31, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A};
   int size = 0;
@@ -52,6 +49,7 @@ static void ng_load_ktx_data(ng_pack_data data, ng_string_t label, sg_view view)
   } else {
     size = (int)data.size;
   }
+  char *original_ptr = ptr;
   KTXTextureHeader *header = (KTXTextureHeader *)ptr;
   ptr = (char *)ptr + sizeof(KTXTextureHeader);
   bool isKTX1 =strncmp((char *)ktx1Identifier, (char *)header->identifier, 12) == 0;
@@ -90,8 +88,9 @@ static void ng_load_ktx_data(ng_pack_data data, ng_string_t label, sg_view view)
       .data = img_data,
       .label = to_cstr(label)});
     sg_init_view(view, &(sg_view_desc){
-          .texture.image = image,
-      });
+      .texture.image = image,
+    });
+    free(original_ptr);
   }
 }
 

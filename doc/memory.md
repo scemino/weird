@@ -7,14 +7,14 @@ Different memory management strategies: arena, pool allocator, free list
 
 Here are the objects that exist throughout the application:
 
-* dinky closures
+* dinky closures (unordered)
 * preferences
-* rooms
-* fonts
+* rooms (unordered)
+* fonts (unordered)
 
 ## Room
 
-* local threads
+* local threads (unordered)
 * temporary entities
 
 ## Frame
@@ -23,12 +23,12 @@ Here are the objects that exist throughout the application:
 
 ## Misc
 
-* VM values
-* frames of the callstack
-* ngpack values
-* compilation data
+* VM values (unordered)
+* frames of the callstack (ordered)
+* ngpack values (unordered)
+* compilation data (unordered)
 * audio
-* emitters
-* global threads
-* buttons
+* emitters (unordered)
+* global threads (unordered)
+* buttons (unordered)
 * images
