@@ -71,10 +71,13 @@ NG_STATIC_ASSERT(sizeof(uint64_t) == 8);
 #define timespec_diff_ns(x, y) \
     (int64_t)((((x).tv_sec-(y).tv_sec)*NS_IN_SEC)+(x).tv_nsec-(y).tv_nsec)
 
-#define PHASE(name, call) do {                                         \
-    int64_t p0_ = (int64_t)arena_pos(state->arena);                    \
-    call;                                                              \
-    int64_t d_ = (int64_t)arena_pos(state->arena) - p0_;               \
-    if (d_ && state->frame_count > 10)                                 \
-      fprintf(stderr, "[arena] %-22s %+lld\n", name, (long long)d_);   \
+#define PHASE(name, call) do {                                                           \
+    int64_t p0_ = (int64_t)arena_pos(state->arena);                                      \
+    call;                                                                                \
+    int64_t d_ = (int64_t)arena_pos(state->arena) - p0_;                                 \
+    if (d_ != 0) {                                                                       \
+      char buf[64];                                                                      \
+      ng_string_t size_str = str_format_size(buf, 64, (uint64_t)d_);                     \
+      fprintf(stderr, "[arena] %-22s +%.*s\n", name, (int)size_str.size, size_str.data); \
+    }                                                                                    \
   } while (0)

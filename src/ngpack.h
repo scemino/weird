@@ -54,10 +54,12 @@ static _ng_pack ng_pack_intern_init(arena_t *arena, uint8_t *data, size_t length
   uint32_t signature;
   memcpy(&signature, data, sizeof signature);
   NG_ASSERT(signature == 0x04030201);
-  _ng_pack pack = (_ng_pack){.data = (uint8_t *)data,
-                             .length = length,
-                             .arena = arena,
-                             .current = (uint8_t *)data + 12};
+  _ng_pack pack = (_ng_pack){
+    .data = (uint8_t *)data,
+    .length = length,
+    .arena = arena,
+    .current = (uint8_t *)data + 12
+  };
 
   uint8_t *beg = (uint8_t *)pack.data;
   data += sizeof(uint32_t);  // skip signature
@@ -199,30 +201,32 @@ static void _ng_pack_init(arena_t *arena, ng_string_t path, ng_pack *pack) {
   fread(&len, sizeof(uint32_t), 1, pack->file);
   fseek(pack->file, offset, SEEK_SET);
 
-  pack->arena = arena;
-  uint8_t *data = ARENA_ALLOC_ARRAY(arena, uint8_t, len);
-  fread(data, 1, len, pack->file);
+  uint8_t *data;
+  PHASE(p, { 
+    pack->arena = state->temp_arena;
+    data = ARENA_ALLOC_ARRAY(state->temp_arena, uint8_t, len);
+    fread(data, 1, len, pack->file);
+  });
 
   ng_pack_xor((void *)data, len);
-  _ng_pack pack_intern = ng_pack_intern_init(arena, data, len);
-
-  ng_value_t jPack = ng_pack_read_value(&pack_intern);
-  ng_dictionary_t *jPackObj = ng_dict(jPack);
-  ng_array_t *jFiles = ng_dict_arr(jPackObj, NG_STRING("files"));
+  _ng_pack pack_intern = ng_pack_intern_init(state->temp_arena, data, len);
+  ng_value_t j_pack = ng_pack_read_value(&pack_intern);
+  ng_dictionary_t *j_pack_obj = ng_dict(j_pack);
+  ng_array_t *j_files = ng_dict_arr(j_pack_obj, NG_STRING("files"));
 
   pack->files = 0;
 
-  for (uint32_t i = 0; i < ng_arr_count(jFiles); i++) {
-    ng_dictionary_t *jFile = ng_arr_dict(jFiles, i);
-    NG_ASSERT(jFile);
-    ng_string_t filename = ng_dict_str(jFile, NG_STRING("filename"));
-    uint32_t offset = (uint32_t)ng_dict_int(jFile, NG_STRING("offset"));
-    uint32_t size = (uint32_t)ng_dict_int(jFile, NG_STRING("size"));
+  for (uint32_t i = 0; i < ng_arr_count(j_files); i++) {
+    ng_dictionary_t *j_file = ng_arr_dict(j_files, i);
+    NG_ASSERT(j_file);
+    ng_string_t filename = str_copy(arena, ng_dict_str(j_file, NG_STRING("filename")));
+    uint32_t offset = (uint32_t)ng_dict_int(j_file, NG_STRING("offset"));
+    uint32_t size = (uint32_t)ng_dict_int(j_file, NG_STRING("size"));
     ng_pack_file_info info = {.offset = offset, .len = size};
     ng_shput(pack->files, filename, info);
   }
-
-  //ng_free_tracked(data);
+  
+  arena_reset(state->temp_arena);
 }
 
 #if 0
@@ -304,7 +308,9 @@ static void ng_packs_init(arena_t *arena, ng_string_t pack_path) {
   ng_packs.num_packs = 0;
   ng_packs.arena = arena;
   //uint64_t pos = arena_pos(arena);
-  char* path = str_to_cstr(arena, pack_path);
+  char path[256];
+  strncpy(path, (char*)pack_path.data, sizeof(path) - 1);
+  path[sizeof(path) - 1] = '\0';
   dir_t *dir = dir_open(path);
   dir_entry_t *entry;
   while ((entry = dir_read(dir))) {
@@ -312,7 +318,7 @@ static void ng_packs_init(arena_t *arena, ng_string_t pack_path) {
       ng_string_t dir_n = NG_STRING(dir_name(entry));
       ng_string_t ext = get_filename_ext(dir_n);
         if (str_cequals((ng_string_t){ext.data, NG_MIN(7, ext.size)}, ".ggpack")) {
-        _ng_packs_add(arena, str_format(arena, "%s/%.*s", path, (int)dir_n.size, dir_n.data));
+            PHASE(dir_n.data, _ng_packs_add(arena, str_format(arena, "%s/%.*s", path, (int)dir_n.size, dir_n.data)));
       }
     }
   }

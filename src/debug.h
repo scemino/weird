@@ -41,7 +41,7 @@ static void ng_log_force(const char *format, ...) {
 }
 
 static void dbg_init(void) {
-  _dbg_state.dbg_arena =  arena_init(MB(6));
+  _dbg_state.dbg_arena =  arena_init(MB(1));
   dbg_add_log("Debug console initialized.");
   ImGuiTextFilter_Clear(&_dbg_state.console.filter);
   ng_arrsetcap(_dbg_state.console.items, 1024*1024);
@@ -365,7 +365,7 @@ static void dbg_room_objects(void) {
           if(igSmallButton("Table...")) {
             char* obj_key = cstr_format("%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
             uint32_t len = strlen(obj_key);
-            ng_string_t var_key = {ARENA_ALLOC_ARRAY(state->arena, uint8_t, len), len};
+            ng_string_t var_key = {ARENA_ALLOC_ARRAY(_dbg_state.dbg_arena, uint8_t, len), len};
             memcpy(var_key.data, obj_key, len);
             _dbg_add_var(var_key, ent->table);
           }
@@ -422,11 +422,8 @@ static void dbg_objects(void) {
 
         if(igTreeNodePtr(ent, "Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id)) {
           if(igSmallButton("Table...")) {
-            char* obj_key = cstr_format("%.*s", (int)key.size, key.data);
-            uint32_t len = strlen(obj_key);
-            ng_string_t var_key = {ARENA_ALLOC_ARRAY(state->arena, uint8_t, len), len};
-            memcpy(var_key.data, obj_key, len);
-            _dbg_add_var(var_key, ent->table);
+            ng_string_t obj_key = str_format(_dbg_state.dbg_arena, "%.*s", (int)key.size, key.data);
+            _dbg_add_var(obj_key, ent->table);
           }
           igText("Type: %s", _dbg_get_entity_type_str(ent->type));
           igDragFloat2("Room position", &ent->pos.x);
@@ -489,8 +486,10 @@ static void _dbg_var_value(ng_value_t* value, bool filter) {
     ng_dictionary_t *dict = ng_dict(*value);
     ng_dict_iter_t iter = ng_dict_iter(dict);
     ng_string_t key;
+    char tmp[256];
     while (ng_dict_next(&iter, &key)) {
-      if(filter && !ImGuiTextFilter_PassFilter(&_dbg_state.vars.filter, to_cstr(key), 0))
+      snprintf(tmp, sizeof(tmp), "%.*s", (int)key.size, key.data);
+      if(filter && !ImGuiTextFilter_PassFilter(&_dbg_state.vars.filter, tmp, 0))
         continue;
       ng_value_t* val = ng_dict_get_ref(dict, key);
       if(val->type == NGDictionary || val->type == NGArray || val->type == NGClosure) {
@@ -952,17 +951,8 @@ static void dbg_attachments(void) {
 }
 
 static ng_string_t _format_size(uint64_t size) {
-  // convert size to a human-readable string (e.g., KB, MB, etc.)
-  const char* units[] = { "B", "KB", "MB", "GB" };
-  float fsize = (float)size;
-  int unit_index = 0;
-  while(fsize >= 1024.0f && unit_index < 3) {
-    fsize /= 1024.0f;
-    unit_index++;
-  }
   uint8_t* buf_copy = ARENA_ALLOC_ARRAY(_dbg_state.dbg_arena, uint8_t, 64);
-  snprintf((char*)buf_copy, 64, "%.2f %s", fsize, units[unit_index]);
-  return (ng_string_t){ .data = buf_copy, .size = strlen((char*)buf_copy) };
+  return str_format_size((char*)buf_copy, 64, size);
 }
 
 static uint64_t _dbg_total_arena_size(arena_t* arena) {
@@ -977,8 +967,7 @@ static uint64_t _dbg_total_arena_size(arena_t* arena) {
 }
 
 static uint64_t _dbg_total_arena_used(arena_t* arena) {
-  arena_t* a = arena->current;
-  return a->offset + a->base_offset;
+  return arena_pos(arena);
 }
 
 static void dbg_stats(void) {
@@ -990,17 +979,21 @@ static void dbg_stats(void) {
     igText("Entities: %u/%u", state->entities.count, MAX_ENTITIES);
     igText("Threads: %u/%u", state->vm.threads.count, MAX_THREADS);
     igText("Rooms: %u/%u", state->rooms.count, MAX_ROOMS);
+    igText("Functions: %u/%u", state->vm.dink ? state->vm.dink->funcs.count : 0, MAX_FUNCS);
     igSeparator();
     
     ng_string_t str_used_arena = _format_size(_dbg_total_arena_used(state->arena));
     ng_string_t str_size_arena = _format_size(_dbg_total_arena_size(state->arena));
     igText("Arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
+    str_used_arena = _format_size(_dbg_total_arena_used(state->temp_arena));
+    str_size_arena = _format_size(_dbg_total_arena_size(state->temp_arena));
+    igText("Temp arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
     str_used_arena = _format_size(state->audio.arena->offset + state->audio.arena->base_offset);
     str_size_arena = _format_size(state->audio.arena->size);
-    igText("Audio Arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
+    igText("Audio arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
     str_used_arena = _format_size(_dbg_state.dbg_arena->offset + _dbg_state.dbg_arena->base_offset);
     str_size_arena = _format_size(_dbg_state.dbg_arena->size);
-    igText("Debug Arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
+    igText("Debug arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
     igSeparator();
     
     ng_string_t str_state = _format_size(sizeof(*state));

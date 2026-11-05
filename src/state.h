@@ -1591,6 +1591,7 @@ typedef struct ng_key_bindings_t {
 typedef struct app_state_t{
 	uint64_t last_time;
 	arena_t* arena;
+	arena_t* temp_arena;
 	dink_thread_t* thread;
 	ng_string_t pack_path;
 	uint8_t pan_enabled;

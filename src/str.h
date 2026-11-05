@@ -428,3 +428,22 @@ static ng_string_t str_replace_all(arena_t* arena, ng_string_t str, ng_string_t 
   memcpy(data, tmp.data, tmp.size);
   return s;
 }
+
+static ng_string_t str_format_size(char* buf, uint32_t buf_len, uint64_t size) {
+  // convert size to a human-readable string (e.g., KB, MB, etc.)
+  const char* units[] = { "B", "KB", "MB", "GB" };
+  float fsize = (float)size;
+  int unit_index = 0;
+  while(fsize >= 1024.0f && unit_index < 3) {
+    fsize /= 1024.0f;
+    unit_index++;
+  }
+  snprintf((char*)buf, buf_len, "%.2f %s", fsize, units[unit_index]);
+  return (ng_string_t){ .data = (uint8_t*)buf, .size = strlen((char*)buf) };
+}
+
+static ng_string_t str_copy(arena_t* arena, ng_string_t str) {
+  uint8_t* data = ARENA_ALLOC_ARRAY(arena, uint8_t, str.size);
+  memcpy(data, str.data, str.size);
+  return (ng_string_t){data, str.size};
+}

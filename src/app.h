@@ -24,13 +24,16 @@
 #define BUTTON_MOUSE_RIGHT  0x00000002
 #define BUTTON_MOUSE_MIDDLE 0x00000004
 
-static void app_state_init(arena_t *arena) {
+static void app_state_init(void) {
+    arena_t *arena = arena_init(MB(700)); // it has to be at least the size of the main state (+ arena header);
 	state = ARENA_ALLOC(arena, app_state_t);
-	if(!state) {
+    if(!state) {
 		fprintf(stderr, "Failed to allocate app state\n");
 		exit(1);
 	}
-    state->game.game_speed = 1.0f; 
+    state->arena = arena;
+    state->temp_arena = arena_init(MB(1));
+	state->game.game_speed = 1.0f; 
     state->game.language = NG_STRING("en");
     state->game.language_vo = NG_STRING("en");
     state->thread_id = (ng_id){0x2710, 0x7fffffff, 0x2710};
@@ -62,12 +65,14 @@ static void app_state_init(arena_t *arena) {
 	state->wb_edge_sliding_margin = 10.0f;
 	state->wb_edge_sliding_deadzone = 5.0f;
 
-    state->first_dict = ng_dictionary(arena);
-    state->temp_first_dict = ng_dictionary(arena);
-    state->vm.root_table = ng_dictionary(arena);
-    state->dialog.is_done = 1;
+    PHASE("app_state_init", {
+        state->first_dict = ng_dictionary(arena);
+        state->temp_first_dict = ng_dictionary(arena);
+        state->vm.root_table = ng_dictionary(arena);
+        state->dialog.is_done = 1;
 
-    os_mutex_init(&state->audio.callback_mutex);
+        os_mutex_init(&state->audio.callback_mutex);
+    });
 }
 
 static void app_quit_now(void) {
@@ -494,10 +499,13 @@ static void _app_init_consts(void) {
 }
 
 static void app_init(void) {
-    ng_packs_init(state->arena, state->pack_path);
-    ng_pack_data data = ng_packs_read(NG_STRING("Weird.dink"));
-    dink_t *dink = dink_parse(state->arena, data);
-    state->vm.dink = dink;
+    PHASE("ng_packs_init", ng_packs_init(state->arena, state->pack_path));
+    dink_t *dink;
+    PHASE("dink parse",{
+        ng_pack_data data = ng_packs_read(NG_STRING("Weird.dink"));
+        dink = dink_parse(state->arena, data);
+        state->vm.dink = dink;
+    });
 
     state->default_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Prefs.json"));
     settings_init_once();
@@ -568,10 +576,10 @@ static void app_init(void) {
         }
     };
 
-    dbg_init();
-    gfx_init();
-    audio_init();
-    audio_load_banks();
+    PHASE("dbg_init", dbg_init());
+    PHASE("gfx_init", gfx_init());
+    PHASE("audio_init", audio_init());
+    PHASE("audio_load_banks", audio_load_banks());
 
     state->cursor.image = room_get_image(state->arena, NG_STRING("GameSheet"), NG_STRING("cursor")); // or touch_cursor
 
