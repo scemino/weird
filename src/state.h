@@ -1816,7 +1816,9 @@ typedef struct app_state_t{
 
 	ng_animation_t animations[MAX_ANIMATIONS];
 	uint32_t animation_count;
+	
 	// pool_t images_pool;
+	pool_t audio_pool;
 
 } app_state_t;
 

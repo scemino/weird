@@ -38,6 +38,8 @@ static void audio_init(void) {
 
     FMOD_Studio_System_GetCoreSystem(state->audio.studio_system, &state->audio.system);
 
+    _audio_handle_t* audio_handles = ARENA_ALLOC_ARRAY(state->audio.arena, _audio_handle_t, 100);
+    pool_init(&state->audio_pool, audio_handles, sizeof(_audio_handle_t)*100, sizeof(_audio_handle_t), AlignOf(_audio_handle_t));
 }
 
 static void show_sound_text(ng_string_t text, entity_t* obj) {
@@ -54,8 +56,9 @@ static void show_sound_text(ng_string_t text, entity_t* obj) {
 }
 
 static FMOD_RESULT _audio_open(const char *name, unsigned int *filesize, void **handle, void *userdata) {
-    ng_pack_data data = ng_packs_read_raw(NG_STRING(name));
-    _audio_handle_t* h = malloc(sizeof(_audio_handle_t));
+    arena_t* arena = state->audio.arena;
+    ng_pack_data data = ng_packs_read_raw(arena, NG_STRING(name));
+    _audio_handle_t* h = pool_alloc(&state->audio_pool);
     h->name = name;
     h->data = data;
     h->pos = 0;
@@ -65,7 +68,7 @@ static FMOD_RESULT _audio_open(const char *name, unsigned int *filesize, void **
 }
 
 static FMOD_RESULT _audio_close(void *handle, void *userdata) {
-    free(handle);
+    pool_free(&state->audio_pool, handle);
     return FMOD_OK;
 }
 
@@ -84,19 +87,19 @@ static FMOD_RESULT _audio_seek(void *handle, unsigned int pos, void *userdata) {
     return FMOD_OK;
 }
 
-static void audio_load_bank(const char* bank_name) {
+static void audio_load_bank(ng_string_t bank_name) {
     char buf[128];
-    snprintf(buf, sizeof(buf), "%s.bank", bank_name);
+    snprintf(buf, sizeof(buf), "%.*s.bank", (int)bank_name.size, bank_name.data);
     FMOD_System_SetFileSystem(state->audio.system, _audio_open, _audio_close, _audio_read, _audio_seek, 0, 0, 0xFFFFFFFF);
     NG_ASSERT(state->audio.bank_count < MAX_BANKS);
     FMOD_STUDIO_BANK** bank = &state->audio.banks[state->audio.bank_count++];
     FMOD_RESULT result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
     if (result == FMOD_OK) {
-        snprintf(buf, sizeof(buf),"%s.strings.bank", bank_name);
+        snprintf(buf, sizeof(buf),"%.*s.strings.bank", (int)bank_name.size, bank_name.data);
         if(ng_packs_entry(NG_STRING(buf)).len != 0) {
             result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
         } else {
-            snprintf(buf, sizeof(buf),"%s.assets.bank", bank_name);
+            snprintf(buf, sizeof(buf),"%.*s.assets.bank", (int)bank_name.size, bank_name.data);
             if(ng_packs_entry(NG_STRING(buf)).len != 0) {
                 result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
             }
@@ -110,13 +113,13 @@ static void audio_load_lang_bank(void) {
         state->audio.banks[state->audio.lang_bank] = 0;
         state->audio.bank_count--;
     }
-    const char* bank_name = str_cequals(state->game.language_vo, "de") ? "Talkies_de" : "Talkies_en";
+    ng_string_t bank_name = str_cequals(state->game.language_vo, "de") ? NG_STRING("Talkies_de") : NG_STRING("Talkies_en");
     audio_load_bank(bank_name);
 }
 
 static void audio_load_banks(void) {
-    audio_load_bank("MasterBank");
-    audio_load_bank("Music");
+    audio_load_bank(NG_STRING("MasterBank"));
+    audio_load_bank(NG_STRING("Music"));
     state->audio.lang_bank = state->audio.bank_count;
     audio_load_lang_bank();
 }

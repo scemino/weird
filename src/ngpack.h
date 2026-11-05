@@ -42,7 +42,7 @@ static ng_pack_data ng_packs_read_yack_buf(ng_string_t entry, ng_pack_data buffe
 static ng_value_t ng_packs_read_dict(ng_string_t entry);
 static ng_value_t ng_packs_read_dict_buf(ng_string_t entry, ng_pack_data buffer);
 
-static ng_pack_data ng_packs_read_raw(ng_string_t entry);
+static ng_pack_data ng_packs_read_raw(arena_t* arena, ng_string_t entry);
 static ng_pack_data ng_packs_read_raw_buf(ng_string_t entry, ng_pack_data buffer);
 #if 0
 static void ng_packs_uninit(void);
@@ -257,8 +257,7 @@ static ng_pack_data ng_pack_read(ng_pack *pack, ng_string_t entry, ng_pack_data 
   return (ng_pack_data){buf.data, info.len};
 }
 
-static ng_pack_data ng_pack_read_raw(ng_pack *pack, ng_string_t entry,
-                              ng_pack_data buf) {
+static ng_pack_data ng_pack_read_raw(ng_pack *pack, ng_string_t entry, ng_pack_data buf) {
   ng_pack_file_info info = ng_shget(pack->files, entry);
   if (info.offset == 0 && info.len == 0)
     return (ng_pack_data){NULL, 0};
@@ -384,9 +383,9 @@ static ng_pack_data ng_packs_read_buf(ng_string_t entry, ng_pack_data buf) {
   return (ng_pack_data){.data = 0, .size = 0};
 }
 
-static ng_pack_data ng_packs_read_raw(ng_string_t entry) {
+static ng_pack_data ng_packs_read_raw(arena_t* arena, ng_string_t entry) {
     ng_pack_file_info info = ng_packs_entry(entry);
-    ng_pack_data data = (ng_pack_data){.data = ARENA_ALLOC_ARRAY(ng_packs.arena, uint8_t, info.len), .size = info.len};
+    ng_pack_data data = (ng_pack_data){.data = ARENA_ALLOC_ARRAY(arena, uint8_t, info.len), .size = info.len};
     return ng_packs_read_raw_buf(entry, data);
 }
 

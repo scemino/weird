@@ -93,7 +93,7 @@
 #include "os_posix.h"
 #endif
 #include "core.h"
-// #include "pool.h"
+#include "pool.h"
 #include "arena.h"
 #include "btea.h"
 #include "state.h"
