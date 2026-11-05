@@ -1,6 +1,7 @@
 /// @file str.h
 /// @brief String parsing utilities.
 
+#define NG_STR_EMPTY() (ng_string_t){0, 0}
 #define NG_STRING(str) (ng_string_t){(uint8_t *)str, (uint32_t)strlen(str)}
 #define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
 

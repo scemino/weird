@@ -990,9 +990,9 @@ typedef struct ng_pack_data {
 } ng_pack_data;
 
 typedef struct dink_func_t {
-	const char* uid;
-	const char* name;
-	const char* script_name;
+	ng_string_t uid;
+	ng_string_t name;
+	ng_string_t script_name;
 	uint8_t param_count;
 	uint8_t local_count;
 	uint8_t uses_upvars;
@@ -1451,7 +1451,7 @@ typedef struct dialog_t {
 
 typedef struct exec_code_cache_t {
 	size_t key;
-	const char* value;
+	ng_string_t value;
 } exec_code_cache_t;
 
 typedef struct event_id_map_item {

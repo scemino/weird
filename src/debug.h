@@ -844,9 +844,9 @@ static void dbg_threads(void) {
           igTableNextColumn();
           igText("%5u", thread->id);
           igTableNextColumn();
-          igText("%s (%s)", thread->closure->func->name, thread->closure->func->uid);
+          igText("%.*s (%.*s)", (int)thread->closure->func->name.size, thread->closure->func->name.data, (int)thread->closure->func->uid.size, thread->closure->func->uid.data);
           igTableNextColumn();
-          igText("%s:%u", thread->closure->func->script_name, thread->closure->pc);
+          igText("%.*s:%u", (int)thread->closure->func->script_name.size, thread->closure->func->script_name.data, thread->closure->pc);
           igTableNextColumn();
           ng_string_t break_kind = bk_to_str(thread);
           igText("%.*s", break_kind.size, break_kind.data);

@@ -605,7 +605,7 @@ static void app_init(void) {
     // run boot scripts
     dink_func_t *boot_root = &dink->funcs.data[0];
     for (uint32_t i = 1; i < dink->funcs.count; i++) {
-        if (!strcmp(dink->funcs.data[i].name, "$root$")) {
+        if (str_cequals(dink->funcs.data[i].name, "$root$")) {
             dink_func_t* f =  &dink->funcs.data[i];
             vm_run_function(f, 0, 0);
         }
@@ -633,7 +633,7 @@ static void app_init(void) {
 
     _dbg_add_var(NG_STRING("Root table"), state->vm.root_table);
 
-    dink_func_t* f_main = dink_get_func(dink, 0, "_main", (ng_string_t){0, 0});
+    dink_func_t* f_main = dink_get_func(dink, NG_STR_EMPTY(), NG_STRING("_main"), NG_STR_EMPTY());
     vm_run_function(f_main, 0, 0);
 
     scene_set_layout((ng_point_t){sapp_widthf(), sapp_heightf()}, state->scene.window_margins, state->scene.reference_screen_size);

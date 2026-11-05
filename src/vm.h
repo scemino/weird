@@ -340,13 +340,13 @@ static int _vm_get_jump_amount(uint32_t inst) {
   return (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
 }
 
-static dink_func_t *dink_get_func(dink_t *dink, const char *filename, const char *name, ng_string_t uid) {
+static dink_func_t *dink_get_func(dink_t *dink, ng_string_t filename, ng_string_t name, ng_string_t uid) {
   for (uint32_t i = 0; i < dink->funcs.count; i++) {
       NG_ASSERT(i < dink->funcs.count);
       dink_func_t* func = &dink->funcs.data[i];
-    if ((filename == 0 || !strcmp(func->script_name, filename)) &&
-        (name == 0 || !strcmp(func->name, name)) &&
-        (uid.size == 0 || str_cequals(uid, func->uid))) {
+    if ((!filename.size || str_equals(func->script_name, filename)) &&
+        (!name.size || str_equals(func->name, name)) &&
+        (!uid.size || str_equals(uid, func->uid))) {
       return func;
     }
   }
@@ -824,10 +824,10 @@ static void vm_dump_callstack(dink_thread_t* t) {
     if(closure->pc > line->to) {
       line = &closure->func->line_infos.data[++line_index];
     }
-    if(!strcmp(closure->func->name, "lamda")) {
-      printf("  uid_%s @ %s(%d)\n", closure->func->uid, closure->func->script_name, closure->pc);
+    if(str_cequals(closure->func->name, "lamda")) {
+      printf("  uid_%.*s @ %.*s(%d)\n", (int)closure->func->uid.size, closure->func->uid.data, (int)closure->func->script_name.size, closure->func->script_name.data, closure->pc);
     } else {
-      printf("  %s @ %s(%d)\n", closure->func->name, closure->func->script_name, closure->pc);
+      printf("  %.*s @ %.*s(%d)\n", (int)closure->func->name.size, closure->func->name.data, (int)closure->func->script_name.size, closure->func->script_name.data, closure->pc);
     }
   }
 }
@@ -870,14 +870,14 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 
       // fallback: native function lookup (only for a specific opcode range)
       if ((NG_OP(closure->func->insts.data[closure->pc]) - 0x17 > 1)) {
-        fprintf(stderr, "Variable not found: %.*s in %s\n", (int)var_name.size, var_name.data, closure->func->name);
+        fprintf(stderr, "Variable not found: %.*s in %.*s\n", (int)var_name.size, var_name.data, (int)closure->func->name.size, closure->func->name.data);
         vm_dump_callstack(thread);
         return THREAD_ERROR;
       }
         
       int nat_func = _vm_find_nat_func(var_name);
       if(nat_func < 0) {
-        fprintf(stderr, "Variable not found: %.*s in %s\n", (int)var_name.size, var_name.data, closure->func->name);
+        fprintf(stderr, "Variable not found: %.*s in %.*s\n", (int)var_name.size, var_name.data, (int)closure->func->name.size, closure->func->name.data);
         vm_dump_callstack(thread);
         return THREAD_ERROR;
       }
@@ -1400,7 +1400,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     }
     case OP_PUSH_FUNCTION: {
       ng_string_t slot_key = ng_str(_vm_get_const(closure->func, NG_PARAM3(inst)));
-      dink_func_t *proto = dink_get_func(state->vm.dink, closure->func->script_name, 0, slot_key);
+      dink_func_t *proto = dink_get_func(state->vm.dink, closure->func->script_name, NG_STR_EMPTY(), slot_key);
       dink_func_closure_t* closure2 = vm_closure(state->arena, proto, closure, this_table);
       vm_push(thread, ng_function(closure2));
       break;
@@ -1694,7 +1694,7 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
 
   size_t hash = ng_hash_bytes(code.data, code.size, 0);
   exec_code_cache_t* cache_entry = ng_hmgetp_null(state->vm.exec_code, hash);
-  char* uid = 0;
+  ng_string_t uid = NG_STR_EMPTY();
 
   if(!cache_entry) {
     struct timespec t0, t1;
@@ -1720,8 +1720,8 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
     uid = cache_entry->value;
   }
   
-  dink_func_t* f = dink_get_func(state->vm.dink, 0, 0, NG_STRING(uid));
-  printf("uid=%s f=%p insts.count=%u\n", uid, (void*)f, f ? f->insts.count : 0);
+  dink_func_t* f = dink_get_func(state->vm.dink, NG_STR_EMPTY(), NG_STR_EMPTY(), uid);
+  printf("uid=%.*s f=%p insts.count=%u\n", (int)uid.size, uid.data, (void*)f, f ? f->insts.count : 0);
   NG_ASSERT(f);
   dink_thread_t *thread = vm_new_thread();
   thread->global = 1;
@@ -1739,7 +1739,7 @@ static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
 
   size_t hash = ng_hash_bytes(code.data, code.size, 0);
   exec_code_cache_t* cache_entry = ng_hmgetp_null(state->vm.exec_code, hash);
-  char* uid = 0;
+  ng_string_t uid = NG_STR_EMPTY();
 
   if(!cache_entry) {
   struct timespec t0, t1;
@@ -1765,8 +1765,8 @@ static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
   uid = cache_entry->value;
 }
   
-  dink_func_t* f = dink_get_func(state->vm.dink, 0, 0, NG_STRING(uid));
-  printf("uid=%s f=%p insts.count=%u\n", uid, (void*)f, f ? f->insts.count : 0);
+  dink_func_t* f = dink_get_func(state->vm.dink, NG_STR_EMPTY(), NG_STR_EMPTY(), uid);
+  printf("uid=%.*s f=%p insts.count=%u\n", (int)uid.size, uid.data, (void*)f, f ? f->insts.count : 0);
   NG_ASSERT(f);
   dink_thread_t *thread = vm_new_thread();
   thread->state = THREAD_RUNNING;

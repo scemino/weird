@@ -90,14 +90,14 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
     int state_i = to_int(state_value);
     set_anim_index(state->arena, e, state_i);
     e->zsort_id = ++state->game.zsort_id;
-    printf("%s:%d Set anim %d for entity %.*s\n", thread->closure->func->name, thread->closure->pc, state_i, (int)e->key.size, e->key.data);
+    printf("%.*s:%d Set anim %d for entity %.*s\n", (int)thread->closure->func->name.size, thread->closure->func->name.data, thread->closure->pc, state_i, (int)e->key.size, e->key.data);
     // TODO:
   } else if(state_value.type == NGString) {
     // TODO:
     vm_set(state->arena, e->table, NG_STRING("state"), state_value);
     e->zsort_id = ++state->game.zsort_id;
     set_anim(state->arena, e, ng_str(state_value));
-    printf("%s:%d Set anim %.*s for entity %.*s\n", thread->closure->func->name, thread->closure->pc, (int)ng_str(state_value).size, ng_str(state_value).data, (int)e->key.size, e->key.data);
+    printf("%.*s:%d Set anim %.*s for entity %.*s\n", (int)thread->closure->func->name.size, thread->closure->func->name.data, thread->closure->pc, (int)ng_str(state_value).size, ng_str(state_value).data, (int)e->key.size, e->key.data);
   }
   if(num_params == 3) {
     if(NG_TEST_BIT(flags, 0xb)) {
@@ -140,7 +140,7 @@ static int32_t cmdObjectHidden(dink_thread_t *thread, uint32_t num_params) {
   } else if(num_params == 2) {
     if(e) {
       int hidden = ng_int(vm_get(thread, 1));
-      printf("%s:%d %s entity %.*s\n", thread->closure->func->name, thread->closure->pc, hidden ? "Hide" : "Show", (int)e->key.size, e->key.data);
+      printf("%.*s:%d %s entity %.*s\n", (int)thread->closure->func->name.size, thread->closure->func->name.data, thread->closure->pc, hidden ? "Hide" : "Show", (int)e->key.size, e->key.data);
       e->hidden = hidden;
       e->zsort_id = ++state->game.zsort_id;
     }

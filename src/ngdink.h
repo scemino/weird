@@ -46,9 +46,12 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_func_t* fun
 			case 0x16F94B62: { // functions
 				uint32_t len = read_uint32(&s);
 				uint32_t end = s.pos + len;
-				func->uid = read_string(&s);
-				func->name = read_string(&s);
-				func->script_name = read_string(&s);
+				const char* name = read_string(&s);
+				func->uid = NG_STRING(name);
+				name = read_string(&s);
+				func->name = NG_STRING(name);
+				name = read_string(&s);
+				func->script_name = NG_STRING(name);
 				uint32_t t = read_uint32(&s);
 				func->param_count = (t & 0xFF);
 				func->param_defaults.count = ((t>>8) & 0xFF);
