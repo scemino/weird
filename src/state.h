@@ -1113,8 +1113,6 @@ typedef struct ng_animation_layer_t {
 	int32_t force_frame;
 } ng_animation_layer_t;
 
-struct ng_anim_sprite;
-
 typedef struct ng_animation_t {
     ng_string_t name;
     float fps;
@@ -1471,7 +1469,7 @@ typedef struct event_cached_event_map_item {
 
 typedef struct programmer_sound_map_item_t {
 	uint32_t key;
-	const char* value;
+	ng_string_t value;
 } programmer_sound_map_item_t;
 
 typedef struct ng_settings_t {

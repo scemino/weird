@@ -377,13 +377,6 @@ static ng_string_t str_substr(ng_string_t s, uint32_t offset, uint32_t len) {
   return (ng_string_t){s.data + offset, len};
 }
 
-static char* str_to_cstr(arena_t* arena, ng_string_t str) {
-  char* slot_key = ARENA_ALLOC_ARRAY(arena, char, str.size + 1);
-  memcpy(slot_key, str.data, str.size);
-  slot_key[str.size] = '\0';
-  return slot_key;
-}
-
 static uint8_t str_starts_with(ng_string_t str, ng_string_t prefix) {
   if (str.size < prefix.size) {
     return 0;
