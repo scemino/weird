@@ -80,13 +80,15 @@ static void ng_load_ktx_data(ng_pack_data data, ng_string_t label, sg_view view)
     }
 
     sg_image image = sg_alloc_image();
+    char c_label[256];
+    snprintf(c_label, sizeof(c_label), "%.*s", (int)label.size, label.data);
     sg_init_image(image, &(sg_image_desc){
       .width = (int)(header->pixelWidth),
       .height = (int)(header->pixelHeight),
       .num_mipmaps = (int)(header->numberOfMipmapLevels),
       .pixel_format = SG_PIXELFORMAT_BC7_RGBA,
       .data = img_data,
-      .label = to_cstr(label)});
+      .label = c_label});
     sg_init_view(view, &(sg_view_desc){
       .texture.image = image,
     });
@@ -101,12 +103,14 @@ static void ng_load_png_data(ng_pack_data data, ng_string_t label, sg_view view)
   sg_image_data img_data = {0};
   img_data.mip_levels[0].ptr = pixels;
   img_data.mip_levels[0].size = 4*x*y;
+  char c_label[256];
+  snprintf(c_label, sizeof(c_label), "%.*s", (int)label.size, label.data);
   sg_init_image(image, &(sg_image_desc){
     .width = x,
     .height = y,
     .pixel_format = SG_PIXELFORMAT_RGBA8,
     .data = img_data,
-    .label = to_cstr(label)});
+    .label = c_label});
   sg_init_view(view, &(sg_view_desc){
     .texture.image = image,
   });

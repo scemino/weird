@@ -27,7 +27,9 @@ void ng_pack_write(ng_pack_writer* writer, ng_string_t entry, ng_pack_data data)
 
 void ng_pack_write_file(ng_pack_writer* writer, ng_string_t path) {
     ng_string_t filename = get_filename(path);
-    FILE* file = fopen(to_cstr(path), "rb"); // check if file exists and is readable
+    char c_path[256];
+    snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
+    FILE* file = fopen(c_path, "rb"); // check if file exists and is readable
     fseek(file, 0, SEEK_END);
     size_t file_size = ftell(file);
     fseek(file, 0, SEEK_SET);

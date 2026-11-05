@@ -633,7 +633,7 @@ static void app_init(void) {
 
     _dbg_add_var(NG_STRING("Root table"), state->vm.root_table);
 
-    dink_func_t* f_main = dink_get_func(dink, NG_STR_EMPTY(), NG_STRING("_main"), NG_STR_EMPTY());
+    dink_func_t* f_main = dink_get_func(NG_STR_EMPTY(), NG_STRING("_main"), NG_STR_EMPTY());
     vm_run_function(f_main, 0, 0);
 
     scene_set_layout((ng_point_t){sapp_widthf(), sapp_heightf()}, state->scene.window_margins, state->scene.reference_screen_size);

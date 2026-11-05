@@ -18,7 +18,9 @@ void make_dir(const char* path) {
 #endif
 
 static ng_pack_data ng_pack_data_from_file(ng_string_t path) {
-    FILE* file = fopen(to_cstr(path), "rb");
+    char c_path[256];
+    snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
+    FILE* file = fopen(c_path, "rb");
     if (!file) {
         printf("Failed to open file: %.*s\n", (int)path.size, path.data);
         return (ng_pack_data){0};

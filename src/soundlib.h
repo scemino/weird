@@ -20,7 +20,7 @@ static int32_t cmdPlaySound(dink_thread_t *thread, uint32_t num_params) {
   uint32_t sound_handle;
   if(vm_get_type(thread, 0) == NGString) {
     ng_string_t sound_name = ng_str(vm_get(thread, 0));
-    sound_handle =  audio_play_event_by_name(to_cstr(sound_name));
+    sound_handle =  audio_play_event_by_name(sound_name);
   } else {
     uint32_t event_id = to_int(vm_get(thread, 0));
     sound_handle = audio_play_event_by_id(event_id, is_global);
@@ -99,10 +99,10 @@ static int32_t cmdSoundParam(dink_thread_t *thread, uint32_t num_params) {
     int res_status;
     if (vm_get_type(thread, 2) != NGString) {
         float float_val = to_float(vm_get(thread, 2));
-        res_status = audio_set_parameter_value_float(sound_uid, to_cstr(param_name), float_val, silent);
+        res_status = audio_set_parameter_value_float(sound_uid, param_name, float_val, silent);
     } else {
-        const char* string_val = to_cstr(ng_str(vm_get(thread, 2)));
-        res_status = audio_set_parameter_value_string(sound_uid, to_cstr(param_name), string_val, silent);
+        ng_string_t string_val = ng_str(vm_get(thread, 2));
+        res_status = audio_set_parameter_value_string(sound_uid, param_name, string_val, silent);
     }
 
     if (res_status != 1) {

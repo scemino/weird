@@ -5,7 +5,6 @@
 #define NG_STRING(str) (ng_string_t){(uint8_t *)str, (uint32_t)strlen(str)}
 #define NG_STR(arena, str) ng_string(arena, (const uint8_t *)str, (uint32_t)strlen(str))
 
-static char* to_cstr(ng_string_t str);
 typedef struct str_parse_i32_result_t {
   uint8_t success;
   int32_t value;
@@ -266,7 +265,9 @@ static ng_point_t str_parse_point(ng_string_t str) {
     return (ng_point_t){0, 0};
   float x, y;
   // TODO: remove this sscanf and parse manually to avoid the overhead of sscanf
-  int parsed = sscanf(to_cstr(str), "(%f,%f)", &x, &y);
+  char buf[256];
+  snprintf(buf, sizeof(buf), "%.*s", (int)str.size, str.data);
+  int parsed = sscanf(buf, "(%f,%f)", &x, &y);
   if (parsed != 2) {
     return (ng_point_t){0, 0};
   }
@@ -296,7 +297,9 @@ static ng_rect_t str_parse_rect(ng_string_t str) {
   if (!str.size)
     return (ng_rect_t){0, 0, 0, 0};
   float x1, y1, x2, y2;
-  int parsed = sscanf(to_cstr(str), "((%f,%f),(%f,%f))", &x1, &y1, &x2, &y2);
+  char buf[256];
+  snprintf(buf, sizeof(buf), "%.*s", (int)str.size, str.data);
+  int parsed = sscanf(buf, "((%f,%f),(%f,%f))", &x1, &y1, &x2, &y2);
   if (parsed != 4) {
     return (ng_rect_t){0, 0, 0, 0};
   }
@@ -307,7 +310,9 @@ static ng_quad_t str_parse_quad(ng_string_t str) {
   if (!str.size)
     return (ng_quad_t){0};
   float x1, y1, x2, y2, x3, y3, x4, y4;
-  int parsed = sscanf(to_cstr(str), "((%f,%f),(%f,%f),(%f,%f),(%f,%f))", &x1, &y1, &x2, &y2, &x3, &y3, &x4, &y4);
+  char buf[256];
+  snprintf(buf, sizeof(buf), "%.*s", (int)str.size, str.data);
+  int parsed = sscanf(buf, "((%f,%f),(%f,%f),(%f,%f),(%f,%f))", &x1, &y1, &x2, &y2, &x3, &y3, &x4, &y4);
   if (parsed != 8) {
     return (ng_quad_t){0};
   }
@@ -318,7 +323,9 @@ static color_t str_parse_color(ng_string_t str) {
   if (!str.size)
     return (color_t){0, 0, 0, 0};
   float r, g, b, a;
-  sscanf(to_cstr(str), "{%f,%f,%f,%f}", &r, &g, &b, &a);
+  char buf[256];
+  snprintf(buf, sizeof(buf), "%.*s", (int)str.size, str.data);
+  sscanf(buf, "{%f,%f,%f,%f}", &r, &g, &b, &a);
   return (color_t){.r = r, .g = g, .b = b, .a = a};
 }
 

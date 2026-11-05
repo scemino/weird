@@ -884,27 +884,27 @@ static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_nam
 
     if (e->type == ENTITY_TYPE_ACTOR && !has_anim) {
         uint8_t direction = clamp_facing_dir(e, e->facing_dir);
-        const char* dir_suffix = 0;
+        ng_string_t dir_suffix = NG_STR_EMPTY();
 
         switch (direction) {
             case 1: // Right
                 e->entity_flipped_x = 0;
-                dir_suffix = "right";
+                dir_suffix = NG_STRING("right");
                 break;
 
             case 2: // Left
                 e->entity_flipped_x = !e->no_flip;
-                dir_suffix = "left";
+                dir_suffix = NG_STRING("left");
                 break;
 
             case 4: // Front
                 e->entity_flipped_x = 0;
-                dir_suffix = "front";
+                dir_suffix = NG_STRING("front");
                 break;
 
             case 8: // Back
                 e->entity_flipped_x = 0;
-                dir_suffix = "back";
+                dir_suffix = NG_STRING("back");
                 break;
 
             default:
@@ -912,20 +912,20 @@ static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_nam
                 break;
         }
 
-        if (dir_suffix) {
+        if (dir_suffix.size > 0) {
             if (e->anim_name_remap.type == NGDictionary) {
-                ng_value_t dir_suffix_v = ng_dict_get(ng_dict(e->anim_name_remap), NG_STRING(dir_suffix));
+                ng_value_t dir_suffix_v = ng_dict_get(ng_dict(e->anim_name_remap), dir_suffix);
                 if(dir_suffix_v.type != NGNull) {
-                    dir_suffix = to_cstr(ng_str(dir_suffix_v));
+                    dir_suffix = ng_str(dir_suffix_v);
                 }
             }
 
             if (e->spine) {
                 // Spine : "direction/anim_name" (ex: "right/walk")
-                result = str_format(state->arena, "%s/%.*s", dir_suffix, result.size, result.data);
+                result = str_format(state->arena, "%.*s/%.*s", dir_suffix.size, dir_suffix.data, result.size, result.data);
             } else {
                 // AnimatedSprite : "anim_name_direction" (ex: "walk_right")
-                result = str_format(state->arena, "%.*s_%s", result.size, result.data, dir_suffix);
+                result = str_format(state->arena, "%.*s_%.*s", result.size, result.data, dir_suffix.size, dir_suffix.data);
             }
         }
     }
@@ -1909,14 +1909,18 @@ static void obj_set_blend(entity_t* this, ng_string_t anim_in, ng_string_t anim_
 
     ng_dict_set(state->arena, ng_dict(sub_dict), anim_out, ng_float(duration));
 
-    char* spine_from = to_cstr(anim_in);
-    char* spine_to = to_cstr(anim_out);
+    char spine_from[128];
+    strncpy(spine_from, (char*)anim_in.data, anim_in.size);
+    spine_from[anim_in.size] = '\0';
+    char spine_to[128];
+    strncpy(spine_to, (char*)anim_out.data, anim_out.size);
+    spine_to[anim_out.size] = '\0';
 
     spAnimation* from_anim = spSkeletonData_findAnimation(this->sprite->spine.sp_skel_data, spine_from);
     NG_ASSERT(from_anim != NULL);
     spAnimation* to_anim = spSkeletonData_findAnimation(this->sprite->spine.sp_skel_data, spine_to);
     NG_ASSERT(to_anim != NULL);
-    spAnimationStateData_setMix(this->sprite->spine.sp_anim_data, spine_from, spine_to, duration);
+    spAnimationStateData_setMix(this->sprite->spine.sp_anim_data, from_anim, to_anim, duration);
 }
 
 static int32_t dir_from_angle(int32_t angle) {

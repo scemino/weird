@@ -95,11 +95,11 @@ static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
   }
   ng_value_t v_arr = ng_array(state->arena);
   if(room) {
-    ng_log("Finding all objects in room: %s\n", to_cstr(room->key));
+    ng_log("Finding all objects in room: %.*s\n", (int)room->key.size, room->key.data);
     ng_array_t *arr = ng_arr(v_arr);
     for (uint32_t i = 0; i < room->entities.count; i++) {
       ng_string_t key = ng_dict_str(ng_dict(room->entities.data[i]->table), NG_STRING("_key"));
-      ng_log("Adding object to array: %s (%.*s) [0x%x]\n", to_cstr(room->entities.data[i]->key), (int)key.size, key.data, room->entities.data[i]->id);
+      ng_log("Adding object to array: %.*s (%.*s) [0x%x]\n", (int)room->entities.data[i]->key.size, room->entities.data[i]->key.data, (int)key.size, key.data, room->entities.data[i]->id);
       ng_arr_append(state->arena, arr, room->entities.data[i]->table);
     }
   }

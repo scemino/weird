@@ -127,9 +127,12 @@ static void audio_shutdown(void) {
 }
 #endif
 
-static uint32_t audio_play_event_by_name(const char* name) {
+static uint32_t audio_play_event_by_name(ng_string_t name) {
+    char buf[128];
+    strncpy(buf, (char*)name.data, name.size);
+    buf[name.size] = '\0';
     FMOD_STUDIO_EVENTDESCRIPTION* e = NULL;
-    FMOD_RESULT result = FMOD_Studio_System_GetEvent(state->audio.studio_system, name, &e);
+    FMOD_RESULT result = FMOD_Studio_System_GetEvent(state->audio.studio_system, buf, &e);
     if(result != FMOD_OK) return 0;
     result = FMOD_Studio_EventDescription_CreateInstance(e, &state->audio.instance);
     if(result != FMOD_OK) return 0;
@@ -520,78 +523,87 @@ static uint32_t audio_play_talkie_event_at(int32_t slot, ng_string_t talkie_id, 
     return instance_id;
 }
 
-static int audio_set_parameter_value_string(uint32_t instance_uid, const char* name, const char* label, bool silent) {
+static int audio_set_parameter_value_string(uint32_t instance_uid, ng_string_t name, ng_string_t label, bool silent) {
     int status;
+    char c_name[128];
+    strncpy(c_name, (char*)name.data, name.size);
+    c_name[name.size] = '\0';
+    char c_label[128];
+    strncpy(c_label, (char*)label.data, label.size);
+    c_label[label.size] = '\0';
     if (instance_uid == -1) {
-        FMOD_RESULT res = FMOD_Studio_System_SetParameterByNameWithLabel(state->audio.studio_system, name, label, false);
+        FMOD_RESULT res = FMOD_Studio_System_SetParameterByNameWithLabel(state->audio.studio_system, c_name, c_label, false);
 
         if (res == FMOD_OK) {
             status = 0; 
         } else if (silent) {
             status = 1;
         } else {
-            fprintf(stderr, "Unknown global param %s:%s", name, label);
+            fprintf(stderr, "Unknown global param %s:%s", c_name, c_label);
             status = 1;
         }
         return status;
     }
 
-    if (instance_uid == 0 || name == NULL) {
+    if (instance_uid == 0 || !name.size) {
         status = 0;
         return status;
     }
 
     FMOD_STUDIO_EVENTINSTANCE* instance = _audio_get_fmod_instance(instance_uid);
-    if (FMOD_Studio_EventInstance_SetParameterByNameWithLabel(instance, name, label, false) == FMOD_OK) {
+    if (FMOD_Studio_EventInstance_SetParameterByNameWithLabel(instance, c_name, c_label, false) == FMOD_OK) {
         status = 0;
     } 
-    else if (FMOD_Studio_System_SetParameterByNameWithLabel(state->audio.studio_system, name, label, false) == FMOD_OK) {
+    else if (FMOD_Studio_System_SetParameterByNameWithLabel(state->audio.studio_system, c_name, c_label, false) == FMOD_OK) {
         status = 0;
     } 
     else if (silent) {
         status = 1;
     } 
     else {
-        fprintf(stderr, "Unknown param %s:%s", name, label);
+        fprintf(stderr, "Unknown param %s:%s", c_name, c_label);
         status = 1;
     }
 
     return status;
 }
 
-static int audio_set_parameter_value_float(uint32_t instance_uid, const char* name, float value, bool silent) {
+static int audio_set_parameter_value_float(uint32_t instance_uid, ng_string_t name, float value, bool silent) {
+    char buf[128];
+    strncpy(buf, (char*)name.data, name.size);
+    buf[name.size] = '\0';
     int status;
     if (instance_uid == -1) {
-        FMOD_RESULT res = FMOD_Studio_System_SetParameterByName(state->audio.studio_system, name, value, false);
+        FMOD_RESULT res = FMOD_Studio_System_SetParameterByName(state->audio.studio_system, buf, value, false);
 
         if (res == FMOD_OK) {
             status = 0; 
         } else if (silent) {
             status = 1;
         } else {
-            fprintf(stderr, "Unknown global param %s:%f", name, value);
+            fprintf(stderr, "Unknown global param %s:%f", buf, value);
             status = 1;
         }
         return status;
     }
 
-    if (instance_uid == 0 || name == NULL) {
+    if (instance_uid == 0 || !name.size) {
         status = 0;
         return status;
     }
 
     FMOD_STUDIO_EVENTINSTANCE* instance = _audio_get_fmod_instance(instance_uid);
-    if (FMOD_Studio_EventInstance_SetParameterByName(instance, name, value, false) == FMOD_OK) {
+    if (FMOD_Studio_EventInstance_SetParameterByName(instance, buf, value, false) == FMOD_OK) {
         status = 0;
     } 
-    else if (FMOD_Studio_System_SetParameterByName(state->audio.studio_system, name, value, false) == FMOD_OK) {
+    else if (FMOD_Studio_System_SetParameterByName(state->audio.studio_system, buf, value, false) == FMOD_OK) {
         status = 0;
     } 
     else if (silent) {
         status = 1;
     } 
     else {
-        fprintf(stderr, "Unknown param %s:%f", name, value);
+        fprintf(stderr, "Unknown param %s:%f", buf, value);
         status = 1;
     }
 

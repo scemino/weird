@@ -340,10 +340,10 @@ static int _vm_get_jump_amount(uint32_t inst) {
   return (int)((NG_PARAM1(inst) & 0xFFFF) - 0x7FFF);
 }
 
-static dink_func_t *dink_get_func(dink_t *dink, ng_string_t filename, ng_string_t name, ng_string_t uid) {
-  for (uint32_t i = 0; i < dink->funcs.count; i++) {
-      NG_ASSERT(i < dink->funcs.count);
-      dink_func_t* func = &dink->funcs.data[i];
+static dink_func_t *dink_get_func(ng_string_t filename, ng_string_t name, ng_string_t uid) {
+  for (uint32_t i = 0; i < state->vm.dink->funcs.count; i++) {
+    NG_ASSERT(i < state->vm.dink->funcs.count);
+    dink_func_t* func = &state->vm.dink->funcs.data[i];
     if ((!filename.size || str_equals(func->script_name, filename)) &&
         (!name.size || str_equals(func->name, name)) &&
         (!uid.size || str_equals(uid, func->uid))) {
@@ -351,13 +351,6 @@ static dink_func_t *dink_get_func(dink_t *dink, ng_string_t filename, ng_string_
     }
   }
   return 0;
-}
-
-static char* to_cstr(ng_string_t str) {
-  char* slot_key = ARENA_ALLOC_ARRAY(state->arena, char, str.size + 1);
-  memcpy(slot_key, str.data, str.size);
-  slot_key[str.size] = '\0';
-  return slot_key;
 }
 
 static dink_func_closure_t* clone_closure(arena_t* arena, dink_func_closure_t* original_func) {
@@ -1400,7 +1393,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     }
     case OP_PUSH_FUNCTION: {
       ng_string_t slot_key = ng_str(_vm_get_const(closure->func, NG_PARAM3(inst)));
-      dink_func_t *proto = dink_get_func(state->vm.dink, closure->func->script_name, NG_STR_EMPTY(), slot_key);
+      dink_func_t *proto = dink_get_func(closure->func->script_name, NG_STR_EMPTY(), slot_key);
       dink_func_closure_t* closure2 = vm_closure(state->arena, proto, closure, this_table);
       vm_push(thread, ng_function(closure2));
       break;
@@ -1720,7 +1713,7 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
     uid = cache_entry->value;
   }
   
-  dink_func_t* f = dink_get_func(state->vm.dink, NG_STR_EMPTY(), NG_STR_EMPTY(), uid);
+  dink_func_t* f = dink_get_func(NG_STR_EMPTY(), NG_STR_EMPTY(), uid);
   printf("uid=%.*s f=%p insts.count=%u\n", (int)uid.size, uid.data, (void*)f, f ? f->insts.count : 0);
   NG_ASSERT(f);
   dink_thread_t *thread = vm_new_thread();
@@ -1765,7 +1758,7 @@ static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
   uid = cache_entry->value;
 }
   
-  dink_func_t* f = dink_get_func(state->vm.dink, NG_STR_EMPTY(), NG_STR_EMPTY(), uid);
+  dink_func_t* f = dink_get_func(NG_STR_EMPTY(), NG_STR_EMPTY(), uid);
   printf("uid=%.*s f=%p insts.count=%u\n", (int)uid.size, uid.data, (void*)f, f ? f->insts.count : 0);
   NG_ASSERT(f);
   dink_thread_t *thread = vm_new_thread();

@@ -1,9 +1,13 @@
 static uint8_t os_file_exists(ng_string_t path) {
-    return access(to_cstr(path), F_OK) == 0;
+    char c_path[256];
+    snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
+    return access(c_path, F_OK) == 0;
 }
 
 static ng_pack_data os_load_data_from_file(ng_string_t path) {
-    FILE* file = fopen(to_cstr(path), "rb");
+    char c_path[256];
+    snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
+    FILE* file = fopen(c_path, "rb");
     if (!file) {
         fprintf(stderr, "Failed to open file: %.*s\n", (int)path.size, path.data);
         return (ng_pack_data){0};

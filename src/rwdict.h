@@ -164,7 +164,9 @@ static ng_value_t rwd_read_from_data(arena_t* arena, ng_pack_data data) {
 }
 
 static ng_value_t rwd_read_from_file(arena_t* arena, ng_string_t filename) {
-    FILE* f = fopen(to_cstr(filename), "rt");
+    char path[256];
+    snprintf(path, sizeof(path), "%.*s", (int)filename.size, filename.data);
+    FILE* f = fopen(path, "rt");
     ng_pack_data data = {0};
     if(f) {
         fseek(f, 0, SEEK_END);
@@ -259,7 +261,9 @@ static void rwd_write_value(dict_writer_t* writer, ng_value_t value) {
 }
 
 static void rwd_write_to_file(arena_t* arena, ng_string_t filename, ng_value_t value) {
-    FILE* f = fopen(to_cstr(filename), "wt");
+    char path[256];
+    snprintf(path, sizeof(path), "%.*s", (int)filename.size, filename.data);
+    FILE* f = fopen(path, "wt");
     if(f) {
         dict_writer_t writer = { .arena = arena, .dict = value, .level = 0, .file = f };
         rwd_write_value(&writer, value);

@@ -411,7 +411,8 @@ static int32_t cmdGetPrivatePref(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdRegexCompile(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t pattern = ng_str(vm_get(thread, 0));
-  char* c_pattern = to_cstr(pattern);
+  char c_pattern[256];
+  snprintf(c_pattern, sizeof(c_pattern), "%.*s", (int)pattern.size, pattern.data);
   const char* err = 0;
   uint32_t compiled_size = (uint32_t)pm_expsize(c_pattern, &err);
   pm_Regex* regex = malloc(compiled_size);  
@@ -709,14 +710,14 @@ static int32_t cmdSystemTime(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdStrTime(dink_thread_t *thread, uint32_t num_params) {
-  const char* format = "%F";
+  char format[256] = "%F";
   time_t t = time(0);
   if(num_params == 1) {
     ng_value_t v = vm_get(thread, 0);
     if(v.type == NGInteger) {
       t = ng_int(v);
     } else if(v. type == NGString) {
-      format = to_cstr(ng_str(v));
+      snprintf(format, sizeof(format), "%.*s", (int)ng_str(v).size, ng_str(v).data);
     } else {
       NG_ASSERT(0 && "Invalid type for strtime");
     }
@@ -724,11 +725,10 @@ static int32_t cmdStrTime(dink_thread_t *thread, uint32_t num_params) {
     ng_value_t v1 = vm_get(thread, 0);
     ng_value_t v2 = vm_get(thread, 1);
     t = ng_int(v2);
-    format = to_cstr(ng_str(v1));
+    snprintf(format, sizeof(format), "%.*s", (int)ng_str(v1).size, ng_str(v1).data);
   } else {
     NG_ASSERT(0 && "Invalid number of parameters for strtime");
   }
-  //size_t strftime (char* ptr, size_t maxsize, const char* format,                 const struct tm* timeptr );
   char buf[256];
   strftime(buf, sizeof(buf), format, localtime(&t));
   ng_value_t str = NG_STR(state->arena, buf);
