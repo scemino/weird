@@ -771,7 +771,11 @@ static void app_event(const sapp_event* event) {
                 if(event->type == SAPP_EVENTTYPE_KEY_DOWN) {
                     scene_key_down(mapped_key, mod_keys);
                 } else {
-                    scene_key_up(mapped_key, mod_keys);
+                    if((mod_keys & kNGKeyModifierControl) && mapped_key == kNGKeyD) {
+                        state->debug.show_debug = !state->debug.show_debug;
+                    } else {
+                        scene_key_up(mapped_key, mod_keys);
+                    }
                 }
             }
             break;
@@ -831,7 +835,9 @@ static void app_frame(void) {
     
     // draw
     simgui_new_frame(&(simgui_frame_desc_t){ .width = dw, .height = dh, .delta_time = sapp_frame_duration(), .dpi_scale = dpi });
-    PHASE("dbg_draw", dbg_draw());
+    if(state->debug.show_debug) {
+        PHASE("dbg_draw", dbg_draw());
+    }   
     sgl_defaults();
 
     ng_rect_t viewport;

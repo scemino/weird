@@ -1802,6 +1802,7 @@ typedef struct app_state_t{
 	saveload_cache_entry_t save_load_cache[10];
 
 	struct {
+		uint8_t show_debug;
 		uint8_t show_hotspot;
 		uint8_t show_path;
 		uint8_t ignore_walkbox_set;
