@@ -34,7 +34,7 @@ typedef struct ng_pack_iter {
 static void ng_packs_init(arena_t *arena, ng_string_t pack_dir);
 static ng_pack_file_info ng_packs_entry(ng_string_t entry);
 // read data from the given entry of a set of packs.
-static ng_pack_data ng_packs_read(ng_string_t entry);
+static ng_pack_data ng_packs_read(arena_t* arena, ng_string_t entry);
 static ng_pack_data ng_packs_read_buf(ng_string_t entry, ng_pack_data buffer);
 static ng_pack_data ng_packs_read_yack(ng_string_t entry);
 static ng_pack_data ng_packs_read_yack_buf(ng_string_t entry, ng_pack_data buffer);
@@ -367,9 +367,9 @@ static uint8_t ng_packs_next(ng_pack_iter* iter, ng_string_t* key) {
 }
 #endif
 
-static ng_pack_data ng_packs_read(ng_string_t entry) {
+static ng_pack_data ng_packs_read(arena_t* arena, ng_string_t entry) {
   ng_pack_file_info info = ng_packs_entry(entry);
-  ng_pack_data data = (ng_pack_data){.data = ARENA_ALLOC_ARRAY(ng_packs.arena, uint8_t, info.len), .size = info.len};
+  ng_pack_data data = (ng_pack_data){.data = ARENA_ALLOC_ARRAY(arena, uint8_t, info.len), .size = info.len};
   return ng_packs_read_buf(entry, data);
 }
 

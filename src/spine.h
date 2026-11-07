@@ -31,13 +31,15 @@ static spAtlas* spine_make_atlas(arena_t* arena, ng_pack_data atlas_data) {
 }
 
 static void spine_make_skeleton(ng_spine_t* spine, arena_t* arena, ng_string_t spine_file) {
-  ng_string_t skel_json_entry = str_format(arena, "%.*s.anim", spine_file.size, spine_file.data);
-  ng_pack_data skel_json_data = ng_packs_read(skel_json_entry);
+  uint64_t temp_arena_pos = arena_pos(state->temp_arena);
+  ng_string_t skel_json_entry = str_format(state->temp_arena, "%.*s.anim", spine_file.size, spine_file.data);
+  ng_pack_data skel_json_data = ng_packs_read(state->arena, skel_json_entry);
   spSkeletonJson* skel_json = spSkeletonJson_create(spine->sp_atlas);
   spSkeletonData* sp_skel_data = spSkeletonJson_readSkeletonData(skel_json, (const char*)skel_json_data.data);
   spSkeletonJson_dispose(skel_json);
   spine->sp_anim_data = spAnimationStateData_create(sp_skel_data);
   spine->sp_skel_data = sp_skel_data;
+  arena_restore(state->temp_arena, temp_arena_pos);
 }
 
 static ng_spine_triggered_event_info_t* _spine_next_triggered_event_info(ng_spine_t* instance) {

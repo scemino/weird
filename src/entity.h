@@ -579,6 +579,7 @@ static entity_t* obj_from_key(ng_string_t key) {
 
 // j_GGSpineSprite::newWithName
 static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity) {
+  uint64_t temp_arena_pos = arena_pos(state->temp_arena);
   entity->spine = 1;
   str_find_result_t res = str_find(spine_file, ':');
   ng_string_t skin_name = {0};
@@ -586,8 +587,8 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
     skin_name = (ng_string_t){spine_file.data+res.index+1, spine_file.size - res.index-1};
     spine_file = (ng_string_t){spine_file.data, res.index};
   }
-  ng_string_t atlas = str_format(arena, "%.*s-hd.atlas", (int)spine_file.size, spine_file.data);
-  ng_pack_data atlas_data = ng_packs_read(atlas);
+  ng_string_t atlas = str_format(state->temp_arena, "%.*s-hd.atlas", (int)spine_file.size, spine_file.data);
+  ng_pack_data atlas_data = ng_packs_read(state->arena, atlas);
 
   // create atlas from file data
   entity->sprite = ARENA_ZALLOC(arena, ng_game_image);
@@ -604,6 +605,7 @@ static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* ent
   obj_spine_sprite_set_skin(entity, res.found ? skin_name: spine_file);
   // TODO: ng_string_t filename = str_format(arena, "%.*s.blend", (int)spine_file.size, spine_file.data);
   // obj_spine_sprite_set_blend_array(entity, entity->sprite->spine.blend);
+  arena_restore(state->temp_arena, temp_arena_pos);
 }
 
 static void set_anim(arena_t* arena, entity_t* entity, ng_string_t anim) {

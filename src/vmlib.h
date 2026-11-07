@@ -119,11 +119,10 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdPrintlog(dink_thread_t *thread, uint32_t num_params) {
-  fprintf(stdout, "#%d", ng_int(vm_get(thread, 0)));
-  for (uint32_t i = 1; i < num_params; i++) {
-    dumpf(stdout, vm_get(thread, i), 1);
-  }
-  fprintf(stdout, "\n");
+  // for (uint32_t i = 1; i < num_params; i++) {
+  //   dumpf(stdout, vm_get(thread, i), 1);
+  // }
+  // fprintf(stdout, "\n");
   
   return 0;
 }

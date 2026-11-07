@@ -118,14 +118,18 @@ static void ng_load_png_data(ng_pack_data data, ng_string_t label, sg_view view)
 }
 
 static void ng_load_ktx(ng_string_t entry, sg_view view) {
-  ng_pack_data data = ng_packs_read(entry);
+  uint64_t temp_arena_pos = arena_pos(state->temp_arena);
+  ng_pack_data data = ng_packs_read(state->arena, entry);
   ng_load_ktx_data(data, entry, view);
+  arena_restore(state->temp_arena, temp_arena_pos);
 }
 
 #if 0
 static void ng_load_png(ng_string_t entry, sg_view view) {
+  uint64_t temp_arena_pos = arena_pos(state->temp_arena);
   ng_pack_data data = ng_packs_read(entry);
   ng_load_png_data(data, entry, view);
+  arena_restore(state->temp_arena, temp_arena_pos);
 }
 #endif
 
@@ -170,9 +174,10 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
   if(name.size == 0)
     return 0;
 
+  uint64_t temp_arena_pos = arena_pos(state->temp_arena);
   // TODO: put in cache the spritesheets already loaded
   for (int n = 0; n < 9; n++) {
-    ng_string_t spritesheet_name = str_format(arena, "%.*s%d-hd.json", (int)sheet.size, sheet.data, n);
+    ng_string_t spritesheet_name = str_format(state->temp_arena, "%.*s%d-hd.json", (int)sheet.size, sheet.data, n);
     // check in cache first
     ng_spritesheet* spritesheet = ng_ptr(ng_dict_get(&state->cache.spritesheets, spritesheet_name));
     if(!spritesheet) {
@@ -185,16 +190,16 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
     }
 
     // TODO: check settings to use the correct quality: sd, hd, 4k
-    ng_string_t ss_image_name = str_format(arena, "%.*s%d-hd", (int)sheet.size, sheet.data, n);
+    ng_string_t ss_image_name = str_format(state->temp_arena, "%.*s%d-hd", (int)sheet.size, sheet.data, n);
     ng_image_entry* entry = ng_shgetp_null(state->cache.images, ss_image_name);
     if(!entry) {
-      ng_string_t image_ktx = str_format(arena, "%.*s.ktxbz", (int)ss_image_name.size, ss_image_name.data);
-      ng_pack_data data = ng_packs_read(image_ktx);
+      ng_string_t image_ktx = str_format(state->temp_arena, "%.*s.ktxbz", (int)ss_image_name.size, ss_image_name.data);
+      ng_pack_data data = ng_packs_read(state->temp_arena, image_ktx);
       if(data.size) {
         ng_load_ktx_data(data, ss_image_name, spritesheet->view);
       } else {
-        ng_string_t image_png = str_format(arena, "%.*s.png", (int)ss_image_name.size, ss_image_name.data);
-        data = ng_packs_read(image_png);
+        ng_string_t image_png = str_format(state->temp_arena, "%.*s.png", (int)ss_image_name.size, ss_image_name.data);
+        data = ng_packs_read(state->temp_arena, image_png);
         if(data.size) {
           ng_load_png_data(data, image_png, spritesheet->view);
         }
@@ -210,10 +215,13 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
         ng_image* image = ARENA_ALLOC(arena, ng_image);
         image->ss_img = img;
         image->view = spritesheet->view;
+        arena_restore(state->temp_arena, temp_arena_pos);
         return image;
       }
     }
   }
+
+  arena_restore(state->temp_arena, temp_arena_pos);
   return 0;
 }
 

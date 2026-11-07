@@ -697,9 +697,11 @@ static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdLoadTsv(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t filename = ng_str(vm_get(thread, 0));
-  ng_pack_data text_data = ng_packs_read(filename);
+  uint64_t temp_arena_pos = arena_pos(state->temp_arena);
+  ng_pack_data text_data = ng_packs_read(state->arena, filename);
   ng_value_t value = load_tsv(state->arena, text_data);
   vm_push(thread, value);
+  arena_restore(state->temp_arena, temp_arena_pos);
   return 1;
 }
 
@@ -764,14 +766,18 @@ static int32_t cmdNormalize(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdLoadTsvArray(dink_thread_t *thread, uint32_t num_params) {
-  ng_pack_data text_data = ng_packs_read(ng_str(vm_get(thread, 0)));
+  uint64_t temp_arena_pos = arena_pos(state->temp_arena);
+  ng_pack_data text_data = ng_packs_read(state->arena, ng_str(vm_get(thread, 0)));
   vm_push(thread, load_tsv_array_array(state->arena, text_data));
+  arena_restore(state->temp_arena, temp_arena_pos);
   return 1;
 }
 
 static int32_t cmdLoadArray(dink_thread_t *thread, uint32_t num_params) {
-  ng_pack_data text_data = ng_packs_read(ng_str(vm_get(thread, 0)));
+  uint64_t temp_arena_pos = arena_pos(state->temp_arena);
+  ng_pack_data text_data = ng_packs_read(state->arena, ng_str(vm_get(thread, 0)));
   vm_push(thread, load_array(state->arena, text_data));
+  arena_restore(state->temp_arena, temp_arena_pos);
   return 1;
 }
 

@@ -24,7 +24,7 @@ static void font_init(float dpi_scale) {
 
 static ng_font* font_create(ng_string_t name, float size) {
 	NG_ASSERT(name.size < 64);
-	ng_pack_data font_data = ng_packs_read(name);
+	ng_pack_data font_data = ng_packs_read(state->arena, name);
 	char name_buf[64];
 	strncpy(name_buf, (char*)name.data, name.size);
 	name_buf[name.size] = '\0';

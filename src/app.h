@@ -502,20 +502,25 @@ static void _app_init_consts(void) {
 }
 
 static void app_init(void) {
+    uint64_t temp_arena_pos = arena_pos(state->temp_arena);
     PHASE("ng_packs_init", ng_packs_init(state->arena, state->pack_path));
     dink_t *dink;
     PHASE("dink parse",{
-        ng_pack_data data = ng_packs_read(NG_STRING("Weird.dink"));
+        ng_pack_data data = ng_packs_read(state->arena, NG_STRING("Weird.dink"));
         dink = dink_parse(state->arena, data);
         state->vm.dink = dink;
     });
 
-    state->default_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Prefs.json"));
+    PHASE("prefs load", {
+        state->default_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Prefs.json"));
+    });
     settings_init_once();
     // TODO: activate private prefs
     //state->private_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Save.dat"));
     state->private_prefs.data = ng_dictionary(state->arena);
-    scene_set_language(ng_dict_str_or(ng_dict(state->default_prefs.data), NG_STRING("language"), NG_STRING("en")));
+    PHASE("set language", {
+        scene_set_language(ng_dict_str_or(ng_dict(state->default_prefs.data), NG_STRING("language"), NG_STRING("en")));
+    });
     state->game.language_vo = ng_dict_str_or(ng_dict(state->default_prefs.data), NG_STRING("languageVO"), NG_STRING("en"));
 
     stm_setup();
@@ -584,7 +589,7 @@ static void app_init(void) {
     PHASE("audio_init", audio_init());
     PHASE("audio_load_banks", audio_load_banks());
 
-    state->cursor.image = room_get_image(state->arena, NG_STRING("GameSheet"), NG_STRING("cursor")); // or touch_cursor
+    PHASE("cursor", state->cursor.image = room_get_image(state->arena, NG_STRING("GameSheet"), NG_STRING("cursor"))); // or touch_cursor
 
     // init constants
     ng_point_t screen = scene_aspect_size(sapp_widthf(), sapp_heightf(), SCREEN_WIDTH, SCREEN_HEIGHT, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
@@ -606,14 +611,16 @@ static void app_init(void) {
     _app_init_consts();
 
     // run boot scripts
-    dink_func_t *boot_root = &dink->funcs.data[0];
-    for (uint32_t i = 1; i < dink->funcs.count; i++) {
-        if (str_cequals(dink->funcs.data[i].name, "$root$")) {
-            dink_func_t* f =  &dink->funcs.data[i];
-            vm_run_function(f, 0, 0);
+    PHASE("boot", { 
+        dink_func_t *boot_root = &dink->funcs.data[0];
+        for (uint32_t i = 1; i < dink->funcs.count; i++) {
+            if (str_cequals(dink->funcs.data[i].name, "$root$")) {
+                dink_func_t* f =  &dink->funcs.data[i];
+                vm_run_function(f, 0, 0);
+            }
         }
-    }
-    state->thread = vm_run_function(boot_root, 0, 0);
+        state->thread = vm_run_function(boot_root, 0, 0);
+    });
 
     // enable all debug flags
     // ng_dict_set(state->arena, ng_dict(vm->root_table), NG_STRING("_d_abundant_collectables"), ng_integer(1));
@@ -640,6 +647,7 @@ static void app_init(void) {
     vm_run_function(f_main, 0, 0);
 
     scene_set_layout((ng_point_t){sapp_widthf(), sapp_heightf()}, state->scene.window_margins, state->scene.reference_screen_size);
+    arena_restore(state->temp_arena, temp_arena_pos);
 }
 
 static int to_mouse_button(int sapp_mouse_button) {

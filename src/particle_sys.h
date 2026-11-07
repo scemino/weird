@@ -119,13 +119,13 @@ static emitter_template_t* ps_new_emitter_template(arena_t* arena, ng_dictionary
             e->texture_name = str_append(arena, e->texture_name, NG_STRING(".png"));
         }
 
-        ng_pack_data data = ng_packs_read(e->texture_name);
+        ng_pack_data data = ng_packs_read(state->arena, e->texture_name);
         if(data.size) {
             ng_load_png_data(data, e->texture_name, e->texture);
         } else {
             ng_string_t texture_name = str_substr(e->texture_name, 0, e->texture_name.size - 4);
             texture_name = str_append(arena, texture_name, NG_STRING(".ktxbz"));
-            ng_pack_data data = ng_packs_read(texture_name);
+            ng_pack_data data = ng_packs_read(state->arena, texture_name);
             ng_load_ktx_data(data, texture_name, e->texture);
         }
     } else if (texture_data_str.size) {
