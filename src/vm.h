@@ -296,7 +296,7 @@ static void vm_push_null(dink_thread_t *thread) {
 
 static ng_value_t _vm_get_const(dink_func_t *func, uint32_t index) {
   NG_ASSERT((index < func->consts.count) && "Invalid index for const");
-  return func->consts.data[index];
+  return state->vm.dink->consts[func->consts.start + index];
 }
 
 static const char *opcode_names[] = {
@@ -807,16 +807,16 @@ static void vm_dump_callstack(dink_thread_t* t) {
   printf("Callstack:\n");
   if(!t->callstack.count) return;
   int i = t->callstack.count - 1;
-  int line_index = 0;
+  // int line_index = 0;
   for(; i >= 0; i--) {
     const dink_func_closure_t* closure = t->callstack.data[i];
     if (!closure) {
       continue;
     }
-    const line_info_t* line = &closure->func->line_infos.data[line_index];
-    if(closure->pc > line->to) {
-      line = &closure->func->line_infos.data[++line_index];
-    }
+    // const line_info_t* line = &state->vm.dink->line_infos[closure->func->line_infos.start + line_index];
+    // if(closure->pc > line->to) {
+    //   line = &state->vm.dink->line_infos[closure->func->line_infos.start + ++line_index];
+    // }
     if(str_cequals(closure->func->name, "lamda")) {
       printf("  uid_%.*s @ %.*s(%d)\n", (int)closure->func->uid.size, closure->func->uid.data, (int)closure->func->script_name.size, closure->func->script_name.data, closure->pc);
     } else {
@@ -841,7 +841,8 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
     if (thread->state == THREAD_PAUSED) return THREAD_PAUSED;
 
     NG_ASSERT(closure->pc < closure->func->insts.count);
-    uint32_t inst = closure->func->insts.data[closure->pc++];
+    NG_ASSERT(closure->func->insts.start + closure->pc < MAX_INSTS);
+    uint32_t inst = state->vm.dink->insts[closure->func->insts.start + closure->pc++];
     int opcode = NG_OP(inst);
     NG_ASSERT(opcode >= 0 && opcode <= 0x36);
 
@@ -862,7 +863,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       }
 
       // fallback: native function lookup (only for a specific opcode range)
-      if ((NG_OP(closure->func->insts.data[closure->pc]) - 0x17 > 1)) {
+      if ((NG_OP(state->vm.dink->insts[closure->func->insts.start + closure->pc]) - 0x17 > 1)) {
         fprintf(stderr, "Variable not found: %.*s in %.*s\n", (int)var_name.size, var_name.data, (int)closure->func->name.size, closure->func->name.data);
         vm_dump_callstack(thread);
         return THREAD_ERROR;
@@ -965,11 +966,11 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
       if (v_func.type == NGNatFunction) {
           closure->pc--;
           uint32_t params_pushed = NG_PARAM3(inst);
-          closure->func->insts.data[closure->pc-1] = OP_NOP;
+          state->vm.dink->insts[closure->func->insts.start + closure->pc-1] = OP_NOP;
           uint32_t new_opcode = (NG_OP(inst) == OP_FCALL) ? OP_FCALL_NATIVE : OP_CALL_NATIVE;
           new_opcode |= (params_pushed << 0x17);
           new_opcode |= (v_func.value.integer << 7);
-          closure->func->insts.data[closure->pc] = new_opcode;
+          state->vm.dink->insts[closure->func->insts.start + closure->pc] = new_opcode;
           break;
       } else if (v_func.type == NGClosure) {
         closure->enclosing_table = this_table;
@@ -1369,7 +1370,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
         temp = _vm_pop(thread);
         b = &temp;
       } else {
-        b = &closure->func->consts.data[NG_PARAM3(inst)];
+        b = &state->vm.dink->consts[closure->func->consts.start + NG_PARAM3(inst)];
       }
 
       vm_math_ref(thread, NG_PARAM2(inst), a, b);

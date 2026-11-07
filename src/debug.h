@@ -979,7 +979,9 @@ static void dbg_stats(void) {
     igText("Entities: %u/%u", state->entities.count, MAX_ENTITIES);
     igText("Threads: %u/%u", state->vm.threads.count, MAX_THREADS);
     igText("Rooms: %u/%u", state->rooms.count, MAX_ROOMS);
-    igText("Functions: %u/%u", state->vm.dink ? state->vm.dink->funcs.count : 0, MAX_FUNCS);
+    igText("Functions: %u/%u", state->vm.dink->funcs.count, MAX_FUNCS);
+    igText("Instructions: %u/%u", state->vm.dink->inst_count, MAX_INSTS);
+    igText("Constants: %u/%u", state->vm.dink->const_count, MAX_CONSTS);
     igSeparator();
     
     ng_string_t str_used_arena = _format_size(_dbg_total_arena_used(state->arena));

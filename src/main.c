@@ -1,16 +1,9 @@
 #include "nglib.h"
 
-typedef struct TValue {
-  ng_string_t key;
-  int value;
-} TValue;
-
 int main(int argc, char **argv) {
   if (argc == 2) {
     app_state_init();
     keyboard_init();
-    arena_t *audio_arena = arena_init(MB(1));
-    state->audio.arena = audio_arena;
     state->pack_path = NG_STRING(argv[1]);
     sokol_main(argc, argv);
     sapp_desc desc = {

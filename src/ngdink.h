@@ -88,19 +88,22 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_func_t* fun
 			case 0xfd4bc33a: { // consts
 				uint32_t len = read_uint32(&s);
 				uint32_t end = s.pos + len;
+				func->consts.count = 0;
+				func->consts.start = state->vm.dink->const_count;
 				while(s.pos < end) {
-					NG_ASSERT(func->consts.count < MAX_CONSTS);
+					NG_ASSERT(state->vm.dink->const_count < MAX_CONSTS);
 					uint32_t type = read_uint32(&s);
 					uint32_t value = read_uint32(&s);
+					func->consts.count++;
 					switch(type) {
 						case 0x102:
-						func->consts.data[func->consts.count++] = ng_integer((int32_t)value);
+						state->vm.dink->consts[state->vm.dink->const_count++] = ng_integer((int32_t)value);
 						break;
 						case 0x103:
-						func->consts.data[func->consts.count++] = ng_float(*(float*)(uint32_t*)(&value));
+						state->vm.dink->consts[state->vm.dink->const_count++] = ng_float(*(float*)(uint32_t*)(&value));
 						break;
 						case 0x204:
-						func->consts.data[func->consts.count++] = NG_STR(arena, (const char*)(func->strings.data + value));
+						state->vm.dink->consts[state->vm.dink->const_count++] = NG_STR(arena, (const char*)(func->strings.data + value));
 						break;
 						default:
 						NG_ASSERT(0 && "Unknown const type");
@@ -113,8 +116,12 @@ static void _dink_parse_func(arena_t* arena, ng_pack_data data, dink_func_t* fun
 			case 0x55ed4d1d: { // instructions
 				uint32_t len = read_uint32(&s);
 				uint32_t end = s.pos + len;
-				memcpy(func->insts.data, s.data.data + s.pos, len);
 				func->insts.count = len / sizeof(uint32_t);
+				func->insts.start = state->vm.dink->inst_count;
+				func->insts.count = func->insts.count;
+				memcpy(state->vm.dink->insts + state->vm.dink->inst_count, s.data.data + s.pos, len);
+				state->vm.dink->inst_count += func->insts.count;
+				
 				s.pos = end;
 				break;
 			}
@@ -153,6 +160,7 @@ static dink_t* dink_parse(arena_t* arena, ng_pack_data data) {
   stream_t s = stream_init(data);
   dink_t* dink = ARENA_ALLOC(arena, dink_t);
   dink->funcs.count = 0;
+  state->vm.dink = dink;
 
   while(s.pos < s.data.size) {
 	if (read_uint32(&s) != 0x3441789C)

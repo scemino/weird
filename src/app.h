@@ -73,6 +73,9 @@ static void app_state_init(void) {
 
         os_mutex_init(&state->audio.callback_mutex);
     });
+
+    arena_t *audio_arena = arena_init(MB(1));
+    state->audio.arena = audio_arena;
 }
 
 static void app_quit_now(void) {

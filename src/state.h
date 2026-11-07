@@ -1,13 +1,13 @@
 #define MAX_ENTITIES                  (1024*10)
 #define MAX_LAYERS                    (11)
 #define MAX_ZOOM_MAGNETS              (5)
-#define MAX_OBJECTS_BY_ROOM          (200)
+#define MAX_OBJECTS_BY_ROOM           (200)
 #define MAX_FUNCS                     (8192)
 #define MAX_STRINGS                   (512)
-#define MAX_INST_SEGMENTS             (4096)
-#define MAX_CONSTS                    (512)
+#define MAX_LINES                     (33554432)
+#define MAX_CONSTS                    (100000)
 #define MAX_LOCALS                    (256)
-#define MAX_INSTS                     (4096)
+#define MAX_INSTS                     (270000)
 #define MAX_PARAM_DEFAULTS            (8)
 #define NG_MAX_PACKS                  (12)
 #define MAX_SPRITESHEETS              (120)
@@ -19,7 +19,7 @@
 #define MAX_INPUT_STATES              (9)
 #define MAX_ANIMS                     (254)
 #define MAX_ANIMS_BY_OBJ              (32)
-#define MAX_ROOMS                     (300)
+#define MAX_ROOMS                     (200)
 #define MAX_FONTS                     (64)
 #define MAX_SAY_LINES                 (7)
 #define MAX_ATTACHED_IMAGES           (5)
@@ -947,42 +947,11 @@ typedef enum dink_opcode_t {
 	UNKNOWN,
 } dink_opcode_t;
 
-typedef struct strings_t {
-	const char* data[MAX_STRINGS];
-	uint32_t count;
-} strings_t;
-
-typedef struct line_info_t {
-	uint32_t line;
-	uint32_t from;
-	uint32_t to;
-} line_info_t;
-
-typedef struct line_infos_t {
-	line_info_t data[MAX_INST_SEGMENTS];
-	uint32_t count;
-} line_infos_t;
-
-typedef struct dink_consts_t {
-	ng_value_t data[MAX_CONSTS];
-	uint32_t count;
-} dink_consts_t;
-
-typedef struct dink_insts_t {
-	uint32_t data[MAX_INSTS];
-	uint32_t count;
-} dink_insts_t;
-
-typedef struct dink_unknown_t {
-	uint32_t unk1;
-	uint32_t unk2;
-	uint32_t unk3;
-} dink_unknown_t;
-
-typedef struct dink_param_defaults_t {
-	uint32_t data[MAX_PARAM_DEFAULTS];
-	uint32_t count;
-} dink_param_defaults_t;
+// typedef struct line_info_t {
+// 	uint32_t line;
+// 	uint32_t from;
+// 	uint32_t to;
+// } line_info_t;
 
 typedef struct ng_pack_data {
 	uint8_t* data;
@@ -990,18 +959,34 @@ typedef struct ng_pack_data {
 } ng_pack_data;
 
 typedef struct dink_func_t {
+	// struct {
+	// 	uint32_t start;
+	// 	uint16_t count;
+	// } line_infos;
+	struct {
+		uint32_t data[MAX_PARAM_DEFAULTS];
+		uint32_t count;
+	} param_defaults;
+	ng_pack_data strings;
 	ng_string_t uid;
 	ng_string_t name;
 	ng_string_t script_name;
+	// struct dink_unknown_t {
+	// 	uint32_t unk1;
+	// 	uint32_t unk2;
+	// 	uint32_t unk3;
+	// } unknown;
+	struct {
+		uint32_t start;
+		uint16_t count;
+	} insts;
+	struct { 
+		uint32_t start;
+		uint16_t count;
+	} consts;
 	uint8_t param_count;
 	uint8_t local_count;
 	uint8_t uses_upvars;
-	ng_pack_data strings;
-	line_infos_t line_infos;
-	dink_consts_t consts;
-	dink_insts_t insts;
-	dink_unknown_t unknown;
-	dink_param_defaults_t param_defaults;
 } dink_func_t;
 
 typedef struct dink_locals_t {
@@ -1020,13 +1005,17 @@ typedef struct dink_func_closure_t {
     uint8_t is_clone;
 } dink_func_closure_t;
 
-typedef struct dink_funcs_t {
-	dink_func_t data[MAX_FUNCS];
-	uint32_t count;
-} dink_funcs_t;
-
-typedef struct dink_t {
-	dink_funcs_t funcs;
+typedef struct {
+	struct {
+		dink_func_t data[MAX_FUNCS];
+		uint32_t count;
+	} funcs;
+	ng_value_t consts[MAX_CONSTS];
+	// line_info_t line_infos[MAX_LINES];
+	uint32_t insts[MAX_INSTS];
+	uint32_t inst_count;
+	uint32_t const_count;
+	uint32_t line_count;
 } dink_t;
 
 typedef enum ng_game_image_type {
@@ -1473,58 +1462,58 @@ typedef struct programmer_sound_map_item_t {
 } programmer_sound_map_item_t;
 
 typedef struct ng_settings_t {
-	float TIME_SCALE;
-	uint8_t TESTER_PICKUP;
-	uint8_t TESTER_JUMP;
-	uint8_t TESTER_GLOBALS;
-	float CAMERA_SHAKE;
-	float CAMERA_SHAKE_DECAY;
 	ng_point_t SAFE_SAYLINE_MARGIN;
-	uint8_t RUN_NO_FOCUS;
-	uint8_t RIGHT_CLICK_SKIPS_DIALOG;
-	uint8_t DISPLAY_WARNINGS;
 	int32_t INPUT_ON_DELAY;
 	int32_t CACHE_KEEP_GENERATIONS;
-	float CACHE_KEEP_TIME;
 	int32_t CACHE_SPRITE_TRANSITIONS;
 	int32_t CACHE_VERBOSE;
-	uint8_t NO_ACHIEVEMENTS;
-	float ADHOCALYTICS;
-	uint8_t PRELOADING;
-	uint8_t TESTER;
-	uint8_t CURSOR_IN_SCREENSHOT;
-	float SAYLINE_SKIP_DELAY;
 	int32_t SAYLINE_MODE;
-	float SAFE_AREA_SIZE;
 	ng_point_t SAFE_AREA_OFFSET;
-	int32_t PAUSE_WHEN_IDLE;
+	ng_point_t CONTROLLER_SPEED;
+	float TIME_SCALE;
+	float CAMERA_SHAKE;
+	float CAMERA_SHAKE_DECAY;
+	float CACHE_KEEP_TIME;
+	float ADHOCALYTICS;
+	float SAYLINE_SKIP_DELAY;
+	float SAFE_AREA_SIZE;
 	float LONG_HOLD_TIME;
-	uint8_t LOCAL_ACHIEVEMENTS;
-	uint8_t SHOW_ACHIEVEMENTS;
 	float TOUCH_SCALE_UP;
 	float TOUCH_SCALE_DOWN;
 	float TOUCH_HIT_EPSILON;
 	float GARBAGE_COLLECT_TIME;
 	float GARBAGE_COLLECT_LEVEL;
-	int32_t SHOW_FPS;
-	int32_t SHOW_TEXTURES;
-	int32_t SHOW_SOUNDS;
-	uint8_t DISABLE_CONTROLLER;
-	uint8_t FORCE_TOUCH;
-	uint8_t FORCE_CONTROLLER;
-	int32_t TOUCH_MOVED_SLOP;
-	int32_t TOUCH_SWIPE_DISTANCE;
-	int32_t TOUCH_SWIPE_LATERAL_LIMIT;
 	float WALK_SPEED;
 	float FAST_WALK_SPEED;
 	float WHEEL_SPEED;
 	float INPUT_MODE_CHANGE_DELAY;
-	uint8_t INIT_STEAM;
 	float CAMERA_SPEED;
-	ng_point_t CONTROLLER_SPEED;
 	float SAYLINE_SPEED;
 	float DOUBLE_CLICK_TIME;
 	float SWIPE_TIME;
+	int32_t PAUSE_WHEN_IDLE;
+	int32_t SHOW_FPS;
+	int32_t SHOW_TEXTURES;
+	int32_t SHOW_SOUNDS;
+	int32_t TOUCH_MOVED_SLOP;
+	int32_t TOUCH_SWIPE_DISTANCE;
+	int32_t TOUCH_SWIPE_LATERAL_LIMIT;
+	uint8_t TESTER_PICKUP;
+	uint8_t TESTER_JUMP;
+	uint8_t TESTER_GLOBALS;
+	uint8_t RUN_NO_FOCUS;
+	uint8_t RIGHT_CLICK_SKIPS_DIALOG;
+	uint8_t DISPLAY_WARNINGS;
+	uint8_t NO_ACHIEVEMENTS;
+	uint8_t PRELOADING;
+	uint8_t TESTER;
+	uint8_t CURSOR_IN_SCREENSHOT;
+	uint8_t LOCAL_ACHIEVEMENTS;
+	uint8_t SHOW_ACHIEVEMENTS;
+	uint8_t DISABLE_CONTROLLER;
+	uint8_t FORCE_TOUCH;
+	uint8_t FORCE_CONTROLLER;
+	uint8_t INIT_STEAM;
 	uint8_t WATERMARK_DOTS;
 	uint8_t ENFORCE_VERSION;
 } ng_settings_t;
@@ -1736,7 +1725,7 @@ typedef struct app_state_t{
 
 	struct {
 		ng_value_t root_table;
-		dink_t *dink;
+		dink_t* dink;
 		struct {
 			dink_nat_func_t data[MAX_NAT_FUNCS];
 			uint32_t count;
