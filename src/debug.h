@@ -363,7 +363,8 @@ static void dbg_room_objects(void) {
 
         if(igTreeNodePtr(ent, "Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id)) {
           if(igSmallButton("Table...")) {
-            char* obj_key = cstr_format("%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
+            char obj_key[256];
+            snprintf(obj_key, sizeof(obj_key), "%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
             uint32_t len = strlen(obj_key);
             ng_string_t var_key = {ARENA_ALLOC_ARRAY(_dbg_state.dbg_arena, uint8_t, len), len};
             memcpy(var_key.data, obj_key, len);
@@ -493,7 +494,9 @@ static void _dbg_var_value(ng_value_t* value, bool filter) {
         continue;
       ng_value_t* val = ng_dict_get_ref(dict, key);
       if(val->type == NGDictionary || val->type == NGArray || val->type == NGClosure) {
-        if(igTreeNode(cstr_format("%.*s = %s", (int)key.size, key.data, val->type == NGDictionary ? "{}" : val->type == NGArray ? "[]" : "(closure)"))) {
+        char buf[256];
+        snprintf(buf, sizeof(buf), "%.*s = %s", (int)key.size, key.data, val->type == NGDictionary ? "{}" : val->type == NGArray ? "[]" : "(closure)");
+        if(igTreeNode(buf)) {
           _dbg_var_value(val, false);
           igTreePop();
         }
@@ -557,7 +560,9 @@ static void _dbg_remove_var(ng_string_t name) {
 static void dbg_var(ng_string_t name, ng_value_t value) {
   bool var_open = true;
   igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
-  if(igBegin(cstr_format("Watch %.*s", (int)name.size, name.data), &var_open, 0)) {
+  char buf[256];
+  snprintf(buf, sizeof(buf), "Watch %.*s", (int)name.size, name.data);
+  if(igBegin(buf, &var_open, 0)) {
     ImGuiTextFilter_Draw(&_dbg_state.vars.filter, "Filter (\"incl,-excl\") (\"error\")", 180);
     _dbg_var_value(&value, true);
   }
@@ -607,7 +612,9 @@ static void _dbg_img_node(ng_game_image* image) {
     }
 
     igPushIDPtr(image);
-    if(igTreeNode(cstr_format("Image %p (%.*s)", image, (int)s.size, s.data))) {
+    char buf[256];
+    snprintf(buf, sizeof(buf), "Image %p (%.*s)", image, (int)s.size, s.data);
+    if(igTreeNode(buf)) {
       igText("Type: %s", _dbg_img_type_name(image->type));
       igDragInt("Sort", &image->sort);
       igDragFloat2("Position", &image->pos.x);
@@ -775,7 +782,8 @@ static void dbg_room(void) {
       igText("Room layers:");
       for (int32_t layer = MAX_LAYERS-1; layer >= 0; layer--) {
         if(!state->scene.room->layer_images[layer]) continue;
-        const char* name = cstr_format("Hide %s %d", layer >= 5 ? "Background" : "Foreground", layer - 5);
+        char name[256];
+        snprintf(name, sizeof(name), "Hide %s %d", layer >= 5 ? "Background" : "Foreground", layer - 5);
         if(igTreeNode(name)) {
           igCheckbox("Hide", &state->scene.room->layer_hidden[layer]);
           igDragFloat2("Parallax", &state->scene.room->layer_parallax[layer].x);

@@ -186,7 +186,7 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
       if(j_spritesheet.type == NGNull) continue;
       ng_dictionary_t *j_spritesheet_obj = ng_dict(j_spritesheet);
       spritesheet = ng_read_spritesheet(j_spritesheet_obj);
-      ng_dict_set(state->arena, &state->cache.spritesheets, spritesheet_name, ng_pointer(spritesheet));
+      ng_dict_set(state->arena, &state->cache.spritesheets, str_copy(state->arena, spritesheet_name), ng_pointer(spritesheet));
     }
 
     // TODO: check settings to use the correct quality: sd, hd, 4k
@@ -204,7 +204,8 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
           ng_load_png_data(data, image_png, spritesheet->view);
         }
       }
-      ng_shput(state->cache.images, ss_image_name, spritesheet->view);
+      ng_string_t ss_image_name_copy = str_copy(state->arena, ss_image_name);
+      ng_shput(state->cache.images, ss_image_name_copy, spritesheet->view);
     } else {
       spritesheet->view = entry->value;
     }

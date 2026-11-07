@@ -7,7 +7,7 @@
 #define MAX_LINES                     (33554432)
 #define MAX_CONSTS                    (100000)
 #define MAX_LOCALS                    (256)
-#define MAX_INSTS                     (270000)
+#define MAX_INSTS                     (540000)
 #define MAX_PARAM_DEFAULTS            (8)
 #define NG_MAX_PACKS                  (12)
 #define MAX_SPRITESHEETS              (120)

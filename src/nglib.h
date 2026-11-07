@@ -55,18 +55,6 @@
 
 #include "spine/spine.h"
 
-#define NG_DS_IMPLEMENTATION
-#define CSTR_IMPLEMENTATION
-
-#if defined(__clang__)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunknown-pragmas"
-#endif
-#include "../libs/mgustavsson/cstr.h"
-#if defined(__clang__)
-#pragma clang diagnostic pop
-#endif
-
 #define DIR_IMPLEMENTATION
 #ifdef WIN32
 #define DIR_WINDOWS
@@ -111,6 +99,7 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #include "str.h"
 #include "rnd.h"
 #include "rect.h"
+#define NG_DS_IMPLEMENTATION
 #include "nghashmap.h"
 #include "ngobject.h"
 #include "keyboard.h"

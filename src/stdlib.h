@@ -366,18 +366,16 @@ static int32_t cmdAsString(dink_thread_t *thread, uint32_t num_params) {
     case NGString:
     vm_push(thread, v);
     break;
-    case NGInteger: {  
-      char* tmp = cstr_format("%d", ng_int(v));
-      uint8_t* data = ARENA_ALLOC_ARRAY(state->arena, uint8_t, strlen(tmp));
-      memcpy(data, tmp, strlen(tmp));
-      vm_push(thread, ng_string(state->arena, data, strlen(tmp)));
+    case NGInteger: {
+      char tmp[16];
+      snprintf(tmp, sizeof(tmp), "%d", ng_int(v));
+      vm_push(thread, ng_string(state->arena, (uint8_t*)tmp, strlen(tmp)));
       break;
     }
     case NGFloat: {
-      char* tmp_f = cstr_format("%f", ng_flt(v));
-      uint8_t* data_f = ARENA_ALLOC_ARRAY(state->arena, uint8_t, strlen(tmp_f));
-      memcpy(data_f, tmp_f, strlen(tmp_f));
-      vm_push(thread, ng_string(state->arena, data_f, strlen(tmp_f)));
+      char tmp_f[32];
+      snprintf(tmp_f, sizeof(tmp_f), "%f", ng_flt(v));
+      vm_push(thread, ng_string(state->arena, (uint8_t*)tmp_f, strlen(tmp_f)));
       break;
     }
     default:
