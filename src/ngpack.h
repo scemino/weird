@@ -346,6 +346,10 @@ static ng_pack_file_info ng_packs_entry(ng_string_t entry) {
   return (ng_pack_file_info){0};
 }
 
+static uint8_t ng_packs_has_entry(ng_string_t entry) {
+  return ng_packs_entry(entry).len != 0;
+}
+
 #if 0
 static ng_pack_iter ng_packs_iter(void) {
   return (ng_pack_iter){0};

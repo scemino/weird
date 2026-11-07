@@ -269,8 +269,22 @@ static void scene_img_push_pop_frozen(int32_t delta) {
   }
 }
 
+static void scene_update_images(void) {
+    for (uint32_t i = 0; i < ng_shlenu(state->cache.images); i++) {
+        ng_image_entry* entry = &state->cache.images[i];
+        ng_string_t name = entry->key;
+        float age = state->game.game_time - entry->value.access_time;
+        if(age > 6) {
+            sg_destroy_view(entry->value.view);
+            sg_destroy_image(entry->value.image);
+            ng_shdel(state->cache.images, name);
+        }
+    }
+}
+
 static void scene_update(float elapsed_s) {
     ng_motor_update(&state->room_fade_color_motor, elapsed_s);
+    scene_update_images();
 
     if (state->scene.input_on_delay > 0) {
         state->scene.input_on_delay--;

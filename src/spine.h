@@ -1,4 +1,4 @@
-static void ng_load_ktx(ng_string_t entry, sg_view view);
+static sg_view ng_load_ktx(ng_string_t entry);
 
 void _spAtlasPage_createTexture(spAtlasPage* self, const char* path) {
     // nothing to do here
@@ -19,12 +19,11 @@ static spAtlas* spine_make_atlas(arena_t* arena, ng_pack_data atlas_data) {
   spAtlas* sp_atlas = spAtlas_create((const char*)atlas_data.data, atlas_data.size, "", 0);
   for (spAtlasPage* page = sp_atlas->pages; page != 0; page = page->next) {
     ng_string_t path = NG_STRING(page->name);
-    sg_view* view = ARENA_ALLOC(arena, sg_view);
-    *view = sg_alloc_view();
-    page->rendererObject = view;
     if(str_ends_with(path, NG_STRING(".png"))) {
         ng_string_t entry = str_format(arena, "%.*s.ktxbz", (int)path.size-4, path);
-        ng_load_ktx(entry, *view);
+        ng_string_t* entry_ptr = ARENA_ALLOC(state->arena, ng_string_t);
+        *entry_ptr = entry;
+        page->rendererObject = entry_ptr;
     }
   }
   return sp_atlas;
@@ -280,6 +279,15 @@ static ng_string_t spine_get_track(ng_spine_t* instance, int track_index) {
     return (ng_string_t){0, 0};
 }
 
+static sg_view spine_load_texture(const spAtlasPage* sp_page) {
+    sg_view texture = {0};
+    ng_string_t* entry_ptr = (ng_string_t*)sp_page->rendererObject;
+    if(entry_ptr) {
+        texture = ng_load_ktx(*entry_ptr);
+    }
+    return texture;
+}
+
 static void spine_draw_layer(ng_spine_t* instance) {
 	spSkeleton *sp_skel = instance->sp_skel;
 	spSkeletonClipping *sp_clip = instance->sp_clip;
@@ -322,7 +330,7 @@ static void spine_draw_layer(ng_spine_t* instance) {
 			indices = quad_indices;
 			indices_count = 6;
             const spAtlasPage* sp_page = ((spAtlasRegion*)region->rendererObject)->page;
-			texture = *(sg_view *)sp_page->rendererObject;
+            texture = spine_load_texture(sp_page);
 		} else if (slot->attachment->type == SP_ATTACHMENT_MESH) {
 			spMeshAttachment *mesh = (spMeshAttachment *)slot->attachment;
 			att_color = &mesh->color;
@@ -340,7 +348,7 @@ static void spine_draw_layer(ng_spine_t* instance) {
 			indices = mesh->triangles;
 			indices_count = mesh->trianglesCount;
             const spAtlasPage* sp_page = ((spAtlasRegion*)mesh->rendererObject)->page;
-			texture = *(sg_view *)sp_page->rendererObject;
+			texture = spine_load_texture(sp_page);
 		} else if (slot->attachment->type == SP_ATTACHMENT_CLIPPING) {
 			spClippingAttachment *clip = (spClippingAttachment *)slot->attachment;
 			spSkeletonClipping_clipStart(sp_clip, slot, clip);

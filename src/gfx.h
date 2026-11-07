@@ -2,6 +2,7 @@
 #define SCREEN_HEIGHT (960.f)
 
 static void _img_bounds(ng_game_image* img, float* bounds);
+static sg_view ng_load_image(ng_image* sprite);
 
 static void _draw_rect(float x, float y, float w, float h){
     sgl_v2f(x, y);
@@ -58,10 +59,13 @@ static void gfx_init(void) {
 }
 
 static void gfx_draw_sprite(ng_image* sprite, color_t color) {
+  if(!sprite->image_name.size)
+    return;
   sgl_enable_texture();
-  sgl_texture(sprite->view, state->gfx.smp);
+  sg_view view = ng_load_image(sprite);
+  sgl_texture(view, state->gfx.smp);
 
-  sg_image img = sg_query_view_image(sprite->view);
+  sg_image img = sg_query_view_image(view);
   sg_image_desc desc = sg_query_image_desc(img);
   ng_spritesheet_image* ss_img = sprite->ss_img;
 

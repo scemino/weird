@@ -247,9 +247,15 @@ typedef struct ng_string_t {
 	uint32_t size;
 } ng_string_t;
 
+typedef struct ng_image_entry_value {
+	sg_view view;
+	sg_image image;
+	float access_time;
+} ng_image_entry_value;
+
 typedef struct ng_image_entry {
 	ng_string_t key;
-	sg_view  value;
+	ng_image_entry_value value;
 } ng_image_entry;
 
 typedef struct ng_point_t {
@@ -386,22 +392,22 @@ typedef struct color_t {
 } color_t;
 
 typedef struct ng_motor {
-	float from_float;
-	float to_float;
-	float float_value;
 	ng_point_t from_point;
 	ng_point_t to_point;
 	ng_point_t point_value;
 	color_t from_color;
 	color_t to_color;
 	color_t color_value;
+	float from_float;
+	float to_float;
+	float float_value;
 	float duration;
 	float elapsed;
-	uint8_t enabled;
-	uint8_t looping;
-	uint32_t loops;
 	ng_motor_type type;
 	ng_motor_easing easing;
+	uint32_t loops;
+	uint8_t enabled;
+	uint8_t looping;
 } ng_motor;
 
 typedef struct attached_image_t {
@@ -451,10 +457,15 @@ typedef struct ng_line_t {
 	ng_point_t p2;
 } ng_line_t;
 
+typedef enum ng_image_type {
+	NG_IMAGE_TYPE_KTX,
+	NG_IMAGE_TYPE_PNG,
+} ng_image_type;
+
 typedef struct emitter_template_t {
     ng_string_t name;
     ng_string_t texture_name;
-	sg_view texture;
+    ng_image_type texture_type;
     ng_string_t shader_descriptor;
     uint32_t particle_type;
     uint8_t mipmapped;
@@ -874,10 +885,11 @@ typedef struct ng_font {
 } ng_font;
 
 typedef struct ng_image {
-	sg_view view;
+	ng_string_t image_name;
 	struct ng_spritesheet_image* ss_img;
 	struct ng_image* next;
 	ng_point_t offset;
+	ng_image_type type;
 } ng_image;
 
 typedef struct ng_game_images {
@@ -957,6 +969,11 @@ typedef struct ng_pack_data {
 	uint8_t* data;
 	uint32_t size;
 } ng_pack_data;
+
+typedef struct ng_image_data {
+  sg_view view;
+  sg_image image;
+} ng_image_data;
 
 typedef struct dink_func_t {
 	// struct {
@@ -1223,7 +1240,7 @@ typedef struct ng_spritesheet_images {
 typedef struct ng_spritesheet {
 	ng_spritesheet_images images;
 	const char* name;
-	sg_view view;
+	ng_string_t image_name;
 } ng_spritesheet;
 
 static struct ng_spritesheets {

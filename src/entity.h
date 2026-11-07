@@ -27,7 +27,7 @@ static ng_string_t obj_get_animation_real_name(entity_t* e, ng_string_t anim_nam
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
 static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
-static void ng_load_ktx(ng_string_t entry, sg_view view);
+static sg_view ng_load_ktx(ng_string_t entry);
 static ng_point_t img_size(ng_game_image* img);
 static void scene_detach_image(ng_game_image* image);
 static void obj_load_spine(arena_t* arena, ng_string_t spine_file, entity_t* entity);

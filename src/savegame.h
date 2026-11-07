@@ -79,8 +79,11 @@ static ng_game_image* _savegame_image_with_data(ng_pack_data imageData, ng_strin
     ng_image* img = ARENA_ALLOC(state->arena, ng_image);
     img->next = NULL;
     img->ss_img = NULL;
-    img->view = sg_alloc_view();
-    ng_load_png_data(imageData, imageName, img->view);
+    img->type = NG_IMAGE_TYPE_PNG;
+    img->image_name = imageName;
+    ng_image_data img_data = ng_load_png_data(imageData, imageName);
+    ng_image_entry_value value = (ng_image_entry_value){img_data.view, img_data.image, state->game.game_time};
+    ng_shput(state->cache.images, imageName, value);
 
     ng_game_image* game_image = ARENA_ALLOC(state->arena, ng_game_image);
     game_image->type = IMG_IMAGE;

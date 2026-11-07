@@ -682,6 +682,23 @@ static void dbg_images(void) {
   igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
   igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
   if(igBegin("UI Images", &images_open, 0)) {
+    for (uint32_t i = 0; i < ng_shlenu(state->cache.images); i++) {
+      ng_image_entry* entry = &state->cache.images[i];
+      ng_string_t name = entry->key;
+      float age = state->game.game_time - entry->value.access_time;
+      color_t color;
+      if(age < 2) {
+        color = (color_t){1, 1, 1, 1};
+      } else if (age < 3) {
+        color = ps_lerp_color((color_t){1, 1, 1, 1}, (color_t){1, 165.0/255, 0, 1}, (age - 2) / (3 - 2));
+      } else if (age < 6) {
+        color = ps_lerp_color((color_t){1, 165.0/255, 0, 1}, (color_t){1, 0, 0, 1}, (age - 3) / (6 - 3));
+      } else {
+        color = (color_t){1, 0, 0, 1};
+      }
+      igTextColored((ImVec4){color.r, color.g, color.b, color.a}, "%.*s: %.2f", (int)name.size, name.data, age);
+    }
+    igSeparator();
     for (uint32_t i = 0; i < state->gfx.images.count; i++) {
       ng_game_image* image = state->gfx.images.data[i];
       if(!image->parent && !image->deleted) {

@@ -113,7 +113,6 @@ static emitter_template_t* ps_new_emitter_template(arena_t* arena, ng_dictionary
     ng_string_t texture_data_str = ng_dict_str(j_emitter, NG_STRING("textureData"));
 
     if (e->texture_name.size > 0) {
-        e->texture = sg_alloc_view();
         // Ensure .png extension
         if (!str_ends_with(e->texture_name, NG_STRING(".png"))) {
             e->texture_name = str_append(arena, e->texture_name, NG_STRING(".png"));
@@ -121,12 +120,13 @@ static emitter_template_t* ps_new_emitter_template(arena_t* arena, ng_dictionary
 
         ng_pack_data data = ng_packs_read(state->arena, e->texture_name);
         if(data.size) {
-            ng_load_png_data(data, e->texture_name, e->texture);
+            e->texture_name = e->texture_name;
+            e->texture_type = NG_IMAGE_TYPE_PNG;
         } else {
             ng_string_t texture_name = str_substr(e->texture_name, 0, e->texture_name.size - 4);
             texture_name = str_append(arena, texture_name, NG_STRING(".ktxbz"));
-            ng_pack_data data = ng_packs_read(state->arena, texture_name);
-            ng_load_ktx_data(data, texture_name, e->texture);
+            e->texture_name = texture_name;
+            e->texture_type = NG_IMAGE_TYPE_KTX;
         }
     } else if (texture_data_str.size) {
         fprintf(stderr, "Particle has embedded texture data, but e is not yet supported in e implementation.");
@@ -193,8 +193,9 @@ static void particle_emitter_setup_arrays(particle_emitter_t* e) {
     emitter_template_t* tmpl = e->emitter_template;
     ng_point_t texture_size = (ng_point_t){ 0.0f, 0.0f };
     ng_point_t coords = (ng_point_t){ 1.0f, 1.0f };
-    if (tmpl && tmpl->texture.id) {
-        sg_image img = sg_query_view_image(tmpl->texture);
+    if (tmpl) {
+        sg_view view = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? ng_load_ktx(tmpl->texture_name) : ng_load_png(tmpl->texture_name);
+        sg_image img = sg_query_view_image(view);
         texture_size = (ng_point_t){ (float)sg_query_image_width(img), (float)sg_query_image_height(img) };
     }
 
@@ -877,7 +878,7 @@ static void particle_emitter_step_particles_async(particle_emitter_t* self) {
 static uint8_t particle_emitter_update_particles(particle_emitter_t* self, float delta) {
     emitter_template_t* template = self->emitter_template;
 
-    if (template && template->texture.id) {
+    if (template) {
         // The original optionally runs the step on a worker thread; here it is always synchronous
         if (!self->paused) {
             self->delta_time += delta;
@@ -906,9 +907,14 @@ static uint8_t ps_render_group_is_enabled(uint32_t group) {
 
 static void particle_emitter_render_self(particle_emitter_t* self) {
     emitter_template_t* tmpl = self->emitter_template;
-    if (self->particle_count == 0 || self->hidden || !tmpl || !tmpl->texture.id) {
+    if (self->particle_count == 0 || self->hidden || !tmpl) {
         return;
     }
+    sg_view view = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? ng_load_ktx(tmpl->texture_name) : ng_load_png(tmpl->texture_name);
+    if(!view.id) {
+        return;
+    }
+
     if (!ps_render_group_is_enabled(self->render_group)) {
         return;
     }
@@ -922,7 +928,7 @@ static void particle_emitter_render_self(particle_emitter_t* self) {
     }
     sgl_load_pipeline(pip);
     sgl_enable_texture();
-    sgl_texture(tmpl->texture, state->gfx.smp);
+    sgl_texture(view, state->gfx.smp);
     sgl_begin_quads();
     for (uint32_t i = 0; i < self->particle_count; i++) {
         const ps_quad_t* q = &self->quads[i];

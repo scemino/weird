@@ -39,12 +39,15 @@ static ng_room* ng_room_by_table(ng_value_t table) {
   return 0;
 }
 
-static void ng_load_ktx_data(ng_pack_data data, ng_string_t label, sg_view view) {
-  const uint8_t ktx1Identifier[12] = {0xAB, 0x4B, 0x54, 0x58, 0x20, 0x31,
-                                0x31, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A};
+static ng_image_data ng_load_ktx_data(ng_pack_data data, ng_string_t label) {
+  sg_image image = sg_alloc_image();
+  const uint8_t ktx1Identifier[12] = {
+    0xAB, 0x4B, 0x54, 0x58, 0x20, 0x31,
+    0x31, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A};
+  sg_view view = sg_alloc_view();
   int size = 0;
   char *ptr = (char *)(data.data);
-  if (strncmp((char *)ktx1Identifier, ptr, 12)) {
+  if (memcmp(ktx1Identifier, ptr, 12)) {
     ptr = stbi_zlib_decode_noheader_malloc(ptr + 2, (int)(data.size), &size);
   } else {
     size = (int)data.size;
@@ -52,7 +55,7 @@ static void ng_load_ktx_data(ng_pack_data data, ng_string_t label, sg_view view)
   char *original_ptr = ptr;
   KTXTextureHeader *header = (KTXTextureHeader *)ptr;
   ptr = (char *)ptr + sizeof(KTXTextureHeader);
-  bool isKTX1 =strncmp((char *)ktx1Identifier, (char *)header->identifier, 12) == 0;
+  bool isKTX1 = memcmp(ktx1Identifier, header->identifier, 12) == 0;
   if (isKTX1) {
     assert(header->glInternalFormat == 0x8E8C);
     size_t kvBytesRead = 0;
@@ -79,7 +82,6 @@ static void ng_load_ktx_data(ng_pack_data data, ng_string_t label, sg_view view)
       ptr += levelSizeInBytes;
     }
 
-    sg_image image = sg_alloc_image();
     char c_label[256];
     snprintf(c_label, sizeof(c_label), "%.*s", (int)label.size, label.data);
     sg_init_image(image, &(sg_image_desc){
@@ -91,12 +93,15 @@ static void ng_load_ktx_data(ng_pack_data data, ng_string_t label, sg_view view)
       .label = c_label});
     sg_init_view(view, &(sg_view_desc){
       .texture.image = image,
+      .label = c_label,
     });
     free(original_ptr);
   }
+  return (ng_image_data){.view = view, .image = image};
 }
 
-static void ng_load_png_data(ng_pack_data data, ng_string_t label, sg_view view) {
+static ng_image_data ng_load_png_data(ng_pack_data data, ng_string_t label) {
+  sg_view view = sg_alloc_view();
   int x, y, comp;
   uint8_t* pixels = stbi_load_from_memory(data.data, data.size, &x, &y, &comp, 4);
   sg_image image = sg_alloc_image();
@@ -113,25 +118,51 @@ static void ng_load_png_data(ng_pack_data data, ng_string_t label, sg_view view)
     .label = c_label});
   sg_init_view(view, &(sg_view_desc){
     .texture.image = image,
+    .label = c_label
   });
   free(pixels);
+  return (ng_image_data){.view = view, .image = image};
 }
 
-static void ng_load_ktx(ng_string_t entry, sg_view view) {
-  uint64_t temp_arena_pos = arena_pos(state->temp_arena);
-  ng_pack_data data = ng_packs_read(state->arena, entry);
-  ng_load_ktx_data(data, entry, view);
-  arena_restore(state->temp_arena, temp_arena_pos);
+static sg_view ng_load_png(ng_string_t name) {
+  ng_image_entry* entry = ng_shgetp_null(state->cache.images, name);
+  sg_view view;
+  if(!entry) {
+    uint64_t temp_arena_pos = arena_pos(state->temp_arena);
+    ng_pack_data data = ng_packs_read(state->arena, name);
+    ng_image_data img_data = ng_load_png_data(data, name);
+    arena_restore(state->temp_arena, temp_arena_pos);
+    ng_image_entry_value value = (ng_image_entry_value){img_data.view, img_data.image, state->game.game_time};
+    view = img_data.view;
+    ng_shput(state->cache.images, name, value);
+  } else {
+    view = entry->value.view;
+    entry->value.access_time = state->game.game_time;
+  }
+  return view;
 }
 
-#if 0
-static void ng_load_png(ng_string_t entry, sg_view view) {
-  uint64_t temp_arena_pos = arena_pos(state->temp_arena);
-  ng_pack_data data = ng_packs_read(entry);
-  ng_load_png_data(data, entry, view);
-  arena_restore(state->temp_arena, temp_arena_pos);
+static sg_view ng_load_ktx(ng_string_t name) {
+  ng_image_entry* entry = ng_shgetp_null(state->cache.images, name);
+  sg_view view;
+  if(!entry) {
+    uint64_t temp_arena_pos = arena_pos(state->temp_arena);
+    ng_pack_data data = ng_packs_read(state->arena, name);
+    ng_image_data img_data = ng_load_ktx_data(data, name);
+    arena_restore(state->temp_arena, temp_arena_pos);
+    ng_image_entry_value value = (ng_image_entry_value){img_data.view, img_data.image, state->game.game_time};
+    view = img_data.view;
+    ng_shput(state->cache.images, name, value);
+  } else {
+    view = entry->value.view;
+    entry->value.access_time = state->game.game_time;
+  }
+  return view;
 }
-#endif
+
+static sg_view ng_load_image(ng_image* sprite) {
+  return sprite->type == NG_IMAGE_TYPE_KTX ? ng_load_ktx(sprite->image_name) : ng_load_png(sprite->image_name);
+}
 
 static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
   ng_value_t j_parallax = ng_dict_get(j_layer, NG_STRING("parallax"));
@@ -145,14 +176,7 @@ static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
 
 static ng_image *room_image(arena_t *arena, ng_string_t name) {
   ng_string_t ss_image_name = str_format(arena, "%.*s-hd.ktxbz", (int)name.size, name.data);
-  ng_image_entry* entry = ng_shgetp_null(state->cache.images, ss_image_name);
-  sg_view view = sg_alloc_view();
-  if(!entry) {
-    ng_load_ktx(ss_image_name, view);
-    ng_shput(state->cache.images, ss_image_name, view);
-  } else {
-    view = entry->value;
-  }
+  sg_view view = ng_load_ktx(ss_image_name);
   sg_image view_img =  sg_query_view_image(view);
   sg_image_desc view_img_desc = sg_query_image_desc(view_img);
 
@@ -166,7 +190,8 @@ static ng_image *room_image(arena_t *arena, ng_string_t name) {
   };
   ng_image* image = ARENA_ALLOC(arena, ng_image);
   image->ss_img = img;
-  image->view = view;
+  image->image_name = ss_image_name;
+  image->type = NG_IMAGE_TYPE_KTX;
   return image;
 }
 
@@ -192,22 +217,19 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
     // TODO: check settings to use the correct quality: sd, hd, 4k
     ng_string_t ss_image_name = str_format(state->temp_arena, "%.*s%d-hd", (int)sheet.size, sheet.data, n);
     ng_image_entry* entry = ng_shgetp_null(state->cache.images, ss_image_name);
+    ng_string_t real_image_name = {0};
     if(!entry) {
       ng_string_t image_ktx = str_format(state->temp_arena, "%.*s.ktxbz", (int)ss_image_name.size, ss_image_name.data);
-      ng_pack_data data = ng_packs_read(state->temp_arena, image_ktx);
-      if(data.size) {
-        ng_load_ktx_data(data, ss_image_name, spritesheet->view);
+      if(ng_packs_has_entry(image_ktx)) {
+        real_image_name = str_copy(state->arena, image_ktx);
+        spritesheet->image_name = real_image_name;
       } else {
         ng_string_t image_png = str_format(state->temp_arena, "%.*s.png", (int)ss_image_name.size, ss_image_name.data);
-        data = ng_packs_read(state->temp_arena, image_png);
-        if(data.size) {
-          ng_load_png_data(data, image_png, spritesheet->view);
+        if(ng_packs_has_entry(image_png)) {
+          real_image_name = str_copy(state->arena, image_png);
+          spritesheet->image_name = real_image_name;
         }
       }
-      ng_string_t ss_image_name_copy = str_copy(state->arena, ss_image_name);
-      ng_shput(state->cache.images, ss_image_name_copy, spritesheet->view);
-    } else {
-      spritesheet->view = entry->value;
     }
 
     for (uint16_t i = 0; i < spritesheet->images.count; i++) {
@@ -215,7 +237,8 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
         ng_spritesheet_image* img = &spritesheet->images.data[i];
         ng_image* image = ARENA_ALLOC(arena, ng_image);
         image->ss_img = img;
-        image->view = spritesheet->view;
+        image->image_name = real_image_name;
+        image->type = str_cends_with(real_image_name, ".ktxbz") ? NG_IMAGE_TYPE_KTX : NG_IMAGE_TYPE_PNG;
         arena_restore(state->temp_arena, temp_arena_pos);
         return image;
       }
