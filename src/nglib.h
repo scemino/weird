@@ -73,7 +73,8 @@
 #pragma clang diagnostic pop
 #endif
 
-#include "../libs/pico-match/picomatch.c"
+#include "../libs/onig/src/oniguruma.h"
+
 
 #ifdef WIN32
 #error "Windows platform is not supported"
@@ -85,8 +86,13 @@
 #include "arena.h"
 #include "btea.h"
 #include "state.h"
+static ng_value_t vm_call_root_closure_a(dink_func_closure_t* closure, const ng_value_t* args, int n);
 static ng_value_t vm_call_root_func_a(ng_string_t name, const ng_value_t* args, int n);
 static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const ng_value_t* args, int n);
+
+#define vm_call_root_closure(closure, ...) \
+  vm_call_root_closure_a((closure), (ng_value_t[]){ __VA_ARGS__ }, \
+      (int)(sizeof((ng_value_t[]){ __VA_ARGS__ }) / sizeof(ng_value_t)))
 
 #define vm_call_root_func(name, ...) \
   vm_call_root_func_a((name), (ng_value_t[]){ __VA_ARGS__ }, \

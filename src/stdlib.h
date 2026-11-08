@@ -409,15 +409,27 @@ static int32_t cmdGetPrivatePref(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdRegexCompile(dink_thread_t *thread, uint32_t num_params) {
   ng_string_t pattern = ng_str(vm_get(thread, 0));
-  char c_pattern[256];
-  snprintf(c_pattern, sizeof(c_pattern), "%.*s", (int)pattern.size, pattern.data);
-  const char* err = 0;
-  uint32_t compiled_size = (uint32_t)pm_expsize(c_pattern, &err);
-  pm_Regex* regex = malloc(compiled_size);  
-  if (!pm_compile(regex, compiled_size, c_pattern)) {  
-    NG_ASSERT(0 && "Failed to compile");
+  if(!state->regex_initialized) {
+    OnigEncoding encs[1];
+    encs[0] = ONIG_ENCODING_UTF8;
+    int r = onig_initialize(encs, NG_ARRAY_SIZE(encs));
+    if (r != ONIG_NORMAL) {
+      fprintf(stderr, "FAIL: onig_initialize(): %d\n", r);
+      exit(1);
+    }
+    state->regex_initialized = 1;
   }
-  ng_log("ptr: 0x%p, pattern: %s\n", regex, c_pattern);
+
+  regex_t* regex;
+  OnigErrorInfo einfo;
+  int r = onig_new(&regex, (UChar* )pattern.data, (UChar* )pattern.data + pattern.size, ONIG_OPTION_DEFAULT, ONIG_ENCODING_UTF8, ONIG_SYNTAX_DEFAULT, &einfo);
+  if (r != ONIG_NORMAL) {
+    char s[ONIG_MAX_ERROR_MESSAGE_LEN];
+    onig_error_code_to_str((UChar* )s, r, &einfo);
+    fprintf(stderr, "ERROR: %s\n", s);
+    exit(1);
+  }
+
   vm_push(thread, ng_pointer(regex));
   return 1;
 }
@@ -425,22 +437,25 @@ static int32_t cmdRegexCompile(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdRegexCapture(dink_thread_t *thread, uint32_t num_params) {
   ng_value_t a = vm_get(thread, 0);
   ng_string_t s = ng_str(vm_get(thread, 1));
-  pm_Regex* regex = ng_ptr(a);
+  regex_t* regex = ng_ptr(a);
   
-  int num_groups = pm_getgroups(regex);
-  pm_Group* capture_groups = malloc(sizeof(pm_Group) * num_groups);  
-  NG_ASSERT(capture_groups);
-  memset(capture_groups, 0, sizeof(pm_Group) * num_groups);  
+  OnigErrorInfo einfo;
+  OnigRegion* region = onig_region_new();
+  int r = onig_search(regex, (UChar* )s.data, (UChar* )s.data + s.size, (UChar* )s.data, (UChar* )s.data + s.size, region, ONIG_OPTION_NONE);
+  if (r < 0) {
+    char s[ONIG_MAX_ERROR_MESSAGE_LEN];
+    onig_error_code_to_str((UChar* )s, r, &einfo);
+    fprintf(stderr, "ERROR: %s\n", s);
+    exit(1);
+  }
 
   ng_value_t v_array = ng_array(state->arena);
-  ng_array_t* arr = ng_arr(v_array);
-  pm_match(regex, (char*)s.data, s.size, capture_groups, num_groups, 0);
-  for (int i = 1; i < num_groups; i++) {  
-    ng_string_t str = (ng_string_t){s.data + capture_groups[i].start, capture_groups[i].length};
-    ng_arr_append(state->arena, arr, ng_string(state->arena, str.data, str.size));
+  for (int i = 1; i < region->num_regs; i++) {
+    ng_string_t str = (ng_string_t){s.data + region->beg[i], region->end[i] - region->beg[i]};
+    ng_arr_append(state->arena, ng_arr(v_array), ng_string(state->arena, str.data, str.size));
   }
-  free(capture_groups);
-  
+  onig_region_free(region, 1);
+
   vm_push(thread, v_array);
   return 1;
 }

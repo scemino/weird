@@ -616,10 +616,10 @@ static void app_init(void) {
         for (uint32_t i = 1; i < dink->funcs.count; i++) {
             if (str_cequals(dink->funcs.data[i].name, "$root$")) {
                 dink_func_t* f =  &dink->funcs.data[i];
-                vm_run_function(f, 0, 0);
+                vm_run_function(f, 0);
             }
         }
-        state->thread = vm_run_function(boot_root, 0, 0);
+        state->thread = vm_run_function(boot_root, 0);
     });
 
     // enable all debug flags
@@ -643,8 +643,14 @@ static void app_init(void) {
 
     _dbg_add_var(NG_STRING("Root table"), state->vm.root_table);
 
+    // start _main with args given by the command line arguments
     dink_func_t* f_main = dink_get_func(NG_STR_EMPTY(), NG_STRING("_main"), NG_STR_EMPTY());
-    vm_run_function(f_main, 0, 0);
+    struct dink_func_closure_t* closure = vm_closure(state->arena, f_main, 0, state->vm.root_table);
+    ng_value_t args = ng_array(state->arena);
+    for (int i = 2; i < state->argc; i++) {
+        ng_arr_append(state->arena, ng_arr(args), NG_STR(state->arena, state->argv[i]));
+    }
+    vm_call_root_closure(closure, args);
 
     scene_set_layout((ng_point_t){sapp_widthf(), sapp_heightf()}, state->scene.window_margins, state->scene.reference_screen_size);
     arena_restore(state->temp_arena, temp_arena_pos);
@@ -830,14 +836,14 @@ static void app_frame(void) {
         frame_time_s *= state->game.game_speed;
         state->game.game_time += frame_time_s;
         
-        PHASE("scene_check_events", scene_check_events());
-        PHASE("camera_update", camera_update(frame_time_s));
-        PHASE("update_sound_pos", _app_update_sound_pos());
-        PHASE("ng_room_update", ng_room_update(room, frame_time_s));
-        PHASE("scene_update", scene_update(frame_time_s));
-        PHASE("vm_run_threads", vm_run_threads(frame_time_s));
-        PHASE("sayline_update", sayline_update(frame_time_s));
-        PHASE("app_update_hover", app_update_hover());
+        scene_check_events();
+        camera_update(frame_time_s);
+        _app_update_sound_pos();
+        ng_room_update(room, frame_time_s);
+        scene_update(frame_time_s);
+        vm_run_threads(frame_time_s);
+        sayline_update(frame_time_s);
+        app_update_hover();
     }
 
     float dw = sapp_widthf();

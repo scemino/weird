@@ -1484,7 +1484,7 @@ static dink_thread_t* vm_new_thread(void) {
   return thread;
 }
 
-int32_t vm_call_closure(dink_thread_t* self, ng_value_t this_table, dink_func_closure_t* closure, int32_t param_count, int32_t expect_return) {
+static int32_t vm_call_closure(dink_thread_t* self, ng_value_t this_table, dink_func_closure_t* closure, int32_t param_count, int32_t expect_return) {
     int32_t status = vm_call_func(self, this_table, closure, param_count, expect_return);
 
     if (status >= 0) {
@@ -1609,7 +1609,7 @@ static void vm_run_threads(float frame_time_s) {
   }
 }
 
-struct dink_thread_t* vm_run_function(struct dink_func_t* func, ng_value_t* expecting_return, uint8_t silent_errors) {
+struct dink_thread_t* vm_run_function(struct dink_func_t* func, ng_value_t* expecting_return) {
     if (!func) {
       return NULL;
     }
@@ -1816,23 +1816,9 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
     return ng_null();
 }
 
-static ng_value_t vm_call_root_func_a(ng_string_t name, const ng_value_t* args, int n) {
-  ng_value_t table = state->vm.root_table;
-  ng_value_t closure_v = ng_null();
-  if (table.type == NGDictionary) {
-      ng_value_t* raw_value = find_raw_value(table, name);
-      if (raw_value) {
-        closure_v = *raw_value;
-      }
-  }
-
-  if (table.type != NGDictionary || closure_v.type != NGClosure) {
-      return ng_null();
-  }
-
-  dink_func_closure_t* closure = ng_func(closure_v);
+static ng_value_t vm_call_root_closure_a(dink_func_closure_t* closure, const ng_value_t* args, int n) {
   dink_thread_t* thread = vm_new_thread();
-  closure->locals.data[0] = table;
+  closure->locals.data[0] = state->vm.root_table;;
   
   int i = 1;
   for (int j = 0; j < n; j++) {
@@ -1842,7 +1828,7 @@ static ng_value_t vm_call_root_func_a(ng_string_t name, const ng_value_t* args, 
     i++;
   }
 
-  int32_t status = vm_call_closure(thread, table, closure,  i-1, 1);
+  int32_t status = vm_call_closure(thread, state->vm.root_table, closure,  i-1, 1);
   if (status == THREAD_ERROR) {
       // breakpoints are unsupported during direct synchronous system calls
       fprintf(stderr, "Breakpoints not allowed in non-threads (i.e. direct system calls)\n");
@@ -1863,6 +1849,24 @@ static ng_value_t vm_call_root_func_a(ng_string_t name, const ng_value_t* args, 
   }
 
   return ng_null();
+}
+
+static ng_value_t vm_call_root_func_a(ng_string_t name, const ng_value_t* args, int n) {
+  ng_value_t table = state->vm.root_table;
+  ng_value_t closure_v = ng_null();
+  if (table.type == NGDictionary) {
+      ng_value_t* raw_value = find_raw_value(table, name);
+      if (raw_value) {
+        closure_v = *raw_value;
+      }
+  }
+
+  if (table.type != NGDictionary || closure_v.type != NGClosure) {
+      return ng_null();
+  }
+
+  dink_func_closure_t* closure = ng_func(closure_v);
+  return vm_call_root_closure_a(closure, args, n);
 }
 
 static uint32_t vm_start_thread(dink_func_closure_t* closure) {

@@ -11,6 +11,7 @@ First build libraries
 
 ```sh
 ./build_ig.sh
+./build_onig.sh
 ./build_spine.sh
 ```
 
@@ -25,7 +26,7 @@ Then build executable
 * FMOD (https://www.fmod.com/), legal information: https://www.fmod.com/legal
 * fontstash
 * https://github.com/mattiasgustavsson/libs
-* pico-match
+* Oniguruma (https://github.com/kkos/oniguruma)
 * sokol
 * spine-c runtime
 * stb: stb_image & stb_truetype https://github.com/nothings/stb
@@ -269,7 +270,6 @@ Then build executable
 * [ ] cameraShipMotion
 * [ ] cameraStopShipMotion
 * [ ] cameraBounds
-* [ ] findAllActors (in TesterTron3000)
 * [ ] roomSize
 * [ ] roomLayer
 * [ ] ambientLight
@@ -278,6 +278,7 @@ Then build executable
 * [ ] clampInWalkbox
 * [ ] preloadRoom
 * [ ] preloadSheet
+* [x] findAllActors (in TesterTron3000)
 * [x] cameraOffset
 * [x] cameraOffsetFromTo
 * [x] cameraRotate

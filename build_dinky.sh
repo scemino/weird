@@ -1,4 +1,4 @@
 #!/bin/bash
 
 # build main executable
-clang src/dinky.m -g obj/libdcimgui.a obj/libspine.a -o dinky -lc++ -fsanitize=address -Ilibs/pico-match -Ilibs/stb -Ilibs/sokol -Ilibs/sokol/util -Ilibs/spine-c/spine-c/include -framework Foundation -framework AudioToolbox -framework AVFoundation -framework Metal -framework MetalKit -framework QuartzCore -framework Cocoa
+clang src/dinky.m -g obj/libdcimgui.a obj/libspine.a -o dinky -lc++ -fsanitize=address -Ilibs/stb -Ilibs/sokol -Ilibs/sokol/util -Ilibs/spine-c/spine-c/include -framework Foundation -framework AudioToolbox -framework AVFoundation -framework Metal -framework MetalKit -framework QuartzCore -framework Cocoa

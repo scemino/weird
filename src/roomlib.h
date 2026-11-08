@@ -98,12 +98,33 @@ static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
     ng_log("Finding all objects in room: %.*s\n", (int)room->key.size, room->key.data);
     ng_array_t *arr = ng_arr(v_arr);
     for (uint32_t i = 0; i < room->entities.count; i++) {
-      ng_string_t key = ng_dict_str(ng_dict(room->entities.data[i]->table), NG_STRING("_key"));
-      ng_log("Adding object to array: %.*s (%.*s) [0x%x]\n", (int)room->entities.data[i]->key.size, room->entities.data[i]->key.data, (int)key.size, key.data, room->entities.data[i]->id);
+      entity_t* obj = room->entities.data[i];
+      if(obj->type == ENTITY_TYPE_ACTOR) continue;
       ng_arr_append(state->arena, arr, room->entities.data[i]->table);
     }
   }
   vm_push(thread, v_arr);
+  return 1;
+}
+
+static int32_t cmdFindAllActors(dink_thread_t *thread, uint32_t num_params) {
+  ng_room *room = vm_get_room(thread, 0);
+  if(!room) {
+    room = state->scene.room;
+  }
+  ng_value_t v_arr = ng_array(state->arena);
+  if(room) {
+    ng_log("Finding all actors in room: %.*s\n", (int)room->key.size, room->key.data);
+    ng_array_t *arr = ng_arr(v_arr);
+    for (uint32_t i = 0; i < room->entities.count; i++) {
+      entity_t* obj = room->entities.data[i];
+      if(obj->type != ENTITY_TYPE_ACTOR) continue;
+      ng_arr_append(state->arena, arr, obj->table);
+    }
+    vm_push(thread, v_arr);
+  } else {
+    vm_push_null(thread);
+  }
   return 1;
 }
 
@@ -458,7 +479,8 @@ static void roomlib_init(void) {
     vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
     vm_add_native_func("cameraFollow", 1, 2, cmdCameraFollow);
     vm_add_native_func("findRoom", 1, 1, cmdFindRoom);
-    vm_add_native_func("findAllObjects", 1, 1, cmdFindAllObjects);
+    vm_add_native_func("findAllObjects", 0, 1, cmdFindAllObjects);
+    vm_add_native_func("findAllActors", 0, 1, cmdFindAllActors);
     vm_add_native_func("preloadSheet", 1, 1, cmdPreloadSheet);
     vm_add_native_func("roomToScreen", 1, 1, cmdRoomToScreen);
     vm_add_native_func("screenToRoom", 1, 1, cmdScreenToRoom);

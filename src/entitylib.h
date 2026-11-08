@@ -309,13 +309,13 @@ static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
     e->offset = to;
   } else if (num_params == 4) {
     int method = ng_int(vm_get(thread, 1));
-    float time = ng_flt(vm_get(thread, 2));
+    float time = to_float(vm_get(thread, 2));
     ng_point_t to = ng_pt(vm_get(thread, 3));
     ng_point_t from = e->offset;
     ng_motor_from_to_point(&e->offset_motor, from, to, time, method);
   } else if(num_params == 5) {
     int method = ng_int(vm_get(thread, 1));
-    float time = ng_flt(vm_get(thread, 2));
+    float time = to_float(vm_get(thread, 2));
     ng_point_t from = ng_pt(vm_get(thread, 3));
     ng_point_t to = ng_pt(vm_get(thread, 4));
     e->offset = from;

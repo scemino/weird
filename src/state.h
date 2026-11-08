@@ -1827,6 +1827,10 @@ typedef struct app_state_t{
 	// pool_t images_pool;
 	pool_t audio_pool;
 
+	uint8_t regex_initialized;
+	int argc;
+	char **argv;
+
 } app_state_t;
 
 app_state_t* state = 0;

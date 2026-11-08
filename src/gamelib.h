@@ -89,13 +89,13 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdDefineAchievement(dink_thread_t *thread, uint32_t num_params) {
   fprintf(stderr, "TODO: defineAchievement\n");
-  vm_dump_callstack(thread);
+  // vm_dump_callstack(thread);
   return 0;
 }
 
 static int32_t cmdMarkAchievement(dink_thread_t *thread, uint32_t num_params) {
   fprintf(stderr, "TODO: markAchievement\n");
-  vm_dump_callstack(thread);
+  // vm_dump_callstack(thread);
   return 0;
 }
 

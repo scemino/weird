@@ -1,10 +1,12 @@
 #include "nglib.h"
 
 int main(int argc, char **argv) {
-  if (argc == 2) {
+  if (argc >= 2) {
     app_state_init();
     keyboard_init();
     state->pack_path = NG_STRING(argv[1]);
+    state->argc = argc;
+    state->argv = argv;
     sokol_main(argc, argv);
     sapp_desc desc = {
         // .high_dpi = true,
