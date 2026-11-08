@@ -1,516 +1,518 @@
 static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t table = vm_get(thread, 0);
-  ng_string_t sheet = ng_dict_str(ng_dict(table), NG_STRING("_sheet"));
-  ng_room* room  = room_add_with_name(state->arena, sheet);
-  room->table = table;
+	ng_value_t table = vm_get(thread, 0);
+	ng_string_t sheet = ng_dict_str(ng_dict(table), NG_STRING("_sheet"));
+	ng_room *room = room_add_with_name(state->arena, sheet);
+	room->table = table;
 
-  ng_dict_set(state->arena, ng_dict(table), NG_STRING("_id"), ng_integer(room->id));
-  ng_dict_set(state->arena, ng_dict(table), NG_STRING("_key"), ng_string(state->arena, room->key.data, room->key.size));
+	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_id"), ng_integer(room->id));
+	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_key"), ng_string(state->arena, room->key.data, room->key.size));
 
-  vm_call_table_func(table, NG_STRING("preInit"));
-  room_create_objects(state->arena, room);
-  
-  return 0;
+	vm_call_table_func(table, NG_STRING("preInit"));
+	room_create_objects(state->arena, room);
+
+	return 0;
 }
 
 static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
-  ng_room *room = vm_get_room(thread, 0);
-  int32_t room_id = 0;
-  int32_t entity_id = 0;
-  
-  if (!room) {
-    entity_t* door_entity = vm_get_entity(thread, 1);
-    if (!door_entity) {
-        NG_ASSERT(0 && "enterRoom() unknown door");
-    }
+	ng_room *room = vm_get_room(thread, 0);
+	int32_t room_id = 0;
+	int32_t entity_id = 0;
 
-    ng_room* door_room = door_entity->room;
-    if (!door_room) {
-        NG_ASSERT(0 && "enterRoom() unknown room");
-    }
+	if (!room) {
+		entity_t *door_entity = vm_get_entity(thread, 1);
+		if (!door_entity) {
+			NG_ASSERT(0 && "enterRoom() unknown door");
+		}
 
-    entity_id = door_entity->id;
-    room_id = door_room->id;
-  } else {
-    room_id = room->id;
+		ng_room *door_room = door_entity->room;
+		if (!door_room) {
+			NG_ASSERT(0 && "enterRoom() unknown room");
+		}
 
-    if (num_params == 2) {
-      if(vm_get_type(thread, 1) == NGInteger) {
-        entity_id = to_int(vm_get(thread, 1));
-      } else {
-        entity_t* entity = vm_get_entity(thread, 1);
-        entity_id = entity ? entity->id : 0;
-      }
-    }
-  }
+		entity_id = door_entity->id;
+		room_id = door_room->id;
+	} else {
+		room_id = room->id;
 
-  scene_enter_room(room_id, entity_id);
-  return 0;
+		if (num_params == 2) {
+			if (vm_get_type(thread, 1) == NGInteger) {
+				entity_id = to_int(vm_get(thread, 1));
+			} else {
+				entity_t *entity = vm_get_entity(thread, 1);
+				entity_id = entity ? entity->id : 0;
+			}
+		}
+	}
+
+	scene_enter_room(room_id, entity_id);
+	return 0;
 }
 
 static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
-  entity_t* e = vm_get_entity(thread, 0);
-  int32_t initial_camera_version = state->scene.set_camera;
+	entity_t *e = vm_get_entity(thread, 0);
+	int32_t initial_camera_version = state->scene.set_camera;
 
-  if (!state->scene.room || e->room_id != state->scene.room->id) {
-    scene_enter_room(e->room_id, 0);
-  }
+	if (!state->scene.room || e->room_id != state->scene.room->id) {
+		scene_enter_room(e->room_id, 0);
+	}
 
-  bool instant = false;
-  if (num_params == 2) {
-    instant = to_int(vm_get(thread, 1));
-  }
+	bool instant = false;
+	if (num_params == 2) {
+		instant = to_int(vm_get(thread, 1));
+	}
 
-  if (state->scene.set_camera == initial_camera_version) {
-    scene_camera_follow_actor(e, instant);
-    state->scene.set_camera++;
-  }
+	if (state->scene.set_camera == initial_camera_version) {
+		scene_camera_follow_actor(e, instant);
+		state->scene.set_camera++;
+	}
 
-  return 0;
+	return 0;
 }
 
 static int32_t cmdFindRoom(dink_thread_t *thread, uint32_t num_params) {
-  ng_value_t v = vm_get(thread, 0);
-  ng_room* room = 0;
-  if(v.type == NGString) {
-    room = room_by_key(ng_str(v));
-  } else if(v.type == NGInteger) {
-    room = ng_room_by_id(ng_int(v));
-  } else if(v.type == NGDictionary) {
-    room = ng_room_by_table(v);
-  }
+	ng_value_t v = vm_get(thread, 0);
+	ng_room *room = 0;
+	if (v.type == NGString) {
+		room = room_by_key(ng_str(v));
+	} else if (v.type == NGInteger) {
+		room = ng_room_by_id(ng_int(v));
+	} else if (v.type == NGDictionary) {
+		room = ng_room_by_table(v);
+	}
 
-  if(room) {
-    vm_push(thread, room->table);
-  } else {
-    vm_push_null(thread);
-  }
-  return 1;
+	if (room) {
+		vm_push(thread, room->table);
+	} else {
+		vm_push_null(thread);
+	}
+	return 1;
 }
 
 static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
-  ng_room *room = vm_get_room(thread, 0);
-  if(!room) {
-    room = state->scene.room;
-  }
-  ng_value_t v_arr = ng_array(state->arena);
-  if(room) {
-    ng_log("Finding all objects in room: %.*s\n", (int)room->key.size, room->key.data);
-    ng_array_t *arr = ng_arr(v_arr);
-    for (uint32_t i = 0; i < room->entities.count; i++) {
-      entity_t* obj = room->entities.data[i];
-      if(obj->type == ENTITY_TYPE_ACTOR) continue;
-      ng_arr_append(state->arena, arr, room->entities.data[i]->table);
-    }
-  }
-  vm_push(thread, v_arr);
-  return 1;
+	ng_room *room = vm_get_room(thread, 0);
+	if (!room) {
+		room = state->scene.room;
+	}
+	ng_value_t v_arr = ng_array(state->arena);
+	if (room) {
+		ng_log("Finding all objects in room: %.*s\n", (int)room->key.size, room->key.data);
+		ng_array_t *arr = ng_arr(v_arr);
+		for (uint32_t i = 0; i < room->entities.count; i++) {
+			entity_t *obj = room->entities.data[i];
+			if (obj->type == ENTITY_TYPE_ACTOR)
+				continue;
+			ng_arr_append(state->arena, arr, room->entities.data[i]->table);
+		}
+	}
+	vm_push(thread, v_arr);
+	return 1;
 }
 
 static int32_t cmdFindAllActors(dink_thread_t *thread, uint32_t num_params) {
-  ng_room *room = vm_get_room(thread, 0);
-  if(!room) {
-    room = state->scene.room;
-  }
-  ng_value_t v_arr = ng_array(state->arena);
-  if(room) {
-    ng_log("Finding all actors in room: %.*s\n", (int)room->key.size, room->key.data);
-    ng_array_t *arr = ng_arr(v_arr);
-    for (uint32_t i = 0; i < room->entities.count; i++) {
-      entity_t* obj = room->entities.data[i];
-      if(obj->type != ENTITY_TYPE_ACTOR) continue;
-      ng_arr_append(state->arena, arr, obj->table);
-    }
-    vm_push(thread, v_arr);
-  } else {
-    vm_push_null(thread);
-  }
-  return 1;
+	ng_room *room = vm_get_room(thread, 0);
+	if (!room) {
+		room = state->scene.room;
+	}
+	ng_value_t v_arr = ng_array(state->arena);
+	if (room) {
+		ng_log("Finding all actors in room: %.*s\n", (int)room->key.size, room->key.data);
+		ng_array_t *arr = ng_arr(v_arr);
+		for (uint32_t i = 0; i < room->entities.count; i++) {
+			entity_t *obj = room->entities.data[i];
+			if (obj->type != ENTITY_TYPE_ACTOR)
+				continue;
+			ng_arr_append(state->arena, arr, obj->table);
+		}
+		vm_push(thread, v_arr);
+	} else {
+		vm_push_null(thread);
+	}
+	return 1;
 }
 
 static int32_t cmdPreloadSheet(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdPreloadSheet
-  fprintf(stderr, "TODO: preloadSheet\n");
-  return 0;
+	// TODO: cmdPreloadSheet
+	fprintf(stderr, "TODO: preloadSheet\n");
+	return 0;
 }
 
 static int32_t cmdFindObjectsAround(dink_thread_t *thread, uint32_t num_params) {
-  if (state->scene.room) {
-      ng_point_t target_pos = vm_get_point(thread, -num_params);
-      float search_radius = to_float(vm_get(thread, 1 - num_params));
+	if (state->scene.room) {
+		ng_point_t target_pos = vm_get_point(thread, -num_params);
+		float search_radius = to_float(vm_get(thread, 1 - num_params));
 
-      ng_point_t camera_pos = state->scene.camera_position;
-      ng_point_t roomPos   = target_pos;
+		ng_point_t camera_pos = state->scene.camera_position;
+		ng_point_t roomPos = target_pos;
 
-      ng_value_t found_list = room_find_objects_around(state->scene.room, roomPos, camera_pos, search_radius);
-      vm_push(thread, found_list);
-  }
+		ng_value_t found_list = room_find_objects_around(state->scene.room, roomPos, camera_pos, search_radius);
+		vm_push(thread, found_list);
+	}
 
-  vm_push_null(thread);
-  return 1;
+	vm_push_null(thread);
+	return 1;
 }
 
 static int32_t cmdRoomToScreen(dink_thread_t *thread, uint32_t num_params) {
-  ng_room* room = state->scene.room;
-  if(room) {
-    ng_point_t room_pos = ng_pt(vm_get(thread, 0));
-    ng_point_t screen_pos = room_to_screen(room_pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_CLAMP);
-    vm_push(thread, ng_point(screen_pos.x, screen_pos.y));
-    return 1;
-  }
-  return 0;
+	ng_room *room = state->scene.room;
+	if (room) {
+		ng_point_t room_pos = ng_pt(vm_get(thread, 0));
+		ng_point_t screen_pos = room_to_screen(room_pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_CLAMP);
+		vm_push(thread, ng_point(screen_pos.x, screen_pos.y));
+		return 1;
+	}
+	return 0;
 }
 
 static int32_t cmdScreenToRoom(dink_thread_t *thread, uint32_t num_params) {
-  ng_room* room = state->scene.room;
-  if(room) {
-    ng_point_t screen_pos = ng_pt(vm_get(thread, 0));
-    ng_point_t room_pos = screen_to_room(screen_pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_CLAMP);
-    vm_push(thread, ng_point(room_pos.x, room_pos.y));
-    return 1;
-  }
-  return 0;
+	ng_room *room = state->scene.room;
+	if (room) {
+		ng_point_t screen_pos = ng_pt(vm_get(thread, 0));
+		ng_point_t room_pos = screen_to_room(screen_pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_CLAMP);
+		vm_push(thread, ng_point(room_pos.x, room_pos.y));
+		return 1;
+	}
+	return 0;
 }
 
 static int32_t cmdPreloadRoom(dink_thread_t *thread, uint32_t num_params) {
-  // TODO: cmdPreloadRoom
-  fprintf(stderr, "TODO: preloadRoom\n");
-  return 0;
+	// TODO: cmdPreloadRoom
+	fprintf(stderr, "TODO: preloadRoom\n");
+	return 0;
 }
 
 static void cameraZoomFromTo(float from, float to, float duration, ng_motor_easing easing) {
-  if (from == -1234567.0f) {
-    from = state->scene.camera_zoom_motor.float_value;
-  }
-  state->scene.camera_zoom_motor.float_value = from;
-  ng_motor_from_to_float(&state->scene.camera_zoom_motor, from, to, duration, easing);
+	if (from == -1234567.0f) {
+		from = state->scene.camera_zoom_motor.float_value;
+	}
+	state->scene.camera_zoom_motor.float_value = from;
+	ng_motor_from_to_float(&state->scene.camera_zoom_motor, from, to, duration, easing);
 }
 
 static int32_t cmdCameraZoom(dink_thread_t *thread, uint32_t num_params) {
-  if(num_params == 1) {
-    float zoom = to_float(vm_get(thread, 0));
-    state->scene.camera_zoom_motor.float_value = zoom;
-  } else if(num_params == 3) {
-    float time = to_float(vm_get(thread, 0));
-    float start = to_float(vm_get(thread, 1));
-    if (start == -1234567.0f) {
-      start = state->scene.camera_zoom_motor.float_value;
-    }
-    float end = to_float(vm_get(thread, 2));
-    cameraZoomFromTo(start, end, time, NG_MOTOR_EASING_LINEAR);
-  } else if(num_params == 4) {
-    int easing = ng_int(vm_get(thread, 0));
-    float time = to_float(vm_get(thread, 1));
-    float start = to_float(vm_get(thread, 2));
-    if (start == -1234567.0f) {
-      start = state->scene.camera_zoom_motor.float_value;
-    }
-    float end = to_float(vm_get(thread, 3));
-    cameraZoomFromTo(start, end, time, easing);
-  } else {
-      fprintf(stderr, "ERR: Invalid cameraZoom parameters: %d\n", num_params);
-  }
-  return 0;
+	if (num_params == 1) {
+		float zoom = to_float(vm_get(thread, 0));
+		state->scene.camera_zoom_motor.float_value = zoom;
+	} else if (num_params == 3) {
+		float time = to_float(vm_get(thread, 0));
+		float start = to_float(vm_get(thread, 1));
+		if (start == -1234567.0f) {
+			start = state->scene.camera_zoom_motor.float_value;
+		}
+		float end = to_float(vm_get(thread, 2));
+		cameraZoomFromTo(start, end, time, NG_MOTOR_EASING_LINEAR);
+	} else if (num_params == 4) {
+		int easing = ng_int(vm_get(thread, 0));
+		float time = to_float(vm_get(thread, 1));
+		float start = to_float(vm_get(thread, 2));
+		if (start == -1234567.0f) {
+			start = state->scene.camera_zoom_motor.float_value;
+		}
+		float end = to_float(vm_get(thread, 3));
+		cameraZoomFromTo(start, end, time, easing);
+	} else {
+		fprintf(stderr, "ERR: Invalid cameraZoom parameters: %d\n", num_params);
+	}
+	return 0;
 }
 
 static int32_t cmdWalkboxHidden(dink_thread_t *thread, uint32_t num_params) {
-  ng_string_t name = ng_str(vm_get(thread, 0));
-  int hidden = to_int(vm_get(thread, 1));
-  int32_t result = room_walkboxes_hidden(state->scene.room, name, hidden);
-  vm_push(thread, ng_integer(result));
-  return 1;
+	ng_string_t name = ng_str(vm_get(thread, 0));
+	int hidden = to_int(vm_get(thread, 1));
+	int32_t result = room_walkboxes_hidden(state->scene.room, name, hidden);
+	vm_push(thread, ng_integer(result));
+	return 1;
 }
 
 static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
-  if(num_params == 0) {
-    vm_push(thread, ng_point(state->scene.camera_position.x, state->scene.camera_position.y));
-    return 1;
-  }
-  
-  if(num_params == 1) {
-    ng_point_t pos;
-    if(vm_get_type(thread, 0) == NGPoint) {
-      pos = ng_pt(vm_get(thread, 0));
-    } else if(vm_get_type(thread, 0) == NGDictionary) {
-      entity_t* e = vm_get_entity(thread, 0);
-      if(e->type == ENTITY_TYPE_ACTOR) {
-        obj_room_position(e, &pos);
-        pos.x += e->camera_offset.x;
-        pos.y += e->camera_offset.y;
-      } else {
-        ng_quad_t hotspot;
-        obj_hotspot(e, &hotspot);
-        pos.x = (hotspot.p1.x + hotspot.p2.x + hotspot.p3.x + hotspot.p4.x) * 0.25f;
-        pos.y = (hotspot.p1.y + hotspot.p2.y + hotspot.p3.y + hotspot.p4.y) * 0.25f;
-      }
-    } else {
-      fprintf(stderr, "ERR: Invalid cameraAt parameter type: %d\n", vm_get_type(thread, 0));
-      vm_dump_callstack(thread);
-      return 0;
-    }
-    camera_at(pos);
-    state->scene.set_camera++;
-  } else {
-    NG_ASSERT(0 && "Invalid number of parameters for cmdCameraAt");
-  }
-  return 0;
+	if (num_params == 0) {
+		vm_push(thread, ng_point(state->scene.camera_position.x, state->scene.camera_position.y));
+		return 1;
+	}
+
+	if (num_params == 1) {
+		ng_point_t pos;
+		if (vm_get_type(thread, 0) == NGPoint) {
+			pos = ng_pt(vm_get(thread, 0));
+		} else if (vm_get_type(thread, 0) == NGDictionary) {
+			entity_t *e = vm_get_entity(thread, 0);
+			if (e->type == ENTITY_TYPE_ACTOR) {
+				obj_room_position(e, &pos);
+				pos.x += e->camera_offset.x;
+				pos.y += e->camera_offset.y;
+			} else {
+				ng_quad_t hotspot;
+				obj_hotspot(e, &hotspot);
+				pos.x = (hotspot.p1.x + hotspot.p2.x + hotspot.p3.x + hotspot.p4.x) * 0.25f;
+				pos.y = (hotspot.p1.y + hotspot.p2.y + hotspot.p3.y + hotspot.p4.y) * 0.25f;
+			}
+		} else {
+			fprintf(stderr, "ERR: Invalid cameraAt parameter type: %d\n", vm_get_type(thread, 0));
+			vm_dump_callstack(thread);
+			return 0;
+		}
+		camera_at(pos);
+		state->scene.set_camera++;
+	} else {
+		NG_ASSERT(0 && "Invalid number of parameters for cmdCameraAt");
+	}
+	return 0;
 }
 
 static int32_t cmdRoomProp(dink_thread_t *thread, uint32_t num_params) {
-  ng_string_t prop_name = ng_str(vm_get(thread, 0));
-  if(num_params == 1) {
-    if(str_cequals(prop_name, "render")) {
-      uint8_t hide_render = state->scene.room ? state->scene.room->hide_render : 0;
-      vm_push(thread, ng_integer(hide_render));
-      return 1;
-    }
-    fprintf(stderr, "ERR: Unknown room property: %.*s\n", (int)prop_name.size, prop_name.data);
-  } else {
-    if(str_cequals(prop_name, "render")) {
-      if(state->scene.room) {
-        uint8_t val = to_int(vm_get(thread, 1));
-        state->scene.room->hide_render = (val == 0);
-      }
-      return 0;
-    }
-    fprintf(stderr, "ERR: Unknown room property: %.*s\n", (int)prop_name.size, prop_name.data);
-  }
-  return 0;
+	ng_string_t prop_name = ng_str(vm_get(thread, 0));
+	if (num_params == 1) {
+		if (str_cequals(prop_name, "render")) {
+			uint8_t hide_render = state->scene.room ? state->scene.room->hide_render : 0;
+			vm_push(thread, ng_integer(hide_render));
+			return 1;
+		}
+		fprintf(stderr, "ERR: Unknown room property: %.*s\n", (int)prop_name.size, prop_name.data);
+	} else {
+		if (str_cequals(prop_name, "render")) {
+			if (state->scene.room) {
+				uint8_t val = to_int(vm_get(thread, 1));
+				state->scene.room->hide_render = (val == 0);
+			}
+			return 0;
+		}
+		fprintf(stderr, "ERR: Unknown room property: %.*s\n", (int)prop_name.size, prop_name.data);
+	}
+	return 0;
 }
 
 static int32_t cmdCameraShake(dink_thread_t *thread, uint32_t num_params) {
-  float factor = to_float(vm_get(thread, 0));
-  float decay = 4.0f;
-  if(num_params == 2) {
-    decay = to_float(vm_get(thread, 1));
-  }
-  camera_shake(factor, decay);
-  return 0;
+	float factor = to_float(vm_get(thread, 0));
+	float decay = 4.0f;
+	if (num_params == 2) {
+		decay = to_float(vm_get(thread, 1));
+	}
+	camera_shake(factor, decay);
+	return 0;
 }
 
 static int32_t cmdAddTrigger(dink_thread_t *thread, uint32_t num_params) {
-    if (!state->scene.room) {
-        return 0;
-    }
+	if (!state->scene.room) {
+		return 0;
+	}
 
-    entity_t* entity = vm_get_entity(thread, 0);
-    ng_value_t callback_code = ng_null();
+	entity_t *entity = vm_get_entity(thread, 0);
+	ng_value_t callback_code = ng_null();
 
-    if (num_params == 2) {
-      callback_code = vm_get(thread, 1);
-    }
+	if (num_params == 2) {
+		callback_code = vm_get(thread, 1);
+	}
 
-    int32_t trigger_id = room_add_trigger(state->scene.room, entity, callback_code);
-    vm_push(thread, ng_integer(trigger_id));
-    return 1;
+	int32_t trigger_id = room_add_trigger(state->scene.room, entity, callback_code);
+	vm_push(thread, ng_integer(trigger_id));
+	return 1;
 }
 
 static int32_t cmdRemoveTrigger(dink_thread_t *thread, uint32_t num_params) {
-    if (state->scene.room) {
-        int32_t trigger_id = to_int(vm_get(thread, 0));
-        room_remove_trigger(state->scene.room, trigger_id);
-    }
-    return 0;
+	if (state->scene.room) {
+		int32_t trigger_id = to_int(vm_get(thread, 0));
+		room_remove_trigger(state->scene.room, trigger_id);
+	}
+	return 0;
 }
 
-static int32_t cmdEnableTrigger(dink_thread_t* th, uint32_t num_params) {
-  if (state->scene.room != NULL) {
-    int32_t entity_id = 0;
+static int32_t cmdEnableTrigger(dink_thread_t *th, uint32_t num_params) {
+	if (state->scene.room != NULL) {
+		int32_t entity_id = 0;
 
-    if (vm_get_type(th, 0) != NGDictionary) {
-        entity_id = to_int(vm_get(th, 0));
-    } else {
-        entity_t* entity = vm_get_entity(th, 0);
-        entity_id = entity->id;
-    }
+		if (vm_get_type(th, 0) != NGDictionary) {
+			entity_id = to_int(vm_get(th, 0));
+		} else {
+			entity_t *entity = vm_get_entity(th, 0);
+			entity_id = entity->id;
+		}
 
-    int32_t trigger_state = to_int(vm_get(th, 1));
-    room_enable_trigger(state->scene.room, entity_id, trigger_state);
-  }
+		int32_t trigger_state = to_int(vm_get(th, 1));
+		room_enable_trigger(state->scene.room, entity_id, trigger_state);
+	}
 
-  return 0;
+	return 0;
 }
 
-static int32_t cmdIsCameraMoving(dink_thread_t* th, uint32_t num_params) {
-  int32_t moving = scene_is_camera_moving();
-  vm_push(th, ng_integer(moving));
-  return 1;
+static int32_t cmdIsCameraMoving(dink_thread_t *th, uint32_t num_params) {
+	int32_t moving = scene_is_camera_moving();
+	vm_push(th, ng_integer(moving));
+	return 1;
 }
 
-static int32_t cmdRoomWindAngle(dink_thread_t* th, uint32_t num_params) {
-  ng_room* room = state->scene.room;
-  if(num_params == 0) {
-    vm_push(th, ng_float(room->wind_angle));
-    return 1;
-  }
+static int32_t cmdRoomWindAngle(dink_thread_t *th, uint32_t num_params) {
+	ng_room *room = state->scene.room;
+	if (num_params == 0) {
+		vm_push(th, ng_float(room->wind_angle));
+		return 1;
+	}
 
-  if(num_params == 1) {
-    room->wind_angle = to_float(vm_get(th, 0));
-    return 0;
-  }
-  
-  NG_ASSERT(0 && "Invalid number of parameters for cmdRoomWindAngle");
+	if (num_params == 1) {
+		room->wind_angle = to_float(vm_get(th, 0));
+		return 0;
+	}
+
+	NG_ASSERT(0 && "Invalid number of parameters for cmdRoomWindAngle");
 }
 
-static int32_t cmdRoomWindSpeed(dink_thread_t* th, uint32_t num_params) {
-  ng_room* room = state->scene.room;
-  if(num_params == 0) {
-    vm_push(th, ng_float(room->wind_speed));
-    return 1;
-  }
+static int32_t cmdRoomWindSpeed(dink_thread_t *th, uint32_t num_params) {
+	ng_room *room = state->scene.room;
+	if (num_params == 0) {
+		vm_push(th, ng_float(room->wind_speed));
+		return 1;
+	}
 
-  if(num_params == 1) {
-    room->wind_speed = to_float(vm_get(th, 0));
-    return 0;
-  }
-  
-  NG_ASSERT(0 && "Invalid number of parameters for cmdRoomWindSpeed");
+	if (num_params == 1) {
+		room->wind_speed = to_float(vm_get(th, 0));
+		return 0;
+	}
+
+	NG_ASSERT(0 && "Invalid number of parameters for cmdRoomWindSpeed");
 }
 
 static int32_t cmdFindActorObjectAt(dink_thread_t *th, int32_t num_params) {
-  if (!state->scene.room) {
-    vm_push_null(th);
-      return 1;
-  }
+	if (!state->scene.room) {
+		vm_push_null(th);
+		return 1;
+	}
 
-  ng_point_t p = vm_get_point(th, 0);
-  entity_t *e = room_find_actor_at(state->scene.room, p, state->scene.actor, 0, 0.0f);
-  if (!e) {
-    e = find_object_at(p);
-    if (!e) {
-        vm_push_null(th);
-        return 1;
-    }
-  }
+	ng_point_t p = vm_get_point(th, 0);
+	entity_t *e = room_find_actor_at(state->scene.room, p, state->scene.actor, 0, 0.0f);
+	if (!e) {
+		e = find_object_at(p);
+		if (!e) {
+			vm_push_null(th);
+			return 1;
+		}
+	}
 
-  vm_push(th, e->table);
-  return 1;
+	vm_push(th, e->table);
+	return 1;
 }
 
 static int32_t cmdCameraMoveTo(dink_thread_t *th, int32_t num_params) {
-  int32_t type = 1;
-  ng_point_t pt = (ng_point_t){ 0, 0 };
-  float time;
-  entity_t *e;
+	int32_t type = 1;
+	ng_point_t pt = (ng_point_t){0, 0};
+	float time;
+	entity_t *e;
 
-  if (num_params == 3) {
-    type = to_int(vm_get(th, 0));
-    time = to_float(vm_get(th, 1));
-    e = vm_get_entity(th, 2);
-  } else {
-    NG_ASSERT(0 && "Invalid number of parameters for cmdCameraMoveTo");
-  }
+	if (num_params == 3) {
+		type = to_int(vm_get(th, 0));
+		time = to_float(vm_get(th, 1));
+		e = vm_get_entity(th, 2);
+	} else {
+		NG_ASSERT(0 && "Invalid number of parameters for cmdCameraMoveTo");
+	}
 
-  if (!e) {
-    vm_get_point_ex(th, 2, &pt, 0, 0);
-  } else if (e->type != ENTITY_TYPE_ACTOR) {
-      pt.x = (e->hotspot.p1.x + e->hotspot.p2.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f + e->pos.x;
-      pt.y = (e->hotspot.p1.y + e->hotspot.p2.y + e->hotspot.p3.y + e->hotspot.p4.y) * 0.25f + e->pos.y;
-  } else {
-      ng_point_t rp;
-      obj_room_position(e, &rp);
-      ng_point_t co = obj_camera_offset(e);
-      pt.x = rp.x + co.x;
-      pt.y = rp.y + co.y;
-  }
+	if (!e) {
+		vm_get_point_ex(th, 2, &pt, 0, 0);
+	} else if (e->type != ENTITY_TYPE_ACTOR) {
+		pt.x = (e->hotspot.p1.x + e->hotspot.p2.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f + e->pos.x;
+		pt.y = (e->hotspot.p1.y + e->hotspot.p2.y + e->hotspot.p3.y + e->hotspot.p4.y) * 0.25f + e->pos.y;
+	} else {
+		ng_point_t rp;
+		obj_room_position(e, &rp);
+		ng_point_t co = obj_camera_offset(e);
+		pt.x = rp.x + co.x;
+		pt.y = rp.y + co.y;
+	}
 
-  scene_camera_move_to(type, time, pt);
-  state->scene.set_camera++;
-  return 0;
+	scene_camera_move_to(type, time, pt);
+	state->scene.set_camera++;
+	return 0;
 }
 
 static int32_t cmdRoomLightEnable(dink_thread_t *th, int32_t num_params) {
-  fprintf(stderr, "TODO: roomLightEnable\n");
-  vm_dump_callstack(th);
-  return 0;
+	fprintf(stderr, "TODO: roomLightEnable\n");
+	vm_dump_callstack(th);
+	return 0;
 }
 
 static int32_t cmdCameraMagnetEnabled(dink_thread_t *th, int32_t num_params) {
-  int32_t magnet_id = to_int(vm_get(th, 0));
-  int32_t magnet_state = to_int(vm_get(th, 1));
-  if (state->scene.room)
-    room_magnet_enabled(state->scene.room, magnet_id, magnet_state);
+	int32_t magnet_id = to_int(vm_get(th, 0));
+	int32_t magnet_state = to_int(vm_get(th, 1));
+	if (state->scene.room)
+		room_magnet_enabled(state->scene.room, magnet_id, magnet_state);
 
-  return 0;
+	return 0;
 }
 
 static int32_t cmdCameraRotateFromTo(dink_thread_t *th, int32_t num_params) {
-  // cameraRotate(angle) | cameraRotateFromTo([type,]time,start,end)
-  if (!num_params) {
-      vm_push(th, ng_float(state->scene.camera_rotate_angle_value));
-      return 1;
-  }
-  
-  if (num_params == 1) {
-      float to = to_float(vm_get(th, 0));
-      scene_camera_rotate_from_to(0, 0.0f, 0.0f, to);
-      return 0;
-  }
-  
-  int32_t type = (num_params != 4) ? 1 : to_int(vm_get(th, 0));
-  float time = to_float(vm_get(th, 1));
-  float start = to_float(vm_get(th, 2));
-  float to_1 = to_float(vm_get(th, 3));
-  
-  scene_camera_rotate_from_to(type, time, start, to_1);
-  return 0;
+	// cameraRotate(angle) | cameraRotateFromTo([type,]time,start,end)
+	if (!num_params) {
+		vm_push(th, ng_float(state->scene.camera_rotate_angle_value));
+		return 1;
+	}
+
+	if (num_params == 1) {
+		float to = to_float(vm_get(th, 0));
+		scene_camera_rotate_from_to(0, 0.0f, 0.0f, to);
+		return 0;
+	}
+
+	int32_t type = (num_params != 4) ? 1 : to_int(vm_get(th, 0));
+	float time = to_float(vm_get(th, 1));
+	float start = to_float(vm_get(th, 2));
+	float to_1 = to_float(vm_get(th, 3));
+
+	scene_camera_rotate_from_to(type, time, start, to_1);
+	return 0;
 }
 
-static int32_t cmdCameraOffsetFromTo(dink_thread_t* th, int32_t num_params) {
-  // cameraOffset(point) | cameraOffsetFromTo([type,]time,point,point)
-  if (num_params == 1) {
-      ng_point_t from = {0.0f, 0.0f};
-      ng_point_t to = vm_get_point(th, 0);
-      scene_camera_offset_from_to(0, 0.0f, from, to);
-      return 0;
-  }
+static int32_t cmdCameraOffsetFromTo(dink_thread_t *th, int32_t num_params) {
+	// cameraOffset(point) | cameraOffsetFromTo([type,]time,point,point)
+	if (num_params == 1) {
+		ng_point_t from = {0.0f, 0.0f};
+		ng_point_t to = vm_get_point(th, 0);
+		scene_camera_offset_from_to(0, 0.0f, from, to);
+		return 0;
+	}
 
-  int32_t type = (num_params != 4) ? 1 : to_int(vm_get(th, 0));
-  float time = to_float(vm_get(th, (num_params != 4) ? 0 : 1));
-  ng_point_t from = vm_get_point(th, (num_params != 4) ? 1 : 2);
-  ng_point_t to = vm_get_point(th, (num_params != 4) ? 2 : 3);
+	int32_t type = (num_params != 4) ? 1 : to_int(vm_get(th, 0));
+	float time = to_float(vm_get(th, (num_params != 4) ? 0 : 1));
+	ng_point_t from = vm_get_point(th, (num_params != 4) ? 1 : 2);
+	ng_point_t to = vm_get_point(th, (num_params != 4) ? 2 : 3);
 
-  scene_camera_offset_from_to(type, time, from, to);
-  return 0;
+	scene_camera_offset_from_to(type, time, from, to);
+	return 0;
 }
 
-static int32_t cmdAmbientLight(dink_thread_t* th, int32_t num_params) {
-  fprintf(stderr, "TODO: ambientLight\n");
-  vm_dump_callstack(th);
-  return 0;
+static int32_t cmdAmbientLight(dink_thread_t *th, int32_t num_params) {
+	fprintf(stderr, "TODO: ambientLight\n");
+	vm_dump_callstack(th);
+	return 0;
 }
 
 static void roomlib_init(void) {
-    vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
-    vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
-    vm_add_native_func("cameraFollow", 1, 2, cmdCameraFollow);
-    vm_add_native_func("findRoom", 1, 1, cmdFindRoom);
-    vm_add_native_func("findAllObjects", 0, 1, cmdFindAllObjects);
-    vm_add_native_func("findAllActors", 0, 1, cmdFindAllActors);
-    vm_add_native_func("preloadSheet", 1, 1, cmdPreloadSheet);
-    vm_add_native_func("roomToScreen", 1, 1, cmdRoomToScreen);
-    vm_add_native_func("screenToRoom", 1, 1, cmdScreenToRoom);
-    vm_add_native_func("findObjectsAround", 2, 2, cmdFindObjectsAround);
-    vm_add_native_func("preloadRoom", 1, 1, cmdPreloadRoom);
-    vm_add_native_func("cameraZoom", 1, 1, cmdCameraZoom);
-    vm_add_native_func("cameraZoomFromTo", 3, 4, cmdCameraZoom);
-    vm_add_native_func("cameraShake", 1, 2, cmdCameraShake);
-    vm_add_native_func("walkboxHidden", 2, 2, cmdWalkboxHidden);
-    vm_add_native_func("cameraAt", 0, 1, cmdCameraAt);
-    vm_add_native_func("roomprop", 1, 2, cmdRoomProp);
-    vm_add_native_func("addTrigger", 1, 2, cmdAddTrigger);
-    vm_add_native_func("removeTrigger", 1, 1, cmdRemoveTrigger);
-    vm_add_native_func("enableTrigger", 2, 2, cmdEnableTrigger);
-    vm_add_native_func("isCameraMoving", 0, 0, cmdIsCameraMoving);
-    vm_add_native_func("roomWindAngle", 0, 1, cmdRoomWindAngle);
-    vm_add_native_func("roomWindSpeed", 0, 1, cmdRoomWindSpeed);
-    vm_add_native_func("findActorObjectAt", 1, 1, cmdFindActorObjectAt);
-    vm_add_native_func("cameraMoveTo", 2, 3, cmdCameraMoveTo);
-    vm_add_native_func("roomLightEnable", 2, 2, cmdRoomLightEnable);
-    vm_add_native_func("cameraMagnetEnabled", 2, 2, cmdCameraMagnetEnabled);
-    vm_add_native_func("cameraRotate", 0, 1, cmdCameraRotateFromTo);
-    vm_add_native_func("cameraRotateFromTo", 3, 4, cmdCameraRotateFromTo);
-    vm_add_native_func("cameraOffset", 1, 1, cmdCameraOffsetFromTo);
-    vm_add_native_func("cameraOffsetFromTo", 3, 4, cmdCameraOffsetFromTo);
-    vm_add_native_func("ambientLight", 1, 2, cmdAmbientLight);
+	vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
+	vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
+	vm_add_native_func("cameraFollow", 1, 2, cmdCameraFollow);
+	vm_add_native_func("findRoom", 1, 1, cmdFindRoom);
+	vm_add_native_func("findAllObjects", 0, 1, cmdFindAllObjects);
+	vm_add_native_func("findAllActors", 0, 1, cmdFindAllActors);
+	vm_add_native_func("preloadSheet", 1, 1, cmdPreloadSheet);
+	vm_add_native_func("roomToScreen", 1, 1, cmdRoomToScreen);
+	vm_add_native_func("screenToRoom", 1, 1, cmdScreenToRoom);
+	vm_add_native_func("findObjectsAround", 2, 2, cmdFindObjectsAround);
+	vm_add_native_func("preloadRoom", 1, 1, cmdPreloadRoom);
+	vm_add_native_func("cameraZoom", 1, 1, cmdCameraZoom);
+	vm_add_native_func("cameraZoomFromTo", 3, 4, cmdCameraZoom);
+	vm_add_native_func("cameraShake", 1, 2, cmdCameraShake);
+	vm_add_native_func("walkboxHidden", 2, 2, cmdWalkboxHidden);
+	vm_add_native_func("cameraAt", 0, 1, cmdCameraAt);
+	vm_add_native_func("roomprop", 1, 2, cmdRoomProp);
+	vm_add_native_func("addTrigger", 1, 2, cmdAddTrigger);
+	vm_add_native_func("removeTrigger", 1, 1, cmdRemoveTrigger);
+	vm_add_native_func("enableTrigger", 2, 2, cmdEnableTrigger);
+	vm_add_native_func("isCameraMoving", 0, 0, cmdIsCameraMoving);
+	vm_add_native_func("roomWindAngle", 0, 1, cmdRoomWindAngle);
+	vm_add_native_func("roomWindSpeed", 0, 1, cmdRoomWindSpeed);
+	vm_add_native_func("findActorObjectAt", 1, 1, cmdFindActorObjectAt);
+	vm_add_native_func("cameraMoveTo", 2, 3, cmdCameraMoveTo);
+	vm_add_native_func("roomLightEnable", 2, 2, cmdRoomLightEnable);
+	vm_add_native_func("cameraMagnetEnabled", 2, 2, cmdCameraMagnetEnabled);
+	vm_add_native_func("cameraRotate", 0, 1, cmdCameraRotateFromTo);
+	vm_add_native_func("cameraRotateFromTo", 3, 4, cmdCameraRotateFromTo);
+	vm_add_native_func("cameraOffset", 1, 1, cmdCameraOffsetFromTo);
+	vm_add_native_func("cameraOffsetFromTo", 3, 4, cmdCameraOffsetFromTo);
+	vm_add_native_func("ambientLight", 1, 2, cmdAmbientLight);
 }

@@ -14,14 +14,14 @@ struct pool_t {
 static uint32_t is_power_of_two(size_t x) {
 	if (x <= 0)
 		return false;
-	return !(x & (x-1));
+	return !(x & (x - 1));
 }
 
 static void *align_forward(void *ptr, size_t alignment) {
 	NG_ASSERT(is_power_of_two(alignment));
 
 	uintptr_t p = (uintptr_t)ptr;
-	return (void *)((p + (alignment-1)) &~ (alignment-1));
+	return (void *)((p + (alignment - 1)) & ~(alignment - 1));
 }
 
 static void pool_free_all(pool_t *p);
@@ -30,7 +30,7 @@ static void pool_init(pool_t *p, void *backing_buffer, size_t backing_buffer_len
 	// Align backing buffer to the specified chunk alignment
 	uintptr_t initial_start = (uintptr_t)backing_buffer;
 	uintptr_t start = (uintptr_t)align_forward((void *)initial_start, (size_t)chunk_alignment);
-	backing_buffer_length -= (size_t)(start-initial_start);
+	backing_buffer_length -= (size_t)(start - initial_start);
 
 	// Align chunk size up to the required chunk_alignment
 	chunk_size = (size_t)align_forward((void *)chunk_size, (size_t)chunk_alignment);

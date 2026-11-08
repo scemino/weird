@@ -6,1128 +6,1137 @@ static void scene_end_yack(void);
 static void sayline_done(int32_t id);
 static void app_quit_now(void);
 static void scene_input_state(uint32_t new_state);
-static void button_callback(ng_value_t* code, ng_value_t* button_id, int event, ng_point_t pos, int flags);
+static void button_callback(ng_value_t *code, ng_value_t *button_id, int event, ng_point_t pos, int flags);
 
 static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect) {
-    float win_aspect = dw / dh;
-    float clamped = NG_CLAMP(win_aspect, min_aspect, max_aspect);
-    float ref_aspect = ref_w / ref_h;
-    if (ref_aspect < clamped) { 
-        return (ng_point_t){.x = ceilf(ref_h * clamped), .y = ref_h};
-    }
-    return (ng_point_t){.x = ref_w, .y = ceilf(ref_w / clamped)};
+	float win_aspect = dw / dh;
+	float clamped = NG_CLAMP(win_aspect, min_aspect, max_aspect);
+	float ref_aspect = ref_w / ref_h;
+	if (ref_aspect < clamped) {
+		return (ng_point_t){.x = ceilf(ref_h * clamped), .y = ref_h};
+	}
+	return (ng_point_t){.x = ref_w, .y = ceilf(ref_w / clamped)};
 }
 
 static uint32_t _scene_find_empty_img_slot(void) {
-    if(state->gfx.images.count < 1024)
-        return state->gfx.images.count++;
-    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-        if(state->gfx.images.data[i]->deleted) {
-            return i;
-        }
-    }
-    return state->gfx.images.count;
+	if (state->gfx.images.count < 1024)
+		return state->gfx.images.count++;
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		if (state->gfx.images.data[i]->deleted) {
+			return i;
+		}
+	}
+	return state->gfx.images.count;
 }
 
 static void scene_sort_image(void) {
-    for (uint32_t i = 1; i < state->gfx.images.count; i++) {
-        ng_game_image* image = state->gfx.images.data[i];
-        uint32_t j = i;
+	for (uint32_t i = 1; i < state->gfx.images.count; i++) {
+		ng_game_image *image = state->gfx.images.data[i];
+		uint32_t j = i;
 
-        while (j > 0 && state->gfx.images.data[j - 1]->sort > image->sort) {
-            state->gfx.images.data[j] = state->gfx.images.data[j - 1];
-            j--;
-        }
+		while (j > 0 && state->gfx.images.data[j - 1]->sort > image->sort) {
+			state->gfx.images.data[j] = state->gfx.images.data[j - 1];
+			j--;
+		}
 
-        state->gfx.images.data[j] = image;
-    }
+		state->gfx.images.data[j] = image;
+	}
 }
 
-static void scene_add(ng_game_image* image) {
-    uint32_t i = _scene_find_empty_img_slot();
-    NG_ASSERT(i < 1024);
-    image->sort = 1;
-    state->gfx.images.data[i] = image;
-    scene_sort_image();
+static void scene_add(ng_game_image *image) {
+	uint32_t i = _scene_find_empty_img_slot();
+	NG_ASSERT(i < 1024);
+	image->sort = 1;
+	state->gfx.images.data[i] = image;
+	scene_sort_image();
 }
 
-static void scene_detach_image(ng_game_image* image) {
-    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-        if(state->gfx.images.data[i] == image) {
-            state->gfx.images.data[i]->parent = 0;
-            state->gfx.images.data[i]->child_order = 0;
-            return;
-        }
-    }
+static void scene_detach_image(ng_game_image *image) {
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		if (state->gfx.images.data[i] == image) {
+			state->gfx.images.data[i]->parent = 0;
+			state->gfx.images.data[i]->child_order = 0;
+			return;
+		}
+	}
 }
 
-static uint8_t scene_is_image_valid(ng_game_image* image) {
-    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-        if(state->gfx.images.data[i] == image && state->gfx.images.data[i]->deleted == 0) {
-            return 1;
-        }
-    }
-    return 0;
+static uint8_t scene_is_image_valid(ng_game_image *image) {
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		if (state->gfx.images.data[i] == image && state->gfx.images.data[i]->deleted == 0) {
+			return 1;
+		}
+	}
+	return 0;
 }
 
-static ng_string_t scene_image_name(ng_game_image* image) {
-    ng_string_t s = {0,0};
-    if(image->type == IMG_IMAGE && image->image && image->image->ss_img) {
-     s = image->image->ss_img->name;
-    } else if(image->type == IMG_TEXT) {
-      s = image->text->text;
-    }
-    return s;
+static ng_string_t scene_image_name(ng_game_image *image) {
+	ng_string_t s = {0, 0};
+	if (image->type == IMG_IMAGE && image->image && image->image->ss_img) {
+		s = image->image->ss_img->name;
+	} else if (image->type == IMG_TEXT) {
+		s = image->text->text;
+	}
+	return s;
 }
 
-static void scene_delete_image(ng_game_image* image) {
-    if(image->deleted) return;
-    // mark buttons associated with this image as deleted first
-    for(uint32_t i = 0; i < state->scene.buttons.count; i++) {
-        if(state->scene.buttons.data[i]->img == image) {
-            state->scene.buttons.data[i]->deleted = 1;
-            ng_string_t s = scene_image_name(state->scene.buttons.data[i]->img);
-            printf("Deleted button %p for image %.*s\n", state->scene.buttons.data[i], (int)s.size, s.data);
-        }
-        if(state->scene.buttons.data[i]->img == image) {
-            state->scene.buttons.data[i]->deleted = 1;
-            ng_string_t s = scene_image_name(state->scene.buttons.data[i]->img);
-            printf("Deleted button %p for image %.*s\n", state->scene.buttons.data[i], (int)s.size, s.data);
-        }
-    }
-    // then mark image as deleted as well as its children
-    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-        if(state->gfx.images.data[i] == image) {
-            state->gfx.images.data[i]->deleted = 1;
-            // ng_string_t s = scene_image_name(state->gfx.images.data[i]);
-            // printf("Deleted image %p (%.*s)\n", state->gfx.images.data[i], (int)s.size, s.data);
-        }
-    }
-    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-        if(state->gfx.images.data[i]->parent == image) {
-            scene_delete_image(state->gfx.images.data[i]);
-        }
-    }
-    image->deleted = 1;
+static void scene_delete_image(ng_game_image *image) {
+	if (image->deleted)
+		return;
+	// mark buttons associated with this image as deleted first
+	for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
+		if (state->scene.buttons.data[i]->img == image) {
+			state->scene.buttons.data[i]->deleted = 1;
+			ng_string_t s = scene_image_name(state->scene.buttons.data[i]->img);
+			printf("Deleted button %p for image %.*s\n", state->scene.buttons.data[i], (int)s.size, s.data);
+		}
+		if (state->scene.buttons.data[i]->img == image) {
+			state->scene.buttons.data[i]->deleted = 1;
+			ng_string_t s = scene_image_name(state->scene.buttons.data[i]->img);
+			printf("Deleted button %p for image %.*s\n", state->scene.buttons.data[i], (int)s.size, s.data);
+		}
+	}
+	// then mark image as deleted as well as its children
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		if (state->gfx.images.data[i] == image) {
+			state->gfx.images.data[i]->deleted = 1;
+			// ng_string_t s = scene_image_name(state->gfx.images.data[i]);
+			// printf("Deleted image %p (%.*s)\n", state->gfx.images.data[i], (int)s.size, s.data);
+		}
+	}
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		if (state->gfx.images.data[i]->parent == image) {
+			scene_delete_image(state->gfx.images.data[i]);
+		}
+	}
+	image->deleted = 1;
 }
 
 static uint32_t _scene_find_empty_btn_slot(void) {
-    if(state->scene.buttons.count < 1024)
-        return state->scene.buttons.count++;
-    for(uint32_t i = 0; i < state->scene.buttons.count; i++) {
-        if(state->scene.buttons.data[i]->deleted) {
-            return i;
-        }
-    }
-    return state->scene.buttons.count;
+	if (state->scene.buttons.count < 1024)
+		return state->scene.buttons.count++;
+	for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
+		if (state->scene.buttons.data[i]->deleted) {
+			return i;
+		}
+	}
+	return state->scene.buttons.count;
 }
 
-static void scene_add_button(ng_button* button) {
-    uint32_t i = _scene_find_empty_btn_slot();
-    NG_ASSERT(i < 1024);
-    state->scene.buttons.data[i] = button;
+static void scene_add_button(ng_button *button) {
+	uint32_t i = _scene_find_empty_btn_slot();
+	NG_ASSERT(i < 1024);
+	state->scene.buttons.data[i] = button;
 }
 
 static void scene_render_saylines(void) {
-    if (!state->scene.room)
-        return;
+	if (!state->scene.room)
+		return;
 
-    sgl_push_matrix();
-    const color_t default_color = { 1.0f, 1.0f, 1.0f, 1.0f };
-    for(uint32_t i = 0; i < state->entities.count; i++) {
-        entity_t* e = &state->entities.data[i];
-        if(e->type != ENTITY_TYPE_ACTOR) continue;
-        obj_render_attachments(e, 0x800, default_color);
-    }
-    sgl_pop_matrix();
+	sgl_push_matrix();
+	const color_t default_color = {1.0f, 1.0f, 1.0f, 1.0f};
+	for (uint32_t i = 0; i < state->entities.count; i++) {
+		entity_t *e = &state->entities.data[i];
+		if (e->type != ENTITY_TYPE_ACTOR)
+			continue;
+		obj_render_attachments(e, 0x800, default_color);
+	}
+	sgl_pop_matrix();
 }
 
 static void scene_render_screen_entities(void) {
-    if (state->scene.screen_entities_count == 0)
-        return;
+	if (state->scene.screen_entities_count == 0)
+		return;
 
-    color_t default_color = { 1.0f, 1.0f, 1.0f, 1.0f };
+	color_t default_color = {1.0f, 1.0f, 1.0f, 1.0f};
 
-    for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
-        entity_t* entity = state->scene.screen_entities[i];
-        if (!entity)
-            continue;
+	for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
+		entity_t *entity = state->scene.screen_entities[i];
+		if (!entity)
+			continue;
 
-        obj_render_attachments(entity, 0x8000, default_color);
-        obj_render(entity);
-        obj_render_attachments(entity, 0x1000, default_color);
-    }
+		obj_render_attachments(entity, 0x8000, default_color);
+		obj_render(entity);
+		obj_render_attachments(entity, 0x1000, default_color);
+	}
 }
 
 static void scene_render_room(void) {
-    if(!state->scene.room)
-        return;
+	if (!state->scene.room)
+		return;
 
-    float cam_matrix[16];
-    sgl_matrix_mode_modelview();
-    sgl_push_matrix();
-    camera_matrix(cam_matrix, CAM_OPT_SHAKE | CAM_OPT_ROTATE);
-    sgl_mult_matrix(cam_matrix);
+	float cam_matrix[16];
+	sgl_matrix_mode_modelview();
+	sgl_push_matrix();
+	camera_matrix(cam_matrix, CAM_OPT_SHAKE | CAM_OPT_ROTATE);
+	sgl_mult_matrix(cam_matrix);
 
-    ng_point_t camera_pos;
-    if (!state->scene.camera_detached) {
-        clamped_camera_translation(&camera_pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-    } else {
-        camera_pos = state->scene.camera_position;
-    }
+	ng_point_t camera_pos;
+	if (!state->scene.camera_detached) {
+		clamped_camera_translation(&camera_pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
+	} else {
+		camera_pos = state->scene.camera_position;
+	}
 
-    room_render(state->scene.room, camera_pos);
-    sgl_pop_matrix();
+	room_render(state->scene.room, camera_pos);
+	sgl_pop_matrix();
 }
 
 static void scene_render_images(int sort) {
-    sgl_push_matrix();
-    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-        ng_game_image* img = state->gfx.images.data[i];
+	sgl_push_matrix();
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		ng_game_image *img = state->gfx.images.data[i];
 
-        if(img->hidden || img->detached || img->parent) continue;
-        if (!((sort < 0 && img->sort < 0) || (sort > 0 && img->sort > 0))) continue;
+		if (img->hidden || img->detached || img->parent)
+			continue;
+		if (!((sort < 0 && img->sort < 0) || (sort > 0 && img->sort > 0)))
+			continue;
 
-        ng_point_t off = { 0, 0 };
-        // if (img->clamp_to_screen) {
-        //     ng_point_t scr;
-        //     scene_screen_size(&scr, LAYOUT_POINTS);
-        //     float bounds[4];
-        //     _img_bounds(img, bounds);
-        //     float l = img->pos.x + bounds[0], rt = img->pos.x + bounds[2];
-        //     float t = img->pos.y + bounds[1], b  = img->pos.y + bounds[3];
-        //     ng_point_t m = state->settings.SAFE_SAYLINE_MARGIN;
+		ng_point_t off = {0, 0};
+		// if (img->clamp_to_screen) {
+		//     ng_point_t scr;
+		//     scene_screen_size(&scr, LAYOUT_POINTS);
+		//     float bounds[4];
+		//     _img_bounds(img, bounds);
+		//     float l = img->pos.x + bounds[0], rt = img->pos.x + bounds[2];
+		//     float t = img->pos.y + bounds[1], b  = img->pos.y + bounds[3];
+		//     ng_point_t m = state->settings.SAFE_SAYLINE_MARGIN;
 
-        //     if (m.x <= l) { if (!(rt <= scr.x - m.x)) off.x = scr.x - rt - m.x; }
-        //     else          off.x = m.x - l;
-        //     if (m.y <= t) { if (!(b  <= scr.y - m.y)) off.y = scr.y - b  - m.y; }
-        //     else          off.y = m.y - t;
-        // }
+		//     if (m.x <= l) { if (!(rt <= scr.x - m.x)) off.x = scr.x - rt - m.x; }
+		//     else          off.x = m.x - l;
+		//     if (m.y <= t) { if (!(b  <= scr.y - m.y)) off.y = scr.y - b  - m.y; }
+		//     else          off.y = m.y - t;
+		// }
 
-        sgl_push_matrix();
-        sgl_translate(off.x, off.y, 0);
-        gfx_draw_image(img, (ng_point_t){0, 0}, 0);
-        sgl_pop_matrix();
-    }
-    sgl_pop_matrix();
+		sgl_push_matrix();
+		sgl_translate(off.x, off.y, 0);
+		gfx_draw_image(img, (ng_point_t){0, 0}, 0);
+		sgl_pop_matrix();
+	}
+	sgl_pop_matrix();
 }
 
 static void scene_render(void) {
-    ng_point_t screen_size;
-    scene_screen_size(&screen_size, LAYOUT_POINTS);
+	ng_point_t screen_size;
+	scene_screen_size(&screen_size, LAYOUT_POINTS);
 
-    sgl_matrix_mode_projection();
-    sgl_load_identity();
-    
-    float view_w = screen_size.x;
-    float view_h = screen_size.y;
-    sgl_ortho(0.0f, view_w, 0.0f, view_h, -1.0f, +1.0f);
+	sgl_matrix_mode_projection();
+	sgl_load_identity();
 
-    sgl_matrix_mode_modelview();
-    sgl_load_identity();
+	float view_w = screen_size.x;
+	float view_h = screen_size.y;
+	sgl_ortho(0.0f, view_w, 0.0f, view_h, -1.0f, +1.0f);
 
-    scene_render_room();
+	sgl_matrix_mode_modelview();
+	sgl_load_identity();
 
-    scene_render_screen_entities();
+	scene_render_room();
 
-    scene_render_overlays();
+	scene_render_screen_entities();
 
-    sgl_matrix_mode_modelview();
-    sgl_load_identity();
+	scene_render_overlays();
 
-    sgl_layer(-1);
+	sgl_matrix_mode_modelview();
+	sgl_load_identity();
 
-    if(state->scene.room && state->debug.show_path) {
-        room_debug_draw(state->scene.room);
-    }
+	sgl_layer(-1);
 
-    scene_render_images(-1);
-    scene_render_saylines();
-    scene_render_images(1);
+	if (state->scene.room && state->debug.show_path) {
+		room_debug_draw(state->scene.room);
+	}
 
-    float dw = sapp_widthf();
-    float dh = sapp_heightf();
-    sgl_viewportf(0, 0, dw, dh, true);
-    if (state->game.input_state & INPUT_CURSOR) {
-        ng_point_t p = scene_screen_to_window(state->cursor.pos, true);
+	scene_render_images(-1);
+	scene_render_saylines();
+	scene_render_images(1);
 
-        sgl_matrix_mode_projection();
-        sgl_load_identity();
-        sgl_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
+	float dw = sapp_widthf();
+	float dh = sapp_heightf();
+	sgl_viewportf(0, 0, dw, dh, true);
+	if (state->game.input_state & INPUT_CURSOR) {
+		ng_point_t p = scene_screen_to_window(state->cursor.pos, true);
 
-        sgl_matrix_mode_modelview();
-        sgl_load_identity();
-        sgl_translate(p.x, p.y, 0);
-        gfx_draw_sprite(state->cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-    }
+		sgl_matrix_mode_projection();
+		sgl_load_identity();
+		sgl_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
+
+		sgl_matrix_mode_modelview();
+		sgl_load_identity();
+		sgl_translate(p.x, p.y, 0);
+		gfx_draw_sprite(state->cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+	}
 }
 
 static void scene_img_push_pop_frozen(int32_t delta) {
-  for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-      ng_game_image* child = state->gfx.images.data[i];
-      child->frozen += delta;
-  }
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		ng_game_image *child = state->gfx.images.data[i];
+		child->frozen += delta;
+	}
 }
 
 static void scene_update_images(void) {
-    for (uint32_t i = 0; i < ng_shlenu(state->cache.images); i++) {
-        ng_image_entry* entry = &state->cache.images[i];
-        ng_string_t name = entry->key;
-        float age = state->game.game_time - entry->value.access_time;
-        if(age > 6) {
-            sg_destroy_view(entry->value.view);
-            sg_destroy_image(entry->value.image);
-            ng_shdel(state->cache.images, name);
-        }
-    }
+	for (uint32_t i = 0; i < ng_shlenu(state->cache.images); i++) {
+		ng_image_entry *entry = &state->cache.images[i];
+		ng_string_t name = entry->key;
+		float age = state->game.game_time - entry->value.access_time;
+		if (age > 6) {
+			sg_destroy_view(entry->value.view);
+			sg_destroy_image(entry->value.image);
+			ng_shdel(state->cache.images, name);
+		}
+	}
 }
 
 static void scene_update(float elapsed_s) {
-    ng_motor_update(&state->room_fade_color_motor, elapsed_s);
-    scene_update_images();
+	ng_motor_update(&state->room_fade_color_motor, elapsed_s);
+	scene_update_images();
 
-    if (state->scene.input_on_delay > 0) {
-        state->scene.input_on_delay--;
+	if (state->scene.input_on_delay > 0) {
+		state->scene.input_on_delay--;
 
-        if (state->scene.input_on_delay <= 0) {
-            state->scene.input_on_delay = 0;
-            vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state));
+		if (state->scene.input_on_delay <= 0) {
+			state->scene.input_on_delay = 0;
+			vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state));
 
-            printf("Input Delayed: OFF\n");
-        }
-    }
+			printf("Input Delayed: OFF\n");
+		}
+	}
 
-    if (!state->dialog.pause_yack && !state->dialog.is_done) {
-        dlg_update();
-    } else {
-        scene_end_yack();
-    }
+	if (!state->dialog.pause_yack && !state->dialog.is_done) {
+		dlg_update();
+	} else {
+		scene_end_yack();
+	}
 
-    for(uint32_t i = 0; i < state->gfx.images.count; i++) {
-        if(!state->gfx.images.data[i]->deleted && !state->gfx.images.data[i]->frozen) {
-            ng_game_image* img = state->gfx.images.data[i];
-            img_update(img, elapsed_s);
-        }
-    }
-    for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
-        entity_t* entity = state->scene.screen_entities[i];
-        if (!entity)
-            continue;
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		if (!state->gfx.images.data[i]->deleted && !state->gfx.images.data[i]->frozen) {
+			ng_game_image *img = state->gfx.images.data[i];
+			img_update(img, elapsed_s);
+		}
+	}
+	for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
+		entity_t *entity = state->scene.screen_entities[i];
+		if (!entity)
+			continue;
 
-        obj_update(entity, elapsed_s);
-    }
-    
+		obj_update(entity, elapsed_s);
+	}
 }
 
 static ng_point_t screen_to_room(ng_point_t pos, uint32_t options) {
-    if (!state->scene.room) {
-        return (ng_point_t){0, 0};
-    }
+	if (!state->scene.room) {
+		return (ng_point_t){0, 0};
+	}
 
-    float m[16], inv[16];
-    camera_matrix(m, options);
-    camera_matrix_affine_inverse(m, inv);
+	float m[16], inv[16];
+	camera_matrix(m, options);
+	camera_matrix_affine_inverse(m, inv);
 
-    float room_x = pos.x * inv[0] + pos.y * inv[4] + inv[12];
-    float room_y = pos.x * inv[1] + pos.y * inv[5] + inv[13];
+	float room_x = pos.x * inv[0] + pos.y * inv[4] + inv[12];
+	float room_y = pos.x * inv[1] + pos.y * inv[5] + inv[13];
 
-    if (options & CAM_OPT_CLAMP) {
-        room_x = NG_CLAMP(room_x, 0.0f, state->scene.room->room_source_size.x);
-        room_y = NG_CLAMP(room_y, 0.0f, state->scene.room->room_source_size.y);
-    }
+	if (options & CAM_OPT_CLAMP) {
+		room_x = NG_CLAMP(room_x, 0.0f, state->scene.room->room_source_size.x);
+		room_y = NG_CLAMP(room_y, 0.0f, state->scene.room->room_source_size.y);
+	}
 
-    return (ng_point_t){room_x, room_y};
+	return (ng_point_t){room_x, room_y};
 }
 
 ng_point_t room_to_screen(ng_point_t pos, uint32_t options) {
-    if (!state->scene.room) {
-        return (ng_point_t){0, 0};
-    }
+	if (!state->scene.room) {
+		return (ng_point_t){0, 0};
+	}
 
-    float camera_mat[16];
-    camera_matrix(camera_mat, options);
+	float camera_mat[16];
+	camera_matrix(camera_mat, options);
 
-    float screen_x = pos.x * camera_mat[0] + pos.y * camera_mat[4] + camera_mat[12];
-    float screen_y = pos.x * camera_mat[1] + pos.y * camera_mat[5] + camera_mat[13];
+	float screen_x = pos.x * camera_mat[0] + pos.y * camera_mat[4] + camera_mat[12];
+	float screen_y = pos.x * camera_mat[1] + pos.y * camera_mat[5] + camera_mat[13];
 
-    if (options & CAM_OPT_CLAMP) {
-        ng_point_t screen_size;
-        scene_screen_size(&screen_size, LAYOUT_POINTS);
+	if (options & CAM_OPT_CLAMP) {
+		ng_point_t screen_size;
+		scene_screen_size(&screen_size, LAYOUT_POINTS);
 
-        screen_x = NG_CLAMP(screen_x, 0.0f, screen_size.x);
-        screen_y = NG_CLAMP(screen_y, 0.0f, screen_size.y);
-    }
+		screen_x = NG_CLAMP(screen_x, 0.0f, screen_size.x);
+		screen_y = NG_CLAMP(screen_y, 0.0f, screen_size.y);
+	}
 
-    return (ng_point_t){screen_x, screen_y};
+	return (ng_point_t){screen_x, screen_y};
 }
 
-static uint8_t quad_contains_point(ng_quad_t* quad, ng_point_t point, float tolerance) {
-    ng_point_t p1 = quad->p1;
-    ng_point_t p2 = quad->p2;
-    ng_point_t p3 = quad->p3;
-    ng_point_t p4 = quad->p4;
+static uint8_t quad_contains_point(ng_quad_t *quad, ng_point_t point, float tolerance) {
+	ng_point_t p1 = quad->p1;
+	ng_point_t p2 = quad->p2;
+	ng_point_t p3 = quad->p3;
+	ng_point_t p4 = quad->p4;
 
-    float min_x = NG_MIN(NG_MIN(p1.x, p2.x), NG_MIN(p3.x, p4.x)) - tolerance;
-    float max_x = NG_MAX(NG_MAX(p1.x, p2.x), NG_MAX(p3.x, p4.x)) + tolerance;
-    float min_y = NG_MIN(NG_MIN(p1.y, p2.y), NG_MIN(p3.y, p4.y)) - tolerance;
-    float max_y = NG_MAX(NG_MAX(p1.y, p2.y), NG_MAX(p3.y, p4.y)) + tolerance;
+	float min_x = NG_MIN(NG_MIN(p1.x, p2.x), NG_MIN(p3.x, p4.x)) - tolerance;
+	float max_x = NG_MAX(NG_MAX(p1.x, p2.x), NG_MAX(p3.x, p4.x)) + tolerance;
+	float min_y = NG_MIN(NG_MIN(p1.y, p2.y), NG_MIN(p3.y, p4.y)) - tolerance;
+	float max_y = NG_MAX(NG_MAX(p1.y, p2.y), NG_MAX(p3.y, p4.y)) + tolerance;
 
-    return (point.x >= min_x && point.x <= max_x && point.y >= min_y && point.y <= max_y);
+	return (point.x >= min_x && point.x <= max_x && point.y >= min_y && point.y <= max_y);
 }
 
-static entity_t* find_object_at(ng_point_t room_pos) {
-    ng_room* room = state->scene.room;
-    int zsort = INT_MAX;
-    entity_t* result = 0;
-    if(!room) return 0;
-    for (uint32_t i = 0; i < room->entities.count; i++) {
-        entity_t* e = room->entities.data[i];
-        if(e->deleted || e->hidden || e->untouchable || e->type != ENTITY_TYPE_OBJECT) continue;
-        
-        ng_quad_t hotspotQuad;
-        obj_hotspot(e, &hotspotQuad);
+static entity_t *find_object_at(ng_point_t room_pos) {
+	ng_room *room = state->scene.room;
+	int zsort = INT_MAX;
+	entity_t *result = 0;
+	if (!room)
+		return 0;
+	for (uint32_t i = 0; i < room->entities.count; i++) {
+		entity_t *e = room->entities.data[i];
+		if (e->deleted || e->hidden || e->untouchable || e->type != ENTITY_TYPE_OBJECT)
+			continue;
 
-        if (e->layer != 0) {
-            ng_point_t centerOffset = (ng_point_t){
-                state->scene.camera_position.x - (state->scene.room->room_source_size.x * 0.5f),
-                state->scene.camera_position.y - (state->scene.room->room_source_size.y * 0.5f)
-            };
+		ng_quad_t hotspotQuad;
+		obj_hotspot(e, &hotspotQuad);
 
-            ng_point_t parallaxFactor = (ng_point_t){
-                state->scene.room->layer_parallax[5 + e->layer].x - 1.0f,
-                state->scene.room->layer_parallax[5 + e->layer].y - 1.0f
-            };
+		if (e->layer != 0) {
+			ng_point_t centerOffset = (ng_point_t){
+				state->scene.camera_position.x - (state->scene.room->room_source_size.x * 0.5f),
+				state->scene.camera_position.y - (state->scene.room->room_source_size.y * 0.5f)};
 
-            ng_point_t layerOffset = (ng_point_t){
-                -centerOffset.x * parallaxFactor.x,
-                -centerOffset.y * parallaxFactor.y
-            };
+			ng_point_t parallaxFactor = (ng_point_t){
+				state->scene.room->layer_parallax[5 + e->layer].x - 1.0f,
+				state->scene.room->layer_parallax[5 + e->layer].y - 1.0f};
 
-            hotspotQuad.p1.x += layerOffset.x;  hotspotQuad.p1.y += layerOffset.y;
-            hotspotQuad.p2.x += layerOffset.x;  hotspotQuad.p2.y += layerOffset.y;
-            hotspotQuad.p3.x += layerOffset.x;  hotspotQuad.p3.y += layerOffset.y;
-            hotspotQuad.p4.x += layerOffset.x;  hotspotQuad.p4.y += layerOffset.y;
-        }
+			ng_point_t layerOffset = (ng_point_t){
+				-centerOffset.x * parallaxFactor.x,
+				-centerOffset.y * parallaxFactor.y};
 
-        if (quad_contains_point(&hotspotQuad, room_pos, 0)) {
-            if(e->zsort < zsort) {
-                result = e;
-                zsort = e->zsort;
-            }
-        }
-    }
-    return result;
+			hotspotQuad.p1.x += layerOffset.x;
+			hotspotQuad.p1.y += layerOffset.y;
+			hotspotQuad.p2.x += layerOffset.x;
+			hotspotQuad.p2.y += layerOffset.y;
+			hotspotQuad.p3.x += layerOffset.x;
+			hotspotQuad.p3.y += layerOffset.y;
+			hotspotQuad.p4.x += layerOffset.x;
+			hotspotQuad.p4.y += layerOffset.y;
+		}
+
+		if (quad_contains_point(&hotspotQuad, room_pos, 0)) {
+			if (e->zsort < zsort) {
+				result = e;
+				zsort = e->zsort;
+			}
+		}
+	}
+	return result;
 }
 
-static void scene_set_actor(entity_t* e) {
-    if(state->scene.actor == e)
-        return;
-    state->scene.actor = e;
-    vm_call_root_func(NG_STRING("_selectedActorChanged"), e ? e->table : ng_null());
+static void scene_set_actor(entity_t *e) {
+	if (state->scene.actor == e)
+		return;
+	state->scene.actor = e;
+	vm_call_root_func(NG_STRING("_selectedActorChanged"), e ? e->table : ng_null());
 }
 
-static ng_button* scene_find_button_at(ng_point_t pos) {
-    int zsort = INT_MIN;
-    ng_button* hover_button = 0;
-    for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
-        ng_button* btn = state->scene.buttons.data[i];
-        if(btn->deleted) continue;
-        uint8_t is_hover = is_in_button(btn, pos);
-        if(is_hover && btn->zsort >= zsort) {
-            hover_button = btn;
-            zsort = btn->zsort;
-        }
-    }
-    return hover_button;
+static ng_button *scene_find_button_at(ng_point_t pos) {
+	int zsort = INT_MIN;
+	ng_button *hover_button = 0;
+	for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
+		ng_button *btn = state->scene.buttons.data[i];
+		if (btn->deleted)
+			continue;
+		uint8_t is_hover = is_in_button(btn, pos);
+		if (is_hover && btn->zsort >= zsort) {
+			hover_button = btn;
+			zsort = btn->zsort;
+		}
+	}
+	return hover_button;
 }
 
-static ng_game_image* scene_find_image_at(ng_point_t pos) {
-    int zsort = INT_MIN;
-    ng_game_image* hover_image = 0;
-    for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-        ng_game_image* img = state->gfx.images.data[i];
-        if(img->deleted) continue;
-        uint8_t is_hover = is_hover_image(img, pos);
-        if(is_hover && img->sort >= zsort) {
-            hover_image = img;
-            zsort = img->sort;
-        }
-    }
-    return hover_image;
+static ng_game_image *scene_find_image_at(ng_point_t pos) {
+	int zsort = INT_MIN;
+	ng_game_image *hover_image = 0;
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		ng_game_image *img = state->gfx.images.data[i];
+		if (img->deleted)
+			continue;
+		uint8_t is_hover = is_hover_image(img, pos);
+		if (is_hover && img->sort >= zsort) {
+			hover_image = img;
+			zsort = img->sort;
+		}
+	}
+	return hover_image;
 }
 
 static void scene_skip_cutscene(void) {
-    NG_ASSERT(state->game.cutscene_id  && !state->game.doing_override && state->game.cutscene_override_code.type != NGNull);
-    state->game.doing_override = 1;
-    vm_call_root_func(NG_STRING("_overrideCutscene"), ng_integer(1));
-    vm_get_thread(state->game.cutscene_id)->dying = 1;
+	NG_ASSERT(state->game.cutscene_id && !state->game.doing_override && state->game.cutscene_override_code.type != NGNull);
+	state->game.doing_override = 1;
+	vm_call_root_func(NG_STRING("_overrideCutscene"), ng_integer(1));
+	vm_get_thread(state->game.cutscene_id)->dying = 1;
 
-    uint32_t tid = vm_start_thread(ng_func(state->game.cutscene_override_code));
-    if(!tid) {
-        vm_thread_ended(state->game.cutscene_id);
-    }
-    state->game.cutscene_id = tid;
+	uint32_t tid = vm_start_thread(ng_func(state->game.cutscene_override_code));
+	if (!tid) {
+		vm_thread_ended(state->game.cutscene_id);
+	}
+	state->game.cutscene_id = tid;
 }
 
 static void scene_fade_color_to(color_t color, float duration) {
-    state->room_fade_color_motor.enabled = false;
+	state->room_fade_color_motor.enabled = false;
 
-    if (duration == 0.0f) {
-        state->room_fade_color_motor.color_value = color;
-        return;
-    }
+	if (duration == 0.0f) {
+		state->room_fade_color_motor.color_value = color;
+		return;
+	}
 
-    ng_motor_from_to_color(&state->room_fade_color_motor, state->room_fade_color_motor.color_value, color, duration, NG_MOTOR_EASING_LINEAR);
+	ng_motor_from_to_color(&state->room_fade_color_motor, state->room_fade_color_motor.color_value, color, duration, NG_MOTOR_EASING_LINEAR);
 }
 
 static void scene_render_overlays(void) {
-    sgl_viewportf(0, 0, sapp_width(), sapp_height(), 1);
-    
-    sgl_matrix_mode_projection();
-    sgl_load_identity();
-    sgl_ortho(0.0f, state->scene.virtual_screen_size.x, 0.0f, state->scene.virtual_screen_size.y, -1.0f, +1.0f);
+	sgl_viewportf(0, 0, sapp_width(), sapp_height(), 1);
 
-    sgl_matrix_mode_modelview();
-    sgl_load_identity();
+	sgl_matrix_mode_projection();
+	sgl_load_identity();
+	sgl_ortho(0.0f, state->scene.virtual_screen_size.x, 0.0f, state->scene.virtual_screen_size.y, -1.0f, +1.0f);
 
-    sgl_layer(-1);
-    
-    ng_rect_t fullscreen = { 0.0f, 0.0f, state->scene.virtual_screen_size.x, state->scene.virtual_screen_size.y };
-    // if (state->room_overlay_color.a != 0.0f) {
-    //     gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->room_overlay_color);
-    // }
+	sgl_matrix_mode_modelview();
+	sgl_load_identity();
 
-    // if (state->overlay_flash_color.a != 0.0f) {
-    //     gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->overlay_flash_color);
-    // }
+	sgl_layer(-1);
 
-    if (state->room_fade_color_motor.color_value.a != 0.0f) {
-        gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->room_fade_color_motor.color_value);
-    }
+	ng_rect_t fullscreen = {0.0f, 0.0f, state->scene.virtual_screen_size.x, state->scene.virtual_screen_size.y};
+	// if (state->room_overlay_color.a != 0.0f) {
+	//     gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->room_overlay_color);
+	// }
+
+	// if (state->overlay_flash_color.a != 0.0f) {
+	//     gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->overlay_flash_color);
+	// }
+
+	if (state->room_fade_color_motor.color_value.a != 0.0f) {
+		gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->room_fade_color_motor.color_value);
+	}
 }
 
-static void scene_event_triggered(entity_t* actor, ng_string_t event_name) {
-    if (event_name.size == 0) {
-        return;
-    }
+static void scene_event_triggered(entity_t *actor, ng_string_t event_name) {
+	if (event_name.size == 0) {
+		return;
+	}
 
-    // printf("Event triggered: %.*s\n", (int)event_name.size, event_name.data);
+	// printf("Event triggered: %.*s\n", (int)event_name.size, event_name.data);
 
-    static const char* const prefixes[] = { "front/", "back/", "right/", "left/" };
-    for (uint32_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
-        const char* prefix = prefixes[i];
-        size_t len = strlen(prefix);
-        if (str_starts_with(event_name, NG_STRING(prefix))) {
-            event_name = (ng_string_t){event_name.data + len, event_name.size - len};
-            break;
-        }
-    }
+	static const char *const prefixes[] = {"front/", "back/", "right/", "left/"};
+	for (uint32_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
+		const char *prefix = prefixes[i];
+		size_t len = strlen(prefix);
+		if (str_starts_with(event_name, NG_STRING(prefix))) {
+			event_name = (ng_string_t){event_name.data + len, event_name.size - len};
+			break;
+		}
+	}
 
-    for (uint32_t i = 0; i < state->vm.threads.count; i++) {
-        dink_thread_t* thread = &state->vm.threads.data[i];
-        if(thread->state != THREAD_PAUSED || thread->break_kind != BK_UNTIL_EVENT) continue;
-        if(thread->break_object2.type != NGNull && vm_entity_from_value(thread->break_object2) != actor) continue;
+	for (uint32_t i = 0; i < state->vm.threads.count; i++) {
+		dink_thread_t *thread = &state->vm.threads.data[i];
+		if (thread->state != THREAD_PAUSED || thread->break_kind != BK_UNTIL_EVENT)
+			continue;
+		if (thread->break_object2.type != NGNull && vm_entity_from_value(thread->break_object2) != actor)
+			continue;
 
-        ng_string_t break_event_name = ng_str(thread->break_object);
-        if (str_equals(event_name, break_event_name)) {
-            thread->break_time = 0.0f;
-        }
-    }
-    
+		ng_string_t break_event_name = ng_str(thread->break_object);
+		if (str_equals(event_name, break_event_name)) {
+			thread->break_time = 0.0f;
+		}
+	}
 }
 
 static void scene_check_events(void) {
-    for(uint32_t i = 0; i < state->entities.count; i++) {
-        entity_t* e = &state->entities.data[i];
-        if(e->type != ENTITY_TYPE_ACTOR || !e->spine || !e->sprite) continue;
-        for (size_t j = 0; j < e->sprite->spine.cur_triggered_event_index; j++) {
-            ng_spine_triggered_event_info_t* event = &e->sprite->spine.triggered_events[j];
-            scene_event_triggered(e, (ng_string_t){(uint8_t*)event->name.cstr, event->name.len});
-            vm_call_root_func(NG_STRING("_triggerEvent"), e->table, ng_string(state->arena, (uint8_t*)event->name.cstr, event->name.len));
-        }
-    }
+	for (uint32_t i = 0; i < state->entities.count; i++) {
+		entity_t *e = &state->entities.data[i];
+		if (e->type != ENTITY_TYPE_ACTOR || !e->spine || !e->sprite)
+			continue;
+		for (size_t j = 0; j < e->sprite->spine.cur_triggered_event_index; j++) {
+			ng_spine_triggered_event_info_t *event = &e->sprite->spine.triggered_events[j];
+			scene_event_triggered(e, (ng_string_t){(uint8_t *)event->name.cstr, event->name.len});
+			vm_call_root_func(NG_STRING("_triggerEvent"), e->table, ng_string(state->arena, (uint8_t *)event->name.cstr, event->name.len));
+		}
+	}
 }
 
 static uint8_t scene_is_camera_moving(void) {
-    if (state->scene.camera_base_zoom_dest != state->scene.camera_base_zoom) {
-        return 1;
-    }
+	if (state->scene.camera_base_zoom_dest != state->scene.camera_base_zoom) {
+		return 1;
+	}
 
-    float diff_x = fabsf(state->scene.camera_position.x - state->scene.camera_pos_dest.x);
-    if (diff_x > 5.0f) {
-        return 1;
-    }
+	float diff_x = fabsf(state->scene.camera_position.x - state->scene.camera_pos_dest.x);
+	if (diff_x > 5.0f) {
+		return 1;
+	}
 
-    float diff_y = fabsf(state->scene.camera_position.y - state->scene.camera_pos_dest.y);
-    if (diff_y > 5.0f) {
-        return 1;
-    }
+	float diff_y = fabsf(state->scene.camera_position.y - state->scene.camera_pos_dest.y);
+	if (diff_y > 5.0f) {
+		return 1;
+	}
 
-    if (state->scene.camera_move_motor.enabled || state->scene.camera_zoom_motor.enabled) {
-        return 1;
-    }
+	if (state->scene.camera_move_motor.enabled || state->scene.camera_zoom_motor.enabled) {
+		return 1;
+	}
 
-    return 0;
+	return 0;
 }
 
-static void _scene_remove_entity(entity_t* e) {
-    for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
-        entity_t* se = state->scene.screen_entities[i];
-        if (se == e) {
-            ng_swap(entity_t*, state->scene.screen_entities[i], state->scene.screen_entities[state->scene.screen_entities_count - 1]);
-            state->scene.screen_entities_count--;
-            return;
-        }
-    }
+static void _scene_remove_entity(entity_t *e) {
+	for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
+		entity_t *se = state->scene.screen_entities[i];
+		if (se == e) {
+			ng_swap(entity_t *, state->scene.screen_entities[i], state->scene.screen_entities[state->scene.screen_entities_count - 1]);
+			state->scene.screen_entities_count--;
+			return;
+		}
+	}
 }
 
-static void scene_add_entity(entity_t* e) {
-    if (!e)
-        return;
+static void scene_add_entity(entity_t *e) {
+	if (!e)
+		return;
 
-    obj_create_sprite(e);
-    _scene_remove_entity(e);
-    state->scene.screen_entities[state->scene.screen_entities_count++] = e;
-    e->screen_space = 1;
+	obj_create_sprite(e);
+	_scene_remove_entity(e);
+	state->scene.screen_entities[state->scene.screen_entities_count++] = e;
+	e->screen_space = 1;
 }
 
-static void scene_remove(entity_t* e) {
-    _scene_remove_entity(e);
-    e->screen_space = 0;
+static void scene_remove(entity_t *e) {
+	_scene_remove_entity(e);
+	e->screen_space = 0;
 }
 
-static void scene_camera_follow_actor(entity_t* actor, bool instant) {
-    if (!actor)
-        return;
+static void scene_camera_follow_actor(entity_t *actor, bool instant) {
+	if (!actor)
+		return;
 
-    if (!state->scene.room) {
-        return;
-    }
+	if (!state->scene.room) {
+		return;
+	}
 
-    state->scene.camera_move_motor.enabled = 0;
-    state->scene.camera_following_actor = actor;
+	state->scene.camera_move_motor.enabled = 0;
+	state->scene.camera_following_actor = actor;
 
-    if (instant) {
-        ng_point_t actor_pos;
-        obj_room_position(actor, &actor_pos);
-        ng_point_t clamped_pos;
-        clamp_camera(&clamped_pos, actor_pos);
+	if (instant) {
+		ng_point_t actor_pos;
+		obj_room_position(actor, &actor_pos);
+		ng_point_t clamped_pos;
+		clamp_camera(&clamped_pos, actor_pos);
 
-        state->scene.camera_pos_dest = clamped_pos;
-        state->scene.camera_position = clamped_pos;
+		state->scene.camera_pos_dest = clamped_pos;
+		state->scene.camera_position = clamped_pos;
 
-        state->scene.snap_camera = 1;
-    }
+		state->scene.snap_camera = 1;
+	}
 
-    camera_update(0);
+	camera_update(0);
 }
 
 static void scene_camera_user_zoom(float zoom) {
-    state->scene.camera_zoom_motor.float_value = zoom;
-    state->scene.camera_zoom_motor.enabled = 0;
-    state->scene.snap_camera = 1;
+	state->scene.camera_zoom_motor.float_value = zoom;
+	state->scene.camera_zoom_motor.enabled = 0;
+	state->scene.snap_camera = 1;
 }
 
 static void scene_master_fade_color_to(color_t color, float duration) {
-    ng_motor_from_to_color(&state->scene.master_fade_color_motor, state->scene.master_fade_color_motor.color_value, color, duration, NG_MOTOR_EASING_LINEAR);
+	ng_motor_from_to_color(&state->scene.master_fade_color_motor, state->scene.master_fade_color_motor.color_value, color, duration, NG_MOTOR_EASING_LINEAR);
 }
 
 static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
-    // if (state->scene.autofade) {
-    //     color_t opaque_white = (color_t){ 1.0f, 1.0f, 1.0f, 1.0f };
-    //     GGBaseApp_setFadeColor(&opaque_white);
-    // }
+	// if (state->scene.autofade) {
+	//     color_t opaque_white = (color_t){ 1.0f, 1.0f, 1.0f, 1.0f };
+	//     GGBaseApp_setFadeColor(&opaque_white);
+	// }
 
-    // NGRelease(state->hover_entity);
-    state->hover_entity = NULL;
-    state->ignore_next_click_time = 0.5f;
+	// NGRelease(state->hover_entity);
+	state->hover_entity = NULL;
+	state->ignore_next_click_time = 0.5f;
 
-    ng_room* target_room = ng_room_by_id(room_id);
-    if (!target_room) {
-        NG_ASSERT(0 && "Can't find room");
-        return;
-    }
+	ng_room *target_room = ng_room_by_id(room_id);
+	if (!target_room) {
+		NG_ASSERT(0 && "Can't find room");
+		return;
+	}
 
-    if (state->scene.room) {
-        room_exit(state->arena, state->scene.room);
-    }
+	if (state->scene.room) {
+		room_exit(state->arena, state->scene.room);
+	}
 
-    if (state->scene.actor) {
-        obj_reset_animation(state->scene.actor);
-    }
-    state->scene.distortion_enabled = false;
+	if (state->scene.actor) {
+		obj_reset_animation(state->scene.actor);
+	}
+	state->scene.distortion_enabled = false;
 
-    state->scene.camera_zoom_speed = state->scene.camera_default_zoom_speed;
-    state->scene.camera_base_zoom = 1.0f;
-    state->scene.camera_base_zoom_dest = 1.0f;
-    state->scene.camera_follow_offset.x = 0.0f;
-    state->scene.camera_follow_offset.y = 0.0f;
-    scene_camera_user_zoom(1.0f);
+	state->scene.camera_zoom_speed = state->scene.camera_default_zoom_speed;
+	state->scene.camera_base_zoom = 1.0f;
+	state->scene.camera_base_zoom_dest = 1.0f;
+	state->scene.camera_follow_offset.x = 0.0f;
+	state->scene.camera_follow_offset.y = 0.0f;
+	scene_camera_user_zoom(1.0f);
 
-    // GGRelease(state->scene.camera_move_motor);
-    state->scene.camera_move_motor.enabled = false;
+	// GGRelease(state->scene.camera_move_motor);
+	state->scene.camera_move_motor.enabled = false;
 
-    // GGRelease(state->scene.camera_rotate_motor);
-    state->scene.camera_rotate_motor.enabled = false;
+	// GGRelease(state->scene.camera_rotate_motor);
+	state->scene.camera_rotate_motor.enabled = false;
 
-    // GGRelease(state->scene.camera_zoom_motor);
-    state->scene.camera_zoom_motor.enabled = false;
+	// GGRelease(state->scene.camera_zoom_motor);
+	state->scene.camera_zoom_motor.enabled = false;
 
-    // GGRelease(state->scene.camera_offset_motor);
-    state->scene.camera_offset_motor.enabled = false;
+	// GGRelease(state->scene.camera_offset_motor);
+	state->scene.camera_offset_motor.enabled = false;
 
-    state->scene.camera_rotate_offset_value.x = 0.0f;
-    state->scene.camera_rotate_offset_value.y = 0.0f;
-    state->scene.camera_offset_value.x = 0.0f;
-    state->scene.camera_offset_value.y = 0.0f;
+	state->scene.camera_rotate_offset_value.x = 0.0f;
+	state->scene.camera_rotate_offset_value.y = 0.0f;
+	state->scene.camera_offset_value.x = 0.0f;
+	state->scene.camera_offset_value.y = 0.0f;
 
-    // TODO: Dinky_Stdlib_stopMotor(0xFFFFFFFF); // Stop all global motors
+	// TODO: Dinky_Stdlib_stopMotor(0xFFFFFFFF); // Stop all global motors
 
-    state->scene.room = target_room;
-    ng_rect_t bounds = target_room->camera_bounds;
-    ng_point_t initial_cam_pos = {
-        .x = (bounds.x1 + bounds.x2) * 0.5f,
-        .y = (bounds.y1 + bounds.y2) * 0.5f
-    };
-    camera_at(initial_cam_pos);
+	state->scene.room = target_room;
+	ng_rect_t bounds = target_room->camera_bounds;
+	ng_point_t initial_cam_pos = {
+		.x = (bounds.x1 + bounds.x2) * 0.5f,
+		.y = (bounds.y1 + bounds.y2) * 0.5f};
+	camera_at(initial_cam_pos);
 
-    int32_t initial_set_camera_id = state->scene.set_camera;
-    room_enter(state->arena, target_room);
+	int32_t initial_set_camera_id = state->scene.set_camera;
+	room_enter(state->arena, target_room);
 
-    entity_t* focus_object = vm_get_entity_by_id(object_id);
-    state->scene.snap_camera = true;
+	entity_t *focus_object = vm_get_entity_by_id(object_id);
+	state->scene.snap_camera = true;
 
-    if (focus_object) {
-        if (state->scene.set_camera == initial_set_camera_id) {
-            ng_quad_t dummy_quad;
-            ng_quad_t* hotspot_quad = obj_hotspot(focus_object, &dummy_quad);
+	if (focus_object) {
+		if (state->scene.set_camera == initial_set_camera_id) {
+			ng_quad_t dummy_quad;
+			ng_quad_t *hotspot_quad = obj_hotspot(focus_object, &dummy_quad);
 
-            ng_point_t target_pos = {
-                .x = (hotspot_quad->p1.x + hotspot_quad->p2.x + hotspot_quad->p3.x + hotspot_quad->p4.x) * 0.25f,
-                .y = (hotspot_quad->p1.y + hotspot_quad->p2.y + hotspot_quad->p3.y + hotspot_quad->p4.y) * 0.25f
-            };
+			ng_point_t target_pos = {
+				.x = (hotspot_quad->p1.x + hotspot_quad->p2.x + hotspot_quad->p3.x + hotspot_quad->p4.x) * 0.25f,
+				.y = (hotspot_quad->p1.y + hotspot_quad->p2.y + hotspot_quad->p3.y + hotspot_quad->p4.y) * 0.25f};
 
-            ng_point_t clamped_pos;
-            clamp_camera(&clamped_pos, target_pos);
+			ng_point_t clamped_pos;
+			clamp_camera(&clamped_pos, target_pos);
 
-            state->scene.camera_pos_dest = clamped_pos;
-            state->scene.camera_position = clamped_pos;
-        }
+			state->scene.camera_pos_dest = clamped_pos;
+			state->scene.camera_position = clamped_pos;
+		}
 
-        camera_update(0);
-    }
+		camera_update(0);
+	}
 
-    // TODO: int32_t expired_actor_count = obj_expire_actors();
-    // static int CACHE_KEEP_GENERATIONS = 3;
-    // int32_t keep_generations = state->settings.CACHE_KEEP_GENERATIONS;
-    // float keep_time = state->settings.CACHE_KEEP_TIME;
+	// TODO: int32_t expired_actor_count = obj_expire_actors();
+	// static int CACHE_KEEP_GENERATIONS = 3;
+	// int32_t keep_generations = state->settings.CACHE_KEEP_GENERATIONS;
+	// float keep_time = state->settings.CACHE_KEEP_TIME;
 
-    // TODO:
-    // if (keep_generations > 0 || (keep_time > (float)expired_actor_count)) {
-    //     GGCache_expire(cache, keep_generations, (double)keep_time * 60.0);
-    // }
+	// TODO:
+	// if (keep_generations > 0 || (keep_time > (float)expired_actor_count)) {
+	//     GGCache_expire(cache, keep_generations, (double)keep_time * 60.0);
+	// }
 
-    state->scene.skip_render = true;
-    state->scene.entered_room = true;
+	state->scene.skip_render = true;
+	state->scene.entered_room = true;
 
-    if (!state->scene.master_fade_color_motor.enabled && state->scene.autofade) {
-        color_t solid_overlay = { 1.0f, 1.0f, 1.0f, 1.0f };
-        scene_master_fade_color_to(solid_overlay, 0.0f);
+	if (!state->scene.master_fade_color_motor.enabled && state->scene.autofade) {
+		color_t solid_overlay = {1.0f, 1.0f, 1.0f, 1.0f};
+		scene_master_fade_color_to(solid_overlay, 0.0f);
 
-        color_t transparent_overlay = { 0.0f, 0.0f, 0.0f, 0.0f };
-        scene_master_fade_color_to(transparent_overlay, 1.0f);
-    }
+		color_t transparent_overlay = {0.0f, 0.0f, 0.0f, 0.0f};
+		scene_master_fade_color_to(transparent_overlay, 1.0f);
+	}
 }
 
 static void scene_kill_cutscene(void) {
-    // TODO: scene_kill_cutscene
-    fprintf(stderr, "scene_kill_cutscene not implemented\n");
+	// TODO: scene_kill_cutscene
+	fprintf(stderr, "scene_kill_cutscene not implemented\n");
 }
 
 static void scene_remove_all_screen_entities(void) {
-    for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
-        obj_delete_all_attachments(state->scene.screen_entities[i]);
-        state->scene.screen_entities[i] = NULL;
-    }
-    state->scene.screen_entities_count = 0;
+	for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
+		obj_delete_all_attachments(state->scene.screen_entities[i]);
+		state->scene.screen_entities[i] = NULL;
+	}
+	state->scene.screen_entities_count = 0;
 }
 
 static void scene_preload(void) {
-    scene_end_yack();
-    
-    if (state->game.cutscene_id)
-        scene_kill_cutscene();
-    
-    state->scene.turbo = 1.0f;
-    state->scene.turbo_silent = 1.0f;
-    camera_shake(-1.0f, 4.0f);
-    audio_stop_all_sounds((ng_string_t){0,0}, 0);
-    audio_update();
-    vm_stop_all_threads();
-    state->scene.buttons.count = 0;
-    state->gfx.images.count = 0;
-    scene_remove_all_screen_entities();
-    color_t to_color = {0};
-    scene_fade_color_to(to_color, 0);
-    state->scene.autofade = 1;
-    state->scene.camera_trama = 0.0f;
-    state->scene.last_click_time = 0.0f;
-    scene_input_state(0xf);
-    // TODO: Implement joystick vibration
-    // joystickVibrate(0xf, 0, 0, 1);
+	scene_end_yack();
 
+	if (state->game.cutscene_id)
+		scene_kill_cutscene();
+
+	state->scene.turbo = 1.0f;
+	state->scene.turbo_silent = 1.0f;
+	camera_shake(-1.0f, 4.0f);
+	audio_stop_all_sounds((ng_string_t){0, 0}, 0);
+	audio_update();
+	vm_stop_all_threads();
+	state->scene.buttons.count = 0;
+	state->gfx.images.count = 0;
+	scene_remove_all_screen_entities();
+	color_t to_color = {0};
+	scene_fade_color_to(to_color, 0);
+	state->scene.autofade = 1;
+	state->scene.camera_trama = 0.0f;
+	state->scene.last_click_time = 0.0f;
+	scene_input_state(0xf);
+	// TODO: Implement joystick vibration
+	// joystickVibrate(0xf, 0, 0, 1);
 }
 
 static void scene_on_layout_changed(void) {
-    if (!state->vm.booted) {
-        return;
-    }
+	if (!state->vm.booted) {
+		return;
+	}
 
-    ng_point_t screen_size;
-    scene_screen_size(&screen_size, LAYOUT_POINTS);
+	ng_point_t screen_size;
+	scene_screen_size(&screen_size, LAYOUT_POINTS);
 
-    int32_t width  = (int32_t)screen_size.x;
-    int32_t height = (int32_t)screen_size.y;
-    int32_t center_x = width / 2;
-    int32_t center_y = height / 2;
+	int32_t width = (int32_t)screen_size.x;
+	int32_t height = (int32_t)screen_size.y;
+	int32_t center_x = width / 2;
+	int32_t center_y = height / 2;
 
-    ng_value_t root_table = state->vm.root_table;
-    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_LEFT"), ng_integer(0));
-    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_RIGHT"), ng_integer(width));
-    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_TOP"), ng_integer(height));
-    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_BOTTOM"), ng_integer(0));
-    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_WIDTH"), ng_integer(width));
-    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_HEIGHT"), ng_integer(height));
-    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_CENTER_X"), ng_integer(center_x));
-    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_CENTER_Y"), ng_integer(center_y));
-    ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_CENTER"), ng_point((float)center_x, (float)center_y));
+	ng_value_t root_table = state->vm.root_table;
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_LEFT"), ng_integer(0));
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_RIGHT"), ng_integer(width));
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_TOP"), ng_integer(height));
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_BOTTOM"), ng_integer(0));
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_WIDTH"), ng_integer(width));
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_HEIGHT"), ng_integer(height));
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_CENTER_X"), ng_integer(center_x));
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_CENTER_Y"), ng_integer(center_y));
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SCREEN_CENTER"), ng_point((float)center_x, (float)center_y));
 
-    vm_call_root_func(NG_STRING("receiveAppLayoutDidChange"), 0);
+	vm_call_root_func(NG_STRING("receiveAppLayoutDidChange"), 0);
 }
 
 static void scene_set_layout(ng_point_t window_size, ng_rect_t margins, ng_point_t reference_screen_size) {
-    state->scene.window_margins       = margins;
-    state->scene.window_size          = window_size;
-    state->scene.reference_screen_size = reference_screen_size;
+	state->scene.window_margins = margins;
+	state->scene.window_size = window_size;
+	state->scene.reference_screen_size = reference_screen_size;
 
-    float usable_w = window_size.x - margins.x1 - margins.x2;
-    float usable_h = window_size.y - margins.y1 - margins.y2;
+	float usable_w = window_size.x - margins.x1 - margins.x2;
+	float usable_h = window_size.y - margins.y1 - margins.y2;
 
-    float safe_w = ceilf(state->scene.safe_area_size * usable_w);
-    float safe_h = ceilf(state->scene.safe_area_size * usable_h);
-    float safe_x = floorf((usable_w - safe_w) * 0.5f + state->scene.safe_area_offset.x * usable_w);
-    float safe_y = floorf((usable_h - safe_h) * 0.5f + state->scene.safe_area_offset.y * usable_h);
+	float safe_w = ceilf(state->scene.safe_area_size * usable_w);
+	float safe_h = ceilf(state->scene.safe_area_size * usable_h);
+	float safe_x = floorf((usable_w - safe_w) * 0.5f + state->scene.safe_area_offset.x * usable_w);
+	float safe_y = floorf((usable_h - safe_h) * 0.5f + state->scene.safe_area_offset.y * usable_h);
 
-    float target_aspect;
-    if (state->scene.emulated_screen_size.x > 0.f && state->scene.emulated_screen_size.y > 0.f) {
-        target_aspect = state->scene.emulated_screen_size.x / state->scene.emulated_screen_size.y;
-    } else if (state->scene.emulated_aspect_ratio > 0.f) {
-        target_aspect = state->scene.emulated_aspect_ratio;
-    } else {
-        target_aspect = usable_w / usable_h;
-    }
-    float clamped_aspect = target_aspect;
-    if (clamped_aspect < state->scene.min_aspect_ratio) clamped_aspect = state->scene.min_aspect_ratio;
-    else if (clamped_aspect > state->scene.max_aspect_ratio) clamped_aspect = state->scene.max_aspect_ratio;
+	float target_aspect;
+	if (state->scene.emulated_screen_size.x > 0.f && state->scene.emulated_screen_size.y > 0.f) {
+		target_aspect = state->scene.emulated_screen_size.x / state->scene.emulated_screen_size.y;
+	} else if (state->scene.emulated_aspect_ratio > 0.f) {
+		target_aspect = state->scene.emulated_aspect_ratio;
+	} else {
+		target_aspect = usable_w / usable_h;
+	}
+	float clamped_aspect = target_aspect;
+	if (clamped_aspect < state->scene.min_aspect_ratio)
+		clamped_aspect = state->scene.min_aspect_ratio;
+	else if (clamped_aspect > state->scene.max_aspect_ratio)
+		clamped_aspect = state->scene.max_aspect_ratio;
 
-    ng_point_t virtual_size = reference_screen_size;
-    if ((reference_screen_size.x / reference_screen_size.y) < clamped_aspect) {
-        virtual_size.x = ceilf(reference_screen_size.y * clamped_aspect);
-    } else {
-        virtual_size.y = ceilf(virtual_size.x / clamped_aspect);
-    }
-    state->scene.virtual_screen_size = virtual_size;
+	ng_point_t virtual_size = reference_screen_size;
+	if ((reference_screen_size.x / reference_screen_size.y) < clamped_aspect) {
+		virtual_size.x = ceilf(reference_screen_size.y * clamped_aspect);
+	} else {
+		virtual_size.y = ceilf(virtual_size.x / clamped_aspect);
+	}
+	state->scene.virtual_screen_size = virtual_size;
 
-    float safe_origin_x  = margins.x1 + safe_x;
-    float safe_origin_y  = margins.y1 + safe_y;
-    float virtual_aspect = virtual_size.x / virtual_size.y;
+	float safe_origin_x = margins.x1 + safe_x;
+	float safe_origin_y = margins.y1 + safe_y;
+	float virtual_aspect = virtual_size.x / virtual_size.y;
 
-    if (usable_w / usable_h <= virtual_aspect) {
-        float bar = (safe_h - safe_w / virtual_aspect) * 0.5f;
-        state->scene.screen_frame.x1 = safe_origin_x;
-        state->scene.screen_frame.y1 = ceilf(bar) + safe_origin_y;
-        state->scene.screen_frame.x2 = safe_origin_x + safe_w - margins.x2;
-        state->scene.screen_frame.y2 = safe_origin_y + safe_h - margins.y2 - floorf(bar);
-    } else {
-        float bar = (safe_w - virtual_aspect * safe_h) * 0.5f;
-        state->scene.screen_frame.x1 = ceilf(bar) + safe_origin_x;
-        state->scene.screen_frame.y1 = safe_origin_y;
-        state->scene.screen_frame.x2 = safe_origin_x + safe_w - margins.x2 - floorf(bar);
-        state->scene.screen_frame.y2 = safe_origin_y + safe_h - margins.y2;
-    }
+	if (usable_w / usable_h <= virtual_aspect) {
+		float bar = (safe_h - safe_w / virtual_aspect) * 0.5f;
+		state->scene.screen_frame.x1 = safe_origin_x;
+		state->scene.screen_frame.y1 = ceilf(bar) + safe_origin_y;
+		state->scene.screen_frame.x2 = safe_origin_x + safe_w - margins.x2;
+		state->scene.screen_frame.y2 = safe_origin_y + safe_h - margins.y2 - floorf(bar);
+	} else {
+		float bar = (safe_w - virtual_aspect * safe_h) * 0.5f;
+		state->scene.screen_frame.x1 = ceilf(bar) + safe_origin_x;
+		state->scene.screen_frame.y1 = safe_origin_y;
+		state->scene.screen_frame.x2 = safe_origin_x + safe_w - margins.x2 - floorf(bar);
+		state->scene.screen_frame.y2 = safe_origin_y + safe_h - margins.y2;
+	}
 
-    scene_on_layout_changed();
+	scene_on_layout_changed();
 }
 
-ng_rect_t* scene_screen_frame(ng_rect_t* out_rect, ng_layout_units_t units) {
-    if (units == LAYOUT_PIXELS) {
-        out_rect->x1 = state->scene.screen_frame.x1 * state->scene.device_scale;
-        out_rect->y1 = state->scene.screen_frame.y1 * state->scene.device_scale;
-        out_rect->x2 = state->scene.screen_frame.x2 * state->scene.device_scale;
-        out_rect->y2 = state->scene.screen_frame.y2 * state->scene.device_scale;
-    } else {
-        *out_rect = (ng_rect_t){
-            .x1 = state->scene.screen_frame.x1,
-            .y1 = state->scene.screen_frame.y1,
-            .x2 = state->scene.screen_frame.x2,
-            .y2 = state->scene.screen_frame.y2
-        };
-    }
+ng_rect_t *scene_screen_frame(ng_rect_t *out_rect, ng_layout_units_t units) {
+	if (units == LAYOUT_PIXELS) {
+		out_rect->x1 = state->scene.screen_frame.x1 * state->scene.device_scale;
+		out_rect->y1 = state->scene.screen_frame.y1 * state->scene.device_scale;
+		out_rect->x2 = state->scene.screen_frame.x2 * state->scene.device_scale;
+		out_rect->y2 = state->scene.screen_frame.y2 * state->scene.device_scale;
+	} else {
+		*out_rect = (ng_rect_t){
+			.x1 = state->scene.screen_frame.x1,
+			.y1 = state->scene.screen_frame.y1,
+			.x2 = state->scene.screen_frame.x2,
+			.y2 = state->scene.screen_frame.y2};
+	}
 
-    return out_rect;
+	return out_rect;
 }
 
-static ng_point_t* scene_screen_size(ng_point_t* outSize, ng_layout_units_t units) {
-    if (!outSize) {
-        return NULL;
-    }
+static ng_point_t *scene_screen_size(ng_point_t *outSize, ng_layout_units_t units) {
+	if (!outSize) {
+		return NULL;
+	}
 
-    if (units == LAYOUT_PIXELS) {
-        outSize->x = state->scene.virtual_screen_size.x * state->scene.device_scale;
-        outSize->y = state->scene.virtual_screen_size.y * state->scene.device_scale;
-    } else {
-        outSize->x = state->scene.virtual_screen_size.x;
-        outSize->y = state->scene.virtual_screen_size.y;
-    }
+	if (units == LAYOUT_PIXELS) {
+		outSize->x = state->scene.virtual_screen_size.x * state->scene.device_scale;
+		outSize->y = state->scene.virtual_screen_size.y * state->scene.device_scale;
+	} else {
+		outSize->x = state->scene.virtual_screen_size.x;
+		outSize->y = state->scene.virtual_screen_size.y;
+	}
 
-    return outSize;
+	return outSize;
 }
 
-static ng_point_t* scene_window_size(ng_point_t* outSize, ng_layout_units_t units) {
-    if (units == LAYOUT_PIXELS) {
-        outSize->x = state->scene.window_size.x * state->scene.device_scale;
-        outSize->y = state->scene.window_size.y * state->scene.device_scale;
-    } else {
-        *outSize = state->scene.window_size;
-    }
+static ng_point_t *scene_window_size(ng_point_t *outSize, ng_layout_units_t units) {
+	if (units == LAYOUT_PIXELS) {
+		outSize->x = state->scene.window_size.x * state->scene.device_scale;
+		outSize->y = state->scene.window_size.y * state->scene.device_scale;
+	} else {
+		*outSize = state->scene.window_size;
+	}
 
-    return outSize;
+	return outSize;
 }
 
 static ng_point_t scene_screen_to_window(ng_point_t p, uint8_t invertYAxis) {
-    ng_point_t windowSize;
-    scene_window_size(&windowSize, LAYOUT_POINTS);
+	ng_point_t windowSize;
+	scene_window_size(&windowSize, LAYOUT_POINTS);
 
-    ng_point_t screenSize;
-    scene_screen_size(&screenSize, LAYOUT_POINTS);
+	ng_point_t screenSize;
+	scene_screen_size(&screenSize, LAYOUT_POINTS);
 
-    ng_rect_t screenFrame;
-    scene_screen_frame(&screenFrame, LAYOUT_POINTS);
+	ng_rect_t screenFrame;
+	scene_screen_frame(&screenFrame, LAYOUT_POINTS);
 
-    float frameWidth  = fabsf(screenFrame.x2 - screenFrame.x1);
-    float frameHeight = fabsf(screenFrame.y2 - screenFrame.y1);
+	float frameWidth = fabsf(screenFrame.x2 - screenFrame.x1);
+	float frameHeight = fabsf(screenFrame.y2 - screenFrame.y1);
 
-    float normalizedX = p.x / screenSize.x;
-    float normalizedY = p.y / screenSize.y;
+	float normalizedX = p.x / screenSize.x;
+	float normalizedY = p.y / screenSize.y;
 
-    ng_point_t out_point;
-    out_point.x = screenFrame.x1 + (frameWidth  * normalizedX);
-    out_point.y = screenFrame.y1 + (frameHeight * normalizedY);
+	ng_point_t out_point;
+	out_point.x = screenFrame.x1 + (frameWidth * normalizedX);
+	out_point.y = screenFrame.y1 + (frameHeight * normalizedY);
 
-    if (invertYAxis) {
-        out_point.y = windowSize.y - out_point.y;
-    }
+	if (invertYAxis) {
+		out_point.y = windowSize.y - out_point.y;
+	}
 
-    return out_point;
+	return out_point;
 }
 
-static ng_point_t* scene_window_to_screen(ng_point_t* out_point, ng_point_t p, uint8_t invert_y_axis) {
-    ng_point_t window_size;
-    scene_window_size(&window_size, LAYOUT_POINTS);
+static ng_point_t *scene_window_to_screen(ng_point_t *out_point, ng_point_t p, uint8_t invert_y_axis) {
+	ng_point_t window_size;
+	scene_window_size(&window_size, LAYOUT_POINTS);
 
-    ng_point_t screen_size;
-    scene_screen_size(&screen_size, LAYOUT_POINTS);
+	ng_point_t screen_size;
+	scene_screen_size(&screen_size, LAYOUT_POINTS);
 
-    ng_rect_t screen_frame;
-    scene_screen_frame(&screen_frame, LAYOUT_POINTS);
+	ng_rect_t screen_frame;
+	scene_screen_frame(&screen_frame, LAYOUT_POINTS);
 
-    float frameWidth  = fabsf(screen_frame.x2 - screen_frame.x1);
-    float frameHeight = fabsf(screen_frame.y2 - screen_frame.y1);
+	float frameWidth = fabsf(screen_frame.x2 - screen_frame.x1);
+	float frameHeight = fabsf(screen_frame.y2 - screen_frame.y1);
 
-    float inputY = invert_y_axis ? (window_size.y - p.y) : p.y;
+	float inputY = invert_y_axis ? (window_size.y - p.y) : p.y;
 
-    out_point->x = ((p.x - screen_frame.x1) / frameWidth)  * screen_size.x;
-    out_point->y = ((inputY - screen_frame.y1) / frameHeight) * screen_size.y;
+	out_point->x = ((p.x - screen_frame.x1) / frameWidth) * screen_size.x;
+	out_point->y = ((inputY - screen_frame.y1) / frameHeight) * screen_size.y;
 
-    return out_point;
+	return out_point;
 }
 
 static ng_point_t scene_translate_touch_location(ng_point_t location) {
-    ng_point_t point;
-    return *scene_window_to_screen(&point, location, true);
+	ng_point_t point;
+	return *scene_window_to_screen(&point, location, true);
 }
 
 static void scene_freeze_game(uint8_t freeze) {
-    bool is_currently_frozen = NG_TEST_BIT(state->game.game_running_state, 3) != 0;
-    if (freeze == is_currently_frozen) {
-        return;
-    }
+	bool is_currently_frozen = NG_TEST_BIT(state->game.game_running_state, 3) != 0;
+	if (freeze == is_currently_frozen) {
+		return;
+	}
 
-    if (freeze) {
-        state->game.game_running_state |= (1 << 3);
-    } else {
-        state->game.game_running_state &= ~(1 << 3);
-    }
+	if (freeze) {
+		state->game.game_running_state |= (1 << 3);
+	} else {
+		state->game.game_running_state &= ~(1 << 3);
+	}
 
-    vm_pause_all_threads(freeze);
+	vm_pause_all_threads(freeze);
 
-    bool is_paused_or_frozen = (state->game.game_running_state & 0x788) != 0;
-    app_joystick_vibrate_pause(is_paused_or_frozen);
+	bool is_paused_or_frozen = (state->game.game_running_state & 0x788) != 0;
+	app_joystick_vibrate_pause(is_paused_or_frozen);
 }
 
 static void scene_input_state(uint32_t new_state) {
-    uint32_t prev_input_state = state->game.input_state;
+	uint32_t prev_input_state = state->game.input_state;
 
-    if ((new_state & INPUT_POP) != 0) {
-        if (state->game.input_states.count <= 0) {
-            fprintf(stderr, "Input stack underflow\n");
-            return;
-        }
+	if ((new_state & INPUT_POP) != 0) {
+		if (state->game.input_states.count <= 0) {
+			fprintf(stderr, "Input stack underflow\n");
+			return;
+		}
 
-        state->game.input_states.count--;
-        uint32_t popped_state = state->game.input_states.data[state->game.input_states.count];
-        state->game.input_state = popped_state;
+		state->game.input_states.count--;
+		uint32_t popped_state = state->game.input_states.data[state->game.input_states.count];
+		state->game.input_state = popped_state;
 
-        // if (state->settings.DEBUG_INPUT) {
-        //     printf("Pop Input: %s [%d]\n", _format_input_state(popped_state), state->game.input_states.count);
-        // }
+		// if (state->settings.DEBUG_INPUT) {
+		//     printf("Pop Input: %s [%d]\n", _format_input_state(popped_state), state->game.input_states.count);
+		// }
 
-        if (prev_input_state == INPUT_OFF && state->game.input_state != prev_input_state) {
-            state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
-            return;
-        }
+		if (prev_input_state == INPUT_OFF && state->game.input_state != prev_input_state) {
+			state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
+			return;
+		}
 
-        vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state));
-        return;
-    }
+		vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(state->game.input_state));
+		return;
+	}
 
-    if ((new_state & INPUT_PUSH) != 0) {
-        if (state->game.input_states.count >= MAX_INPUT_STATES) {
-            fprintf(stderr, "Input stack overflow\n");
-        } else {
-            state->game.input_states.data[state->game.input_states.count] = prev_input_state;
-            state->game.input_states.count++;
-        }
-    } else {
-        state->game.input_states.count = 0;
-    }
+	if ((new_state & INPUT_PUSH) != 0) {
+		if (state->game.input_states.count >= MAX_INPUT_STATES) {
+			fprintf(stderr, "Input stack overflow\n");
+		} else {
+			state->game.input_states.data[state->game.input_states.count] = prev_input_state;
+			state->game.input_states.count++;
+		}
+	} else {
+		state->game.input_states.count = 0;
+	}
 
-    uint32_t extracted_state = new_state & INPUT_MASK;
-    state->game.input_state = extracted_state;
+	uint32_t extracted_state = new_state & INPUT_MASK;
+	state->game.input_state = extracted_state;
 
-    if (prev_input_state == INPUT_OFF && extracted_state != prev_input_state) {
-        state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
-    } else {
-        vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(extracted_state));
-    }
+	if (prev_input_state == INPUT_OFF && extracted_state != prev_input_state) {
+		state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
+	} else {
+		vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(extracted_state));
+	}
 
-    // if (state->settings.DEBUG_INPUT) {
-    //     const char* prefix = (new_state & INPUT_PUSH) ? "Push Input" : "Input";
-    //     printf("%s: %s [%d]\n", prefix, _format_input_state(state->game.input_state), state->game.input_states.data[state->game.input_states.count]);
-    // }
+	// if (state->settings.DEBUG_INPUT) {
+	//     const char* prefix = (new_state & INPUT_PUSH) ? "Push Input" : "Input";
+	//     printf("%s: %s [%d]\n", prefix, _format_input_state(state->game.input_state), state->game.input_states.data[state->game.input_states.count]);
+	// }
 }
 
 static void scene_cancel_drag(void) {
-    if (state->scene.drag_button_id == 0) {
-        return;
-    }
+	if (state->scene.drag_button_id == 0) {
+		return;
+	}
 
-    ng_button* button = state->scene.drag_button_id;
-    if (button) {
-        // Trigger cancel event callback at point (0.0, 0.0)
-        ng_point_t pos = (ng_point_t){0.0f, 0.0f};
-        button_callback(&button->code, &button->id, 6, pos, 0); // BUTTON_ACTION_DRAG_CANCEL
-    }
+	ng_button *button = state->scene.drag_button_id;
+	if (button) {
+		// Trigger cancel event callback at point (0.0, 0.0)
+		ng_point_t pos = (ng_point_t){0.0f, 0.0f};
+		button_callback(&button->code, &button->id, 6, pos, 0); // BUTTON_ACTION_DRAG_CANCEL
+	}
 
-    // Reset active drag state
-    state->scene.drag_button_id = 0;
+	// Reset active drag state
+	state->scene.drag_button_id = 0;
 }
 
 static void scene_pause_game(uint8_t pause, uint32_t flag) {
-    uint8_t is_flag_active = (state->game.game_running_state & flag) != 0;
-    if (pause == is_flag_active) {
-        return;
-    }
+	uint8_t is_flag_active = (state->game.game_running_state & flag) != 0;
+	if (pause == is_flag_active) {
+		return;
+	}
 
-    ng_value_t can_pause_ret = vm_call_root_func(NG_STRING("_receiveCanPauseGame"), 0);
-    int can_pause = 1;
-    if (can_pause_ret.type == NGInteger) {
-        can_pause = to_int(can_pause_ret);
-    }
+	ng_value_t can_pause_ret = vm_call_root_func(NG_STRING("_receiveCanPauseGame"), 0);
+	int can_pause = 1;
+	if (can_pause_ret.type == NGInteger) {
+		can_pause = to_int(can_pause_ret);
+	}
 
-    uint8_t is_forced_pause = (flag & 0x600) != 0;
-    if (!pause || can_pause || is_forced_pause) {
-        const uint32_t prev_pause_bits = state->game.game_running_state & 0x780;
+	uint8_t is_forced_pause = (flag & 0x600) != 0;
+	if (!pause || can_pause || is_forced_pause) {
+		const uint32_t prev_pause_bits = state->game.game_running_state & 0x780;
 
-        if (pause) {
-            state->game.game_running_state |= flag;
-        } else {
-            state->game.game_running_state &= ~flag;
-        }
+		if (pause) {
+			state->game.game_running_state |= flag;
+		} else {
+			state->game.game_running_state &= ~flag;
+		}
 
-        const uint32_t current_pause_bits = state->game.game_running_state & 0x780;
-        vm_call_root_func(NG_STRING("_receivePauseGame"), ng_integer(current_pause_bits));
-        if (pause) {
-            if (prev_pause_bits == 0 && current_pause_bits != 0) {
-                if (can_pause || is_forced_pause) {
-                    ng_value_t sound_ret = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), ng_integer(1));
-                    if (!to_int(sound_ret)) {
-                        audio_pause_all_sounds(NG_STRING("master"), true);
-                    }
-                }
-                scene_input_state(0x4002);
-            }
-        } else {
-            if (prev_pause_bits != 0 && current_pause_bits == 0) {
-                ng_value_t sound_ret = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), ng_integer(0));
-                if (!to_int(sound_ret)) {
-                    audio_pause_all_sounds(NG_STRING("master"), false);
-                }
-                scene_input_state(0x8000);
-            }
-        }
+		const uint32_t current_pause_bits = state->game.game_running_state & 0x780;
+		vm_call_root_func(NG_STRING("_receivePauseGame"), ng_integer(current_pause_bits));
+		if (pause) {
+			if (prev_pause_bits == 0 && current_pause_bits != 0) {
+				if (can_pause || is_forced_pause) {
+					ng_value_t sound_ret = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), ng_integer(1));
+					if (!to_int(sound_ret)) {
+						audio_pause_all_sounds(NG_STRING("master"), true);
+					}
+				}
+				scene_input_state(0x4002);
+			}
+		} else {
+			if (prev_pause_bits != 0 && current_pause_bits == 0) {
+				ng_value_t sound_ret = vm_call_root_func(NG_STRING("_receivePauseAllSounds"), ng_integer(0));
+				if (!to_int(sound_ret)) {
+					audio_pause_all_sounds(NG_STRING("master"), false);
+				}
+				scene_input_state(0x8000);
+			}
+		}
 
-        scene_cancel_drag();
+		scene_cancel_drag();
 
-        uint8_t is_paused_or_frozen = (state->game.game_running_state & 0x788) != 0;
-        app_joystick_vibrate_pause(is_paused_or_frozen);
-    }
+		uint8_t is_paused_or_frozen = (state->game.game_running_state & 0x788) != 0;
+		app_joystick_vibrate_pause(is_paused_or_frozen);
+	}
 }
 
-static void scene_overlay_color(color_t* color) {
-    state->scene.room_overlay_color_motor.enabled = 0;
-    if (color != NULL) {
-        state->scene.room_overlay_color = *color;
-    }
+static void scene_overlay_color(color_t *color) {
+	state->scene.room_overlay_color_motor.enabled = 0;
+	if (color != NULL) {
+		state->scene.room_overlay_color = *color;
+	}
 }
 
 static void scene_load_game(void) {
-    color_t color = {0};
-    scene_overlay_color(&color);
-    scene_fade_color_to(color, 0);
-    state->scene.camera_trama = 0.0f;
+	color_t color = {0};
+	scene_overlay_color(&color);
+	scene_fade_color_to(color, 0);
+	state->scene.camera_trama = 0.0f;
 }
 
 static void scene_post_load(ng_value_t dict) {
-    ng_string_t actor = ng_dict_str(ng_dict(dict), NG_STRING("selectedActor"));
-    int32_t savegame_unix_time = ng_dict_int_or(ng_dict(dict), NG_STRING("savegameUnixTime"), 0);
+	ng_string_t actor = ng_dict_str(ng_dict(dict), NG_STRING("selectedActor"));
+	int32_t savegame_unix_time = ng_dict_int_or(ng_dict(dict), NG_STRING("savegameUnixTime"), 0);
 
-    ng_value_t dinky_table = ng_dictionary(state->arena);
-    ng_dict_set(state->arena, ng_dict(dinky_table), NG_STRING("savegame_date"), ng_integer(savegame_unix_time));
-    ng_dict_set(state->arena, ng_dict(dinky_table), NG_STRING("follow"), ng_string(state->arena, actor.data, actor.size));
+	ng_value_t dinky_table = ng_dictionary(state->arena);
+	ng_dict_set(state->arena, ng_dict(dinky_table), NG_STRING("savegame_date"), ng_integer(savegame_unix_time));
+	ng_dict_set(state->arena, ng_dict(dinky_table), NG_STRING("follow"), ng_string(state->arena, actor.data, actor.size));
 
-    vm_call_root_func(NG_STRING("_receivePostLoadGame"), dinky_table);
+	vm_call_root_func(NG_STRING("_receivePostLoadGame"), dinky_table);
 
-    state->scene.last_click_time = 0.0f;
+	state->scene.last_click_time = 0.0f;
 }
 
 static void scene_end_yack(void) {
-    if(!state->dialog.yack_started || !state->dialog.is_done) return;
-    state->dialog.yack_started = 0;
-    state->dialog.deleted = 1;
-    state->dialog.pause_yack = 0;
+	if (!state->dialog.yack_started || !state->dialog.is_done)
+		return;
+	state->dialog.yack_started = 0;
+	state->dialog.deleted = 1;
+	state->dialog.pause_yack = 0;
 
-    vm_call_root_func(NG_STRING("_receiveEndYack"));
+	vm_call_root_func(NG_STRING("_receiveEndYack"));
 }
 
 #if 0
@@ -1147,217 +1156,216 @@ static uint8_t scene_is_hover_active(void) {
 #endif
 
 static void scene_camera_move_to(int32_t type, float time, ng_point_t to) {
-    if (!state->scene.camera_zoom_motor.enabled) {
-        ng_point_t clamped_to;
-        clamp_camera(&clamped_to, to);
-        to = clamped_to;
-    }
+	if (!state->scene.camera_zoom_motor.enabled) {
+		ng_point_t clamped_to;
+		clamp_camera(&clamped_to, to);
+		to = clamped_to;
+	}
 
-    state->scene.camera_move_motor.enabled = 0;
+	state->scene.camera_move_motor.enabled = 0;
 
-    if (time == 0.0f) {
-        camera_at(to);
-        return;
-    }
+	if (time == 0.0f) {
+		camera_at(to);
+		return;
+	}
 
-    ng_motor_from_to_point(&state->scene.camera_move_motor, state->scene.camera_position, to, time, type);
+	ng_motor_from_to_point(&state->scene.camera_move_motor, state->scene.camera_position, to, time, type);
 }
 
 static void scene_set_language(ng_string_t language) {
-    state->game.language = language;
-    load_language_table(state->arena);
-    vm_call_root_func(NG_STRING("_receiveChangeLanguage"), 0);
+	state->game.language = language;
+	load_language_table(state->arena);
+	vm_call_root_func(NG_STRING("_receiveChangeLanguage"), 0);
 }
 
 static void scene_press_to_continue(uint8_t active) {
-    // TODO: Implement press to continue functionality
-    fprintf(stderr, "TODO: scene_press_to_continue: %d\n", active);
+	// TODO: Implement press to continue functionality
+	fprintf(stderr, "TODO: scene_press_to_continue: %d\n", active);
 }
 
 static uint8_t scene_is_app_quit_ok(void) {
-    if (!(state->game.game_running_state & 0x11) && ng_dict_has_key(ng_dict(state->vm.root_table), NG_STRING("_quitGame"))) {
-        ng_value_t ret_value = vm_call_root_func(NG_STRING("_quitGame"), 0);
-        int32_t iValue = to_int(ret_value);
+	if (!(state->game.game_running_state & 0x11) && ng_dict_has_key(ng_dict(state->vm.root_table), NG_STRING("_quitGame"))) {
+		ng_value_t ret_value = vm_call_root_func(NG_STRING("_quitGame"), 0);
+		int32_t iValue = to_int(ret_value);
 
-        if (!iValue) {
-            return (uint8_t)iValue;
-        }
-    }
+		if (!iValue) {
+			return (uint8_t)iValue;
+		}
+	}
 
-    return 1;
+	return 1;
 }
 
 static uint8_t scene_key_down(uint32_t key, uint32_t raw_flags) {
-    if ((state->game.game_running_state >> 10) & 1) {
-        state->scene.ignore_key_up = key;
-        scene_press_to_continue(0);
-        return 1;
-    }
+	if ((state->game.game_running_state >> 10) & 1) {
+		state->scene.ignore_key_up = key;
+		scene_press_to_continue(0);
+		return 1;
+	}
 
-    uint32_t combined_key = key | raw_flags;
-    ng_key_bindings_t* keys = &state->input.key_bindings;
-    {
-        // if ((state->game.game_running_state & 1) && console && ((uint16_t)combined_key == 0x1b)) {
-        //     app_quit_now();
-        // }
+	uint32_t combined_key = key | raw_flags;
+	ng_key_bindings_t *keys = &state->input.key_bindings;
+	{
+		// if ((state->game.game_running_state & 1) && console && ((uint16_t)combined_key == 0x1b)) {
+		//     app_quit_now();
+		// }
 
-        if (combined_key == keys->QUIT) {
-            if (scene_is_app_quit_ok()) {
-                app_quit_now();
-            }
-        }
+		if (combined_key == keys->QUIT) {
+			if (scene_is_app_quit_ok()) {
+				app_quit_now();
+			}
+		}
 
-        if (combined_key == keys->FAST_QUIT) {
-            exit(0);
-        }
+		if (combined_key == keys->FAST_QUIT) {
+			exit(0);
+		}
 
-        {
-            int running_state = state->game.game_running_state;
-            if (!(running_state & 1)) {
-                
-                if (running_state & 0x11) {
-                    // if (combined_key == keys->STEP_FRAME) {
-                    //     state->game.game_running_state = running_state | 0x14;
-                    //     return 1;
-                    // }
-                }
-                else if ((running_state & 0x788) || 
-                         (combined_key == keys->SKIP_DIALOG || combined_key == keys->SKIP_DIALOG2 || combined_key == keys->SKIP_DIALOG3)) {
-                    
-                    float skip_delay = state->settings.SAYLINE_SKIP_DELAY;
-                    if (skip_delay == 0.0f) {
-                        sayline_done(-1);
-                        return 1;
-                    }
-                    
-                    skip_delay += (float)state->sayline_time;
-                    if (state->game.game_time < (double)skip_delay) {
-                        sayline_done(-1);
-                        return 1;
-                    }
-                }
+		{
+			int running_state = state->game.game_running_state;
+			if (!(running_state & 1)) {
 
-                if (combined_key == keys->PAUSE_GAME && !((running_state >> 3) & 1)) {
-                    uint32_t pause_flag = ~((uint32_t)(running_state >> 7)) & 1;
-                    scene_pause_game(pause_flag, 0x80);
-                    return 1;
-                }
+				if (running_state & 0x11) {
+					// if (combined_key == keys->STEP_FRAME) {
+					//     state->game.game_running_state = running_state | 0x14;
+					//     return 1;
+					// }
+				} else if ((running_state & 0x788) ||
+						   (combined_key == keys->SKIP_DIALOG || combined_key == keys->SKIP_DIALOG2 || combined_key == keys->SKIP_DIALOG3)) {
 
-                if (!(running_state & 0x780)) {
-                    // DinkyValue ret_val;
+					float skip_delay = state->settings.SAYLINE_SKIP_DELAY;
+					if (skip_delay == 0.0f) {
+						sayline_done(-1);
+						return 1;
+					}
 
-                    // if (combined_key == keys.DEBUG_ANIM_CONTROLLER) {
-                    //     settings.DEBUG_ANIM_CONTROLLER = !settings.DEBUG_ANIM_CONTROLLER;
-                    //     DinkyValue* param1 = settings.DEBUG_ANIM_CONTROLLER ? &DinkyValue_CONST1 : &DinkyValue_CONST0;
-                        
-                    //     j_GGDinkyVM_callRootFunction(&ret_val, DKSTR__receiveAnimatonViewer, param1, &DinkyValue_CONSTNULL, NULL, NULL, NULL);
-                        
-                    //     int i_val = (int)*(uint32_t*)&ret_val.value;
-                    //     if (!i_val) {
-                    //         settings.DEBUG_ANIM_CONTROLLER = 0;
-                    //     }
-                    // }
+					skip_delay += (float)state->sayline_time;
+					if (state->game.game_time < (double)skip_delay) {
+						sayline_done(-1);
+						return 1;
+					}
+				}
 
-                    // if (combined_key == keys.DEBUG_SAVE) {
-                    //     DinkyTable* root_table = GGDinkyVM_vm ? GGDinkyVM_vm->_root_table : NULL;
-                    //     j_GGDinkyVM_callTableFunction(&ret_val, root_table, DKSTR__receiveSaveCheck, NULL, NULL, NULL, NULL, NULL);
-                        
-                    //     int save_allowed = (int)*(uint32_t*)&ret_val.value;
-                    //     if (save_allowed == 1 && !this->_cutscene_tid && !this->_current_yack) {
-                    //         j_GameScene_saveGameInSlot(this, 0, 0);
-                    //         return 1;
-                    //     }
-                    // } 
-                    // else if (combined_key == keys.DEBUG_LOAD) {
-                    // if (combined_key == keys.DEBUG_LOAD) {
-                    //     DinkyTable* root_table = GGDinkyVM_vm ? GGDinkyVM_vm->_root_table : NULL;
-                    //     j_GGDinkyVM_callTableFunction(&ret_val, root_table, DKSTR__receiveLoadCheck, NULL, NULL, NULL, NULL, NULL);
-                        
-                    //     int load_allowed = (int)*(uint32_t*)&ret_val.value;
-                    //     if (load_allowed == 1) {
-                    //         j_GGDinkyVM_callTableFunction(&ret_val, root_table, DKSTR__receiveLoadUI, NULL, NULL, NULL, NULL, NULL);
-                    //         return 1;
-                    //     }
-                    // }
-                    // else 
-                    {
-                        if (!((running_state & 0x11) && !((running_state >> 3) & 1)) && 
-                            (!state->scene.input_on_delay && (state->game.input_state & 2))) {
-                            
-                            ng_value_t ret_val = vm_call_root_func(NG_STRING("_receiveKeyDown"), ng_integer(combined_key));
-                            int vm_handled = ng_int(ret_val);
-                            if (vm_handled != 1) {
-                                return 0;
-                            }
-                        } else {
-                            return 0;
-                        }
-                    }
-                }
-            }
-        }
-    }
+				if (combined_key == keys->PAUSE_GAME && !((running_state >> 3) & 1)) {
+					uint32_t pause_flag = ~((uint32_t)(running_state >> 7)) & 1;
+					scene_pause_game(pause_flag, 0x80);
+					return 1;
+				}
 
-    return 1;
+				if (!(running_state & 0x780)) {
+					// DinkyValue ret_val;
+
+					// if (combined_key == keys.DEBUG_ANIM_CONTROLLER) {
+					//     settings.DEBUG_ANIM_CONTROLLER = !settings.DEBUG_ANIM_CONTROLLER;
+					//     DinkyValue* param1 = settings.DEBUG_ANIM_CONTROLLER ? &DinkyValue_CONST1 : &DinkyValue_CONST0;
+
+					//     j_GGDinkyVM_callRootFunction(&ret_val, DKSTR__receiveAnimatonViewer, param1, &DinkyValue_CONSTNULL, NULL, NULL, NULL);
+
+					//     int i_val = (int)*(uint32_t*)&ret_val.value;
+					//     if (!i_val) {
+					//         settings.DEBUG_ANIM_CONTROLLER = 0;
+					//     }
+					// }
+
+					// if (combined_key == keys.DEBUG_SAVE) {
+					//     DinkyTable* root_table = GGDinkyVM_vm ? GGDinkyVM_vm->_root_table : NULL;
+					//     j_GGDinkyVM_callTableFunction(&ret_val, root_table, DKSTR__receiveSaveCheck, NULL, NULL, NULL, NULL, NULL);
+
+					//     int save_allowed = (int)*(uint32_t*)&ret_val.value;
+					//     if (save_allowed == 1 && !this->_cutscene_tid && !this->_current_yack) {
+					//         j_GameScene_saveGameInSlot(this, 0, 0);
+					//         return 1;
+					//     }
+					// }
+					// else if (combined_key == keys.DEBUG_LOAD) {
+					// if (combined_key == keys.DEBUG_LOAD) {
+					//     DinkyTable* root_table = GGDinkyVM_vm ? GGDinkyVM_vm->_root_table : NULL;
+					//     j_GGDinkyVM_callTableFunction(&ret_val, root_table, DKSTR__receiveLoadCheck, NULL, NULL, NULL, NULL, NULL);
+
+					//     int load_allowed = (int)*(uint32_t*)&ret_val.value;
+					//     if (load_allowed == 1) {
+					//         j_GGDinkyVM_callTableFunction(&ret_val, root_table, DKSTR__receiveLoadUI, NULL, NULL, NULL, NULL, NULL);
+					//         return 1;
+					//     }
+					// }
+					// else
+					{
+						if (!((running_state & 0x11) && !((running_state >> 3) & 1)) &&
+							(!state->scene.input_on_delay && (state->game.input_state & 2))) {
+
+							ng_value_t ret_val = vm_call_root_func(NG_STRING("_receiveKeyDown"), ng_integer(combined_key));
+							int vm_handled = ng_int(ret_val);
+							if (vm_handled != 1) {
+								return 0;
+							}
+						} else {
+							return 0;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return 1;
 }
 
 static uint8_t scene_key_up(int32_t key, int32_t raw_flags) {
-    if (key == state->scene.ignore_key_up) {
-        state->scene.ignore_key_up = 0;
-        return 1;
-    }
+	if (key == state->scene.ignore_key_up) {
+		state->scene.ignore_key_up = 0;
+		return 1;
+	}
 
-    int32_t _game_running_state = state->game.game_running_state;
-    if (!(_game_running_state & 0x780) && 
-        !(_game_running_state & 1) && 
-        //!GGDinkyVM__breakpoint_thread && 
-        !(_game_running_state & 0x11) && 
-        !((state->scene.input_mode >> 0x17) & 1) && 
-        !state->scene.input_on_delay && 
-        (state->game.input_state & 2)) {
-        
-        vm_call_root_func(NG_STRING("_receiveKeyUp"), ng_integer(key | raw_flags));
-    }
+	int32_t _game_running_state = state->game.game_running_state;
+	if (!(_game_running_state & 0x780) &&
+		!(_game_running_state & 1) &&
+		//! GGDinkyVM__breakpoint_thread &&
+		!(_game_running_state & 0x11) &&
+		!((state->scene.input_mode >> 0x17) & 1) &&
+		!state->scene.input_on_delay &&
+		(state->game.input_state & 2)) {
 
-    return 1;
+		vm_call_root_func(NG_STRING("_receiveKeyUp"), ng_integer(key | raw_flags));
+	}
+
+	return 1;
 }
 
 static void scene_camera_rotate_from_to(int32_t type, float time, float from, float to) {
-    if (time == 0.0f) {
-        state->scene.camera_rotate_angle_value = to;
-        state->scene.camera_rotate_offset_value.x = 0;
-        state->scene.camera_rotate_offset_value.y = 0;
-        return;
-    }
+	if (time == 0.0f) {
+		state->scene.camera_rotate_angle_value = to;
+		state->scene.camera_rotate_offset_value.x = 0;
+		state->scene.camera_rotate_offset_value.y = 0;
+		return;
+	}
 
-    if (from == -1234567.0f) {
-        from = state->scene.camera_rotate_angle_value;
-    }
+	if (from == -1234567.0f) {
+		from = state->scene.camera_rotate_angle_value;
+	}
 
-    state->scene.camera_rotate_angle_value = from;
-    state->scene.camera_rotate_offset_value.x = 0;
-    state->scene.camera_rotate_offset_value.y = 0;
-    ng_motor_from_to_float(&state->scene.camera_rotate_motor, from, to, time, type);
+	state->scene.camera_rotate_angle_value = from;
+	state->scene.camera_rotate_offset_value.x = 0;
+	state->scene.camera_rotate_offset_value.y = 0;
+	ng_motor_from_to_float(&state->scene.camera_rotate_motor, from, to, time, type);
 }
 
 static void scene_camera_offset_from_to(int32_t type, float time, ng_point_t from, ng_point_t to) {
-    if (time == 0.0f) {
-        state->scene.camera_offset_value = to;
-        return;
-    }
+	if (time == 0.0f) {
+		state->scene.camera_offset_value = to;
+		return;
+	}
 
-    if (from.x == -1234567.0f && from.y == -1234567.0f) {
-        from = state->scene.camera_offset_value;
-    }
+	if (from.x == -1234567.0f && from.y == -1234567.0f) {
+		from = state->scene.camera_offset_value;
+	}
 
-    state->scene.camera_offset_value = from;
-    ng_motor_from_to_point(&state->scene.camera_offset_motor, from, to, time, type);
+	state->scene.camera_offset_value = from;
+	ng_motor_from_to_point(&state->scene.camera_offset_motor, from, to, time, type);
 }
 
-static void img_offset_noise(ng_game_image* this, float v) {
-    this->noise_value = v;
-    this->noise_speed = 1.0f;
-    double offset = (double)rand() / 32767.0;
-    offset *= 1000.0;
-    this->noise_offset = (float)offset;
+static void img_offset_noise(ng_game_image *this, float v) {
+	this->noise_value = v;
+	this->noise_speed = 1.0f;
+	double offset = (double)rand() / 32767.0;
+	offset *= 1000.0;
+	this->noise_offset = (float)offset;
 }

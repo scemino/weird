@@ -46,6 +46,7 @@ Then build executable
   * [ ] gamepad
   * [ ] touch
   * [x] keyboards
+* [x] format code
 * [x] compile with C99
 * [x] fix warnings
 * [x] emitters

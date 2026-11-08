@@ -4,19 +4,19 @@
 /// @brief Some useful constants.
 /// PI constant
 #ifndef M_PI
-#define M_PI		3.14159265358979323846	/* pi */
+#define M_PI 3.14159265358979323846 /* pi */
 #endif
 
 #ifndef NG_ASSERT
-    #include <assert.h>
-    #define NG_ASSERT(c) assert(c)
+#include <assert.h>
+#define NG_ASSERT(c) assert(c)
 #endif
 
 #ifndef NG_STATIC_ASSERT
-	#define NG_STATIC_ASSERT3(cond, msg) typedef char static_assertion_##msg[(!!(cond))*2-1]
-	#define NG_STATIC_ASSERT2(cond, line) NG_STATIC_ASSERT3(cond, static_assertion_at_line_##line)
-	#define NG_STATIC_ASSERT1(cond, line) NG_STATIC_ASSERT2(cond, line)
-	#define NG_STATIC_ASSERT(cond)        NG_STATIC_ASSERT1(cond, __LINE__)
+#define NG_STATIC_ASSERT3(cond, msg) typedef char static_assertion_##msg[(!!(cond)) * 2 - 1]
+#define NG_STATIC_ASSERT2(cond, line) NG_STATIC_ASSERT3(cond, static_assertion_at_line_##line)
+#define NG_STATIC_ASSERT1(cond, line) NG_STATIC_ASSERT2(cond, line)
+#define NG_STATIC_ASSERT(cond) NG_STATIC_ASSERT1(cond, __LINE__)
 #endif
 
 const float flt_max = 3.40282347e+38F;
@@ -32,10 +32,15 @@ const float flt_min = -3.40282347e+38F;
 #define NG_SWAP32(a) ((((a) >> 24) & 0xff) | (((a) >> 8) & 0xff00) | (((a) & 0xff00) << 8) | (((a) & 0xff) << 24))
 /// @brief Clamp a value between a minimum and maximum.
 #define NG_CLAMP(v, min, max) (NG_MAX(NG_MIN(v, max), min))
-#define ng_swap(Type, a, b) do { Type tmp = (a); (a) = (b); (b) = tmp; } while (0)
-#define NG_TEST_BIT(var, pos) ((var) & (1<<(pos)))
-#define NG_SET_BIT(var, pos) ((var) |= (1<<(pos)))
-#define NG_CLEAR_BIT(var, pos) ((var) &= ~(1<<(pos)))
+#define ng_swap(Type, a, b) \
+	do {                    \
+		Type tmp = (a);     \
+		(a) = (b);          \
+		(b) = tmp;          \
+	} while (0)
+#define NG_TEST_BIT(var, pos) ((var) & (1 << (pos)))
+#define NG_SET_BIT(var, pos) ((var) |= (1 << (pos)))
+#define NG_CLEAR_BIT(var, pos) ((var) &= ~(1 << (pos)))
 
 /// @brief Convert kilobytes to bytes.
 #define KB(n) (((uint64_t)(n)) << 10)
@@ -57,27 +62,28 @@ const float flt_min = -3.40282347e+38F;
 #error AlignOf not defined for this compiler.
 #endif
 
-NG_STATIC_ASSERT(sizeof(uint8_t)  == sizeof(int8_t));
+NG_STATIC_ASSERT(sizeof(uint8_t) == sizeof(int8_t));
 NG_STATIC_ASSERT(sizeof(uint16_t) == sizeof(int16_t));
 NG_STATIC_ASSERT(sizeof(uint32_t) == sizeof(int32_t));
 NG_STATIC_ASSERT(sizeof(uint64_t) == sizeof(int64_t));
 
-NG_STATIC_ASSERT(sizeof(uint8_t)  == 1);
+NG_STATIC_ASSERT(sizeof(uint8_t) == 1);
 NG_STATIC_ASSERT(sizeof(uint16_t) == 2);
 NG_STATIC_ASSERT(sizeof(uint32_t) == 4);
 NG_STATIC_ASSERT(sizeof(uint64_t) == 8);
 
 #define NS_IN_SEC 1000000000LL
 #define timespec_diff_ns(x, y) \
-    (int64_t)((((x).tv_sec-(y).tv_sec)*NS_IN_SEC)+(x).tv_nsec-(y).tv_nsec)
+	(int64_t)((((x).tv_sec - (y).tv_sec) * NS_IN_SEC) + (x).tv_nsec - (y).tv_nsec)
 
-#define PHASE(name, call) do {                                                           \
-    int64_t p0_ = (int64_t)arena_pos(state->arena);                                      \
-    call;                                                                                \
-    int64_t d_ = (int64_t)arena_pos(state->arena) - p0_;                                 \
-    if (d_ != 0) {                                                                       \
-      char buf[64];                                                                      \
-      ng_string_t size_str = str_format_size(buf, 64, (uint64_t)d_);                     \
-      fprintf(stderr, "[arena] %-22s +%.*s\n", name, (int)size_str.size, size_str.data); \
-    }                                                                                    \
-  } while (0)
+#define PHASE(name, call)                                                                      \
+	do {                                                                                       \
+		int64_t p0_ = (int64_t)arena_pos(state->arena);                                        \
+		call;                                                                                  \
+		int64_t d_ = (int64_t)arena_pos(state->arena) - p0_;                                   \
+		if (d_ != 0) {                                                                         \
+			char buf[64];                                                                      \
+			ng_string_t size_str = str_format_size(buf, 64, (uint64_t)d_);                     \
+			fprintf(stderr, "[arena] %-22s +%.*s\n", name, (int)size_str.size, size_str.data); \
+		}                                                                                      \
+	} while (0)
