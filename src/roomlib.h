@@ -474,6 +474,12 @@ static int32_t cmdCameraOffsetFromTo(dink_thread_t* th, int32_t num_params) {
   return 0;
 }
 
+static int32_t cmdAmbientLight(dink_thread_t* th, int32_t num_params) {
+  fprintf(stderr, "TODO: ambientLight\n");
+  vm_dump_callstack(th);
+  return 0;
+}
+
 static void roomlib_init(void) {
     vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
     vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
@@ -506,4 +512,5 @@ static void roomlib_init(void) {
     vm_add_native_func("cameraRotateFromTo", 3, 4, cmdCameraRotateFromTo);
     vm_add_native_func("cameraOffset", 1, 1, cmdCameraOffsetFromTo);
     vm_add_native_func("cameraOffsetFromTo", 3, 4, cmdCameraOffsetFromTo);
+    vm_add_native_func("ambientLight", 1, 2, cmdAmbientLight);
 }
