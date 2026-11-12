@@ -73,6 +73,17 @@
 #pragma clang diagnostic pop
 #endif
 
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+#include "../libs/stb/stb_image_write.h"
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
+
 #include "../libs/onig/src/oniguruma.h"
 
 
@@ -134,6 +145,8 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #include "corelib.h"
 #include "talking.h"
 #include "dialog.h"
+#include "stream.h"
+#include "packwriter.h"
 #include "savegame.h"
 #include "gamelib.h"
 #include "stdlib.h"
@@ -143,7 +156,6 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #include "imagelib.h"
 #include "vmlib.h"
 #include "rwdict.h"
-#include "stream.h"
 #include "particle_sys.h"
 #include "lexer.h"
 #include "parser.h"

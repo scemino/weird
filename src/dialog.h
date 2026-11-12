@@ -241,7 +241,7 @@ static uint8_t _dlg_exec(void) {
 				return 0;
 			}
 
-			entity_t *actor = vm_get_entity_by_key(cmd->param1);
+			entity_t *actor = obj_from_key(cmd->param1);
 			if (!actor) {
 				ng_value_t ret = ng_dict_get(ng_dict(state->vm.root_table), cmd->param1);
 				actor = vm_get_entity_by_id(to_int(ret));
@@ -294,7 +294,7 @@ static uint8_t _dlg_exec(void) {
 
 		case YACK_WAIT_FOR: {
 			// Wait until actor stops walking/talking
-			entity_t *actor = cmd->param1.size ? vm_get_entity_by_key(cmd->param1) : 0;
+			entity_t *actor = cmd->param1.size ? obj_from_key(cmd->param1) : 0;
 			if (!cmd->param1.size || !actor) {
 				if (is_talking(0)) {
 					this->pc--;
@@ -516,7 +516,7 @@ static int32_t dlg_choose_choice(int32_t index) {
 	vm_call_root_func(NG_STRING("_receiveYackChoice"), ng_integer(choice_id), ng_string(state->arena, expanded_text.data, expanded_text.size));
 
 	if (state->dialog.parrot_choices && state->dialog.actor1.size) {
-		entity_t *actor = vm_get_entity_by_key(state->dialog.actor1);
+		entity_t *actor = obj_from_key(state->dialog.actor1);
 		ng_value_t param_actor = actor ? actor->table : ng_null();
 		ng_value_t return_value = vm_call_root_func(NG_STRING("_receiveYackSayLine"), param_actor, ng_string(state->arena, expanded_text.data, expanded_text.size));
 

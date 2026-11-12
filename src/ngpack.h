@@ -1,5 +1,5 @@
 enum {
-	NG_MAX_STRINGS = 20000,
+	NG_MAX_STRINGS = 65535,
 };
 
 typedef struct _ng_pack {

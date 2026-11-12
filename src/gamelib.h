@@ -271,7 +271,7 @@ static int32_t cmdCutsceneDoOverride(dink_thread_t *thread, uint32_t num_params)
 
 static int32_t cmdSaveGame(dink_thread_t *thread, uint32_t num_params) {
 	int32_t slot = to_int(vm_get(thread, 0));
-	fprintf(stderr, "TODO: saveGame slot=%d\n", slot);
+	savegame_save_to_slot(slot);
 	vm_push_null(thread);
 	return 1;
 }

@@ -36,9 +36,9 @@ Then build executable
 * [ ] fix arena usage
 * [ ] fix mem usage
 * [ ] clean code
-* [ ] savegames
 * [ ] sound
 * [ ] shaders
+* [ ] improve savegame screenshot when filters will be applied
 * [ ] achievements
 * [ ] be more consistent in naming types, functions
 * [ ] font with outlining (only used with "Game Paused")
@@ -46,6 +46,16 @@ Then build executable
   * [ ] gamepad
   * [ ] touch
   * [x] keyboards
+* [x] savegames
+  * [x] save thumbnail
+  * [x] save yack
+  * [x] save savegame info
+  * [x] save game scene
+  * [x] save globals
+  * [x] save rooms
+  * [x] save actors
+  * [x] save inventory
+  * [x] load savegame info/game scene/globals/rooms/actors/inventory/yack
 * [x] format code
 * [x] compile with C99
 * [x] fix warnings
@@ -65,11 +75,11 @@ Then build executable
 
 * [ ] voodoolady is drawn twice
 * [ ] vendor text bubble not visible
-* [ ] cannot grab inventory item just by clicking on it and move mouse
 * [ ] invalid color icon in settings
 * [ ] hover text is visible during cutscene
 * [ ] weird spine render sometimes (ex: guybrush on the bench)
 * [ ] string format
+* [x] cannot grab inventory item just by clicking on it and move mouse
 * [x] actor glitch when turning
 * [x] invalid direction of boybrush on the bench
 * [x] dialog choices hit tests are incorrects
@@ -229,8 +239,6 @@ Then build executable
 * [ ] yackDoOverride
 * [ ] keyToString
 * [ ] quickMessage
-* [ ] saveGame
-* [ ] loadGame
 * [ ] copyGame
 * [ ] emitterProp
 * [ ] lightingFilter
@@ -241,6 +249,8 @@ Then build executable
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] loadGame
+* [x] saveGame
 * [x] walkboxSettings
 * [x] inYack
 * [x] startYack
@@ -351,8 +361,6 @@ Then build executable
 * [ ] actorHideLayer
 * [ ] actorShowLayer
 * [ ] actorScaledWalkSpeed
-* [ ] objectUseLighting
-* [ ] actorUseLighting
 * [ ] isActorInTrigger
 * [ ] actorSkew
 * [ ] objectAttachToLayer
@@ -361,6 +369,8 @@ Then build executable
 * [ ] objectDetachEmitter
 * [ ] objectStartEmitter
 * [ ] objectKillEmitter
+* [x] objectUseLighting
+* [x] actorUseLighting
 * [x] playRandomLoop
 * [x] objectState
 * [x] objectEmitter
@@ -476,12 +486,12 @@ Then build executable
 * [ ] _receiveMouseMoved
 * [ ] _receiveMouseWheel
 * [ ] _receiveAnimatonViewer
-* [ ] receivePreSaveGame
-* [ ] _receivePreSaveGame
-* [ ] _receiveSaveUI
-* [ ] _receiveSaveUI2
 * [ ] _receiveControllerPos
 * [ ] _receiveSwipe
+* [x] receivePreSaveGame
+* [x] _receivePreSaveGame
+* [x] _receiveSaveUI2
+* [x] _receiveSaveUI
 * [x] receivePostLoadGame
 * [x] _receivePostLoadGame
 * [x] _receiveKeyDown

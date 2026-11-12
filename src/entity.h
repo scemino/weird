@@ -109,8 +109,8 @@ static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string
 
 		e->color.a = ng_dict_float_or(d, NG_STRING("alpha"), 1.0f);
 		e->hidden = false;
+		 e->use_lighting = (uint8_t)ng_dict_int_or(d, NG_STRING("lighting"), 0);
 		// TODO:
-		//  e->use_lighting = (uint8_t)ng_dict_int_or(d, NG_STRING("lighting"), 0);
 		//  e->shader       = ng_dict_get(d, NG_STRING("shader"));
 		e->render_group = ng_dict_int_or(d, NG_STRING("renderGroup"), 0);
 
@@ -510,6 +510,7 @@ static entity_t *obj_new_with_anim(ng_string_t key, ng_string_t filename, uint8_
 	NG_ASSERT(state->actor_id.next_id < state->actor_id.end);
 	entity->id = state->actor_id.next_id;
 	entity->key = key;
+	entity->use_lighting = 1;
 	entity->scale = (ng_point_t){1.0f, 1.0f};
 	entity->room_scale = (ng_point_t){1.0f, 1.0f};
 	entity->master_scale = (ng_point_t){1.0f, 1.0f};
@@ -2796,7 +2797,7 @@ static void obj_load_dict(entity_t *self, ng_value_t dict) {
 		vars_obj = ng_dict(vars_obj->parent_table);
 	} while (vars_obj);
 
-	color_t default_color_val = {0};
+	color_t default_color_val = {1.f, 1.f, 1.f, 1.f};
 	color_t color_res = ng_dict_color_or(ng_dict(dict), NG_STRING("color"), default_color_val);
 	self->color = color_res;
 
@@ -3019,14 +3020,4 @@ int32_t obj_attach_emitter(entity_t *this, ng_string_t name, ng_string_t attach_
 
 static void obj_sprite_spine_set_random_loops(ng_spine_t *self, ng_value_t loops) {
 	self->random_loops = loops;
-}
-
-static entity_t *obj_by_name(ng_string_t name) {
-	for (uint32_t i = 0; i < state->entities.count; i++) {
-		ng_string_t key = state->entities.data[i].key;
-		if (str_equals(key, name)) {
-			return &state->entities.data[i];
-		}
-	}
-	return 0;
 }

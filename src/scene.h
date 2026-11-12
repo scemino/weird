@@ -245,24 +245,26 @@ static void scene_render(void) {
 		room_debug_draw(state->scene.room);
 	}
 
-	scene_render_images(-1);
-	scene_render_saylines();
-	scene_render_images(1);
+	if(state->save.pending != 1) {
+		scene_render_images(-1);
+		scene_render_saylines();
+		scene_render_images(1);
 
-	float dw = sapp_widthf();
-	float dh = sapp_heightf();
-	sgl_viewportf(0, 0, dw, dh, true);
-	if (state->game.input_state & INPUT_CURSOR) {
-		ng_point_t p = scene_screen_to_window(state->cursor.pos, true);
+		float dw = sapp_widthf();
+		float dh = sapp_heightf();
+		sgl_viewportf(0, 0, dw, dh, true);
+		if (state->game.input_state & INPUT_CURSOR) {
+			ng_point_t p = scene_screen_to_window(state->cursor.pos, true);
 
-		sgl_matrix_mode_projection();
-		sgl_load_identity();
-		sgl_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
+			sgl_matrix_mode_projection();
+			sgl_load_identity();
+			sgl_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
 
-		sgl_matrix_mode_modelview();
-		sgl_load_identity();
-		sgl_translate(p.x, p.y, 0);
-		gfx_draw_sprite(state->cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+			sgl_matrix_mode_modelview();
+			sgl_load_identity();
+			sgl_translate(p.x, p.y, 0);
+			gfx_draw_sprite(state->cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+		}
 	}
 }
 

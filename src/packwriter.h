@@ -1,10 +1,14 @@
 #define NG_MAXFILES 2048
 
+typedef struct ng_pack_string_dict_item {
+	ng_string_t key;
+	uint8_t value;
+} ng_pack_string_dict_item;
+
 typedef struct ng_pack_writer {
 	arena_t *arena;
 	FILE *file;
-	ng_string_t string_list[NG_MAX_STRINGS];
-	uint16_t string_count;
+	ng_pack_string_dict_item* string_dict;
 	map_ng_pack_file_info_t files[NG_MAXFILES];
 	uint32_t file_count;
 } ng_pack_writer;
@@ -14,9 +18,22 @@ ng_pack_writer ng_pack_writer_init(arena_t *arena, const char *path) {
 	writer.arena = arena;
 	writer.file = fopen(path, "wb");
 	writer.file_count = 0;
+	writer.string_dict = NULL;
 	uint32_t header[2] = {0, 0};
 	fwrite(header, sizeof(uint32_t), 2, writer.file);
 	return writer;
+}
+
+uint16_t ng_pack_add_string_dict_item(ng_pack_writer *writer, ng_string_t key) {
+	ptrdiff_t index = shgeti(writer->string_dict, key);
+	if(index == -1) {
+		index = ng_shlenu(writer->string_dict);
+		ng_shput(writer->string_dict, key, 0);
+	}
+	NG_ASSERT(index >= 0);
+	NG_ASSERT(index < 65536);
+	
+	return (uint16_t)index;
 }
 
 void ng_pack_write(ng_pack_writer *writer, ng_string_t entry, ng_pack_data data) {
@@ -69,28 +86,32 @@ void ng_pack_write_value(ng_pack_writer *writer, ng_stream_writer *stream, ng_va
 	case NGFloat: {
 		uint8_t type = NG_PACK_FLOAT;
 		stream->write(stream, &type, sizeof(uint8_t));
-		writer->string_list[writer->string_count] = str_format(writer->arena, "%f", ng_flt(value));
-		uint16_t index = writer->string_count;
+		uint16_t index = ng_pack_add_string_dict_item(writer, str_format(writer->arena, "%f", ng_flt(value)));
 		stream->write(stream, (uint8_t *)&index, sizeof(uint16_t));
-		writer->string_count++;
 		break;
 	}
 	case NGInteger: {
 		uint8_t type = NG_PACK_INTEGER;
 		stream->write(stream, &type, sizeof(uint8_t));
-		writer->string_list[writer->string_count] = str_format(writer->arena, "%lld", ng_int(value));
-		uint16_t index = writer->string_count;
+		uint16_t index = ng_pack_add_string_dict_item(writer, str_format(writer->arena, "%lld", ng_int(value)));
 		stream->write(stream, (uint8_t *)&index, sizeof(uint16_t));
-		writer->string_count++;
 		break;
 	}
 	case NGString: {
 		uint8_t type = NG_PACK_STRING;
 		stream->write(stream, &type, sizeof(uint8_t));
-		writer->string_list[writer->string_count] = ng_str(value);
-		uint16_t index = writer->string_count;
+		uint16_t index = ng_pack_add_string_dict_item(writer, ng_str(value));
 		stream->write(stream, (uint8_t *)&index, sizeof(uint16_t));
-		writer->string_count++;
+		break;
+	}
+	case NGPoint: {
+		char buf[128];
+		uint8_t type = NG_PACK_POINT;
+		stream->write(stream, &type, sizeof(uint8_t));
+		ng_point_t point = ng_pt(value);
+		snprintf(buf, sizeof(buf), "(%f,%f)", point.x, point.y);
+		uint16_t index = ng_pack_add_string_dict_item(writer, str_copy(writer->arena, NG_STRING(buf)));
+		stream->write(stream, (uint8_t *)&index, sizeof(uint16_t));
 		break;
 	}
 	case NGArray: {
@@ -113,11 +134,9 @@ void ng_pack_write_value(ng_pack_writer *writer, ng_stream_writer *stream, ng_va
 		stream->write(stream, (uint8_t *)&dict_count, sizeof(uint32_t));
 		for (uint32_t i = 0; i < dict_count; i++) {
 			ng_string_t key = value.value.dictionary->map[i].key;
-			NG_ASSERT(writer->string_count < NG_MAX_STRINGS && "Exceeded maximum number of strings in pack");
-			writer->string_list[writer->string_count] = key;
-			uint16_t index = writer->string_count;
+			uint16_t index = ng_pack_add_string_dict_item(writer, key);
+			NG_ASSERT(index < NG_MAX_STRINGS && "Exceeded maximum number of strings in pack");
 			stream->write(stream, (uint8_t *)&index, sizeof(uint16_t));
-			writer->string_count++;
 			ng_pack_write_value(writer, stream, ng_dict_get(ng_dict(value), key));
 		}
 		stream->write(stream, &type, sizeof(uint8_t));
@@ -137,7 +156,6 @@ void ng_pack_write_dict(ng_pack_writer *writer, ng_stream_writer *stream, ng_val
 	stream->write(stream, (uint8_t *)&tmp, sizeof(tmp));
 	tmp = 0; // string list offset placeholder
 	stream->write(stream, (uint8_t *)&tmp, sizeof(tmp));
-	writer->string_count = 0;
 
 	// write dictionary content
 	ng_pack_write_value(writer, stream, value);
@@ -148,20 +166,23 @@ void ng_pack_write_dict(ng_pack_writer *writer, ng_stream_writer *stream, ng_val
 	stream->write(stream, (uint8_t *)&string_list_offset, sizeof(string_list_offset));
 
 	// write string offsets
+	uint32_t string_count = ng_shlenu(writer->string_dict);
 	stream->set_pos(stream, string_list_offset + offset);
 	const uint8_t string_list_offset_marker = NG_PACK_OFFSETS;
 	stream->write(stream, &string_list_offset_marker, sizeof(uint8_t));              // placeholder for string list offset
-	uint32_t str_offset = string_list_offset + 1 + 4 * writer->string_count + 4 + 1; // +1 for the NG_PACK_OFFSETS marker + 4 bytes for each string offset + 4 for the string list end marker
-	for (uint32_t i = 0; i < writer->string_count; i++) {
+	uint32_t str_offset = string_list_offset + 1 + 4 * string_count + 4 + 1; // +1 for the NG_PACK_OFFSETS marker + 4 bytes for each string offset + 4 for the string list end marker
+	for (uint32_t i = 0; i < string_count; i++) {
 		stream->write(stream, (uint8_t *)&str_offset, sizeof(str_offset));
-		str_offset += writer->string_list[i].size + 1; // +1 for null terminator
+		str_offset += writer->string_dict[i].key.size + 1; // +1 for null terminator
 	}
 	const uint32_t string_list_end_marker = 0xFFFFFFFF;
 	stream->write(stream, (uint8_t *)&string_list_end_marker, sizeof(uint32_t));
 	const uint8_t data_marker = NG_PACK_DATA_MARKER;
 	stream->write(stream, &data_marker, sizeof(data_marker));
-	for (uint32_t i = 0; i < writer->string_count; i++) {
-		stream->write(stream, writer->string_list[i].data, writer->string_list[i].size);
+
+	// write strings
+	for (uint32_t i = 0; i < string_count; i++) {
+		stream->write(stream, writer->string_dict[i].key.data, writer->string_dict[i].key.size);
 		uint8_t null_terminator = '\0';
 		stream->write(stream, &null_terminator, 1); // null terminator
 	}

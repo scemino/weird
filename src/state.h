@@ -733,6 +733,7 @@ typedef struct entity_t {
 	ng_polygon_t full_walk_path;
 	ng_point_t walk_dest_final;
 	color_t color;
+	uint8_t use_lighting;
 } entity_t;
 
 typedef struct ng_zoom_magnet_t {
@@ -1824,12 +1825,15 @@ typedef struct app_state_t {
 	ng_animation_t animations[MAX_ANIMATIONS];
 	uint32_t animation_count;
 
-	// pool_t images_pool;
 	pool_t audio_pool;
 
 	uint8_t regex_initialized;
 	int argc;
 	char **argv;
+
+	struct {
+		uint8_t pending;
+	} save;
 
 } app_state_t;
 

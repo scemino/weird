@@ -110,13 +110,15 @@ static void dumpf(FILE *f, ng_value_t value, int type) {
 		} else {
 			ng_dictionary_t *dict = ng_dict(value);
 			ng_logf(f, "{\n");
-			ng_dict_iter_t iter = ng_dict_iter(dict);
-			ng_string_t key;
-			while (ng_dict_next(&iter, &key)) {
+			uint32_t count = ng_dict_count(dict);
+			for (uint32_t i = 0; i < count; i++) {
+				ng_string_t key = ng_dict_get_key(dict, i);
 				ng_value_t val = ng_dict_get(dict, key);
 				ng_logf(f, "  \"%.*s\": ", (int)key.size, key.data);
 				dumpf(f, val, type);
-				ng_logf(f, ",\n");
+				if(i < count - 1) {
+					ng_logf(f, ",\n");
+				}
 			}
 			ng_logf(f, "}");
 		}
@@ -127,7 +129,7 @@ static void dumpf(FILE *f, ng_value_t value, int type) {
 		break;
 	case NGPoint: {
 		ng_point_t point = ng_pt(value);
-		ng_logf(f, "POINT(%f, %f)", point.x, point.y);
+		ng_logf(f, "\"(%f, %f)\"", point.x, point.y);
 		break;
 	}
 	case NGNatFunction:
@@ -1702,16 +1704,6 @@ static entity_t *vm_find_actor_by_key(ng_string_t key) {
 	for (size_t i = 0; i < state->entities.count; i++) {
 		entity_t *e = &state->entities.data[i];
 		if (e->type == ENTITY_TYPE_ACTOR && str_equals(e->key, key)) {
-			return e;
-		}
-	}
-	return 0;
-}
-
-static entity_t *vm_get_entity_by_key(ng_string_t key) {
-	for (size_t i = 0; i < state->entities.count; i++) {
-		entity_t *e = &state->entities.data[i];
-		if (str_equals(e->key, key)) {
 			return e;
 		}
 	}

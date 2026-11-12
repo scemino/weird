@@ -37,11 +37,12 @@ static void app_state_init(void) {
 	state->game.language = NG_STRING("en");
 	state->game.language_vo = NG_STRING("en");
 	state->thread_id = (ng_id){0x2710, 0x7fffffff, 0x2710};
-	state->next_room_id = (ng_id){0x3d0900, 0x7fffffff, 0x3d0900};
-	state->actor_id = (ng_id){0x4c4b40, 0x7fffffff, 0x4c4b40};
-	state->object_id = (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80};
 	state->sound_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
 	state->audio_instance_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
+	state->next_room_id = (ng_id){0x3d0900, 0x7fffffff, 0x3d0900};
+	// trigger 0x6acfc0
+	state->actor_id = (ng_id){0x4c4b40, 0x5b8d7f, 0x4c4b40};
+	state->object_id = (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80};
 	state->scene.device_scale = 1;
 	state->scene.effective_max_aspect = sapp_widthf() / sapp_heightf();
 	state->scene.virtual_screen_size = (ng_point_t){320, 240};
@@ -704,6 +705,7 @@ static void app_event(const sapp_event *event) {
 		}
 		state->cursor.pos = scene_translate_touch_location((ng_point_t){event->mouse_x, event->mouse_y});
 		app_update_hover();
+		vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(state->cursor.pos.x, state->cursor.pos.y));
 
 		{
 			float dx = state->cursor.pos.x - state->touchbegan_pos.x;
@@ -875,6 +877,16 @@ static void app_frame(void) {
 	simgui_render();
 	sg_end_pass();
 	sg_commit();
+
+	if(state->save.pending == 1) {
+		state->save.pending = 0;
+		ng_string_t save_name = NG_STRING("Savegame");
+		ng_pack_data screenshot_data = take_screenshot();
+		g_save_context.screenshot_data = screenshot_data;
+		ng_game_image* img = _savegame_image_with_data(screenshot_data, save_name);
+		scene_add(img);
+		vm_call_root_func(NG_STRING("_receiveSaveUI2"), ng_pointer(img));
+	}
 }
 
 static void app_cleanup(void) {

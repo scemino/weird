@@ -443,9 +443,8 @@ static int32_t cmdCreateActor(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdEntityUseLighting(dink_thread_t *thread, uint32_t num_params) {
-	// entity_t* e = vm_get_entity(thread, 0);
-	// TODO: cmdActorUseLighting
-	fprintf(stderr, "TODO: entityUseLighting\n");
+	entity_t* e = vm_get_entity(thread, 0);
+	e->use_lighting = (uint8_t)to_int(vm_get(thread, 1));
 	return 0;
 }
 
