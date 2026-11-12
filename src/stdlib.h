@@ -446,7 +446,7 @@ static int32_t cmdRegexCapture(dink_thread_t *thread, uint32_t num_params) {
 	OnigErrorInfo einfo;
 	OnigRegion *region = onig_region_new();
 	int r = onig_search(regex, (UChar *)s.data, (UChar *)s.data + s.size, (UChar *)s.data, (UChar *)s.data + s.size, region, ONIG_OPTION_NONE);
-	if (r < 0) {
+	if (r < 0 && r != ONIG_MISMATCH) {
 		char s[ONIG_MAX_ERROR_MESSAGE_LEN];
 		onig_error_code_to_str((UChar *)s, r, &einfo);
 		fprintf(stderr, "ERROR: %s\n", s);
@@ -454,9 +454,11 @@ static int32_t cmdRegexCapture(dink_thread_t *thread, uint32_t num_params) {
 	}
 
 	ng_value_t v_array = ng_array(state->arena);
-	for (int i = 1; i < region->num_regs; i++) {
-		ng_string_t str = (ng_string_t){s.data + region->beg[i], region->end[i] - region->beg[i]};
-		ng_arr_append(state->arena, ng_arr(v_array), ng_string(state->arena, str.data, str.size));
+	if(r == 0) {
+		for (int i = 1; i < region->num_regs; i++) {
+			ng_string_t str = (ng_string_t){s.data + region->beg[i], region->end[i] - region->beg[i]};
+			ng_arr_append(state->arena, ng_arr(v_array), ng_string(state->arena, str.data, str.size));
+		}
 	}
 	onig_region_free(region, 1);
 
