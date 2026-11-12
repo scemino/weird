@@ -643,7 +643,7 @@ static void app_init(void) {
 	for (int i = 2; i < state->argc; i++) {
 		ng_arr_append(state->arena, ng_arr(args), NG_STR(state->arena, state->argv[i]));
 	}
-	vm_call_root_closure(closure, args);
+	vm_call_root_closure(closure, 0, args);
 
 	scene_set_layout((ng_point_t){sapp_widthf(), sapp_heightf()}, state->scene.window_margins, state->scene.reference_screen_size);
 	arena_restore(state->temp_arena, temp_arena_pos);

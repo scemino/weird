@@ -1862,10 +1862,9 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 	return ng_null();
 }
 
-static ng_value_t vm_call_root_closure_a(dink_func_closure_t *closure, const ng_value_t *args, int n) {
+static ng_value_t vm_call_root_closure_a(dink_func_closure_t *closure, uint8_t expect_return, const ng_value_t *args, int n) {
 	dink_thread_t *thread = vm_new_thread();
 	closure->locals.data[0] = state->vm.root_table;
-	;
 
 	int i = 1;
 	for (int j = 0; j < n; j++) {
@@ -1875,7 +1874,7 @@ static ng_value_t vm_call_root_closure_a(dink_func_closure_t *closure, const ng_
 		i++;
 	}
 
-	int32_t status = vm_call_closure(thread, state->vm.root_table, closure, i - 1, 1);
+	int32_t status = vm_call_closure(thread, state->vm.root_table, closure, i - 1, expect_return);
 	if (status == THREAD_ERROR) {
 		// breakpoints are unsupported during direct synchronous system calls
 		fprintf(stderr, "Breakpoints not allowed in non-threads (i.e. direct system calls)\n");
@@ -1886,8 +1885,11 @@ static ng_value_t vm_call_root_closure_a(dink_func_closure_t *closure, const ng_
 		// GGRelease_Thread(thread);
 		thread->dying = 1;
 		return ng_null();
-	} else {
-		ng_value_t ret_val = _vm_pop(thread);
+	} else if (status != THREAD_PAUSED) {
+		ng_value_t ret_val = ng_null();
+		if(expect_return) {
+			ret_val = _vm_pop(thread);
+		}
 		// GGRelease_Thread(thread);
 		thread->dying = 1;
 		return ret_val;
@@ -1896,7 +1898,7 @@ static ng_value_t vm_call_root_closure_a(dink_func_closure_t *closure, const ng_
 	return ng_null();
 }
 
-static ng_value_t vm_call_root_func_a(ng_string_t name, const ng_value_t *args, int n) {
+static ng_value_t vm_call_root_func_a(ng_string_t name, uint8_t expect_return, const ng_value_t *args, int n) {
 	ng_value_t table = state->vm.root_table;
 	ng_value_t closure_v = ng_null();
 	if (table.type == NGDictionary) {
@@ -1911,7 +1913,7 @@ static ng_value_t vm_call_root_func_a(ng_string_t name, const ng_value_t *args, 
 	}
 
 	dink_func_closure_t *closure = ng_func(closure_v);
-	return vm_call_root_closure_a(closure, args, n);
+	return vm_call_root_closure_a(closure, expect_return, args, n);
 }
 
 static uint32_t vm_start_thread(dink_func_closure_t *closure) {
