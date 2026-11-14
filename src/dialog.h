@@ -343,7 +343,7 @@ static uint8_t _dlg_exec(void) {
 		case YACK_END_CHOICES: {
 			// Show Choices
 			if (this->choice_count > 0) {
-				vm_call_root_func(NG_STRING("_receiveShowYackChoices"));
+				vm_call_root_func_a(NG_STRING("_receiveShowYackChoices"), 0, 0, 0);
 				this->showing_choices = 1;
 				this->choice_limit = 0;
 				return 0;
@@ -362,7 +362,7 @@ static uint8_t _dlg_exec(void) {
 			this->choice_count = 0;
 			memset(&this->choice_redirect, 0xFF, sizeof(this->choice_redirect));
 
-			vm_call_root_func(NG_STRING("_receiveBeginYackChoices"));
+			vm_call_root_func_a(NG_STRING("_receiveBeginYackChoices"), 0, 0, 0);
 			break;
 		}
 

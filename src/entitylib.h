@@ -961,7 +961,7 @@ static int32_t cmdIsActor(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdEntityUsePos2(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdEntityUsePos2(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
 	if (!e) {
 		fprintf(stderr, "Error: entity is NULL\n");
@@ -995,7 +995,7 @@ static int32_t cmdEntityUsePos2(dink_thread_t *thread, int32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdEntityMoveFromTo(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdEntityMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
 	if (!e) {
 		fprintf(stderr, "Error: entity is NULL\n");
@@ -1013,7 +1013,7 @@ static int32_t cmdEntityMoveFromTo(dink_thread_t *thread, int32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdActorDistanceTo(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdActorDistanceTo(dink_thread_t *thread, uint32_t num_params) {
 	ng_point_t p1 = vm_get_point(thread, 0);
 	ng_point_t p2 = vm_get_point(thread, 1);
 
@@ -1026,7 +1026,7 @@ static int32_t cmdActorDistanceTo(dink_thread_t *thread, int32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdEntityCenterPos(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdEntityCenterPos(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
 	if (!e) {
 		fprintf(stderr, "Error: entity is NULL\n");
@@ -1045,7 +1045,7 @@ static int32_t cmdEntityCenterPos(dink_thread_t *thread, int32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdActorAnimationTimeScale(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdActorAnimationTimeScale(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *actor = vm_get_entity(thread, 0);
 	if (!actor) {
 		fprintf(stderr, "Error: actor is NULL\n");
@@ -1066,7 +1066,7 @@ static int32_t cmdActorAnimationTimeScale(dink_thread_t *thread, int32_t num_par
 	return 1;
 }
 
-static int32_t cmdActorAnimationInterlaced(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdActorAnimationInterlaced(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *actor = vm_get_entity(thread, 0);
 	if (!actor) {
 		fprintf(stderr, "Error: actor is NULL\n");
@@ -1087,7 +1087,7 @@ static int32_t cmdActorAnimationInterlaced(dink_thread_t *thread, int32_t num_pa
 	return 1;
 }
 
-static int32_t cmdActorWalkForward(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdActorWalkForward(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *actor = vm_get_entity(thread, 0);
 	if (!actor) {
 		fprintf(stderr, "Error: actor is NULL\n");
@@ -1101,13 +1101,13 @@ static int32_t cmdActorWalkForward(dink_thread_t *thread, int32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdObjectEmitter(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdObjectEmitter(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
 	obj_emitter_command(e, ng_str(vm_get(thread, 1)));
 	return 0;
 }
 
-static int32_t cmdActorMouthFrames(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdActorMouthFrames(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *actor = vm_get_entity(thread, 0);
 	ng_string_t mouth_frame = ng_str(vm_get(thread, 1));
 
@@ -1118,7 +1118,7 @@ static int32_t cmdActorMouthFrames(dink_thread_t *thread, int32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdActorPlayRandomLoop(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdActorPlayRandomLoop(dink_thread_t *thread, uint32_t num_params) {
 	// playRandomLoop(actor, animations)
 	entity_t *e = vm_get_entity(thread, 0);
 

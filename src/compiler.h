@@ -479,8 +479,10 @@ static void cmp_simple_for_statement_emit(dk_for_statement *for_stmt, dk_opcodes
 }
 
 static void cmp_for_statement_emit(dk_for_statement *for_stmt, dk_opcodes *opcodes) {
-	if (!for_stmt->step)
-		return cmp_simple_for_statement_emit(for_stmt, opcodes);
+	if (!for_stmt->step) {
+		cmp_simple_for_statement_emit(for_stmt, opcodes);
+		return;
+	}
 
 	if (for_stmt->var->type != DK_EXPR_SYMBOL) {
 		cmp_exp_emit(for_stmt->from, opcodes);
@@ -1198,7 +1200,7 @@ static void write_func_bytecode(ng_stream_writer *writer, dk_func_t *func) {
 	write_uint32(writer, 0x55ed4d1d);
 	write_uint32(writer, instr_data_size);
 	for (uint32_t i = 0; i < func->opcodes.count; i++) {
-		dink_opcode_t *opcode = &func->opcodes.opcodes[i];
+		dk_opcode *opcode = &func->opcodes.opcodes[i];
 		uint32_t opcode_data = cmp_opcode_data(opcode);
 		write_uint32(writer, opcode_data);
 	}

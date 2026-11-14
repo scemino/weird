@@ -1627,7 +1627,7 @@ static void room_lazy_init(ng_room *this) {
 }
 
 static void room_find_walk_path(ng_polygon_t *result, ng_room *this, int32_t set, ng_point_t start, ng_point_t end, uint32_t options) {
-	return wb_find_walk_path(result, &this->walkboxes, start, end, options);
+	wb_find_walk_path(result, &this->walkboxes, start, end, options);
 }
 
 static void room_debug_draw(ng_room *room) {

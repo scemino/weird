@@ -157,7 +157,7 @@ static void wb_to_polygon(walkboxes_t *this, PathC *contour, ng_polygon_t *polyg
 	}
 }
 
-static void wb_get_poly_lists(walkboxes_t *this, const PolyNodeC *polynode, joined_walk_polygon_t *parent, int32_t treeLevel) {
+static void wb_get_poly_lists(walkboxes_t *this, PolyNodeC *polynode, joined_walk_polygon_t *parent, int32_t treeLevel) {
 	joined_walk_polygon_t *currentParent = parent;
 
 	PathC *contour = polynode_contour(polynode);

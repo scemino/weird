@@ -77,8 +77,8 @@ static int32_t cmdArrayAppend(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static void swap_value(ng_value_t **a, ng_value_t **b) {
-	ng_value_t *tmp = *a;
+static void swap_value(ng_value_t *a, ng_value_t *b) {
+	ng_value_t tmp = *a;
 	*a = *b;
 	*b = tmp;
 }
@@ -753,7 +753,14 @@ static int32_t cmdStrTime(dink_thread_t *thread, uint32_t num_params) {
 		NG_ASSERT(0 && "Invalid number of parameters for strtime");
 	}
 	char buf[256];
-	strftime(buf, sizeof(buf), format, localtime(&t));
+#ifdef _WIN32
+	struct tm timeinfo;
+	_localtime64_s(&timeinfo, &t);
+#else
+	struct tm timeinfo;
+	localtime_r(&t, &timeinfo);
+#endif
+	strftime(buf, sizeof(buf), format, &timeinfo);
 	ng_value_t str = NG_STR(state->arena, buf);
 	vm_push(thread, str);
 	return 1;
@@ -1045,7 +1052,7 @@ static int32_t cmdChr(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdRandomOdds(dink_thread_t *thread, int32_t num_params) {
+static int32_t cmdRandomOdds(dink_thread_t *thread, uint32_t num_params) {
 	(void)(num_params);
 	float p = to_float(vm_get(thread, 0));
 	int result;

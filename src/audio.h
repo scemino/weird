@@ -394,7 +394,7 @@ static FMOD_RESULT _audio_programmer_sound_callback(uint32_t type, FMOD_STUDIO_E
 		const char *soundKey = dialogueString ? dialogueString : NULL;
 
 		FMOD_STUDIO_SOUND_INFO soundInfo;
-		FMOD_RESULT infoResult = FMOD_Studio_System_GetSoundInfo(state->audio.system, soundKey, &soundInfo);
+		FMOD_RESULT infoResult = FMOD_Studio_System_GetSoundInfo(state->audio.studio_system, soundKey, &soundInfo);
 
 		if (infoResult == FMOD_OK) {
 			FMOD_MODE mode = soundInfo.mode | FMOD_NONBLOCKING | FMOD_CREATECOMPRESSEDSAMPLE | FMOD_LOOP_NORMAL;
@@ -486,7 +486,7 @@ static uint32_t audio_play_talkie_event_at(int32_t slot, ng_string_t talkie_id, 
 
 	FMOD_STUDIO_EVENTDESCRIPTION *event_desc = NULL;
 	FMOD_STUDIO_EVENTINSTANCE *event_inst = NULL;
-	void *sound_info = NULL;
+	FMOD_STUDIO_SOUND_INFO sound_info;
 	if (FMOD_Studio_System_GetSoundInfo(state->audio.studio_system, event_path, &sound_info) != 0) {
 		instance_id = 0;
 	} else if (!FMOD_SUCCESS(FMOD_Studio_System_GetEvent(state->audio.studio_system, event_path, &event_desc))) {
@@ -636,7 +636,7 @@ static void audio_set_mute(uint8_t mute) {
 	state->audio.volume_mute = mute;
 	ng_dict_set(state->arena, ng_dict(state->default_prefs.data), NG_STRING("volume_muted"), ng_integer(mute));
 	_audio_set_mute("master", mute);
-	return _audio_set_mute("paused", mute);
+	_audio_set_mute("paused", mute);
 }
 
 static void audio_stop_all_local_sounds(void) {
@@ -821,5 +821,5 @@ static void audio_set_listener_at(float x, float y, float z) {
 	attributes.up.x = 0.0f;
 	attributes.up.y = 1.0f;
 	attributes.up.z = 0.0f;
-	FMOD_Studio_System_SetListenerAttributes(state->audio.system, 0, &attributes, 0);
+	FMOD_Studio_System_SetListenerAttributes(state->audio.studio_system, 0, &attributes, 0);
 }

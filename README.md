@@ -2,10 +2,9 @@
 
 `Weird` is an experimental adventure game engine.
 
-The goal of this game engine is to run `Return to Monkey Island`.
-Today you can't do anything with it, it's still too early.
+This is a rewrite of the `Return to Monkey Island` game engine.
 
-## Build
+## Build on macOS
 
 First build libraries
 
@@ -19,17 +18,31 @@ Then build executable
 
 `./build.sh`
 
+## Build on Windows
+
+First build libraries
+
+```sh
+build_ig.bat
+build_onig.bat
+build_spine.bat
+```
+
+Then build executable
+
+`build.bat`
+
 ## Dependencies
 
-* clipper
-* dearimgui
+* clipper (https://sourceforge.net/projects/polyclipping/)
+* dearimgui (https://github.com/ocornut/imgui)
 * FMOD (https://www.fmod.com/), legal information: https://www.fmod.com/legal
-* fontstash
+* fontstash (https://github.com/memononen/fontstash)
 * https://github.com/mattiasgustavsson/libs
 * Oniguruma (https://github.com/kkos/oniguruma)
-* sokol
-* spine-c runtime
-* stb: stb_image & stb_truetype https://github.com/nothings/stb
+* sokol (https://github.com/floooh/sokol)
+* spine-c runtime (https://github.com/EsotericSoftware/spine-runtimes)
+* stb: stb_image & stb_truetype (https://github.com/nothings/stb)
 
 ## TODO
 

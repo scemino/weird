@@ -42,19 +42,19 @@
 #define MAX_ANIMATION_LAYERS (16)
 #define MAX_ANIMATION_FRAMES (64)
 
-#define INPUT_ON 0x0000000f           // Keyboard, Mouse, Cursor is all ON
-#define INPUT_OFF 0x00000002          // Mouse, Cursor is OFF, but Keyboard is ON
-#define INPUT_ALL_OFF 0x00000000      // Keyboard, Mouse, Cursor is OFF
-#define INPUT_YACK_CHOICES 0x0000000e // Keyboard, Cursor is ON. Mouse is OFF
-#define INPUT_CURSOR 0x00000008       // Cursor is ON
-#define INPUT_MOUSE 0x00000001
-#define INPUT_MOVEMENT 0x00000010
-#define INPUT_KEYS 0x00000002    // Keyboard is read
-#define INPUT_BUTTONS 0x00000004 // Buttons (`createButton()`) are active
-#define INPUT_PUSH 0x00004000    // Current input state is push before new state is set
-#define INPUT_POP 0x00008000     // Input stack state is popped
-#define INPUT_OPTIONS 0x0000000e
-#define INPUT_MASK ~(INPUT_PUSH | INPUT_POP)
+#define NG_INPUT_ON 0x0000000f           // Keyboard, Mouse, Cursor is all ON
+#define NG_INPUT_OFF 0x00000002          // Mouse, Cursor is OFF, but Keyboard is ON
+#define NG_INPUT_ALL_OFF 0x00000000      // Keyboard, Mouse, Cursor is OFF
+#define NG_INPUT_YACK_CHOICES 0x0000000e // Keyboard, Cursor is ON. Mouse is OFF
+#define NG_INPUT_CURSOR 0x00000008       // Cursor is ON
+#define NG_INPUT_MOUSE 0x00000001
+#define NG_INPUT_MOVEMENT 0x00000010
+#define NG_INPUT_KEYS 0x00000002    // Keyboard is read
+#define NG_INPUT_BUTTONS 0x00000004 // Buttons (`createButton()`) are active
+#define NG_INPUT_PUSH 0x00004000    // Current input state is push before new state is set
+#define NG_INPUT_POP 0x00008000     // Input stack state is popped
+#define NG_INPUT_OPTIONS 0x0000000e
+#define NG_INPUT_MASK ~(NG_INPUT_PUSH | NG_INPUT_POP)
 
 struct ng_value_t;
 struct ng_dictionary_t;
@@ -65,7 +65,7 @@ struct ng_image;
 struct ng_spritesheet_image;
 struct dink_thread_t;
 
-typedef enum ng_key_t : uint32_t {
+typedef enum ng_key_t {
 	kNGKeyUnknown = 0x0,
 	kNGKey0 = 0x30,
 	kNGKey1 = 0x31,
@@ -196,7 +196,7 @@ typedef enum ng_key_t : uint32_t {
 	kNGRightStickLeft = 0x401b
 } ng_key_t;
 
-typedef enum ng_modifier_key_t : uint32_t {
+typedef enum ng_modifier_key_t {
 	kNGKeyModifierNone = 0x0,
 	kNGKeyModifierShift = 0x10000,
 	kNGKeyModifierControl = 0x20000,
@@ -996,11 +996,11 @@ typedef struct dink_func_t {
 	// } unknown;
 	struct {
 		uint32_t start;
-		uint16_t count;
+		uint32_t count;
 	} insts;
 	struct {
 		uint32_t start;
-		uint16_t count;
+		uint32_t count;
 	} consts;
 	uint8_t param_count;
 	uint8_t local_count;

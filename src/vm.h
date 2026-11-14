@@ -1736,8 +1736,8 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
 	ng_string_t uid = NG_STR_EMPTY();
 
 	if (!cache_entry) {
-		struct timespec t0, t1;
-		clock_gettime(CLOCK_MONOTONIC, &t0);
+		// struct timespec t0, t1;
+		// clock_gettime(CLOCK_MONOTONIC, &t0);
 
 		ng_pack_data bytecode = compile_script_to_bytecode(state->arena, NG_STRING("temp.dinky"), str_to_packdata(code));
 
@@ -1751,9 +1751,9 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
 		cache_entry = ng_hmgetp_null(state->vm.exec_code, hash);
 		uid = state->vm.dink->funcs.data[index].uid;
 
-		clock_gettime(CLOCK_MONOTONIC, &t1);
-		double ns = timespec_diff_ns(t1, t0);
-		printf("Exec code time: %d ms\n", (int)(ns / 1000000));
+		// clock_gettime(CLOCK_MONOTONIC, &t1);
+		// double ns = timespec_diff_ns(t1, t0);
+		// printf("Exec code time: %d ms\n", (int)(ns / 1000000));
 	} else {
 		printf("cache hit\n");
 		fflush(stdout);
@@ -1783,8 +1783,8 @@ static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
 	ng_string_t uid = NG_STR_EMPTY();
 
 	if (!cache_entry) {
-		struct timespec t0, t1;
-		clock_gettime(CLOCK_MONOTONIC, &t0);
+		// struct timespec t0, t1;
+		// clock_gettime(CLOCK_MONOTONIC, &t0);
 
 		ng_pack_data bytecode = compile_script_to_bytecode(state->arena, filename, str_to_packdata(code));
 
@@ -1798,9 +1798,9 @@ static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
 		cache_entry = ng_hmgetp_null(state->vm.exec_code, hash);
 		uid = state->vm.dink->funcs.data[index].uid;
 
-		clock_gettime(CLOCK_MONOTONIC, &t1);
-		double ns = timespec_diff_ns(t1, t0);
-		printf("Exec code time: %d ms\n", (int)(ns / 1000000));
+		// clock_gettime(CLOCK_MONOTONIC, &t1);
+		// double ns = timespec_diff_ns(t1, t0);
+		// printf("Exec code time: %d ms\n", (int)(ns / 1000000));
 	} else {
 		printf("cache hit\n");
 		fflush(stdout);

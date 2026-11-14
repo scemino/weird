@@ -125,6 +125,7 @@ static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
 		return 0;
 	} else {
 		NG_ASSERT(0 && "Invalid number of parameters");
+		return 0;
 	}
 }
 

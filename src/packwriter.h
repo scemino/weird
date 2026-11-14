@@ -66,7 +66,7 @@ void ng_pack_write_files_in_dir(ng_pack_writer *writer, const char *path) {
 	ng_string_t full_path;
 	while ((entry = dir_read(dir))) {
 		if (dir_is_file(entry)) {
-			char *dir_n = dir_name(entry);
+			const char *dir_n = dir_name(entry);
 			if (dir_n[0] == '.')
 				continue; // skip hidden files
 			full_path = str_format(state->arena, "%s/%s", path, dir_n);

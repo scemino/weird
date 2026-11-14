@@ -760,7 +760,7 @@ dk_expr *parser_parse_factor(dk_parser *parser) {
 		expr->type = DK_EXPR_MATH;
 		expr->math_expr = math_expr;
 	} else if (parser_match(parser, DK_TOKEN_SLOTASSIGN, -1)) {
-		return exp;
+		return expr;
 	} else {
 		dk_token tmp;
 		parser_read_token(parser, &tmp);

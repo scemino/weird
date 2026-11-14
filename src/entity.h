@@ -193,7 +193,7 @@ static void obj_create_sprite(entity_t *this) {
 			this->flags &= 0xfffeffff;
 
 			ng_string_t emptyAnimName = NG_STRING("empty");
-			this->has_empty_anim = obj_has_animation(this->sprite, emptyAnimName);
+			this->has_empty_anim = obj_has_animation(this, emptyAnimName);
 			if (this->has_empty_anim) {
 				// Play "empty" animation on track 1 with a 0.4s mix time
 				uint32_t anim_index = spine_anim_by_name(&this->sprite->spine, emptyAnimName);
@@ -207,7 +207,7 @@ static void obj_create_sprite(entity_t *this) {
 				);
 			}
 
-			vm_call_table_func(this->table, NG_STRING("receiveCreatedSpine"));
+			vm_call_table_func_a(this->table, NG_STRING("receiveCreatedSpine"), 0, 0);
 
 			obj_play_stand(this, 0);
 		}
@@ -965,7 +965,7 @@ static uint8_t obj_play_spine_anim_with_track(entity_t *e, int track_index, ng_s
 		fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", name.size, name.data, e->key.size, e->key.data);
 		fprintf(stderr, "Available animations:\n");
 		for (int i = 0; i < img->spine.sp_skel->data->animationsCount; i++) {
-			char *anim = img->spine.sp_skel->data->animations[i]->name;
+			const char *anim = img->spine.sp_skel->data->animations[i]->name;
 			fprintf(stderr, "  %s\n", anim);
 		}
 		return 0;
@@ -1170,7 +1170,8 @@ static void obj_face_dir(entity_t *e, uint8_t dir, uint8_t do_turn) {
 	int32_t target_dir = dir;
 
 	if (dir == DIR_NONE) {
-		return obj_stop_walking(e);
+		obj_stop_walking(e);
+		return;
 	}
 
 	if (target_dir == DIR_FLIP) {
@@ -2065,7 +2066,7 @@ static void obj_lock_facing(entity_t *self, uint8_t dir) {
 }
 
 static void obj_face_angle(entity_t *e, int32_t angle, int32_t do_turn) {
-	return obj_face_dir(e, dir_from_angle(angle), do_turn);
+	obj_face_dir(e, dir_from_angle(angle), do_turn);
 }
 
 static void obj_face_position(entity_t *e, ng_point_t pos, int32_t flag) {
@@ -2309,7 +2310,7 @@ static void obj_walk_to(entity_t *this, ng_point_t target_pos, int32_t dest_dir)
 			_obj_walk_to(this, target_pos, dest_dir);
 		}
 	} else {
-		vm_call_root_func(NG_STRING("_receiveActorWalkToAbort"));
+		vm_call_root_func_a(NG_STRING("_receiveActorWalkToAbort"), 0, 0, 0);
 	}
 }
 
@@ -2529,7 +2530,7 @@ static void obj_update_zsort(entity_t *e) {
 		return;
 	}
 
-	return room_update_render_entity(state->scene.room, e);
+	room_update_render_entity(state->scene.room, e);
 }
 
 static uint8_t room_is_in_trigger(ng_room *room, int32_t trigger_slot, ng_point_t pos, uint32_t check_exec) {

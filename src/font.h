@@ -162,7 +162,7 @@ static ng_text_t *font_text(arena_t *arena, ng_font *font, ng_string_t str, uint
 	short isize = (short)(fons_state->size * 10.0f);
 	float lineh = fons_font->lineh * isize / 10.0f;
 	short iblur = (short)fons_state->blur;
-	float scale = fons__tt_getPixelHeightScale(fons_font, (float)isize / 10.0f);
+	float scale = fons__tt_getPixelHeightScale(&fons_font->font, (float)isize / 10.0f);
 
 	float icon_mid = 0.0f;
 	FONSglyph *gx = fons__getGlyph(fs, fons_font, 'x', isize, iblur);

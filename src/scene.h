@@ -253,7 +253,7 @@ static void scene_render(void) {
 		float dw = sapp_widthf();
 		float dh = sapp_heightf();
 		sgl_viewportf(0, 0, dw, dh, true);
-		if (state->game.input_state & INPUT_CURSOR) {
+		if (state->game.input_state & NG_INPUT_CURSOR) {
 			ng_point_t p = scene_screen_to_window(state->cursor.pos, true);
 
 			sgl_matrix_mode_projection();
@@ -988,7 +988,7 @@ static void scene_freeze_game(uint8_t freeze) {
 static void scene_input_state(uint32_t new_state) {
 	uint32_t prev_input_state = state->game.input_state;
 
-	if ((new_state & INPUT_POP) != 0) {
+	if ((new_state & NG_INPUT_POP) != 0) {
 		if (state->game.input_states.count <= 0) {
 			fprintf(stderr, "Input stack underflow\n");
 			return;
@@ -1002,7 +1002,7 @@ static void scene_input_state(uint32_t new_state) {
 		//     printf("Pop Input: %s [%d]\n", _format_input_state(popped_state), state->game.input_states.count);
 		// }
 
-		if (prev_input_state == INPUT_OFF && state->game.input_state != prev_input_state) {
+		if (prev_input_state == NG_INPUT_OFF && state->game.input_state != prev_input_state) {
 			state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
 			return;
 		}
@@ -1011,7 +1011,7 @@ static void scene_input_state(uint32_t new_state) {
 		return;
 	}
 
-	if ((new_state & INPUT_PUSH) != 0) {
+	if ((new_state & NG_INPUT_PUSH) != 0) {
 		if (state->game.input_states.count >= MAX_INPUT_STATES) {
 			fprintf(stderr, "Input stack overflow\n");
 		} else {
@@ -1022,10 +1022,10 @@ static void scene_input_state(uint32_t new_state) {
 		state->game.input_states.count = 0;
 	}
 
-	uint32_t extracted_state = new_state & INPUT_MASK;
+	uint32_t extracted_state = new_state & NG_INPUT_MASK;
 	state->game.input_state = extracted_state;
 
-	if (prev_input_state == INPUT_OFF && extracted_state != prev_input_state) {
+	if (prev_input_state == NG_INPUT_OFF && extracted_state != prev_input_state) {
 		state->scene.input_on_delay = state->settings.INPUT_ON_DELAY;
 	} else {
 		vm_call_root_func(NG_STRING("_receiveInputStateChange"), ng_integer(extracted_state));

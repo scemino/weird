@@ -7,8 +7,7 @@ typedef struct _ng_pack {
 	uint8_t *data;
 	size_t length;
 	uint8_t *current;
-	ng_string_t string_list[NG_MAX_STRINGS];
-	int num_strings;
+	ng_string_t* string_list;
 } _ng_pack;
 
 enum _ng_pack_value {
@@ -76,8 +75,8 @@ static _ng_pack ng_pack_intern_init(arena_t *arena, uint8_t *data, size_t length
 	data++;
 	memcpy(&str_addr, data, sizeof str_addr);
 	while (str_addr != 0xFFFFFFFF) {
-		NG_ASSERT(pack.num_strings < NG_MAX_STRINGS);
-		pack.string_list[pack.num_strings++] = NG_STRING((char *)(beg + str_addr));
+		NG_ASSERT(ng_arrlen(pack.string_list) < NG_MAX_STRINGS);
+		ng_arrput(pack.string_list, NG_STRING((char *)(beg + str_addr)));
 		data += 4;
 		memcpy(&str_addr, data, sizeof str_addr);
 	}
@@ -88,7 +87,7 @@ static ng_string_t _ng_pack_read_str(_ng_pack *pack) {
 	uint16_t index;
 	memcpy(&index, pack->current, sizeof index);
 	pack->current += 2;
-	NG_ASSERT(index < pack->num_strings);
+	NG_ASSERT(index < ng_arrlen(pack->string_list));
 	return pack->string_list[index];
 }
 
@@ -191,9 +190,11 @@ static void _ng_pack_init(arena_t *arena, ng_string_t path, ng_pack *pack) {
 	uint32_t offset = 0;
 	uint32_t len = 0;
 
-	char p[1024];
+	char p[256];
 	memcpy(p, path.data, path.size);
 	p[path.size] = '\0';
+
+	printf("Opening pack file: %s\n", p);
 	pack->file = fopen(p, "rb");
 
 	fread(&offset, sizeof(uint32_t), 1, pack->file);
@@ -307,8 +308,9 @@ static void ng_packs_init(arena_t *arena, ng_string_t pack_path) {
 	ng_packs.arena = arena;
 	// uint64_t pos = arena_pos(arena);
 	char path[256];
-	strncpy(path, (char *)pack_path.data, sizeof(path) - 1);
-	path[sizeof(path) - 1] = '\0';
+	uint32_t len = MIN(255, pack_path.size);
+	memcpy(path, (char *)pack_path.data, len);
+	path[len] = '\0';
 	dir_t *dir = dir_open(path);
 	dir_entry_t *entry;
 	while ((entry = dir_read(dir))) {
@@ -316,7 +318,8 @@ static void ng_packs_init(arena_t *arena, ng_string_t pack_path) {
 			ng_string_t dir_n = NG_STRING(dir_name(entry));
 			ng_string_t ext = get_filename_ext(dir_n);
 			if (str_cequals((ng_string_t){ext.data, NG_MIN(7, ext.size)}, ".ggpack")) {
-				PHASE(dir_n.data, _ng_packs_add(arena, str_format(arena, "%s/%.*s", path, (int)dir_n.size, dir_n.data)));
+				ng_string_t str = str_format(arena, "%s/%.*s", path, (int)dir_n.size, dir_n.data);
+				PHASE(dir_n.data, _ng_packs_add(arena, str));
 			}
 		}
 	}

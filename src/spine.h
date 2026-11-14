@@ -21,7 +21,7 @@ static spAtlas *spine_make_atlas(arena_t *arena, ng_pack_data atlas_data) {
 	for (spAtlasPage *page = sp_atlas->pages; page != 0; page = page->next) {
 		ng_string_t path = NG_STRING(page->name);
 		if (str_ends_with(path, NG_STRING(".png"))) {
-			ng_string_t entry = str_format(arena, "%.*s.ktxbz", (int)path.size - 4, path);
+			ng_string_t entry = str_format(arena, "%.*s.ktxbz", (int)path.size - 4, path.data);
 			ng_string_t *entry_ptr = ARENA_ALLOC(state->arena, ng_string_t);
 			*entry_ptr = entry;
 			page->rendererObject = entry_ptr;

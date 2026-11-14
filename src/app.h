@@ -89,7 +89,7 @@ static void app_update_hover(void) {
 
 	ng_point_t pos = state->cursor.pos;
 	state->hover_image = scene_find_image_at(pos);
-	if (state->game.input_state & INPUT_BUTTONS) {
+	if (state->game.input_state & NG_INPUT_BUTTONS) {
 		ng_button *hover_button = scene_find_button_at(pos);
 		if (state->hover_button != hover_button) {
 			// mouse leave
@@ -504,7 +504,7 @@ static void _app_init_consts(void) {
 
 static void app_init(void) {
 	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
-	PHASE("ng_packs_init", ng_packs_init(state->arena, state->pack_path));
+	ng_packs_init(state->arena, state->pack_path);
 	dink_t *dink;
 	PHASE("dink parse", {
 		ng_pack_data data = ng_packs_read(state->arena, NG_STRING("Weird.dink"));
@@ -586,7 +586,14 @@ static void app_init(void) {
 
 	// init constants
 	ng_point_t screen = scene_aspect_size(sapp_widthf(), sapp_heightf(), SCREEN_WIDTH, SCREEN_HEIGHT, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
-	ng_dict_set(state->arena, ng_dict(state->vm.root_table), NG_STRING("PLATFORM"), ng_integer(MAC));
+#ifdef _WIN32
+	const int platform = WINDOWS;
+#elif __APPLE__
+	const int platform = MAC;
+#else
+	const int platform = LINUX;
+#endif
+	ng_dict_set(state->arena, ng_dict(state->vm.root_table), NG_STRING("PLATFORM"), ng_integer(platform));
 	ng_dict_set(state->arena, ng_dict(state->vm.root_table), NG_STRING("TEST_BRANCH"), ng_integer(0));
 	ng_dict_set(state->arena, ng_dict(state->vm.root_table), NG_STRING("RESTARTING_GAME"), ng_integer(1));
 	ng_dict_set(state->arena, ng_dict(state->vm.root_table), NG_STRING("SCREEN_CENTER_X"), ng_integer(screen.x * 0.5f));
@@ -749,7 +756,7 @@ static void app_event(const sapp_event *event) {
 			}
 		}
 
-		if (state->game.input_state & INPUT_BUTTONS) {
+		if (state->game.input_state & NG_INPUT_BUTTONS) {
 			ng_button *b = scene_find_button_at(state->cursor.pos);
 
 			if (b) {

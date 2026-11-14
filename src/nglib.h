@@ -1,41 +1,45 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define FONTSTASH_IMPLEMENTATION
-#if defined(_MSC_VER)
-#pragma warning(disable : 4996) // strncpy use in fontstash.h
-#endif
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wsign-conversion"
-#pragma GCC diagnostic ignored "-Wincompatible-pointer-types-discards-qualifiers"
-#pragma GCC diagnostic ignored "-Wincompatible-pointer-types"
+#if defined(_WIN32)
+#  include <windows.h>
 #endif
 
+#define FONTSTASH_IMPLEMENTATION
+#if defined(_MSC_VER)
+#  pragma warning(disable : 4996) // strncpy use in fontstash.h
+#endif
 #if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wunused-function"
+#  pragma GCC diagnostic push
+#  pragma GCC diagnostic ignored "-Wsign-conversion"
+#  pragma GCC diagnostic ignored "-Wincompatible-pointer-types-discards-qualifiers"
+#  pragma GCC diagnostic ignored "-Wincompatible-pointer-types"
+#  pragma GCC diagnostic ignored "-Wunused-function"
 #endif
 #include "../libs/fontstash/fontstash.h"
 #if defined(__clang__)
-#pragma clang diagnostic pop
+#  pragma clang diagnostic pop
 #endif
 
 #include "fmod.h"
 #include "fmod_errors.h"
 #include "fmod_studio.h"
 
-#if defined(__APPLE__)
-#define SOKOL_METAL
+#if defined(_WIN32)
+#  define SOKOL_D3D11
+#elif defined(__APPLE__)
+#  define SOKOL_METAL
 #endif
 
 #define SOKOL_NO_ENTRY
 #define SOKOL_IMPL
+
 #if defined(_WIN32)
-#define SOKOL_LOG(s) OutputDebugStringA(s)
+#  define SOKOL_LOG(s) OutputDebugStringA(s)
 #endif
+
 /* this is only needed for the debug-inspection headers */
-#define SOKOL_TRACE_HOOKS
+// #define SOKOL_TRACE_HOOKS
 /* sokol 3D-API defines are provided by build options */
 #include "sokol_app.h"
 #include "sokol_log.h"
@@ -57,40 +61,40 @@
 
 #define DIR_IMPLEMENTATION
 #ifdef WIN32
-#define DIR_WINDOWS
+#  define DIR_WINDOWS
 #else
-#define DIR_POSIX
+#  define DIR_POSIX
 #endif
 #include "../libs/mgustavsson/dir.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #if defined(__clang__)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunused-function"
+#  pragma clang diagnostic push
+#  pragma clang diagnostic ignored "-Wunused-function"
 #endif
 #include "../libs/stb/stb_image.h"
 #if defined(__clang__)
-#pragma clang diagnostic pop
+#  pragma clang diagnostic pop
 #endif
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #if defined(__clang__)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunused-function"
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#  pragma clang diagnostic push
+#  pragma clang diagnostic ignored "-Wunused-function"
+#  pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 #endif
 #include "../libs/stb/stb_image_write.h"
 #if defined(__clang__)
-#pragma clang diagnostic pop
+#  pragma clang diagnostic pop
 #endif
 
 #include "../libs/onig/src/oniguruma.h"
 
 
 #ifdef WIN32
-#error "Windows platform is not supported"
+#  include "os_win.h"
 #else
-#include "os_posix.h"
+#  include "os_posix.h"
 #endif
 #include "core.h"
 #include "pool.h"

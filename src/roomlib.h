@@ -7,7 +7,7 @@ static int32_t cmdDefineRoom(dink_thread_t *thread, uint32_t num_params) {
 	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_id"), ng_integer(room->id));
 	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_key"), ng_string(state->arena, room->key.data, room->key.size));
 
-	vm_call_table_func(table, NG_STRING("preInit"));
+	vm_call_table_func_a(table, NG_STRING("preInit"), 0, 0);
 	room_create_objects(state->arena, room);
 
 	return 0;
@@ -352,6 +352,7 @@ static int32_t cmdRoomWindAngle(dink_thread_t *th, uint32_t num_params) {
 	}
 
 	NG_ASSERT(0 && "Invalid number of parameters for cmdRoomWindAngle");
+	return 0;
 }
 
 static int32_t cmdRoomWindSpeed(dink_thread_t *th, uint32_t num_params) {
@@ -367,9 +368,10 @@ static int32_t cmdRoomWindSpeed(dink_thread_t *th, uint32_t num_params) {
 	}
 
 	NG_ASSERT(0 && "Invalid number of parameters for cmdRoomWindSpeed");
+	return 0;
 }
 
-static int32_t cmdFindActorObjectAt(dink_thread_t *th, int32_t num_params) {
+static int32_t cmdFindActorObjectAt(dink_thread_t *th, uint32_t num_params) {
 	if (!state->scene.room) {
 		vm_push_null(th);
 		return 1;
@@ -389,7 +391,7 @@ static int32_t cmdFindActorObjectAt(dink_thread_t *th, int32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdCameraMoveTo(dink_thread_t *th, int32_t num_params) {
+static int32_t cmdCameraMoveTo(dink_thread_t *th, uint32_t num_params) {
 	int32_t type = 1;
 	ng_point_t pt = (ng_point_t){0, 0};
 	float time;
@@ -421,13 +423,13 @@ static int32_t cmdCameraMoveTo(dink_thread_t *th, int32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdRoomLightEnable(dink_thread_t *th, int32_t num_params) {
+static int32_t cmdRoomLightEnable(dink_thread_t *th, uint32_t num_params) {
 	fprintf(stderr, "TODO: roomLightEnable\n");
 	vm_dump_callstack(th);
 	return 0;
 }
 
-static int32_t cmdCameraMagnetEnabled(dink_thread_t *th, int32_t num_params) {
+static int32_t cmdCameraMagnetEnabled(dink_thread_t *th, uint32_t num_params) {
 	int32_t magnet_id = to_int(vm_get(th, 0));
 	int32_t magnet_state = to_int(vm_get(th, 1));
 	if (state->scene.room)
@@ -436,7 +438,7 @@ static int32_t cmdCameraMagnetEnabled(dink_thread_t *th, int32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdCameraRotateFromTo(dink_thread_t *th, int32_t num_params) {
+static int32_t cmdCameraRotateFromTo(dink_thread_t *th, uint32_t num_params) {
 	// cameraRotate(angle) | cameraRotateFromTo([type,]time,start,end)
 	if (!num_params) {
 		vm_push(th, ng_float(state->scene.camera_rotate_angle_value));
@@ -458,7 +460,7 @@ static int32_t cmdCameraRotateFromTo(dink_thread_t *th, int32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdCameraOffsetFromTo(dink_thread_t *th, int32_t num_params) {
+static int32_t cmdCameraOffsetFromTo(dink_thread_t *th, uint32_t num_params) {
 	// cameraOffset(point) | cameraOffsetFromTo([type,]time,point,point)
 	if (num_params == 1) {
 		ng_point_t from = {0.0f, 0.0f};
@@ -476,7 +478,7 @@ static int32_t cmdCameraOffsetFromTo(dink_thread_t *th, int32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdAmbientLight(dink_thread_t *th, int32_t num_params) {
+static int32_t cmdAmbientLight(dink_thread_t *th, uint32_t num_params) {
 	fprintf(stderr, "TODO: ambientLight\n");
 	vm_dump_callstack(th);
 	return 0;

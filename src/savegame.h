@@ -1,7 +1,11 @@
 static uint8_t os_file_exists(ng_string_t path) {
 	char c_path[256];
 	snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
+#ifdef WIN32
+	return PathFileExists(c_path);
+#else
 	return access(c_path, F_OK) == 0;
+#endif
 }
 
 static ng_pack_data os_load_data_from_file(ng_string_t path) {
@@ -305,12 +309,12 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 		return;
 	}
 
-	vm_call_root_func(NG_STRING("_receivePreLoadGame"), 0);
+	vm_call_root_func_a(NG_STRING("_receivePreLoadGame"), 0, 0, 0);
 	scene_preload();
 
 	for (uint32_t i = 0; i < state->rooms.count; i++) {
 		ng_room *room = &state->rooms.data[i];
-		vm_call_table_func(room->table, NG_STRING("receivePreLoadGame"));
+		vm_call_table_func_a(room->table, NG_STRING("receivePreLoadGame"), 0, 0);
 	}
 
 	for (uint32_t room_i = 0; room_i < state->rooms.count; room_i++) {
@@ -320,7 +324,7 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 			if (entity->type == ENTITY_TYPE_ACTOR) {
 				stop_talking(entity);
 				obj_stop_walking(entity);
-				vm_call_table_func(entity->table, NG_STRING("receivePreLoadGame"));
+				vm_call_table_func_a(entity->table, NG_STRING("receivePreLoadGame"), 0, 0);
 			}
 			obj_stop_all_motors(entity);
 		}
@@ -431,13 +435,13 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 
 	for (uint32_t i = 0; i < state->rooms.count; i++) {
 		ng_room *room = &state->rooms.data[i];
-		vm_call_table_func(room->table, NG_STRING("receivePostLoadGame"));
+		vm_call_table_func_a(room->table, NG_STRING("receivePostLoadGame"), 0, 0);
 	}
 
 	for (uint32_t i = 0; i < state->entities.count; i++) {
 		entity_t *entity = &state->entities.data[i];
 		if (entity->type == ENTITY_TYPE_ACTOR) {
-			vm_call_table_func(entity->table, NG_STRING("receivePostLoadGame"));
+			vm_call_table_func_a(entity->table, NG_STRING("receivePostLoadGame"), 0, 0);
 		}
 	}
 
@@ -708,7 +712,7 @@ static ng_pack_data take_screenshot(void) {
 	{
 		extern _sg_state_t _sg;
 
-		void *drawable_ptr = sapp_get_swapchain().metal.current_drawable;
+		const void *drawable_ptr = sapp_get_swapchain().metal.current_drawable;
 		if (!drawable_ptr) {
 			fprintf(stderr, "Failed to get current drawable\n");
 			free(src_pixels);
@@ -797,9 +801,9 @@ static ng_pack_data take_screenshot(void) {
 	{
 		extern _sg_state_t _sg;
 
-		ID3D11Device *device = (ID3D11Device *)_sg.d3d11.device;
-		ID3D11DeviceContext *context = (ID3D11DeviceContext *)_sg.d3d11.device_context;
-		ID3D11RenderTargetView *rtv = (ID3D11RenderTargetView *)sapp_d3d11_get_render_view();
+		ID3D11Device *device = (ID3D11Device *)_sg.d3d11.dev;
+		ID3D11DeviceContext *context = (ID3D11DeviceContext *)_sg.d3d11.ctx;
+		ID3D11RenderTargetView *rtv = (ID3D11RenderTargetView *)sglue_swapchain().d3d11.render_view;
 
 		if (!device || !context || !rtv) {
 			fprintf(stderr, "Failed to get D3D11 objects\n");
@@ -883,10 +887,10 @@ static ng_pack_data take_screenshot(void) {
 }
 
 static ng_value_t savegame_create_save_dictionary(void) {
-	vm_call_root_func(NG_STRING("_receivePreSaveGame"));
+	vm_call_root_func_a(NG_STRING("_receivePreSaveGame"), 0, 0, 0);
 	for (uint32_t i = 0; i < state->rooms.count; i++) {
 		ng_room *room = &state->rooms.data[i];
-		vm_call_table_func(room->table, NG_STRING("receivePreSaveGame"));
+		vm_call_table_func_a(room->table, NG_STRING("receivePreSaveGame"), 0, 0);
 	}
 
 	ng_string_t selected_actor_key = (ng_string_t){0};
