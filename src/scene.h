@@ -503,9 +503,9 @@ static void scene_render_overlays(void) {
 	sgl_layer(-1);
 
 	ng_rect_t fullscreen = {0.0f, 0.0f, state->scene.virtual_screen_size.x, state->scene.virtual_screen_size.y};
-	// if (state->room_overlay_color.a != 0.0f) {
-	//     gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->room_overlay_color);
-	// }
+	if (state->scene.room_overlay_color.a != 0.0f) {
+	    gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->scene.room_overlay_color);
+	}
 
 	// if (state->overlay_flash_color.a != 0.0f) {
 	//     gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->overlay_flash_color);

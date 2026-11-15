@@ -176,8 +176,8 @@ static int32_t cmdGameFullscreen(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdOverlayColor(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmdOverlayColor
-	fprintf(stderr, "TODO: overlayColor\n");
+	color_t color = color_from_argb(to_int(vm_get(thread, 0)));
+	state->scene.room_overlay_color = color;
 	return 0;
 }
 

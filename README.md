@@ -241,8 +241,7 @@ Then build executable
 * [ ] send_key
 * [ ] overlayFlashColor
 * [ ] overlayLightning
-* [ ] overlayColor
-* [ ] overlayColorTo
+* [x] overlayColor
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
 * [ ] refreshUI
