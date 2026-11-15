@@ -129,10 +129,12 @@ static void yack_override_label(dialog_t *self, ng_string_t label) {
 		if (s->opcode == YACK_LABEL) {
 			if (str_equals(label, s->param1)) {
 				self->pc = i;
+				self->override_label = label;
 				return;
 			}
 		}
 	}
+	self->override_label = NG_STR_EMPTY();
 }
 
 static ng_string_t yack_expand_string(ng_string_t str) {
@@ -528,4 +530,18 @@ static int32_t dlg_choose_choice(int32_t index) {
 
 	dlg_end_choices();
 	return _dlg_exec();
+}
+
+static void dlg_skip_yack(void) {
+	if (state->dialog.override_label.size) {
+		ng_string_t label = state->dialog.override_label;
+		state->dialog.override_label = NG_STR_EMPTY();
+		dlg_end_choices();
+		sayline_done(-1);
+		_dlg_jump_to_label(label);
+	}
+}
+
+static void dlg_pause_yack(int32_t pause) {
+	state->dialog.pause_yack = pause;
 }

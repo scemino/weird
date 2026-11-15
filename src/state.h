@@ -1453,6 +1453,7 @@ typedef struct dialog_t {
 	uint8_t pause_yack;
 	ng_string_t actor1;
 	ng_string_t name;
+	ng_string_t override_label;
 } dialog_t;
 
 typedef struct exec_code_cache_t {

@@ -241,13 +241,9 @@ Then build executable
 * [ ] send_key
 * [ ] overlayFlashColor
 * [ ] overlayLightning
-* [x] overlayColor
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
 * [ ] refreshUI
-* [ ] endYack
-* [ ] pauseYack
-* [ ] yackDoOverride
 * [ ] keyToString
 * [ ] quickMessage
 * [ ] copyGame
@@ -260,6 +256,10 @@ Then build executable
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] pauseYack
+* [x] endYack
+* [x] yackDoOverride
+* [x] overlayColor
 * [x] loadGame
 * [x] saveGame
 * [x] walkboxSettings

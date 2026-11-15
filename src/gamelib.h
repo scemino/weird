@@ -339,6 +339,23 @@ static int32_t cmdLightingFilter(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
+static int32_t cmdYackDoOverride(dink_thread_t *thread, uint32_t num_params) {
+	dlg_skip_yack();
+	vm_push(thread, ng_integer(1));
+	return 1;
+}
+
+static int32_t cmdEndYack(dink_thread_t *thread, uint32_t num_params) {
+	scene_end_yack();
+	return 0;
+}
+
+static int32_t cmdPauseYack(dink_thread_t *thread, uint32_t num_params) {
+	int state = to_int(vm_get(thread, 0));
+	dlg_pause_yack(state);
+	return 0;
+}
+
 static void gamelib_init(void) {
 	vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
 	vm_add_native_func("inYack", 0, 0, cmdInYack);
@@ -375,4 +392,7 @@ static void gamelib_init(void) {
 	vm_add_native_func("yackChoice", 1, 1, cmdYackChoice);
 	vm_add_native_func("joystickVibrate", 2, 0x63, cmdJoystickVibrate);
 	vm_add_native_func("lightingFilter", 1, 8, cmdLightingFilter);
+	vm_add_native_func("yackDoOverride", 0, 0, cmdYackDoOverride);
+	vm_add_native_func("endYack", 0, 0, cmdEndYack);
+	vm_add_native_func("pauseYack", 1, 1, cmdPauseYack);
 }
