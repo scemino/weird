@@ -166,9 +166,8 @@ static void gfx_draw_anim_sprite(ng_anim_sprite *sprite, color_t color) {
 		gfx_draw_anim_layer(sprite, &cur->layers[i], color);
 }
 
-static void gfx_draw_image(ng_game_image *img, ng_point_t ro, uint8_t flip_x) {
-	if (img->hidden || img->deleted)
-		return;
+static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, color_t parent_color) {
+    if(img->hidden || img->deleted) return;
 
 	ng_point_t t = {
 		img->offset.x + img->pos.x + /*img->motor_offset.x*/ +ro.x,
@@ -196,6 +195,7 @@ static void gfx_draw_image(ng_game_image *img, ng_point_t ro, uint8_t flip_x) {
 	}
 
 	color_t color = img->color;
+	color.a *= parent_color.a;
 	if (img->type == IMG_TEXT) {
 		font_render_text(img->text, color);
 	} else if (img->type == IMG_SHAPE) {
@@ -257,7 +257,7 @@ static void gfx_draw_image(ng_game_image *img, ng_point_t ro, uint8_t flip_x) {
 		if (!next_child)
 			break;
 		child_order = next_child->child_order;
-		gfx_draw_image(next_child, (ng_point_t){0, 0}, flip_x);
+		gfx_draw_image(next_child, (ng_point_t){0, 0}, flip_x, color);
 	}
 
 	sgl_pop_matrix();

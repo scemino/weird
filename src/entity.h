@@ -25,7 +25,7 @@ static void img_update(ng_game_image *img, float elapsed_s);
 static void obj_clear_animation(entity_t *e, uint8_t track_index, float mix_duration);
 static ng_string_t obj_get_animation_real_name(entity_t *e, ng_string_t anim_name);
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
-static void gfx_draw_image(ng_game_image *img, ng_point_t ro, uint8_t flip_x);
+static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, color_t parent_color);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static sg_view ng_load_ktx(ng_string_t entry);
 static ng_point_t img_size(ng_game_image *img);
@@ -1713,7 +1713,7 @@ static void obj_render_attachments(entity_t *e, uint32_t type, color_t room_colo
 			sgl_push_matrix();
 			sgl_load_identity();
 			sgl_translate(screen_pos.x, screen_pos.y, 0.0f);
-			gfx_draw_image(att->image, (ng_point_t){0, 0}, e->entity_flipped_x);
+			gfx_draw_image(att->image, (ng_point_t){0, 0}, e->entity_flipped_x, e->color);
 			sgl_pop_matrix();
 		}
 	}
@@ -1898,9 +1898,9 @@ static void obj_render(entity_t *entity) {
 	sgl_scale(sx, sy, 1.0f);
 	sgl_rotate(sgl_rad(entity->rotate_motor.float_value + entity->room_rotation), 0, 0, 1);
 
-	if (!entity->hidden && !entity->deleted && entity->sprite) {
-		gfx_draw_image(entity->sprite, (ng_point_t){0, 0}, entity->entity_flipped_x);
-	}
+    if(!entity->hidden && !entity->deleted && entity->sprite) {
+        gfx_draw_image(entity->sprite, (ng_point_t){0, 0}, entity->entity_flipped_x, entity->color);
+    }
 
 	if (state->debug.show_hotspot) {
 		sgl_disable_texture();

@@ -208,12 +208,12 @@ static void scene_render_images(int sort) {
 		//     else          off.y = m.y - t;
 		// }
 
-		sgl_push_matrix();
-		sgl_translate(off.x, off.y, 0);
-		gfx_draw_image(img, (ng_point_t){0, 0}, 0);
-		sgl_pop_matrix();
-	}
-	sgl_pop_matrix();
+        sgl_push_matrix();
+        sgl_translate(off.x, off.y, 0);
+        gfx_draw_image(img, (ng_point_t){0, 0}, 0, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+        sgl_pop_matrix();
+    }
+    sgl_pop_matrix();
 }
 
 static void scene_render(void) {
