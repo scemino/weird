@@ -89,8 +89,8 @@ Then build executable
 * [ ] vendor text bubble not visible
 * [ ] invalid color icon in settings
 * [ ] hover text is visible during cutscene
-* [ ] weird spine render sometimes (ex: guybrush on the bench)
 * [ ] string format
+* [x] weird spine render sometimes (ex: guybrush on the bench)
 * [x] cannot grab inventory item just by clicking on it and move mouse
 * [x] actor glitch when turning
 * [x] invalid direction of boybrush on the bench
@@ -234,7 +234,7 @@ Then build executable
 
 ### [ ] GameLib
 
-* [ ] reloadLanguage
+* [ ] reloadLanguage (debug)
 * [ ] iskeydown
 * [ ] joystickPosition
 * [ ] joystickVibrate
