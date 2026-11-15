@@ -484,6 +484,12 @@ static int32_t cmdAmbientLight(dink_thread_t *th, uint32_t num_params) {
 	return 0;
 }
 
+static int32_t cmdRoomSize(dink_thread_t *th, uint32_t num_params) {
+	ng_room *room = num_params == 1 ? vm_get_room(th, 0) : state->scene.room;
+	vm_push(th, ng_point(room->room_source_size.x, room->room_source_size.y));
+	return 1;
+}
+
 static void roomlib_init(void) {
 	vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
 	vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
@@ -517,4 +523,5 @@ static void roomlib_init(void) {
 	vm_add_native_func("cameraOffset", 1, 1, cmdCameraOffsetFromTo);
 	vm_add_native_func("cameraOffsetFromTo", 3, 4, cmdCameraOffsetFromTo);
 	vm_add_native_func("ambientLight", 1, 2, cmdAmbientLight);
+	vm_add_native_func("roomSize", 1, 1, cmdRoomSize);
 }
