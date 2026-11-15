@@ -29,8 +29,10 @@ static int32_t cmdSetLanguage(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdSetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 1) {
 		ng_string_t lang = ng_str(vm_get(thread, 0));
-		state->game.language_vo = lang;
-		audio_load_lang_bank();
+		if(!str_equals(lang, state->game.language_vo)) {
+			state->game.language_vo = lang;
+			audio_load_lang_bank();
+		}
 	} else {
 		NG_ASSERT(0 && "Invalid number of parameters for setLanguageVO");
 	}
