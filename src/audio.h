@@ -466,7 +466,7 @@ static uint32_t audio_play_talkie(int32_t slot, ng_string_t talkie_id) {
 		{
 			os_mutex_lock(&state->audio.callback_mutex);
 			ng_hmput(state->audio.active_event_instance_map, next_id, eventInst);
-			ng_hmput(state->audio.programmer_sound_map, next_id, talkie_id);
+			ng_hmput(state->audio.programmer_sound_map, next_id, str_copy(state->arena, talkie_id));
 			os_mutex_unlock(&state->audio.callback_mutex);
 		}
 
@@ -522,7 +522,7 @@ static uint32_t audio_play_talkie_event_at(int32_t slot, ng_string_t talkie_id, 
 		os_mutex_lock(&state->audio.callback_mutex);
 		uint32_t key_id = (uint32_t)instance_id;
 		ng_hmput(state->audio.active_event_instance_map, key_id, event_inst);
-		ng_hmput(state->audio.programmer_sound_map, key_id, talkie_id);
+		ng_hmput(state->audio.programmer_sound_map, key_id, str_copy(state->arena, talkie_id));
 		os_mutex_unlock(&state->audio.callback_mutex);
 
 		_audio_add_local_sound(instance_id);

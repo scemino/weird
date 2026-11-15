@@ -86,7 +86,6 @@ Then build executable
 
 ## Known Bugs
 
-* [ ] voodoolady is drawn twice
 * [ ] vendor text bubble not visible
 * [ ] invalid color icon in settings
 * [ ] hover text is visible during cutscene

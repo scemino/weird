@@ -176,7 +176,6 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 		return DISPATCH_RESULT_FAILED;
 	}
 
-	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
 	for (uint32_t i = 0; i < MAX_SAY_LINES; i++) {
 		if (state->say_lines[i].actor == actor) {
 			sayline_stop(actor);
@@ -185,7 +184,6 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 
 	if (flags & SAYLINE_STOP) {
 		_sayline_done(0);
-		arena_restore(state->temp_arena, temp_arena_pos);
 		return DISPATCH_RESULT_FAILED;
 	}
 
@@ -199,7 +197,6 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 		}
 		if (index == 0) {
 			fprintf(stderr, "No available sayline slots for actor %.*s\n", (int)actor->key.size, actor->key.data);
-			arena_restore(state->temp_arena, temp_arena_pos);
 			return DISPATCH_RESULT_FAILED;
 		}
 		flags |= SAYLINE_QUEUE;
@@ -207,32 +204,39 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 		sayline_stop(state->say_lines[0].actor);
 	}
 
+	ng_value_t anim_v = anim.data ? ng_string(state->arena, anim.data, anim.size) : ng_null();
+
 	// Text mode
 	if (id == 0 || (state->settings.SAYLINE_MODE & 2) == 0) {
 		obj_lip_sync_data(actor, ng_null()); // reset lipsync
+	text_mode:
 		ng_value_t time_v = vm_call_root_func(NG_STRING("_startSayline"),
 											  actor->table,
 											  ng_string(state->arena, text.data, text.size),
 											  ng_integer(flags),
-											  ng_integer(0), // extraData
+											  anim_v,
 											  ng_integer(id));
 		float time_left = to_float(time_v);
-		if (time_left <= 0.0) {
+		if (time_left <= 0.0f) {
 			_sayline_done(index);
-			arena_restore(state->temp_arena, temp_arena_pos);
 			return DISPATCH_RESULT_FAILED;
 		}
 		sayline_slot_t *slot = &state->say_lines[index];
 		slot->flags = flags;
 		slot->is_talking = 1;
-		slot->time_left = !NG_TEST_BIT(flags, 10) ? time_left : DEFAULT_SAYLINE_DURATION;
+		slot->time_left = !NG_TEST_BIT(flags, 10) ? time_left : DEFAULT_SAYLINE_DURATION; // 10000.0f
 		slot->actor = actor;
 		slot->sid = 0;
 		state->sayline_time = state->game.game_time;
 	} else {
 		// audio mode
+		char audio_path[256];
 		ng_string_t talkie_symbol = ng_dict_str(ng_dict(actor->table), NG_STRING("_talkie_symbol"));
-		ng_string_t audio_path = str_format(state->temp_arena, "%.*s/%.*s_%d", (int)talkie_symbol.size, talkie_symbol.data, (int)talkie_symbol.size, talkie_symbol.data, id);
+		if (!talkie_symbol.size) {
+			fprintf(stderr, "Actor %.*s doesn't have a _talkie_symbol()\n", (int)actor->key.size, actor->key.data);
+			goto text_mode;
+		}
+		snprintf(audio_path, sizeof(audio_path), "%.*s/%.*s_%d", (int)talkie_symbol.size, talkie_symbol.data, (int)talkie_symbol.size, talkie_symbol.data, id);
 
 		sayline_slot_t *slot = &state->say_lines[index];
 		slot->flags = flags;
@@ -243,25 +247,25 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 		uint32_t sound;
 		if (NG_TEST_BIT(flags, 0x14)) {
 			ng_point_t center = obj_center_hotspot(actor);
-			sound = audio_play_talkie_event_at(index, audio_path, center.x, center.y, 0.0f);
+			sound = audio_play_talkie_event_at(index, NG_STRING(audio_path), center.x, center.y, 0.0f);
 		} else {
-			sound = audio_play_talkie(index, audio_path);
+			sound = audio_play_talkie(index, NG_STRING(audio_path));
 		}
 
 		if (sound == 0) {
-			obj_lip_sync_data(actor, (ng_value_t){0});
+			obj_lip_sync_data(actor, ng_null());
 			id = 0;
-			// TODO:
-			NG_ASSERT(0 && "Not implemented: audio_play_talkie failed");
+			goto text_mode;
 		}
 
 		slot->sid = sound;
 		actor->talkie_sid = sound;
 
-		ng_string_t lip_path = str_format(state->temp_arena, "%.*s_%d_%.*s.lip", (int)talkie_symbol.size, talkie_symbol.data, id, (int)state->game.language_vo.size, state->game.language_vo);
+		char lip_path[256];
+		snprintf(lip_path, sizeof(lip_path), "%.*s_%d_%.*s.lip", (int)talkie_symbol.size, talkie_symbol.data, id, (int)state->game.language_vo.size, state->game.language_vo);
 		ng_value_t lip_lines = (ng_value_t){0};
-		if (ng_packs_entry(lip_path).len) {
-			lip_lines = load_lines(state->arena, ng_packs_read(state->arena, lip_path));
+		if (ng_packs_entry(NG_STRING(lip_path)).len) {
+			lip_lines = load_lines(state->arena, ng_packs_read(state->arena, NG_STRING(lip_path)));
 		}
 		obj_lip_sync_data(actor, lip_lines);
 		state->sayline_time = state->game.game_time;
@@ -270,10 +274,9 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 			flags |= 0x10000;
 		}
 
-		vm_call_root_func(NG_STRING("_startSayline"), actor->table, ng_string(state->arena, text.data, (int)text.size), ng_integer(flags), ng_integer(0), ng_integer(id));
+		vm_call_root_func(NG_STRING("_startSayline"), actor->table, ng_string(state->arena, text.data, (int)text.size), ng_integer(flags), anim_v, ng_integer(id));
 	}
 
-	arena_restore(state->temp_arena, temp_arena_pos);
 	return DISPATCH_RESULT_OK;
 }
 

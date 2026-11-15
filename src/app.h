@@ -582,6 +582,14 @@ static void app_init(void) {
 	PHASE("audio_init", audio_init());
 	PHASE("audio_load_banks", audio_load_banks());
 
+	ng_dictionary_t* default_prefs = ng_dict(state->default_prefs.data);
+    audio_set_bus_volume(NG_STRING("voice"), ng_dict_float_or(default_prefs, NG_STRING("volume_voice"), 1.0f));
+	audio_set_bus_volume(NG_STRING("effects"), ng_dict_float_or(default_prefs, NG_STRING("volume_effects"), 1.0f));
+	audio_set_bus_volume(NG_STRING("music"), ng_dict_float_or(default_prefs, NG_STRING("volume_music"), 1.0f));
+	audio_set_bus_volume(NG_STRING("master"), ng_dict_float_or(default_prefs, NG_STRING("volume_master"), 1.0f));
+	audio_set_bus_volume(NG_STRING("ambient"), ng_dict_float_or(default_prefs, NG_STRING("volume_ambient"), 1.0f));
+	audio_set_mute(ng_dict_int_or(default_prefs, NG_STRING("mute_ambient"), 0));
+
 	PHASE("cursor", state->cursor.image = room_get_image(state->arena, NG_STRING("GameSheet"), NG_STRING("cursor"))); // or touch_cursor
 
 	// init constants

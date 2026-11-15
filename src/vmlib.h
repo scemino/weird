@@ -66,8 +66,20 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
 	// TODO: cmdGameProp
 	ng_string_t key = ng_str(vm_get(thread, 0));
 	ng_value_t v2 = num_params >= 2 ? vm_get(thread, 1) : ng_null();
-	// ng_value_t v3 = num_params == 3 ? vm_get(thread, 2) : ng_null();
-	//  printf("gameprop(%.*s, %u, %u)\n", (int)key.size, key.data, v2.type, v3.type);
+	ng_value_t v3 = num_params == 3 ? vm_get(thread, 2) : ng_null();
+	if(num_params == 1) {
+		printf("gameprop(%.*s)\n", (int)key.size, key.data);
+	} else if(num_params == 2) {
+		printf("gameprop(%.*s, ", (int)key.size, key.data);
+		dump(v2, 0);
+		printf(")\n");
+	} else if(num_params == 3) {
+		printf("gameprop(%.*s, ", (int)key.size, key.data);
+		dump(v2, 0);
+		printf(", ");
+		dump(v3, 0);
+		printf(")\n");
+	}
 	if (str_cequals(key, "press_to_continue")) {
 		vm_push(thread, ng_integer((state->game.game_running_state >> 10) & 1));
 		return 1;
@@ -86,8 +98,14 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
 		return 1;
 	}
 	if (str_cequals(key, "sayline_mode")) {
-		vm_push(thread, ng_integer(state->settings.SAYLINE_MODE));
-		return 1;
+		if(num_params == 1) {
+			vm_push(thread, ng_integer(state->settings.SAYLINE_MODE));
+			return 1;
+		} else if(num_params == 2) {
+			int value = to_int(vm_get(thread, 1));
+			state->settings.SAYLINE_MODE = value;
+			return 0;
+		}
 	}
 	if (str_cequals(key, "is_touch_active")) {
 		vm_push(thread, ng_integer((state->scene.input_mode >> 23) & 1));

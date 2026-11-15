@@ -1418,7 +1418,8 @@ typedef struct sayline_t {
 typedef enum dispatch_result_t {
 	DISPATCH_RESULT_OK,
 	DISPATCH_RESULT_QUEUED,
-	DISPATCH_RESULT_FAILED
+	DISPATCH_RESULT_FAILED,
+	DISPATCH_RESULT_DONE = 4
 } dispatch_result_t;
 
 typedef struct sayline_slot_t {
