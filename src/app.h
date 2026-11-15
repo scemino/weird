@@ -745,6 +745,10 @@ static void app_event(const sapp_event *event) {
 		}
 		break;
 	}
+	case SAPP_EVENTTYPE_MOUSE_SCROLL: {
+		vm_call_root_func(NG_STRING("_receiveMouseWheel"), ng_point(event->scroll_x * state->settings.WHEEL_SPEED, event->scroll_y * state->settings.WHEEL_SPEED));
+		break;
+	}
 	case SAPP_EVENTTYPE_MOUSE_DOWN:
 	case SAPP_EVENTTYPE_MOUSE_UP: {
 		int flags = to_mouse_button(event->mouse_button);

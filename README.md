@@ -496,10 +496,10 @@ Then build executable
 * [ ] _receiveClickedDragAt
 * [ ] _receiveTouchCanceled
 * [ ] _receiveMouseMoved
-* [ ] _receiveMouseWheel
 * [ ] _receiveAnimatonViewer
 * [ ] _receiveControllerPos
 * [ ] _receiveSwipe
+* [x] _receiveMouseWheel
 * [x] receivePreSaveGame
 * [x] _receivePreSaveGame
 * [x] _receiveSaveUI2
