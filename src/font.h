@@ -127,9 +127,9 @@ static uint32_t font_max_width(uint32_t flags) {
 	return flags & 0x000FFFFF;
 }
 
-static ng_text_t *font_text(arena_t *arena, ng_font *font, ng_string_t str, uint32_t flags) {
-	uint32_t max_width = font_max_width(flags);
-	int align = _font_to_align(flags);
+static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
+	uint32_t max_width = font_max_width(text->flags);
+	int align = _font_to_align(text->flags);
 
 	static float verts_buf[FONS_VERTEX_COUNT * 2];
 	static float tcoords_buf[FONS_VERTEX_COUNT * 2];
@@ -148,11 +148,11 @@ static ng_text_t *font_text(arena_t *arena, ng_font *font, ng_string_t str, uint
 	FONScontext *fs = state->font.fons;
 	FONSstate *fons_state = fons__getState(fs);
 	fonsSetAlign(fs, align);
-	fonsSetFont(fs, font->font);
-	fonsSetSize(fs, font->size * state->font.dpi_scale);
+	fonsSetFont(fs, text->font->font);
+	fonsSetSize(fs, text->font->size * state->font.dpi_scale);
 	FONSglyph *glyph = 0;
 	FONSquad q;
-	FONSfont *fons_font = fs->fonts[font->font];
+	FONSfont *fons_font = fs->fonts[text->font->font];
 
 	uint32_t color = 0xFFFFFFFF; // default color
 	uint8_t escaped = 0;         // 0: normal, 1: escaped
@@ -214,7 +214,7 @@ static ng_text_t *font_text(arena_t *arena, ng_font *font, ng_string_t str, uint
 			while (i < str.size && fons__decutf8(&utf8state, &codepoint, str.data[i])) {
 				i++;
 			}
-			ng_font_image_entry_t *entry = ng_hmgetp_null(font->images, codepoint);
+			ng_font_image_entry_t *entry = ng_hmgetp_null(text->font->images, codepoint);
 			if (entry) {
 				x += entry->value.image->ss_img->sourceSize.x + entry->value.advance;
 				uint32_t word_size = i - last_word_index;
@@ -319,7 +319,7 @@ static ng_text_t *font_text(arena_t *arena, ng_font *font, ng_string_t str, uint
 					}
 				}
 				glyph = fons__getGlyph(fs, fons_font, codepoint, isize, iblur);
-				ng_font_image_entry_t *entry = ng_hmgetp_null(font->images, codepoint);
+				ng_font_image_entry_t *entry = ng_hmgetp_null(text->font->images, codepoint);
 				if (entry) {
 					NG_ASSERT(icon_count < 128);
 					float iw = entry->value.image->ss_img->sourceSize.x;
@@ -395,22 +395,26 @@ static ng_text_t *font_text(arena_t *arena, ng_font *font, ng_string_t str, uint
 	_sfons_t *sfons = (_sfons_t *)state->font.fons->params.userPtr;
 	sfons->img_dirty = true;
 
+	text->char_count = char_count;
+	text->icon_count = icon_count;
+	text->bounds_w = bounds_w;
+	text->bounds_h = (line_count * lineh);
+	text->verts = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
+	text->tcoords = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
+	text->colors = ARENA_ALLOC_ARRAY(arena, uint32_t, char_count);
+	text->icons = ARENA_ALLOC_ARRAY(arena, ng_text_icon_t, icon_count);
+	memcpy(text->verts, verts_buf, char_count * 6 * 2 * sizeof(float));
+	memcpy(text->tcoords, tcoords_buf, char_count * 6 * 2 * sizeof(float));
+	memcpy(text->colors, colors_buf, char_count * sizeof(uint32_t));
+	memcpy(text->icons, icons_buf, icon_count * sizeof(ng_text_icon_t));
+}
+
+static ng_text_t *font_text(arena_t *arena, ng_font *font, ng_string_t str, uint32_t flags) {
 	ng_text_t *result = ARENA_ALLOC(arena, ng_text_t);
 	result->arena = arena;
 	result->text = str;
 	result->flags = flags;
 	result->font = font;
-	result->char_count = char_count;
-	result->icon_count = icon_count;
-	result->bounds_w = bounds_w;
-	result->bounds_h = (line_count * lineh);
-	result->verts = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
-	result->tcoords = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
-	result->colors = ARENA_ALLOC_ARRAY(arena, uint32_t, char_count);
-	result->icons = ARENA_ALLOC_ARRAY(arena, ng_text_icon_t, icon_count);
-	memcpy(result->verts, verts_buf, char_count * 6 * 2 * sizeof(float));
-	memcpy(result->tcoords, tcoords_buf, char_count * 6 * 2 * sizeof(float));
-	memcpy(result->colors, colors_buf, char_count * sizeof(uint32_t));
-	memcpy(result->icons, icons_buf, icon_count * sizeof(ng_text_icon_t));
+	font_update_text(arena, result, str);
 	return result;
 }

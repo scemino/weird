@@ -373,7 +373,7 @@ static int32_t cmdButtonAdjust(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdImageReplaceText(dink_thread_t *thread, uint32_t num_params) {
 	ng_game_image *game_image = to_image(vm_get(thread, 0));
 	ng_string_t text = ng_str(vm_get(thread, 1));
-	game_image->text->text = text;
+	font_update_text(state->arena, game_image->text, text);
 	return 0;
 }
 
