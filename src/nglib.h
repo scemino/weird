@@ -90,7 +90,6 @@
 
 #include "../libs/onig/src/oniguruma.h"
 
-
 #ifdef WIN32
 #  include "os_win.h"
 #else
@@ -123,6 +122,8 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #define NG_DS_IMPLEMENTATION
 #include "nghashmap.h"
 #include "ngobject.h"
+#define STB_SPRINTF_IMPLEMENTATION
+#include "../libs/stb/stb_sprintf.h"
 #include "keyboard.h"
 #include "keys.h"
 #include "clipper_c.h"

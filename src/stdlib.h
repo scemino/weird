@@ -676,43 +676,10 @@ static int32_t cmdPow(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t fmt = ng_str(vm_get(thread, 0));
-	uint8_t percent = 0;
-	char buf[128];
-	uint32_t size = 0;
-	uint32_t arg = 1;
-	for (size_t i = 0; i < fmt.size; i++) {
-		uint8_t c = fmt.data[i];
-		if (!percent && c == '%') {
-			percent = 1;
-		} else if (percent) {
-			if (c == 's') {
-				ng_value_t v = vm_get(thread, arg);
-				if (v.type == NGString) {
-					ng_string_t s = ng_str(v);
-					strncpy(buf + size, (char *)s.data, s.size);
-					size += s.size;
-				}
-			} else if (c == 'd') {
-				int d = to_int(vm_get(thread, arg));
-				int n = snprintf(buf + size, sizeof(buf) - size, "%d", d);
-				size += n;
-			} else if (c == 'f') {
-				float f = to_float(vm_get(thread, arg));
-				int n = snprintf(buf + size, sizeof(buf) - size, "%f", f);
-				size += n;
-			} else if (c == '%') {
-				buf[size++] = '%';
-			} else {
-				NG_ASSERT(0 && "Invalid format specifier");
-			}
-			arg++;
-			percent = 0;
-		} else {
-			buf[size++] = c;
-		}
-	}
-
-	vm_push(thread, ng_string(state->arena, (uint8_t *)buf, size));
+	char buf[256];
+	ng_value_t* args = &thread->stack.data[thread->stack.count + 1];
+	stbsp_snprintf(buf, sizeof(buf), (char *)fmt.data, num_params - 1, args);
+	vm_push(thread, ng_string(state->arena, (uint8_t *)buf, (uint32_t)strlen(buf)));
 	return 1;
 }
 
