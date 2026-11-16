@@ -107,6 +107,11 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
 			return 0;
 		}
 	}
+	if (str_cequals(key, "autofade")) {
+		int value = to_int(vm_get(thread, 1));
+		state->scene.autofade = value;
+		return 0;
+	}
 	if (str_cequals(key, "is_touch_active")) {
 		vm_push(thread, ng_integer((state->scene.input_mode >> 23) & 1));
 		return 1;

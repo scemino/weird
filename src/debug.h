@@ -815,6 +815,7 @@ static void dbg_room(void) {
 		igCheckbox("Show path", &state->debug.show_path);
 		igCheckbox("Ignore walkbox set", &state->debug.ignore_walkbox_set);
 		igColorEdit4("Fade color", &state->room_fade_color_motor.color_value.r, 0);
+		igColorEdit4("Scene Fade color", &state->scene.master_fade_color_motor.color_value.r, 0);
 		if (state->scene.room) {
 			igText("Room bounds: %d,%d x %d,%d", (int)state->scene.room->room_bounds.x1, (int)state->scene.room->room_bounds.y1, (int)rect_width(state->scene.room->room_bounds), (int)rect_height(state->scene.room->room_bounds));
 			igText("Room layers:");

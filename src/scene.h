@@ -253,15 +253,21 @@ static void scene_render(void) {
 		float dw = sapp_widthf();
 		float dh = sapp_heightf();
 		sgl_viewportf(0, 0, dw, dh, true);
+
+		sgl_matrix_mode_projection();
+		sgl_load_identity();
+		sgl_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
+
+		sgl_matrix_mode_modelview();
+		sgl_load_identity();
+
+		if(state->scene.master_fade_color_motor.enabled) {
+			gfx_draw_fill_rect(0, 0, dw, dh, state->scene.master_fade_color_motor.color_value);
+		}
+
 		if (state->game.input_state & NG_INPUT_CURSOR) {
 			ng_point_t p = scene_screen_to_window(state->cursor.pos, true);
 
-			sgl_matrix_mode_projection();
-			sgl_load_identity();
-			sgl_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
-
-			sgl_matrix_mode_modelview();
-			sgl_load_identity();
 			sgl_translate(p.x, p.y, 0);
 			gfx_draw_sprite(state->cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
 		}
@@ -290,6 +296,7 @@ static void scene_update_images(void) {
 
 static void scene_update(float elapsed_s) {
 	ng_motor_update(&state->room_fade_color_motor, elapsed_s);
+	ng_motor_update(&state->scene.master_fade_color_motor, elapsed_s);
 	scene_update_images();
 
 	if (state->scene.input_on_delay > 0) {
@@ -741,8 +748,8 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 	state->scene.entered_room = true;
 
 	if (!state->scene.master_fade_color_motor.enabled && state->scene.autofade) {
-		color_t solid_overlay = {1.0f, 1.0f, 1.0f, 1.0f};
-		scene_master_fade_color_to(solid_overlay, 0.0f);
+		color_t black = { 0.0f, 0.0f, 0.0f, 1.0f };
+		state->scene.master_fade_color_motor.color_value = black;
 
 		color_t transparent_overlay = {0.0f, 0.0f, 0.0f, 0.0f};
 		scene_master_fade_color_to(transparent_overlay, 1.0f);
