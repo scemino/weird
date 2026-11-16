@@ -1778,3 +1778,9 @@ static void room_magnet_enabled(ng_room *this, int32_t magnet_id, uint8_t magnet
 	this->zoom_magnets[magnet_id].enabled = magnet_state;
 	room_adjust_camera_magnets(this, state->scene.actor);
 }
+
+static void room_layer_hidden(ng_room *this, int32_t layer_id, uint8_t hidden) {
+	if ((layer_id + 5) <= MAX_LAYERS) {
+		this->layer_hidden[5 + layer_id] = hidden;
+	}
+}

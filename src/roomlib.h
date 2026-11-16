@@ -424,8 +424,13 @@ static int32_t cmdCameraMoveTo(dink_thread_t *th, uint32_t num_params) {
 }
 
 static int32_t cmdRoomLightEnable(dink_thread_t *th, uint32_t num_params) {
-	fprintf(stderr, "TODO: roomLightEnable\n");
-	vm_dump_callstack(th);
+	(void)num_params;
+	ng_room *room = state->scene.room;
+	int id = to_int(vm_get(th, 0));
+	if(room && id >= 0 && id < MAX_LIGHTS) {
+		uint8_t enable = to_int(vm_get(th, 1));
+		room->lights[id].enabled = enable;
+	}
 	return 0;
 }
 
@@ -479,8 +484,11 @@ static int32_t cmdCameraOffsetFromTo(dink_thread_t *th, uint32_t num_params) {
 }
 
 static int32_t cmdAmbientLight(dink_thread_t *th, uint32_t num_params) {
-	fprintf(stderr, "TODO: ambientLight\n");
-	vm_dump_callstack(th);
+	ng_room *room = num_params == 2 ? vm_get_room(th, 0) : state->scene.room;
+	if(room) {
+		color_t color = to_color_v(vm_get(th, (num_params == 2) ? 1 : 0));
+		room->ambient_light = color;
+	}
 	return 0;
 }
 
@@ -503,6 +511,15 @@ static int32_t cmdCameraBounds(dink_thread_t *th, uint32_t num_params) {
 		room->camera_bounds = (ng_rect_t){x, y, x + w, y + h};
 	}
 	
+	return 0;
+}
+
+static int32_t cmdRoomLayer(dink_thread_t *th, uint32_t num_params) {
+	(void)num_params;
+	ng_room *room = vm_get_room(th, 0);
+	int32_t layer_id = to_int(vm_get(th, 1));
+	uint8_t hidden = !to_int(vm_get(th, 2));
+	room_layer_hidden(room, layer_id, hidden);
 	return 0;
 }
 
@@ -541,4 +558,5 @@ static void roomlib_init(void) {
 	vm_add_native_func("ambientLight", 1, 2, cmdAmbientLight);
 	vm_add_native_func("roomSize", 0, 1, cmdRoomSize);
 	vm_add_native_func("cameraBounds", 2, 2, cmdCameraBounds);
+	vm_add_native_func("roomLayer", 3, 3, cmdRoomLayer);
 }
