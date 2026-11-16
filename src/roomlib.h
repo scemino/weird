@@ -490,6 +490,22 @@ static int32_t cmdRoomSize(dink_thread_t *th, uint32_t num_params) {
 	return 1;
 }
 
+static int32_t cmdCameraBounds(dink_thread_t *th, uint32_t num_params) {
+	ng_room* room = vm_get_room(th, 0);
+	ng_value_t rect = vm_get(th, 1);
+	if(rect.type == NGNull) {
+		room->camera_bounds = room->camera_bounds_original;
+	} else {
+		float x = ng_dict_float(ng_dict(rect), NG_STRING("x"));
+		float y = ng_dict_float(ng_dict(rect), NG_STRING("y"));
+		float w = ng_dict_float(ng_dict(rect), NG_STRING("w"));
+		float h = ng_dict_float(ng_dict(rect), NG_STRING("h"));
+		room->camera_bounds = (ng_rect_t){x, y, x + w, y + h};
+	}
+	
+	return 0;
+}
+
 static void roomlib_init(void) {
 	vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
 	vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
@@ -523,5 +539,6 @@ static void roomlib_init(void) {
 	vm_add_native_func("cameraOffset", 1, 1, cmdCameraOffsetFromTo);
 	vm_add_native_func("cameraOffsetFromTo", 3, 4, cmdCameraOffsetFromTo);
 	vm_add_native_func("ambientLight", 1, 2, cmdAmbientLight);
-	vm_add_native_func("roomSize", 1, 1, cmdRoomSize);
+	vm_add_native_func("roomSize", 0, 1, cmdRoomSize);
+	vm_add_native_func("cameraBounds", 2, 2, cmdCameraBounds);
 }

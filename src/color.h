@@ -24,3 +24,12 @@ static color_t color_a(color_t color, float alpha) {
 static color_t color_mix(color_t c1, color_t c2) {
 	return (color_t){(c1.r * c2.r), (c1.g * c2.g), (c1.b * c2.b), (c1.a * c2.a)};
 }
+
+static color_t color_blend(color_t c1, color_t c2, float t) {
+	return (color_t){
+		c1.r + (c2.r - c1.r) * t,
+		c1.g + (c2.g - c1.g) * t,
+		c1.b + (c2.b - c1.b) * t,
+		c1.a + (c2.a - c1.a) * t
+	};
+}

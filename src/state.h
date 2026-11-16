@@ -41,6 +41,7 @@
 #define MAX_ANIMATIONS_BY_SPRITE (64)
 #define MAX_ANIMATION_LAYERS (16)
 #define MAX_ANIMATION_FRAMES (64)
+#define MAX_LIGHTS (16)
 
 #define NG_INPUT_ON 0x0000000f           // Keyboard, Mouse, Cursor is all ON
 #define NG_INPUT_OFF 0x00000002          // Mouse, Cursor is OFF, but Keyboard is ON
@@ -825,6 +826,20 @@ typedef struct walkboxes_t {
 	uint8_t needs_build_graph;
 } walkboxes_t;
 
+typedef struct ng_light_t {
+    uint8_t enabled;
+    ng_point_t pos;
+    color_t color;
+    color_t color1;
+    color_t color2;
+    float inner_radius;
+    float outer_radius;
+    float rate;
+    float rate_countdown;
+    float brightness;
+    ng_rect_t clipping_rect;
+} ng_light_t;
+
 typedef struct ng_room {
 	uint32_t id;
 	ng_string_t key;
@@ -834,6 +849,8 @@ typedef struct ng_room {
 	ng_string_t background2;
 	ng_point_t room_source_size;
 	ng_rect_t room_bounds;
+	color_t ambient_light;
+	ng_light_t lights[MAX_LIGHTS];
 	uint8_t layer_hidden[MAX_LAYERS];
 	ng_point_t layer_parallax[MAX_LAYERS];
 	ng_point_t layer_offset[MAX_LAYERS];

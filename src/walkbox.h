@@ -36,6 +36,10 @@ static ng_point_t wb_delta[0x18] = {
 	{2, 2},
 };
 
+struct circle_t;
+
+static void draw_circle(struct circle_t circle);
+
 static void wb_clear_glued(walkboxes_t *this) {
 	for (uint32_t i = 0; i < this->glued_walk_polys_count; ++i) {
 		free(this->glued_walk_polys[i].path_link_table);
@@ -1175,16 +1179,6 @@ static void wb_find_walk_path(ng_polygon_t *result, walkboxes_t *this, ng_point_
 	wb_joined_walk_find_walk_path(closestPoly, closestStartPt, end, options, &start, result);
 }
 
-static void wb_debug_draw_circle(float cx, float cy, float radius) {
-	const int segments = 12;
-	sgl_begin_line_strip();
-	for (int i = 0; i <= segments; ++i) {
-		float angle = (2.0f * (float)M_PI * i) / segments;
-		sgl_v2f(cx + cosf(angle) * radius, cy + sinf(angle) * radius);
-	}
-	sgl_end();
-}
-
 static void wb_debug_draw(walkboxes_t *this) {
 	for (uint32_t p = 0; p < this->glued_walk_polys_count; ++p) {
 		joined_walk_polygon_t *poly = &this->glued_walk_polys[p];
@@ -1215,7 +1209,7 @@ static void wb_debug_draw(walkboxes_t *this) {
 		for (int i = 0; i < poly->path_nodes_count; ++i) {
 			path_node_t *node = &poly->path_nodes[i];
 			ng_point_t pt = room_to_screen(node->location, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-			wb_debug_draw_circle(pt.x, pt.y, 3.0f);
+			draw_circle((circle_t){pt.x, pt.y, 3.0f, 12});
 		}
 	}
 }
@@ -1235,7 +1229,7 @@ static void wb_debug_draw_path(ng_polygon_t *result) {
 
 	for (uint32_t i = 0; i < result->count; ++i) {
 		ng_point_t pt = room_to_screen(result->points[i], CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-		wb_debug_draw_circle(pt.x, pt.y, 2.0f);
+		draw_circle((circle_t){pt.x, pt.y, 2.0f, 12});
 	}
 }
 

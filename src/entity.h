@@ -1878,7 +1878,7 @@ static void obj_set_skin(entity_t *e, ng_string_t skin) {
 	}
 }
 
-static void obj_render(entity_t *entity) {
+static void obj_render(entity_t *entity, color_t room_color) {
 	sgl_layer(entity->layer + 5);
 	float sx = (entity->scale.x ? entity->scale.x : 1.0f) * (entity->entity_flipped_x ? -1.f : 1.f);
 	float sy = entity->scale.y ? entity->scale.y : 1.0f;
@@ -1898,8 +1898,16 @@ static void obj_render(entity_t *entity) {
 	sgl_scale(sx, sy, 1.0f);
 	sgl_rotate(sgl_rad(entity->rotate_motor.float_value + entity->room_rotation), 0, 0, 1);
 
+	if (entity->color.r != 1.0f) {
+		room_color.r = entity->color.r;
+		room_color.g = entity->color.g;
+		room_color.b = entity->color.b;
+	}
+
+	room_color.a = entity->color.a;
+
     if(!entity->hidden && !entity->deleted && entity->sprite) {
-        gfx_draw_image(entity->sprite, (ng_point_t){0, 0}, entity->entity_flipped_x, entity->color);
+        gfx_draw_image(entity->sprite, (ng_point_t){0, 0}, entity->entity_flipped_x, room_color);
     }
 
 	if (state->debug.show_hotspot) {
@@ -2881,8 +2889,7 @@ static void obj_load_dict(entity_t *self, ng_value_t dict) {
 		self->dirty_use = 1;
 	}
 
-	// TODO
-	// self->use_lighting = (uint8_t)ng_dict_int_or(ng_dict(dict), NG_STRING("lighting"), 0);
+	self->use_lighting = (uint8_t)ng_dict_int_or(ng_dict(dict), NG_STRING("lighting"), 0);
 
 	if (self->type == ENTITY_TYPE_ACTOR) {
 		ng_point_t room_pos = ng_dict_point_or(ng_dict(dict), NG_STRING("roomsPosition"), self->pos);

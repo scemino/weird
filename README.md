@@ -291,7 +291,6 @@ Then build executable
 
 * [ ] cameraShipMotion
 * [ ] cameraStopShipMotion
-* [ ] cameraBounds
 * [ ] roomLayer
 * [ ] ambientLight
 * [ ] roomLightPosition
@@ -299,6 +298,7 @@ Then build executable
 * [ ] clampInWalkbox
 * [ ] preloadRoom
 * [ ] preloadSheet
+* [x] cameraBounds
 * [x] roomSize
 * [x] findAllActors (in TesterTron3000)
 * [x] cameraOffset

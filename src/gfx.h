@@ -13,6 +13,24 @@ static void _draw_rect(float x, float y, float w, float h) {
 	sgl_v2f(x + w, y + h);
 }
 
+typedef struct circle_t {
+	float cx;
+	float cy;
+	float radius;
+	int segments;
+} circle_t;
+
+static void draw_circle(circle_t circle) {
+	if (circle.segments <= 0)
+		circle.segments = 12;
+	sgl_begin_line_strip();
+	for (int i = 0; i <= circle.segments; ++i) {
+		float angle = (2.0f * (float)M_PI * i) / circle.segments;
+		sgl_v2f(circle.cx + cosf(angle) * circle.radius, circle.cy + sinf(angle) * circle.radius);
+	}
+	sgl_end();
+}
+
 static void _draw_corner(float x, float y, float rx, float ry) {
 	static float _SIN[16] = {
 		0.000000f,
@@ -194,8 +212,11 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, co
 		sgl_scale(sx, sy, 1.f);
 	}
 
-	color_t color = img->color;
-	color.a *= parent_color.a;
+	color_t color = (color_t){
+		parent_color.r * img->color.r, 
+		parent_color.g * img->color.g, 
+		parent_color.b * img->color.b, 
+		parent_color.a * img->color.a};
 	if (img->type == IMG_TEXT) {
 		font_render_text(img->text, color);
 	} else if (img->type == IMG_SHAPE) {
@@ -257,7 +278,7 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, co
 		if (!next_child)
 			break;
 		child_order = next_child->child_order;
-		gfx_draw_image(next_child, (ng_point_t){0, 0}, flip_x, color);
+		gfx_draw_image(next_child, (ng_point_t){0, 0}, flip_x, parent_color);
 	}
 
 	sgl_pop_matrix();

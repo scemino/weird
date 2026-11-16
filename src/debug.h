@@ -444,6 +444,7 @@ static void dbg_objects(void) {
 					igText("Layer %u", ent->layer);
 					igCheckbox("hidden", &ent->hidden);
 					igCheckbox("untouchable", &ent->untouchable);
+					igCheckbox("Use Lighting", &ent->use_lighting);
 					if (ent->sprite) {
 						igColorEdit4("Color", (float *)&ent->sprite->color.r, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
 					}
@@ -842,6 +843,30 @@ static void dbg_room(void) {
 					state->scene.room->walkboxes.needs_glue_walkboxes = 1;
 					state->scene.room->walkboxes.needs_build_graph = 1;
 				}
+			}
+			igColorEdit3("Ambient Light", &state->scene.room->ambient_light.r, 0);
+			for (uint32_t i = 0; i < MAX_LIGHTS; i++) {
+				ng_light_t *light = &state->scene.room->lights[i];
+				igPushIDInt(i);
+				char buf[64];
+				snprintf(buf, sizeof(buf), "Light %d", i);
+				if(igCollapsingHeader(buf, 0)) {
+					igCheckbox("Enabled", &light->enabled);
+					igDragFloat2("Position", &light->pos.x);
+					igColorEdit3("Color", &light->color.r, 0);
+					igColorEdit3("Color1", &light->color1.r, 0);
+					igColorEdit3("Color2", &light->color2.r, 0);
+					igDragFloat("Inner radius", &light->inner_radius);
+					igDragFloat("Outer radius", &light->outer_radius);
+					igDragFloat("Rate", &light->rate);
+					igDragFloat("Rate countdown", &light->rate_countdown);
+					igDragFloat("Brightness", &light->brightness);
+					igDragFloat("Clipping Rect X1", &light->clipping_rect.x1);
+					igDragFloat("Clipping Rect Y1", &light->clipping_rect.y1);
+					igDragFloat("Clipping Rect X2", &light->clipping_rect.x2);
+					igDragFloat("Clipping Rect Y2", &light->clipping_rect.y2);
+				}
+				igPopID();
 			}
 		}
 	}

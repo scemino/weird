@@ -424,7 +424,7 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
 		NG_ASSERT(obj->layer >= -5 && obj->layer < (MAX_LAYERS - 5));
 		obj->alpha_motor.float_value = ng_dict_float_or(ng_dict(j_entt), NG_STRING("alpha"), 1.0f);
 		obj->hidden = 0;
-		// TODO: obj->use_lighting = ng_dict_int_or(ng_dict(j_entt), NG_STRING("lighting"), 0);
+		obj->use_lighting = ng_dict_int_or(ng_dict(j_entt), NG_STRING("lighting"), 0);
 		// TODO: obj->render_group = ng_dict_int_or(ng_dict(j_entt), NG_STRING("renderGroup"), 0);
 
 		ng_string_t tmp_key = ng_dict_str(ng_dict(obj_table), NG_STRING("_key"));
@@ -619,8 +619,28 @@ static ng_room *room_add_with_name(arena_t *arena, ng_string_t room_key) {
 
 	room->wind_angle = ng_dict_float_or(j_room_obj, NG_STRING("windAngle"), 0.0f);
 	room->wind_speed = ng_dict_float_or(j_room_obj, NG_STRING("windSpeed"), 0.0f);
-	// TODO: room->ambient_light = ng_dict_color_or(j_room_obj, NG_STRING("ambient_light"), GGColor::White);
-	// TODO: lights
+	room->ambient_light = ng_dict_color_or(j_room_obj, NG_STRING("ambient_light"), (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+	ng_array_t *lights = ng_dict_arr(j_room_obj, NG_STRING("lights"));
+	if (lights) {
+		for (uint32_t light_index = 0; light_index < ng_arr_count(lights); light_index++) {
+			ng_dictionary_t *light_dict = ng_arr_dict(lights, light_index);
+			if (light_index >= MAX_LIGHTS)
+				break;
+
+			ng_light_t *light = &room->lights[light_index];
+			light->enabled = 1;
+			light->pos = ng_dict_point_or(light_dict, NG_STRING("pos"), (ng_point_t){0, 0});
+			light->color = ng_dict_color_or(light_dict, NG_STRING("color"), (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+			light->color1 = ng_dict_color_or(light_dict, NG_STRING("color1"), (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+			light->color2 = ng_dict_color_or(light_dict, NG_STRING("color2"), (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+			light->inner_radius = ng_dict_float_or(light_dict, NG_STRING("iradius"), 0.0f);
+			light->outer_radius = ng_dict_float_or(light_dict, NG_STRING("oradius"), 0.0f);
+			light->rate = ng_dict_float_or(light_dict, NG_STRING("rate"), 0.0f);
+			light->rate_countdown = ng_dict_float_or(light_dict, NG_STRING("rate_countdown"), 0.0f);
+			light->brightness = ng_dict_float_or(light_dict, NG_STRING("brightness"), 0.0f);
+			light->clipping_rect = ng_dict_rect_or(light_dict, NG_STRING("clipping"), (ng_rect_t){0, 0, 0, 0});
+		}
+	}
 
 	ng_array_t *zooms = ng_dict_arr(j_room_obj, NG_STRING("zoom"));
 	if (zooms && ng_arr_count(zooms) > 0) {
@@ -853,44 +873,16 @@ static void ng_room_update(ng_room *room, float elapsed_s) {
 	}
 	wb_update(&room->walkboxes, elapsed_s);
 
-	// Update dynamic room lighting using Perlin noise interpolation (15 iterations)
-	// struct GGColor* light = &self->_lights[0].color2;
-	// for (int i = 16; i > 1; --i) {
-	//     float noise_frequency = *(float*)((char*)light + 0x18);
-
-	//     /* Process light color calculation if frequency is a valid positive float */
-	//     if (noise_frequency != 0.0f) {
-	//         /* Calculate noise input based on global time and current color configuration */
-	//         float noise_input = (1.0f / noise_frequency) * g_gameTime;
-	//         float perlin_val = GGPerlinNoiseEx(noise_input, 0.5f);
-
-	//         /* Normalized target factor */
-	//         float target_factor = (perlin_val * 0.5f) + 0.5f;
-
-	//         /* Extract base and target light colors from memory offsets */
-	//         struct GGColor target_color = *(struct GGColor*)((char*)light + 0x1548);
-	//         struct GGColor base_color = *light;
-
-	//         /* Linear interpolation (lerp) for RGBA components */
-	//         struct GGColor final_color;
-	//         if (target_factor <= 0.0f) {
-	//             final_color = target_color;
-	//         } else if (target_factor < 1.0f) {
-	//             final_color.red   = (1.0f - target_factor) * target_color.red   + base_color.red   * target_factor;
-	//             final_color.green = (1.0f - target_factor) * target_color.green + base_color.green * target_factor;
-	//             final_color.blue  = (1.0f - target_factor) * target_color.blue  + base_color.blue  * target_factor;
-	//             final_color.alpha = (1.0f - target_factor) * target_color.alpha + base_color.alpha * target_factor;
-	//         } else {
-	//             final_color = base_color;
-	//         }
-
-	//         /* Apply calculated lighting color back to internal buffer */
-	//         *(struct GGColor*)((char*)light + 0x1538) = final_color;
-	//     }
-
-	//     /* Advance to next light array entry */
-	//     light = (struct GGColor*)((char*)light + sizeof(struct GGColor) * 6);
-	// }
+	for (int i = 0; i < MAX_LIGHTS; i++) {
+        ng_light_t* light = &room->lights[i];
+        if (light->rate > 0.0f) {
+            float noise_input = state->game.game_time * light->rate;
+            float noise_val = ps_perlin_noise_ex(noise_input, 0.5f);
+            light->color = color_blend(light->color1, light->color2, noise_val);
+        } else {
+			light->color = light->color1;
+		}
+    }
 
 	ng_room *room_snapshot = state->scene.room;
 
@@ -939,6 +931,56 @@ static void ng_room_update(ng_room *room, float elapsed_s) {
 		arrived_actor->has_arrived = 0;
 		vm_call_root_func(NG_STRING("_receiveActorArrived"), arrived_actor->table);
 	}
+}
+
+static inline float clamp_c(float c) {
+    if (!(c >= 1.0f/255.0f)) return 0.0f;      /* 0.00392156886f */
+    if (!(c <= 254.0f/255.0f)) return 1.0f;    /* 0.996078432f  */
+    return c;
+}
+
+static color_t room_actor_lighting(ng_room* this, entity_t* actor) {
+    color_t out = this->ambient_light;
+
+    for (int i = 0; i < MAX_LIGHTS; i++) {
+        ng_light_t *l = &this->lights[i];
+        if (!l->enabled)
+            continue;
+
+        float x1 = l->clipping_rect.x1, y1 = l->clipping_rect.y1;
+        float x2 = l->clipping_rect.x2, y2 = l->clipping_rect.y2;
+        if (x1 == 0 && y1 == 0 && x2 == 0 && y2 == 0) {
+            float r = l->outer_radius;
+            x1 = y1 = -r;
+            x2 = y2 =  r;
+        }
+
+        ng_point_t p;
+		obj_room_position(actor, &p);
+        float lx = l->pos.x, ly = l->pos.y;
+
+        if (p.x < lx + x1 || p.x > lx + x2 ||
+            p.y < ly + y1 || p.y > ly + y2)
+            continue;
+
+        float dx = p.x - lx, dy = p.y - ly;
+        float dist = sqrtf(dx*dx + dy*dy);
+        if (dist > l->outer_radius)
+            continue;
+
+        float t = 0.0f;
+        if (dist > l->inner_radius)
+            t = (dist - l->inner_radius) / (l->outer_radius - l->inner_radius);
+        float w = 1.0f - t;
+
+        color_t c;
+        c.r = clamp_c(w * l->color.r + t * out.r);
+        c.g = clamp_c(w * l->color.g + t * out.g);
+        c.b = clamp_c(w * l->color.b + t * out.b);
+        c.a = clamp_c(out.a);
+        out = c;
+    }
+    return out;
 }
 
 static void room_render_layer(ng_room *room, sort_entity_t *entities, int32_t layer, ng_point_t camera_pos) {
@@ -1003,10 +1045,14 @@ static void room_render_layer(ng_room *room, sort_entity_t *entities, int32_t la
 			if (entity->screen_space || (entity->layer + 5) != layer)
 				continue;
 
-			// TODO: use room_color
-			obj_render_attachments(entity, 0x8000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-			obj_render(entity);
-			obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+			color_t color = entity->color;
+			if(entity->use_lighting) {
+				color = room_actor_lighting(room, entity);
+			}
+
+			obj_render_attachments(entity, 0x8000, color);
+			obj_render(entity, color);
+			obj_render_attachments(entity, 0x1000, color);
 		}
 	}
 
@@ -1054,10 +1100,14 @@ static void room_render(ng_room *room, ng_point_t camera_pos) {
 		if (entity->screen_space || entity->layer)
 			continue;
 
-		// TODO: use room_color
-		obj_render_attachments(entity, 0x8000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-		obj_render(entity);
-		obj_render_attachments(entity, 0x1000, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
+		color_t color = entity->color;
+		if(entity->use_lighting) {
+			color = room_actor_lighting(room, entity);
+		}
+			
+		obj_render_attachments(entity, 0x8000, color);
+		obj_render(entity, color);
+		obj_render_attachments(entity, 0x1000, color);
 	}
 
 	sgl_pop_matrix();
@@ -1639,6 +1689,23 @@ static void room_debug_draw(ng_room *room) {
 		if (e->walking_flag) {
 			wb_debug_draw_path(&e->full_walk_path);
 		}
+	}
+
+	for(uint32_t i = 0; i < MAX_LIGHTS; ++i) {
+		sgl_disable_texture();
+		if (room->lights[i].enabled) {
+			float room_center_x = state->scene.room->room_source_size.x * 0.5f;
+			float room_center_y = state->scene.room->room_source_size.y * 0.5f;
+
+			float cam_offset_x = state->scene.camera_position.x - room_center_x;
+			float cam_offset_y = state->scene.camera_position.y - room_center_y;
+			
+			sgl_c4f(room->lights[i].color1.r, room->lights[i].color1.g, room->lights[i].color1.b, 1);
+			draw_circle((circle_t){room->lights[i].pos.x - cam_offset_x, room->lights[i].pos.y - cam_offset_y, room->lights[i].inner_radius, 24});
+			sgl_c4f(room->lights[i].color2.r, room->lights[i].color2.g, room->lights[i].color2.b, 1);
+			draw_circle((circle_t){room->lights[i].pos.x - cam_offset_x, room->lights[i].pos.y - cam_offset_y, room->lights[i].outer_radius, 24});
+		}
+		sgl_enable_texture();
 	}
 }
 

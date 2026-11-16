@@ -156,7 +156,7 @@ static void scene_render_screen_entities(void) {
 			continue;
 
 		obj_render_attachments(entity, 0x8000, default_color);
-		obj_render(entity);
+		obj_render(entity, default_color);
 		obj_render_attachments(entity, 0x1000, default_color);
 	}
 }
