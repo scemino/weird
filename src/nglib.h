@@ -166,5 +166,14 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #include "parser.h"
 #include "compiler.h"
 #include "settings.h"
+
+#if defined(__GNUC__) || defined(__clang__)
+#  pragma GCC diagnostic push
+#  pragma clang diagnostic ignored "-Wincompatible-pointer-types"
+#endif
 #include "debug.h"
+#if defined(__GNUC__) || defined(__clang__)
+#  pragma GCC diagnostic pop
+#endif
+
 #include "app.h"

@@ -208,9 +208,10 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 
 	// Text mode
 	if (id == 0 || (state->settings.SAYLINE_MODE & 2) == 0) {
+		ng_value_t time_v;
 		obj_lip_sync_data(actor, ng_null()); // reset lipsync
 	text_mode:
-		ng_value_t time_v = vm_call_root_func(NG_STRING("_startSayline"),
+		time_v = vm_call_root_func(NG_STRING("_startSayline"),
 											  actor->table,
 											  ng_string(state->arena, text.data, text.size),
 											  ng_integer(flags),
@@ -262,7 +263,7 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 		actor->talkie_sid = sound;
 
 		char lip_path[256];
-		snprintf(lip_path, sizeof(lip_path), "%.*s_%d_%.*s.lip", (int)talkie_symbol.size, talkie_symbol.data, id, (int)state->game.language_vo.size, state->game.language_vo);
+		snprintf(lip_path, sizeof(lip_path), "%.*s_%d_%.*s.lip", (int)talkie_symbol.size, talkie_symbol.data, id, (int)state->game.language_vo.size, (char*)state->game.language_vo.data);
 		ng_value_t lip_lines = (ng_value_t){0};
 		if (ng_packs_entry(NG_STRING(lip_path)).len) {
 			lip_lines = load_lines(state->arena, ng_packs_read(state->arena, NG_STRING(lip_path)));

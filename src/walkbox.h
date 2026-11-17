@@ -243,7 +243,7 @@ static void wb_build_glued_walkbox_and_paths(walkboxes_t *this) {
 
 	wb_clear_glued(this);
 
-	wb_get_poly_lists(this, polyTree, 0, 0);
+	wb_get_poly_lists(this, (PolyNodeC*)polyTree, 0, 0);
 
 	clipper_destroy(clipper);
 	polytree_destroy(polyTree);
