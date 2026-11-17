@@ -193,20 +193,32 @@ static void scene_render_images(int sort) {
 			continue;
 
 		ng_point_t off = {0, 0};
-		// if (img->clamp_to_screen) {
-		//     ng_point_t scr;
-		//     scene_screen_size(&scr, LAYOUT_POINTS);
-		//     float bounds[4];
-		//     _img_bounds(img, bounds);
-		//     float l = img->pos.x + bounds[0], rt = img->pos.x + bounds[2];
-		//     float t = img->pos.y + bounds[1], b  = img->pos.y + bounds[3];
-		//     ng_point_t m = state->settings.SAFE_SAYLINE_MARGIN;
+		if (img->clamp_to_screen) {
+		    ng_point_t scr;
+		    scene_screen_size(&scr, LAYOUT_POINTS);
+		    float bounds[4];
+		    img_bounds(img, bounds);
+		    float l = img->pos.x + bounds[0], rt = img->pos.x + bounds[2];
+		    float t = img->pos.y + bounds[1], b  = img->pos.y + bounds[3];
+		    ng_point_t m = state->settings.SAFE_SAYLINE_MARGIN;
 
-		//     if (m.x <= l) { if (!(rt <= scr.x - m.x)) off.x = scr.x - rt - m.x; }
-		//     else          off.x = m.x - l;
-		//     if (m.y <= t) { if (!(b  <= scr.y - m.y)) off.y = scr.y - b  - m.y; }
-		//     else          off.y = m.y - t;
-		// }
+		    if (m.x <= l) { 
+				if (!(rt <= scr.x - m.x)) {
+					off.x = scr.x - rt - m.x; 
+				}
+			}
+		    else {
+				off.x = m.x - l;
+			}
+		    if (m.y <= t) { 
+				if (!(b  <= scr.y - m.y)) {
+					off.y = scr.y - b  - m.y; 
+				}
+			}
+		    else {
+				off.y = m.y - t;
+			}
+		}
 
         sgl_push_matrix();
         sgl_translate(off.x, off.y, 0);

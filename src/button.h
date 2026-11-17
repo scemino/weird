@@ -7,7 +7,7 @@ static ng_point_t img_pos(ng_game_image *img) {
 	return pos;
 }
 
-static void img_bounds(ng_game_image *img, float bounds[4]) {
+static void img_bounds_only(ng_game_image *img, float bounds[4]) {
 	if (!img || img->type == IMG_SPINE) {
 		// TODO: implement bounds for spine images
 		bounds[0] = 0.0f;
@@ -39,10 +39,10 @@ static void img_bounds(ng_game_image *img, float bounds[4]) {
 		bounds[2] = img->line.p2.x;
 		bounds[3] = img->line.p2.y;
 	} else if (img->type == IMG_SHAPE) {
-		bounds[0] = -rect_width(img->shape.rect) * 0.5f;
-		bounds[1] = -rect_height(img->shape.rect) * 0.5f;
-		bounds[2] = rect_width(img->shape.rect) * 0.5f;
-		bounds[3] = rect_height(img->shape.rect) * 0.5f;
+		bounds[0] = img->shape.rect.x1;
+		bounds[1] = img->shape.rect.y1;
+		bounds[2] = img->shape.rect.x2;
+		bounds[3] = img->shape.rect.y2;
 	} else if (img->type == IMG_IMAGE) {
 		if (img->image && img->image->ss_img) {
 			ng_spritesheet_image *ss_img = img->image->ss_img;
@@ -104,6 +104,28 @@ static void img_bounds(ng_game_image *img, float bounds[4]) {
 	} else {
 		NG_ASSERT(0 && "Invalid image type");
 	}
+}
+
+static void img_bounds(ng_game_image *img, float r[4]) {
+	img_bounds_only(img, r);
+	if (!img)
+		return;
+	float minx = r[0], miny = r[1], maxx = r[2], maxy = r[3];
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		ng_game_image *c = state->gfx.images.data[i];
+		if (c->parent != img)
+			continue;
+		float cr[4];
+		img_bounds(c, cr);
+		maxx = fmaxf(maxx, c->pos.x + cr[2]);
+		maxy = fmaxf(maxy, c->pos.y + cr[3]);
+		minx = fminf(minx, c->pos.x + cr[0]);
+		miny = fminf(miny, c->pos.y + cr[1]);
+	}
+	r[0] = minx * (img->scale.x == 0.f ? 1.f : img->scale.x);
+	r[1] = miny * (img->scale.y == 0.f ? 1.f : img->scale.y);
+	r[2] = maxx * (img->scale.x == 0.f ? 1.f : img->scale.x);
+	r[3] = maxy * (img->scale.y == 0.f ? 1.f : img->scale.y);
 }
 
 static void _img_bounds(ng_game_image *img, float *bounds) {

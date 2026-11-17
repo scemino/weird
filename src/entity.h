@@ -1696,7 +1696,7 @@ static void obj_render_attachments(entity_t *e, uint32_t type, color_t room_colo
 			ng_point_t screen_pos = room_to_screen(img_pos, CAM_OPT_TRANSLATE);
 
 			// Clamp position inside safe sayline margins if flag 0x100000 is active
-			if (att->flags & FLAG_CLAMP_SAYLINE_MARGIN) {
+			if (!(att->flags & FLAG_CLAMP_SAYLINE_MARGIN)) {
 				float half_w = att->image_size.x * 0.5f;
 				float half_h = att->image_size.y * 0.5f;
 

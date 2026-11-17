@@ -86,9 +86,9 @@ Then build executable
 
 ## Known Bugs
 
-* [ ] vendor text bubble not visible
 * [ ] invalid color icon in settings
 * [ ] hover text is visible during cutscene
+* [x] vendor text bubble not visible
 * [x] string format
 * [x] weird spine render sometimes (ex: guybrush on the bench)
 * [x] cannot grab inventory item just by clicking on it and move mouse

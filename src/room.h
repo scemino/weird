@@ -1443,13 +1443,13 @@ static void _room_process_entity(entity_t *entity, ng_point_t room_pos, ng_point
 	float posY = target_pos.y;
 
 	uint32_t layer = entity->layer;
-	NG_ASSERT(layer >= -5 && layer < (MAX_LAYERS - 5));
+	NG_ASSERT(layer >= 0 && layer < MAX_LAYERS);
 	if (layer != 0) {
 		float half_width = entity->room->room_source_size.x * 0.5f;
 		float half_height = entity->room->room_source_size.y * 0.5f;
 
-		float parallax_y = entity->room->layer_parallax[5 + layer].y;
-		float parallax_x = entity->room->layer_parallax[5 + layer].x;
+		float parallax_y = entity->room->layer_parallax[layer].y;
+		float parallax_x = entity->room->layer_parallax[layer].x;
 
 		float offset_x = -(camera_pos.x - half_width) * parallax_x;
 		float offset_y = -(camera_pos.y - half_height) * (parallax_y - entity->controller_dist);
