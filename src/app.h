@@ -719,7 +719,9 @@ static void app_event(const sapp_event *event) {
 			state->pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
 		}
 		state->cursor.pos = scene_translate_touch_location((ng_point_t){event->mouse_x, event->mouse_y});
-		app_update_hover();
+		if (!state->scene.input_on_delay && state->game.input_state & 0x11) {
+			app_update_hover();
+		}
 		vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(state->cursor.pos.x, state->cursor.pos.y));
 
 		{
@@ -866,7 +868,9 @@ static void app_frame(void) {
 		scene_update(frame_time_s);
 		vm_run_threads(frame_time_s);
 		sayline_update(frame_time_s);
-		app_update_hover();
+		if(!state->scene.input_on_delay && state->game.input_state & 1) {
+			app_update_hover();
+		}
 	}
 
 	float dw = sapp_widthf();

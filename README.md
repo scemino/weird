@@ -87,7 +87,7 @@ Then build executable
 ## Known Bugs
 
 * [ ] invalid color icon in settings
-* [ ] hover text is visible during cutscene
+* [x] hover text is visible during cutscene
 * [x] vendor text bubble not visible
 * [x] string format
 * [x] weird spine render sometimes (ex: guybrush on the bench)
@@ -487,14 +487,13 @@ Then build executable
 
 ### Callbacks
 
-* [ ] _receiveRefreshPrefs
 * [ ] _receiveClickedBlocked
 * [ ] _receiveClickedDragAt
 * [ ] _receiveTouchCanceled
-* [ ] _receiveMouseMoved
 * [ ] _receiveAnimatonViewer
 * [ ] _receiveControllerPos
 * [ ] _receiveSwipe
+* [x] _receiveMouseMoved
 * [x] _receiveMouseWheel
 * [x] receivePreSaveGame
 * [x] _receivePreSaveGame
