@@ -368,8 +368,6 @@ Then build executable
 * [ ] preloadSpine
 * [ ] preloadEmitter
 * [ ] actorSpineAttachment
-* [ ] actorHideLayer
-* [ ] actorShowLayer
 * [ ] actorScaledWalkSpeed
 * [ ] isActorInTrigger
 * [ ] actorSkew

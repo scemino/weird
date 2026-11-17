@@ -758,6 +758,10 @@ static void app_event(const sapp_event *event) {
 			state->touchmoved = false;
 			state->touchbegan_pos = state->cursor.pos;
 			state->down_button = NULL;
+			if ((state->game.game_time - state->scene.last_click_time) < state->settings.DOUBLE_CLICK_TIME) {
+				flags |= 0x80;
+			}
+			state->scene.last_click_time = state->game.game_time;
 		} else {
 			state->down_button = NULL;
 			if (state->scene.drag_button_id) {
@@ -780,8 +784,9 @@ static void app_event(const sapp_event *event) {
 			}
 
 			if (!(state->game.input_state & 1)) {
-				const char *func_name = is_down ? "_receiveClickedDownOffButton" : "_receiveClickedUpOffButton";
-				vm_call_root_func(NG_STRING(func_name), ng_point((float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y));
+				if(!is_down) {
+					vm_call_root_func(NG_STRING("_receiveClickedUpOffButton"), ng_point((float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y));
+				}
 				break;
 			}
 		} else if (!(state->game.input_state & 1)) {
