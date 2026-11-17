@@ -356,6 +356,12 @@ static int32_t cmdPauseYack(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
+static int32_t cmdEmitterProp(dink_thread_t *thread, uint32_t num_params) {
+	(void)thread;
+	(void)num_params;
+	return 0;
+}
+
 static void gamelib_init(void) {
 	vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
 	vm_add_native_func("inYack", 0, 0, cmdInYack);
@@ -395,4 +401,5 @@ static void gamelib_init(void) {
 	vm_add_native_func("yackDoOverride", 0, 0, cmdYackDoOverride);
 	vm_add_native_func("endYack", 0, 0, cmdEndYack);
 	vm_add_native_func("pauseYack", 1, 1, cmdPauseYack);
+	vm_add_native_func("emitterProp", 3, 5, cmdEmitterProp);
 }

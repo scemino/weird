@@ -247,7 +247,6 @@ Then build executable
 * [ ] keyToString
 * [ ] quickMessage
 * [ ] copyGame
-* [ ] emitterProp
 * [ ] lightingFilter
 * [ ] distortionFilter
 * [ ] spyglassFilter
@@ -256,6 +255,7 @@ Then build executable
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] emitterProp
 * [x] pauseYack
 * [x] endYack
 * [x] yackDoOverride
