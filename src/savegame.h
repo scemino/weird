@@ -1002,21 +1002,13 @@ static ng_value_t savegame_create_save_dictionary(void) {
 	return result;
 }
 
-typedef struct {
-	ng_value_t save_dict;
-	ng_pack_data screenshot_data;
-	int32_t slot;
-} savegame_save_context_t;
-
-static savegame_save_context_t g_save_context = {0};
-
 static void savegame_save_to_slot(int32_t slot) {
 	if (slot < 0 || slot > 9) {
 		// save thumbnail PNG
 		char path[256];
 		snprintf(path, sizeof(path), "Savegame%d.png", -slot);
 		FILE* f = fopen(path, "wb");
-		fwrite(g_save_context.screenshot_data.data, 1, g_save_context.screenshot_data.size, f);
+		fwrite(state->save.screenshot_data.data, 1, state->save.screenshot_data.size, f);
 		fclose(f);
 
 		// save savegame data to buffer and encrypt it
@@ -1027,7 +1019,7 @@ static void savegame_save_to_slot(int32_t slot) {
 		ng_pack_writer writer = {0};
 		writer.arena = state->arena;
 		writer.string_dict = NULL;
-		ng_pack_write_dict(&writer, &stream, g_save_context.save_dict);
+		ng_pack_write_dict(&writer, &stream, state->save.save_dict);
 
 		uint64_t data_size = stream.get_pos(&stream);
 		ng_decrypt_savefile_data(buffer, data_size);
@@ -1045,13 +1037,14 @@ static void savegame_save_to_slot(int32_t slot) {
 			fprintf(stderr, "Can't save in cutscene or yack.\n");
 			return;
 		}
-		return;
-	}
+	} else {
+		state->save.save_dict = savegame_create_save_dictionary();
+		state->save.slot = slot;
 
-	if (!slot) {
-		g_save_context.save_dict = savegame_create_save_dictionary();
-		g_save_context.slot = slot;
-		vm_call_root_func(NG_STRING("_receiveSaveUI"), ng_null());
+		if (!slot) {
+			vm_call_root_func(NG_STRING("_receiveSaveUI"), ng_null());
+		}
+
 	}
 
 	state->save.pending = 1;

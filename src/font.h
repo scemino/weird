@@ -217,7 +217,7 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 			ng_font_image_entry_t *entry = ng_hmgetp_null(text->font->images, codepoint);
 			if (entry) {
 				x += entry->value.image->ss_img->sourceSize.x + entry->value.advance;
-				uint32_t word_size = i - last_word_index;
+				uint32_t word_size = i - last_word_index + 1;
 				if (word_size) {
 					NG_ASSERT(word_count < 256);
 					words[word_count].text.data = &str.data[last_word_index];

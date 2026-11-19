@@ -42,7 +42,7 @@
 
 * [ ] invalid color icon in settings
 * [x] can't hear any sound
-* [ ] autosavegame crashes
+* [x] autosavegame crashes
 * [x] hover text is visible during cutscene
 * [x] vendor text bubble not visible
 * [x] string format

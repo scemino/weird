@@ -908,12 +908,15 @@ static void app_frame(void) {
 
 	if(state->save.pending == 1) {
 		state->save.pending = 0;
-		ng_string_t save_name = NG_STRING("Savegame");
 		ng_pack_data screenshot_data = take_screenshot();
-		g_save_context.screenshot_data = screenshot_data;
-		ng_game_image* img = _savegame_image_with_data(screenshot_data, save_name);
-		scene_add(img);
-		vm_call_root_func(NG_STRING("_receiveSaveUI2"), ng_pointer(img));
+		state->save.screenshot_data = screenshot_data;
+		if(state->save.slot == 0) {
+			ng_game_image* img = _savegame_image_with_data(screenshot_data, NG_STRING("Savegame"));
+			scene_add(img);
+			vm_call_root_func(NG_STRING("_receiveSaveUI2"), ng_pointer(img));
+		} else {
+			savegame_save_to_slot(-state->save.slot);
+		}
 	}
 }
 

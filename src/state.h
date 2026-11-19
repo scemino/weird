@@ -1851,6 +1851,9 @@ typedef struct app_state_t {
 	char **argv;
 
 	struct {
+		ng_value_t save_dict;
+		ng_pack_data screenshot_data;
+		int32_t slot;
 		uint8_t pending;
 	} save;
 
