@@ -35,18 +35,18 @@ static int32_t cmdPlaySoundAt(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t sound_text = (ng_string_t){0, 0};
 
 	if (num_params >= 3) {
-		if (vm_get_type(thread, num_params - 1) == NGString) {
-			sound_text = ng_str(vm_get(thread, num_params - 1));
+		if (vm_get_type(thread, 2) == NGString) {
+			sound_text = ng_str(vm_get(thread, 2));
 		} else {
-			is_global = to_int(vm_get(thread, num_params - 1));
+			is_global = to_int(vm_get(thread, 2));
 		}
 	}
 
 	if (num_params == 4) {
-		if (vm_get_type(thread, num_params - 1) == NGString) {
-			sound_text = ng_str(vm_get(thread, num_params - 1));
+		if (vm_get_type(thread, 3) == NGString) {
+			sound_text = ng_str(vm_get(thread, 3));
 		} else {
-			is_global = to_int(vm_get(thread, num_params - 1));
+			is_global = to_int(vm_get(thread, 3));
 		}
 	}
 
@@ -65,10 +65,8 @@ static int32_t cmdPlaySoundAt(dink_thread_t *thread, uint32_t num_params) {
 			if (!e) {
 				handle_id = audio_play_event_by_id(event_id, is_global);
 			} else {
-				ng_quad_t hotspot;
-				obj_hotspot(e, &hotspot);
-				point.x = (hotspot.p1.x + hotspot.p2.x + hotspot.p3.x + hotspot.p4.x) * 0.25f;
-				point.y = (hotspot.p1.y + hotspot.p2.y + hotspot.p3.y + hotspot.p4.y) * 0.25f;
+				point.x = (e->hotspot.p1.x + e->hotspot.p2.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f + e->pos.x;
+				point.y = (e->hotspot.p1.y + e->hotspot.p2.y + e->hotspot.p3.y + e->hotspot.p4.y) * 0.25f + e->pos.y;
 
 				handle_id = audio_play_event_at(event_id, point.x, point.y, 0, is_global);
 				entity_obj = e;

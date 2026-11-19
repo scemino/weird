@@ -9,52 +9,6 @@ typedef struct _audio_handle_t {
 	uint64_t pos;
 } _audio_handle_t;
 
-static void audio_init(void) {
-	FMOD_RESULT result = FMOD_Studio_System_Create(&state->audio.studio_system, FMOD_VERSION);
-	if (result != FMOD_OK) {
-		fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
-		exit(-1);
-	}
-
-	FMOD_STUDIO_ADVANCEDSETTINGS settings = {0};
-	settings.cbsize = sizeof(FMOD_STUDIO_ADVANCEDSETTINGS);
-	result = FMOD_Studio_System_GetAdvancedSettings(state->audio.studio_system, &settings);
-	if (result != FMOD_OK) {
-		fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
-		exit(-1);
-	}
-	settings.encryptionkey = "skkpycwtxzxnbozd0hb1ial0hxnrbuo0";
-	result = FMOD_Studio_System_SetAdvancedSettings(state->audio.studio_system, &settings);
-	if (result != FMOD_OK) {
-		fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
-		exit(-1);
-	}
-
-	result = FMOD_Studio_System_Initialize(state->audio.studio_system, 512, FMOD_STUDIO_INIT_NORMAL, FMOD_INIT_NORMAL, 0);
-	if (result != FMOD_OK) {
-		fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
-		exit(-1);
-	}
-
-	FMOD_Studio_System_GetCoreSystem(state->audio.studio_system, &state->audio.system);
-
-	_audio_handle_t *audio_handles = ARENA_ALLOC_ARRAY(state->audio.arena, _audio_handle_t, 100);
-	pool_init(&state->audio_pool, audio_handles, sizeof(_audio_handle_t) * 100, sizeof(_audio_handle_t), AlignOf(_audio_handle_t));
-}
-
-static void show_sound_text(ng_string_t text, entity_t *obj) {
-	if (!text.size) {
-		return;
-	}
-
-	ng_value_t param_entity_table = {0};
-	if (obj) {
-		param_entity_table = obj->table;
-	}
-
-	vm_call_root_func(NG_STRING("_soundText"), ng_string(state->arena, text.data, text.size), param_entity_table);
-}
-
 static FMOD_RESULT _audio_open(const char *name, unsigned int *filesize, void **handle, void *userdata) {
 	arena_t *arena = state->audio.arena;
 	ng_pack_data data = ng_packs_read_raw(arena, NG_STRING(name));
@@ -87,21 +41,82 @@ static FMOD_RESULT _audio_seek(void *handle, unsigned int pos, void *userdata) {
 	return FMOD_OK;
 }
 
-static void audio_load_bank(ng_string_t bank_name) {
-	char buf[128];
-	snprintf(buf, sizeof(buf), "%.*s.bank", (int)bank_name.size, bank_name.data);
+static void audio_init(void) {
+	FMOD_RESULT result = FMOD_Studio_System_Create(&state->audio.studio_system, FMOD_VERSION);
+	if (result != FMOD_OK) {
+		fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
+		exit(-1);
+	}
+
+	FMOD_STUDIO_ADVANCEDSETTINGS settings = {0};
+	settings.cbsize = sizeof(FMOD_STUDIO_ADVANCEDSETTINGS);
+	result = FMOD_Studio_System_GetAdvancedSettings(state->audio.studio_system, &settings);
+	if (result != FMOD_OK) {
+		fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
+		exit(-1);
+	}
+	settings.encryptionkey = "skkpycwtxzxnbozd0hb1ial0hxnrbuo0";
+	result = FMOD_Studio_System_SetAdvancedSettings(state->audio.studio_system, &settings);
+	if (result != FMOD_OK) {
+		fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
+		exit(-1);
+	}
+
+	result = FMOD_Studio_System_Initialize(state->audio.studio_system, 512, FMOD_STUDIO_INIT_NORMAL, FMOD_INIT_NORMAL, 0);
+	if (result != FMOD_OK) {
+		fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
+		exit(-1);
+	}
+
+	FMOD_Studio_System_GetCoreSystem(state->audio.studio_system, &state->audio.system);
+
+	_audio_handle_t *audio_handles = ARENA_ALLOC_ARRAY(state->audio.arena, _audio_handle_t, 100);
+	pool_init(&state->audio_pool, audio_handles, sizeof(_audio_handle_t) * 100, sizeof(_audio_handle_t), AlignOf(_audio_handle_t));
+
 	FMOD_System_SetFileSystem(state->audio.system, _audio_open, _audio_close, _audio_read, _audio_seek, 0, 0, 0xFFFFFFFF);
+}
+
+static void show_sound_text(ng_string_t text, entity_t *obj) {
+	if (!text.size) {
+		return;
+	}
+
+	ng_value_t param_entity_table = {0};
+	if (obj) {
+		param_entity_table = obj->table;
+	}
+
+	vm_call_root_func(NG_STRING("_soundText"), ng_string(state->arena, text.data, text.size), param_entity_table);
+}
+
+static void audio_load_bank(ng_string_t bank_name) {
 	NG_ASSERT(state->audio.bank_count < MAX_BANKS);
 	FMOD_STUDIO_BANK **bank = &state->audio.banks[state->audio.bank_count++];
+
+	char buf[128];
+	snprintf(buf, sizeof(buf), "%.*s.bank", (int)bank_name.size, bank_name.data);
 	FMOD_RESULT result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
-	if (result == FMOD_OK) {
-		snprintf(buf, sizeof(buf), "%.*s.strings.bank", (int)bank_name.size, bank_name.data);
+	if (result != FMOD_OK) {
+		fprintf(stderr, "Can't load %s (%d)\n", buf, result);
+		return;
+	}
+
+	snprintf(buf, sizeof(buf), "%.*s.strings.bank", (int)bank_name.size, bank_name.data);
+	bool has_strings = ng_packs_entry(NG_STRING(buf)).len != 0;
+	result = FMOD_OK;
+	if (has_strings) {
+		result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
+		if (result != FMOD_OK) {
+			fprintf(stderr, "Can't load %s (%d)\n", buf, result);
+		}
+	}
+
+	if (!has_strings || result == FMOD_OK) {
+		snprintf(buf, sizeof(buf), "%.*s.assets.bank", (int)bank_name.size, bank_name.data);
 		if (ng_packs_entry(NG_STRING(buf)).len != 0) {
 			result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
-		} else {
-			snprintf(buf, sizeof(buf), "%.*s.assets.bank", (int)bank_name.size, bank_name.data);
-			if (ng_packs_entry(NG_STRING(buf)).len != 0) {
-				result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
+			if (result != FMOD_OK) {
+				fprintf(stderr, "Can't load %s (%d)\n", buf, result);
 			}
 		}
 	}
@@ -253,7 +268,7 @@ static FMOD_STUDIO_EVENTDESCRIPTION *_audio_get_fmod_event(uint32_t event_id) {
 	FMOD_STUDIO_EVENTDESCRIPTION *event_desc = NULL;
 
 	if (FMOD_Studio_System_GetEvent(state->audio.studio_system, c_event_name, &event_desc) == FMOD_OK) {
-		FMOD_Studio_EventDescription_SetCallback(event_desc, _audio_event_callback, 0x22);
+		FMOD_Studio_EventDescription_SetCallback(event_desc, _audio_event_callback, FMOD_STUDIO_EVENT_CALLBACK_STOPPED | FMOD_STUDIO_EVENT_CALLBACK_DESTROYED);
 
 		event_cached_event_map_item *cached_event = ng_hmgetp_null(state->audio.event_cached_event_map, event_id);
 		if (!cached_event) {
@@ -491,7 +506,7 @@ static uint32_t audio_play_talkie_event_at(int32_t slot, ng_string_t talkie_id, 
 		instance_id = 0;
 	} else if (!FMOD_SUCCESS(FMOD_Studio_System_GetEvent(state->audio.studio_system, event_path, &event_desc))) {
 		instance_id = 0;
-	} else if (!FMOD_SUCCESS(FMOD_Studio_EventDescription_SetCallback(event_desc, _audio_programmer_sound_callback, 0x180))) {
+	} else if (!FMOD_SUCCESS(FMOD_Studio_EventDescription_SetCallback(event_desc, _audio_programmer_sound_callback, FMOD_STUDIO_EVENT_CALLBACK_DESTROY_PROGRAMMER_SOUND | FMOD_STUDIO_EVENT_CALLBACK_CREATE_PROGRAMMER_SOUND))) {
 		instance_id = 0;
 	} else if (!FMOD_SUCCESS(FMOD_Studio_EventDescription_CreateInstance(event_desc, &event_inst))) {
 		instance_id = 0;

@@ -1105,6 +1105,94 @@ static void dbg_stats(void) {
 	igEnd();
 }
 
+static char* _dbg_loading_state(FMOD_STUDIO_LOADING_STATE loading_state) {
+	switch(loading_state) {
+		case FMOD_STUDIO_LOADING_STATE_UNLOADING:
+			return "UNLOADING";
+		case FMOD_STUDIO_LOADING_STATE_UNLOADED:
+			return "UNLOADED";
+		case FMOD_STUDIO_LOADING_STATE_LOADING:
+			return "LOADING";
+		case FMOD_STUDIO_LOADING_STATE_LOADED:
+			return "LOADED";
+		case FMOD_STUDIO_LOADING_STATE_ERROR:
+			return "ERROR";
+		default:
+			return "UNKNOWN";
+	}
+}
+
+static char* _dbg_playback_state(FMOD_STUDIO_PLAYBACK_STATE playback_state) {
+	switch(playback_state) {
+		case FMOD_STUDIO_PLAYBACK_PLAYING:
+			return "PLAYING";
+		case FMOD_STUDIO_PLAYBACK_SUSTAINING:
+			return "SUSTAINING";
+		case FMOD_STUDIO_PLAYBACK_STOPPED:
+			return "STOPPED";
+		case FMOD_STUDIO_PLAYBACK_STARTING:
+			return "STARTING";
+		case FMOD_STUDIO_PLAYBACK_STOPPING:
+			return "STOPPING";
+		default:
+			return "UNKNOWN";
+	}
+}
+
+static void dbg_audio(void) {
+	static bool sounds_open = true;
+
+	igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
+	igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
+	if (igBegin("Sounds", &sounds_open, 0)) {
+		igText("Num Sounds: %zu", ng_hmlenu(state->audio.event_cached_event_map));
+		if (igBeginTable("Sounds", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg)) {
+			igTableSetupColumnEx("Name", 0, 200, 0);
+			igTableSetupColumnEx("Instance", 0, 40, 0);
+			igTableSetupColumnEx("P. State", 0, 40, 0);
+			igTableSetupColumnEx("L. State", 0, 40, 0);
+			igTableSetupColumnEx("Volume", 0, 40, 0);
+			igTableHeadersRow();
+			
+			for (uint32_t i = 0; i < ng_hmlen(state->audio.event_cached_event_map); i++) {
+				event_cached_event_map_item *entry = &state->audio.event_cached_event_map[i];
+				char path[256];
+				FMOD_Studio_EventDescription_GetPath(entry->value, path, sizeof(path), 0);
+				int instance_count = 0;
+				FMOD_Studio_EventDescription_GetInstanceCount(entry->value, &instance_count);
+				FMOD_STUDIO_LOADING_STATE loading_state;
+				FMOD_Studio_EventDescription_GetSampleLoadingState(entry->value, &loading_state);
+				FMOD_STUDIO_EVENTINSTANCE *instances[32];
+				int instance_count_list = 0;
+				FMOD_Studio_EventDescription_GetInstanceList(entry->value, instances, 32, &instance_count_list);
+				
+				for (uint32_t j = 0; j < instance_count_list; j++) {
+					FMOD_STUDIO_PLAYBACK_STATE playback_state;
+					FMOD_Studio_EventInstance_GetPlaybackState(instances[j], &playback_state);
+					float volume, final_volume;
+					FMOD_Studio_EventInstance_GetVolume(instances[j], &volume, &final_volume);
+
+					igTableNextRow();
+					igTableNextColumn();
+					igText("%s", path);
+					igTableNextColumn();
+					igText("#%d", j);
+					igTableNextColumn();
+					igText("%s", _dbg_playback_state(playback_state));
+					igTableNextColumn();
+					igText("%s", _dbg_loading_state(loading_state));
+					igTableNextColumn();
+					igText("%.2f - %.2f", volume, final_volume);
+				}
+			}
+			igEndTable();
+		}
+	}
+	igEnd();
+
+	
+}
+
 static void dbg_draw(void) {
 	arena_reset(_dbg_state.dbg_arena);
 	dbg_stats();
@@ -1120,4 +1208,5 @@ static void dbg_draw(void) {
 	dbg_sokol_gfx();
 	dbg_actors();
 	dbg_attachments();
+	dbg_audio();
 }
