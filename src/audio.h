@@ -10,29 +10,39 @@ typedef struct _audio_handle_t {
 } _audio_handle_t;
 
 static FMOD_RESULT _audio_open(const char *name, unsigned int *filesize, void **handle, void *userdata) {
-	arena_t *arena = state->audio.arena;
-	ng_pack_data data = ng_packs_read_raw(arena, NG_STRING(name));
+	ng_pack_file_info info = ng_packs_entry(NG_STRING(name));
+	if (info.len == 0) return FMOD_ERR_FILE_NOTFOUND;
+
+	os_mutex_lock(&state->audio.callback_mutex);
 	_audio_handle_t *h = pool_alloc(&state->audio_pool);
-	h->name = name;
-	h->data = data;
+	os_mutex_unlock(&state->audio.callback_mutex);
+	if (!h) return FMOD_ERR_MEMORY;
+
+	h->data = (ng_pack_data){.data = malloc(info.len), .size = info.len};
+	ng_packs_read_raw_buf(NG_STRING(name), h->data);
 	h->pos = 0;
-	*filesize = data.size;
+	*filesize = (unsigned int)info.len;
 	*handle = h;
 	return FMOD_OK;
 }
 
 static FMOD_RESULT _audio_close(void *handle, void *userdata) {
-	pool_free(&state->audio_pool, handle);
+	_audio_handle_t *h = handle;
+	free(h->data.data);
+	os_mutex_lock(&state->audio.callback_mutex);
+	pool_free(&state->audio_pool, h);
+	os_mutex_unlock(&state->audio.callback_mutex);
 	return FMOD_OK;
 }
 
 static FMOD_RESULT _audio_read(void *handle, void *buffer, unsigned int sizebytes, unsigned int *bytesread, void *userdata) {
-	_audio_handle_t *h = (_audio_handle_t *)handle;
-	uint64_t size = NG_MIN(sizebytes, h->data.size - h->pos);
+	_audio_handle_t *h = handle;
+	uint64_t avail = h->pos < h->data.size ? h->data.size - h->pos : 0;
+	uint64_t size = NG_MIN((uint64_t)sizebytes, avail);
 	memcpy(buffer, h->data.data + h->pos, size);
 	h->pos += size;
 	*bytesread = (unsigned int)size;
-	return FMOD_OK;
+	return size < sizebytes ? FMOD_ERR_FILE_EOF : FMOD_OK;
 }
 
 static FMOD_RESULT _audio_seek(void *handle, unsigned int pos, void *userdata) {
@@ -62,7 +72,7 @@ static void audio_init(void) {
 		exit(-1);
 	}
 
-	result = FMOD_Studio_System_Initialize(state->audio.studio_system, 512, FMOD_STUDIO_INIT_NORMAL, FMOD_INIT_NORMAL, 0);
+	result = FMOD_Studio_System_Initialize(state->audio.studio_system, 512, FMOD_STUDIO_INIT_SYNCHRONOUS_UPDATE, FMOD_INIT_NORMAL, 0);
 	if (result != FMOD_OK) {
 		fprintf(stderr, "FMOD error! (%d) %s\n", result, FMOD_ErrorString(result));
 		exit(-1);
