@@ -166,7 +166,7 @@ static void btn_bounds(ng_button *button, float *bounds) {
 	}
 
 	float local[4];
-	img_bounds(button->img, local);
+	img_bounds_only(button->img, local);
 
 	bounds[0] = parent_x + (button->img->pos.x + local[0]) * outer_scale;
 	bounds[2] = parent_x + (button->img->pos.x + local[2]) * outer_scale;

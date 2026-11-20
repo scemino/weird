@@ -83,47 +83,48 @@ static void app_quit_now(void) {
 	sapp_quit();
 }
 
+static void app_button_event(ng_button *btn, int event, ng_point_t pos) {
+	dink_func_closure_t *closure = ng_func(btn->code);
+	dink_thread_t *thread = vm_new_thread();
+	vm_push(thread, btn->id);
+	vm_push(thread, ng_integer(event));
+	vm_push(thread, ng_point(pos.x, pos.y));
+	vm_push(thread, ng_integer(0));
+	vm_call_closure(thread, ng_null(), closure, 4, 0);
+}
+
+static int app_update_button_hover(void) {
+	ng_point_t pos = state->cursor.pos;
+	ng_button *hb = scene_find_button_at(pos);
+	ng_button *last = state->hover_button;
+	if (last && last->deleted)
+		last = NULL;
+
+	if (!hb) {
+		if (last)
+			app_button_event(last, BUTTON_EVENT_LEAVE, pos);
+		state->hover_button = NULL;
+		return 0;
+	}
+	if (hb == last) {
+		app_button_event(hb, BUTTON_EVENT_LOITER, pos);
+		return 1;
+	}
+	if (last)
+		app_button_event(last, BUTTON_EVENT_LEAVE, pos);
+	if (!state->down_button || hb == state->down_button) {
+		app_button_event(hb, BUTTON_EVENT_ENTER, pos);
+		state->hover_button = hb;
+	}
+	return 1;
+}
+
 static void app_update_hover(void) {
-	// if (!scene_is_hover_active())
-	//     return;
+	if (state->scene.drag_button_id)
+		return;
 
 	ng_point_t pos = state->cursor.pos;
 	state->hover_image = scene_find_image_at(pos);
-	if (state->game.input_state & NG_INPUT_BUTTONS) {
-		ng_button *hover_button = scene_find_button_at(pos);
-		if (state->hover_button != hover_button) {
-			// mouse leave
-			if (state->hover_button) {
-				dink_func_closure_t *closure = ng_func(state->hover_button->code);
-				dink_thread_t *thread = vm_new_thread();
-				vm_push(thread, state->hover_button->id);
-				vm_push(thread, ng_integer(BUTTON_EVENT_LEAVE));
-				vm_push(thread, ng_point(pos.x, pos.y));
-				vm_push(thread, ng_integer(0));
-				vm_call_closure(thread, ng_null(), closure, 4, 0);
-			}
-
-			// mouse enter
-			if (hover_button) {
-				dink_func_closure_t *closure = ng_func(hover_button->code);
-				dink_thread_t *thread = vm_new_thread();
-				vm_push(thread, hover_button->id);
-				vm_push(thread, ng_integer(BUTTON_EVENT_ENTER));
-				vm_push(thread, ng_point(pos.x, pos.y));
-				vm_push(thread, ng_integer(0));
-				vm_call_closure(thread, ng_null(), closure, 4, 0);
-			}
-			state->hover_button = hover_button;
-		} else if (hover_button) {
-			dink_func_closure_t *closure = ng_func(hover_button->code);
-			dink_thread_t *thread = vm_new_thread();
-			vm_push(thread, state->hover_button->id);
-			vm_push(thread, ng_integer(BUTTON_EVENT_LOITER));
-			vm_push(thread, ng_point(pos.x, pos.y));
-			vm_push(thread, ng_integer(0));
-			vm_call_closure(thread, ng_null(), closure, 4, 0);
-		}
-	}
 
 	ng_room *room = state->scene.room;
 	if (room) {
@@ -699,6 +700,25 @@ static uint8_t _update_button_drag(ng_point_t pos) {
 	return 0;
 }
 
+static void app_invalidate_button_hover(ng_point_t pos) {
+	ng_button *b = state->down_button;
+	if (b && !b->deleted)
+		button_callback(&b->code, &b->id, BUTTON_EVENT_LEAVE, pos, 0);
+	state->hover_button = NULL;
+	state->down_button = NULL;
+}
+
+static void app_cancel_hover(ng_point_t pos) {
+	if (!state->hover_entity)
+		return;
+	ng_point_t room_pos = screen_to_room(pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
+	vm_call_root_func(NG_STRING("_hoverObject"),
+					  ng_integer(HOVER_LEAVE),
+					  state->hover_entity->table,
+					  ng_point(room_pos.x, room_pos.y));
+	state->hover_entity = NULL;
+}
+
 static void app_event(const sapp_event *event) {
 	if (simgui_handle_event(event))
 		return;
@@ -719,10 +739,16 @@ static void app_event(const sapp_event *event) {
 			state->pan_pos = (ng_point_t){event->mouse_x, event->mouse_y};
 		}
 		state->cursor.pos = scene_translate_touch_location((ng_point_t){event->mouse_x, event->mouse_y});
-		if (!state->scene.input_on_delay && state->game.input_state & 0x11) {
-			app_update_hover();
+		if (!(state->game.game_running_state & 0x11) && !state->scene.input_on_delay) {
+			ng_point_t ip = {(float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y};
+			int hit = (state->game.input_state & NG_INPUT_BUTTONS) ? app_update_button_hover() : 0;
+			if (hit) {
+				vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(ip.x, ip.y));
+			} else if (state->game.input_state & 0x11) {
+				vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(ip.x, ip.y));
+				app_update_hover();
+			}
 		}
-		vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(state->cursor.pos.x, state->cursor.pos.y));
 
 		{
 			float dx = state->cursor.pos.x - state->touchbegan_pos.x;
@@ -735,10 +761,12 @@ static void app_event(const sapp_event *event) {
 		if (state->touchmoved) {
 			if (!state->scene.drag_button_id) {
 				state->scene.drag_button_id = state->down_button;
-				// TODO: if (drag_button_id) invalidateButtonHover (@14005d901)
+				if (state->scene.drag_button_id) {
+					app_invalidate_button_hover(state->cursor.pos);
+				}
 			}
 			if (state->scene.drag_button_id) {
-				// TODO: cancelHover if _hover_entity (@14005d91d)
+				app_cancel_hover(state->cursor.pos);
 				if (state->game.input_state & 4) {
 					_update_button_drag(state->cursor.pos);
 				}
