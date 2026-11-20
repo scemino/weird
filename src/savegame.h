@@ -874,15 +874,19 @@ static ng_pack_data take_screenshot(void) {
 	#endif
 
 	int out_len = 0;
+	uint8_t* png_data = NULL;
 	uint8_t* png_data_src = stbi_write_png_to_mem(out_pixels, out_width*channels, out_width, out_height, channels, &out_len);
 	if (!png_data_src) {
 		fprintf(stderr, "Failed to write PNG\n");
+		out_len = 0;
+	} else {
+		png_data = ARENA_ALLOC_ARRAY(state->arena, uint8_t, out_len);
+		memcpy(png_data, png_data_src, out_len);
 	}
-	uint8_t* png_data = ARENA_ALLOC_ARRAY(state->arena, uint8_t, out_len);
-	memcpy(png_data, png_data_src, out_len);
 
 	free(src_pixels);
 	free(out_pixels);
+	STBIW_FREE(png_data_src);
 	return (ng_pack_data){.data = png_data, .size = out_len};
 }
 
