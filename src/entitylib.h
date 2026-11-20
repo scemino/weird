@@ -651,10 +651,14 @@ static int32_t cmdEntityZSort(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdEntityColor(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
-	if (e->sprite) {
-		color_t color = to_color_v(vm_get(thread, 1));
-		e->sprite->color = color_a(color, e->sprite->color.a);
+	
+	if(num_params == 1) {
+		vm_push(thread, ng_integer(color_to_int(e->color)));
+		return 1;
 	}
+
+	color_t color = to_color_v(vm_get(thread, 1));
+	e->color = color_a(color, e->sprite->color.a);
 	return 0;
 }
 
@@ -1154,6 +1158,25 @@ static int32_t cmdActorPlayRandomLoop(dink_thread_t *thread, uint32_t num_params
 	return 0;
 }
 
+static int32_t cmdIsActorInTrigger(dink_thread_t *thread, uint32_t num_params) {
+	(void)num_params;
+	entity_t* e = vm_get_entity(thread, 0);
+	ng_dictionary_t* table = 0;
+	if(e && state->scene.room) {
+		table = ng_dict(vm_get(thread, 1));
+	}
+
+	if(!e || !state->scene.room || !table) {
+		vm_push(state->arena, ng_integer(0));
+		return 1;
+	}
+
+	int32_t trigger_id = ng_dict_int(table, NG_STRING("_id"));
+	uint8_t in_trigger = obj_is_in_trigger(e, trigger_id, 1);
+	vm_push(thread, ng_integer(in_trigger));
+	return 1;
+}
+
 static void entitylib_init(void) {
 	vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
 	vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1172,7 +1195,7 @@ static void entitylib_init(void) {
 	vm_add_native_func("objectProp", 3, 3, cmdObjectProp);
 	vm_add_native_func("objectPosition", 1, 2, cmdObjectPosition);
 	vm_add_native_func("objectZSort", 1, 3, cmdEntityZSort);
-	vm_add_native_func("objectColor", 2, 2, cmdEntityColor);
+	vm_add_native_func("objectColor", 1, 2, cmdEntityColor);
 	vm_add_native_func("objectTargetPos", 1, 1, cmdObjectTargetPos);
 	vm_add_native_func("deleteObject", 1, 1, cmdDeleteObject);
 	vm_add_native_func("objectRotateFromTo", 5, 5, cmdObjectRotate);
@@ -1221,6 +1244,8 @@ static void entitylib_init(void) {
 	vm_add_native_func("actorFace", 2, 2, cmdActorFace);
 	vm_add_native_func("actorSetScreenSpace", 2, 2, cmdActorSetScreenSpace);
 	vm_add_native_func("isActorTalking", 0, 1, cmdIsActorTalking);
+	vm_add_native_func("actorColor", 1, 2, cmdEntityColor);
+	vm_add_native_func("isActorInTrigger", 2, 2, cmdIsActorInTrigger);
 
 	vm_add_native_func("isActor", 1, 1, cmdIsActor);
 	vm_add_native_func("createActor", 2, 3, cmdCreateActor);

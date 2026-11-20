@@ -323,14 +323,14 @@
 * [ ] preloadEmitter
 * [ ] actorSpineAttachment
 * [ ] actorScaledWalkSpeed
-* [ ] isActorInTrigger
 * [ ] actorSkew
 * [ ] objectAttachToLayer
-* [ ] actorColor
 * [ ] createObject
 * [ ] objectDetachEmitter
 * [ ] objectStartEmitter
 * [ ] objectKillEmitter
+* [x] isActorInTrigger
+* [x] actorColor
 * [x] objectUseLighting
 * [x] actorUseLighting
 * [x] playRandomLoop

@@ -3029,3 +3029,13 @@ int32_t obj_attach_emitter(entity_t *this, ng_string_t name, ng_string_t attach_
 static void obj_sprite_spine_set_random_loops(ng_spine_t *self, ng_value_t loops) {
 	self->random_loops = loops;
 }
+
+static uint8_t obj_is_in_trigger(entity_t *this, int32_t trigger_id, uint32_t in_exec_ok) {
+	for (uint32_t i = 0; i < MAX_TRIGGERS; i++) {
+		ng_trigger_t* trigger = &state->scene.room->triggers[i];
+		if(trigger->enabled && trigger->id == trigger_id) {
+			return room_is_in_trigger(state->scene.room, i, this->pos, in_exec_ok);
+		}
+	}
+	return 0;
+}

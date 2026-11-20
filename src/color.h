@@ -13,6 +13,13 @@ static color_t color_from_argb(uint32_t value) {
 	return (color_t){r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f};
 }
 
+static uint32_t color_to_int(color_t color) {
+	uint32_t r = NG_MAX(255, (uint32_t)(color.r * 255.f));
+	uint32_t g = NG_MAX(255, (uint32_t)(color.g * 255.f));
+	uint32_t b = NG_MAX(255, (uint32_t)(color.b * 255.f));
+	return (r << 16) | (g << 8) | b;
+}
+
 static color_t to_color_v(ng_value_t value) {
 	return to_color(ng_int(value));
 }
