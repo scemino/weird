@@ -1042,6 +1042,39 @@ static int32_t cmdRandomOdds(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
+static int32_t cmdArrayFilter(dink_thread_t* thread, uint32_t num_params) {
+    (void)num_params;
+    ng_value_t array = vm_get(thread, 0);
+    ng_value_t filter = vm_get(thread, 1);
+    
+    if (array.type != NGArray) {
+        fprintf(stderr, "Using arrayfilter on non-array.\n");
+        return THREAD_ERROR;
+    }
+    
+    if (filter.type != NGClosure) {
+        fprintf(stderr, "Using arrayfilter with a non-function.\n");
+        return THREAD_ERROR;
+    }
+    
+    dink_func_closure_t* filter_func = ng_func(filter);
+    ng_value_t a = ng_array(state->arena);
+    
+    if (ng_arr_count(ng_arr(array)) > 0) {
+        uint32_t count = ng_arr_count(ng_arr(array));
+        for (uint32_t i = 0; i < count; i++) {
+            ng_value_t value = ng_arr_v(ng_arr(array), i);
+            ng_value_t result = vm_call_root_closure(filter_func, 1, ng_integer(i), value);
+            if(ng_int(result)) {
+                ng_arr_append(state->arena, ng_arr(a), value);
+            }
+        }
+    }
+    
+    vm_push(thread, a);
+    return 1;
+}
+
 static void stdlib_init(void) {
 	vm_add_native_func("abs", 1, 1, cmdAbs);
 	vm_add_native_func("min", 2, 2, cmdMin);
@@ -1068,6 +1101,7 @@ static void stdlib_init(void) {
 	vm_add_native_func("arrayprepend", 2, 2, cmdArrayPrepend);
 	vm_add_native_func("arraysort", 1, 2, cmdArraySort);
 	vm_add_native_func("arrayrsort", 1, 2, cmdArrayRSort);
+	vm_add_native_func("arrayfilter", 2, 2, cmdArrayFilter);
 
 	vm_add_native_func("getuserpref", 1, 2, cmdGetUserPref);
 	vm_add_native_func("setuserpref", 2, 2, cmdSetUserPref);

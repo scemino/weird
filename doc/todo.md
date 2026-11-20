@@ -3,7 +3,6 @@
 * [ ] fix arena usage
 * [ ] fix mem usage
 * [ ] clean code
-* [ ] sound
 * [ ] shaders
 * [ ] improve savegame screenshot when filters will be applied
 * [ ] achievements
@@ -13,6 +12,7 @@
   * [ ] gamepad
   * [ ] touch
   * [x] keyboards
+* [x] sound
 * [x] savegames
   * [x] save thumbnail
   * [x] save yack
@@ -114,8 +114,8 @@
 ### [] Stdlib
 
 * [ ] motor
-* [ ] arrayfilter
 * [ ] appendfile
+* [x] arrayfilter
 * [x] arrayrsort
 * [x] randomodds
 * [x] hash
