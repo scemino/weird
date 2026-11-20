@@ -63,10 +63,6 @@
 		5D27C50A301B63DA00832EF7 /* cimgui.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5D27C36B301B519000832EF7 /* cimgui.cpp */; };
 		5D27C50D301B63F300832EF7 /* libdcimgui.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D27C500301B63C400832EF7 /* libdcimgui.a */; };
 		5D27C510301B671D00832EF7 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D27C335301B515400832EF7 /* main.m */; };
-		5D27C51D3024C31800832EF7 /* libfmod.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D27C5133024C01A00832EF7 /* libfmod.dylib */; };
-		5D27C5203024C3EC00832EF7 /* libfmod.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = 5D27C5133024C01A00832EF7 /* libfmod.dylib */; };
-		5D27C5233024F2A800832EF7 /* libfmodstudio.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D27C5223024F2A800832EF7 /* libfmodstudio.dylib */; };
-		5D27C5243024F2A800832EF7 /* libfmodstudio.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = 5D27C5223024F2A800832EF7 /* libfmodstudio.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		5D8400A930AE3E720014339C /* ascii.c in Sources */ = {isa = PBXBuildFile; fileRef = 5D84FFD630AE3C970014339C /* ascii.c */; };
 		5D8400AA30AE3E720014339C /* big5.c in Sources */ = {isa = PBXBuildFile; fileRef = 5D84FFD730AE3C970014339C /* big5.c */; };
 		5D8400AB30AE3E720014339C /* config.h in Sources */ = {isa = PBXBuildFile; fileRef = 5D84FFD830AE3C970014339C /* config.h */; };
@@ -159,18 +155,6 @@
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 1;
-		};
-		5D27C5213024C3EC00832EF7 /* Embed Libraries */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 10;
-			files = (
-				5D27C5243024F2A800832EF7 /* libfmodstudio.dylib in Embed Libraries */,
-				5D27C5203024C3EC00832EF7 /* libfmod.dylib in Embed Libraries */,
-			);
-			name = "Embed Libraries";
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
 
@@ -605,13 +589,11 @@
 			files = (
 				5D8400EB30AE3F500014339C /* libonig.a in Frameworks */,
 				5D27C50D301B63F300832EF7 /* libdcimgui.a in Frameworks */,
-				5D27C5233024F2A800832EF7 /* libfmodstudio.dylib in Frameworks */,
 				5D27C4FB301B638C00832EF7 /* libspine.a in Frameworks */,
 				5D27C46F301B51C100832EF7 /* Cocoa.framework in Frameworks */,
 				5D27C471301B51D700832EF7 /* MetalKit.framework in Frameworks */,
 				5D27C479301B520200832EF7 /* AVFoundation.framework in Frameworks */,
 				5D27C477301B51F600832EF7 /* Metal.framework in Frameworks */,
-				5D27C51D3024C31800832EF7 /* libfmod.dylib in Frameworks */,
 				5D27C47B301B521100832EF7 /* AudioToolbox.framework in Frameworks */,
 				5D27C473301B51DC00832EF7 /* QuartzCore.framework in Frameworks */,
 				5D27C475301B51F100832EF7 /* Foundation.framework in Frameworks */,
@@ -1393,7 +1375,6 @@
 				5D27C311301B512600832EF7 /* Sources */,
 				5D27C312301B512600832EF7 /* Frameworks */,
 				5D27C313301B512600832EF7 /* CopyFiles */,
-				5D27C5213024C3EC00832EF7 /* Embed Libraries */,
 			);
 			buildRules = (
 			);
@@ -1809,6 +1790,12 @@
 					../../libs/fmod/studio/lib,
 				);
 				OTHER_LDFLAGS = "";
+				"OTHER_LDFLAGS[arch=*]" = (
+					"-Llibs/fmod/core/lib",
+					"-Llibs/fmod/studio/lib",
+					"-lfmod",
+					"-lfmodstudio",
+				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SYSTEM_FRAMEWORK_SEARCH_PATHS = "";
 			};
@@ -1834,6 +1821,12 @@
 					../../libs/fmod/studio/lib,
 				);
 				OTHER_LDFLAGS = "";
+				"OTHER_LDFLAGS[arch=*]" = (
+					"-Llibs/fmod/core/lib",
+					"-Llibs/fmod/studio/lib",
+					"-lfmod",
+					"-lfmodstudio",
+				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SYSTEM_FRAMEWORK_SEARCH_PATHS = "";
 			};
