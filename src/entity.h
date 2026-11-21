@@ -195,16 +195,7 @@ static void obj_create_sprite(entity_t *this) {
 			ng_string_t emptyAnimName = NG_STRING("empty");
 			this->has_empty_anim = obj_has_animation(this, emptyAnimName);
 			if (this->has_empty_anim) {
-				// Play "empty" animation on track 1 with a 0.4s mix time
-				uint32_t anim_index = spine_anim_by_name(&this->sprite->spine, emptyAnimName);
-				spine_set_animation_ex(&this->sprite->spine,
-									   anim_index,
-									   1,
-									   0,    // loop
-									   1.0f, // speed
-									   0,    // start time
-									   0.4f  // mix/blend duration
-				);
+				obj_play_spine_anim_with_track(this, 1, emptyAnimName, 0.0f, 1.0f, 0, 0.4f);
 			}
 
 			vm_call_table_func_a(this->table, NG_STRING("receiveCreatedSpine"), 0, 0);
@@ -958,6 +949,23 @@ static ng_string_t obj_get_animation_real_name(entity_t *e, ng_string_t anim_nam
 	return result;
 }
 
+static void spine_anim_times(float duration, int flags, float start, float end, float *out_start, float *out_end) {
+	if (!(flags & (1 << 9))) {
+		// bit 9 = 0 : fractions of the duration
+		*out_start = start * duration;
+		*out_end = end * duration;
+	} else {
+		// bit 9 = 1 : seconds
+		*out_start = start;
+		if (end == 0.0f)
+			*out_end = duration;
+		else if (end < 0.0f)
+			*out_end = duration + end;
+		else
+			*out_end = end;
+	}
+}
+
 static uint8_t obj_play_spine_anim_with_track(entity_t *e, int track_index, ng_string_t name, float start_frac, float end_frac, int flags, float mix_duration) {
 	ng_game_image *img = e->sprite;
 	int anim_index = spine_anim_by_name(&img->spine, name);
@@ -975,23 +983,13 @@ static uint8_t obj_play_spine_anim_with_track(entity_t *e, int track_index, ng_s
 		return 0;
 	}
 
-	int loop = (flags >> 8) & 1; // bit 8 is loop flag
+	e->flags &= ~4u; // clear the full update flag for the next spine_update
+
+	int loop = (flags >> 8) & 1; // bit 8 = loop
 	NG_ASSERT(anim_index >= 0 && anim_index < img->spine.sp_skel->data->animationsCount);
 	float duration = img->spine.sp_skel->data->animations[anim_index]->duration;
-	float start_time = start_frac * duration;
-	float end_time = end_frac * duration;
-	if (!(flags & (1 << 9))) {
-		// Bit 9 NOT set: Normalized time inputs (0.0f to 1.0f)
-		start_time = start_frac * duration;
-		end_time = end_frac * duration;
-	} else {
-		// Bit 9 set: Absolute/Offset time inputs
-		if (end_time == 0.0f) {
-			end_time = duration;
-		} else if (end_time < 0.0f) {
-			end_time = duration + end_time; // Negative value specifies offset from total duration
-		}
-	}
+	float start_time, end_time;
+	spine_anim_times(duration, flags, start_frac, end_frac, &start_time, &end_time);
 	spine_set_animation_ex(&img->spine, anim_index, track_index, loop, start_time, end_time, mix_duration);
 	return 1;
 }
@@ -1034,7 +1032,7 @@ static uint8_t obj_play_anim(entity_t *e, ng_string_t anim_name, int flags, floa
 	return result;
 }
 
-static void obj_play_anims(arena_t *arena, entity_t *e, ng_array_t *anim_names, int flags, float start_frac, float end_frac, float mix_duration) {
+static void obj_play_anims(entity_t *e, ng_array_t *anim_names, int flags, float start_frac, float end_frac, float mix_duration) {
 	if (obj_is_in_current_room(e))
 		obj_create_sprite(e);
 
@@ -1054,12 +1052,11 @@ static void obj_play_anims(arena_t *arena, entity_t *e, ng_array_t *anim_names, 
 		if (first_anim == -1)
 			return;
 
-		int loop = (flags >> 8) & 1; // bit 8 is loop flag
 		int track_index = 0;
-		NG_ASSERT(first_anim >= 0 && first_anim < img->spine.sp_skel->data->animationsCount);
+		int loop = (flags >> 8) & 1;
 		float duration = img->spine.sp_skel->data->animations[first_anim]->duration;
-		float start_time = start_frac * duration;
-		float end_time = end_frac * duration;
+		float start_time, end_time;
+		spine_anim_times(duration, flags, start_frac, end_frac, &start_time, &end_time);
 		spine_set_animation_ex(&img->spine, first_anim, track_index, loop, start_time, end_time, mix_duration);
 
 		for (uint32_t i = 1; i < count; i++) {

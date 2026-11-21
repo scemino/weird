@@ -576,6 +576,7 @@ static void scene_check_events(void) {
 			scene_event_triggered(e, (ng_string_t){(uint8_t *)event->name.cstr, event->name.len});
 			vm_call_root_func(NG_STRING("_triggerEvent"), e->table, ng_string(state->arena, (uint8_t *)event->name.cstr, event->name.len));
 		}
+		_spine_rewind_triggered_events(&e->sprite->spine);
 	}
 }
 

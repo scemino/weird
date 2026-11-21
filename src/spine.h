@@ -90,8 +90,12 @@ static void _spine_event_listener(spAnimationState *sp_anim_state, spEventType s
 	}
 
 	case SP_ANIMATION_END: {
-		if (track_index == 0 && enable_logging) {
+		if (enable_logging) {
 			printf("End: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, track_index);
+		}
+
+		if(track_index == 0) {
+			_spine_trigger_actor_anim(actor, anim_name);
 		}
 		break;
 	}
@@ -134,12 +138,57 @@ static void _spine_event_listener(spAnimationState *sp_anim_state, spEventType s
 		_spine_trigger_actor_anim(actor, event_name);
 		break;
 	}
+
+	case SP_ANIMATION_DISPOSE: {
+		if (enable_logging) {
+			printf("Dispose: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, track_index);
+		}
+		_spine_trigger_actor_anim(actor, anim_name);
+		break;
+	}
+
 	default:
 		if (enable_logging) {
 			printf("Unhandled Spine event: %.*s %s (%d)\n", (int)actor->key.size, actor->key.data, anim_name, track_index);
 		}
 		break;
 	}
+}
+
+static uint32_t spine_max_update_intervals(void) {
+	uint32_t max_intervals = state->max_update_intervals;
+
+	if (max_intervals == 0) {
+		int32_t app_mode = 2; // TODO: app_render_quality();
+
+		int32_t default_value;
+		if (app_mode == 0) {
+			default_value = 3;
+		} else if (app_mode == 1 || app_mode == 2) {
+			default_value = 2;
+		} else {
+			default_value = 1;
+		}
+
+		max_intervals = ng_dict_int_or(ng_dict(state->default_prefs.data), NG_STRING("spineUpdateIntervals"), default_value);
+		if (max_intervals == 0) {
+			max_intervals = 1;
+		}
+
+		state->max_update_intervals = max_intervals;
+	}
+
+	return max_intervals;
+}
+
+static uint16_t spine_next_update_interval(void) {
+	uint32_t n = state->spine_next_update_interval_counter++;
+	return (uint16_t)((n + 1) % spine_max_update_intervals()) + 1;
+}
+
+static uint16_t spine_next_half_update_interval(void) {
+	uint32_t n = state->spine_next_update_interval_counter++;
+	return (uint16_t)((n + 1) % (spine_max_update_intervals() * 2)) + 1;
 }
 
 static void spine_make_instance(ng_spine_t *spine) {
@@ -151,6 +200,8 @@ static void spine_make_instance(ng_spine_t *spine) {
 	spine->sp_clip = sp_clip;
 	spine->sp_anim_state->listener = _spine_event_listener;
 	spine->sp_anim_state->userData = (void *)(uintptr_t)spine;
+	spine->update_interval = spine_next_update_interval();
+	spine->half_update_interval = spine_next_half_update_interval();
 	spSkeleton_setToSetupPose(sp_skel);
 	spAnimationState_update(sp_anim_state, 0.0f);
 	spAnimationState_apply(sp_anim_state, sp_skel);
@@ -180,7 +231,7 @@ static void spine_set_animation_ex(ng_spine_t *instance, int anim_index, int tra
 	if (entry) {
 		entry->animationStart = start_time;
 		if (start_time > 0.0f) {
-			entry->animationLast = start_time - 0.0001f;
+			entry->animationLast = start_time - 1.1920929e-07f;
 		}
 		entry->animationEnd = end_time;
 		if (mix_duration != 0.0f) {
@@ -205,34 +256,8 @@ static void _spine_rewind_triggered_events(ng_spine_t *instance) {
 	_spine_clear(instance->triggered_events, sizeof(instance->triggered_events));
 }
 
-static uint32_t spine_max_update_intervals(void) {
-	uint32_t max_intervals = state->max_update_intervals;
-
-	if (max_intervals == 0) {
-		int32_t app_mode = 2; // TODO: app_render_quality();
-
-		int32_t default_value;
-		if (app_mode == 0) {
-			default_value = 3;
-		} else if (app_mode == 1 || app_mode == 2) {
-			default_value = 2;
-		} else {
-			default_value = 1;
-		}
-
-		max_intervals = ng_dict_int_or(ng_dict(state->default_prefs.data), NG_STRING("spineUpdateIntervals"), default_value);
-		if (max_intervals == 0) {
-			max_intervals = 1;
-		}
-
-		state->max_update_intervals = max_intervals;
-	}
-
-	return max_intervals;
-}
-
 static uint16_t spine_frame_interval(int32_t factor) {
-	return (state->frame_count % spine_max_update_intervals() * factor) + 1;
+	return (uint16_t)(state->frame_count % (spine_max_update_intervals() * factor)) + 1;
 }
 
 static void spine_update(entity_t *e, ng_spine_t *this, float delta, uint8_t hidden) {
@@ -260,7 +285,6 @@ static void spine_update(entity_t *e, ng_spine_t *this, float delta, uint8_t hid
 	}
 
 	if (perform_full_update) {
-		_spine_rewind_triggered_events(this); // TODO: check this
 		spAnimationState_apply(this->sp_anim_state, this->sp_skel);
 		spSkeleton_updateWorldTransform(this->sp_skel);
 		this->world_dirty = 0;

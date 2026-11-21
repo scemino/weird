@@ -565,7 +565,7 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
 		obj_play_anim(e, anim, flags, start_frac, end_frac);
 	} else if (anim_value.type == NGArray) {
 		ng_array_t *anims = ng_arr(anim_value);
-		obj_play_anims(state->arena, e, anims, flags, start_frac, end_frac, 0.f);
+		obj_play_anims(e, anims, flags, start_frac, end_frac, 0.f);
 	}
 	return 0;
 }
@@ -808,21 +808,20 @@ static int32_t cmdEntityAttachEmitter(dink_thread_t *thread, uint32_t num_params
 
 static int32_t cmdActorSetScreenSpace(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
-	if (!e) {
-		fprintf(stderr, "Error: cmdActorSetScreenSpace actor is NULL\n");
-		vm_dump_callstack(thread);
-		return 0;
-	}
 	int state = to_int(vm_get(thread, 1));
-	if (!state) {
-		scene_remove(e);
-		return 0;
+
+	if (e) {
+		if(state) {
+			e->pos.x = 640.0f;
+			e->pos.y = 360.0f;
+			scene_add_entity(e);
+		} else {
+			scene_remove(e);
+		}
+	} else if(state) {
+		fprintf(stderr, "Error: cmdActorSetScreenSpace actor is NULL and state is false\n");
+		vm_dump_callstack(thread);
 	}
-
-	e->pos.x = 640.0f;
-	e->pos.y = 360.0f;
-
-	scene_add_entity(e);
 
 	return 0;
 }
@@ -1167,7 +1166,7 @@ static int32_t cmdIsActorInTrigger(dink_thread_t *thread, uint32_t num_params) {
 	}
 
 	if(!e || !state->scene.room || !table) {
-		vm_push(state->arena, ng_integer(0));
+		vm_push(thread, ng_integer(0));
 		return 1;
 	}
 
