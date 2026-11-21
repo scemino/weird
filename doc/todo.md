@@ -40,7 +40,7 @@
 
 ## Known Bugs
 
-* [ ] invalid color icon in settings
+* [x] invalid color icon in settings
 * [x] can't hear any sound
 * [x] autosavegame crashes
 * [x] hover text is visible during cutscene

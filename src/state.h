@@ -1066,6 +1066,7 @@ typedef struct ng_text_icon_t {
 	ng_point_t pos;
 	ng_image *image;
 	uint32_t color;
+	uint8_t force;
 } ng_text_icon_t;
 
 typedef struct ng_text_t {

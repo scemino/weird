@@ -212,11 +212,7 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, co
 		sgl_scale(sx, sy, 1.f);
 	}
 
-	color_t color = (color_t){
-		parent_color.r * img->color.r, 
-		parent_color.g * img->color.g, 
-		parent_color.b * img->color.b, 
-		parent_color.a * img->color.a};
+	color_t color = color_mix(parent_color, img->color);
 	if (img->type == IMG_TEXT) {
 		font_render_text(img->text, color);
 	} else if (img->type == IMG_SHAPE) {

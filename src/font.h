@@ -115,7 +115,7 @@ static void font_render_text(ng_text_t *render_text, color_t color) {
 			sgl_translate(icon->pos.x, icon->pos.y, 0);
 			sgl_scale(1, 1, 1);
 			ng_image *img = icon->image;
-			color_t c = color_mix(color, to_color(icon->color));
+			color_t c = icon->force ? to_color(icon->color) : color_mix(color, to_color(render_text->colors[i / 6]));
 			gfx_draw_sprite(img, c);
 			sgl_pop_matrix();
 		}
@@ -141,6 +141,7 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 		ng_string_t text;
 		uint32_t color;
 		float width;
+		uint8_t force;
 	} word_t;
 	word_t words[256];
 	uint16_t word_count = 0;
@@ -176,6 +177,7 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 	float y = 0;
 	uint32_t last_word_index = 0;
 	uint32_t char_count = 0;
+	uint8_t force = 0;
 
 	// parse the text and split into words, while also handling color codes
 	for (uint32_t i = 0; i < str.size; i++) {
@@ -192,6 +194,7 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 					words[word_count].text.size = word_size;
 					words[word_count].color = color;
 					words[word_count].width = x;
+					words[word_count].force = force;
 					word_count++;
 				}
 				x = 0;
@@ -204,6 +207,7 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 				char *end = (char *)&str.data[i + 7];
 				// TODO: create a function to parse hex color from string
 				color = (uint32_t)strtoul((char *)&str.data[i + 1], &end, 16);
+				force = 1;
 				i += 7;
 				continue;
 			}
@@ -224,6 +228,7 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 					words[word_count].text.size = word_size;
 					words[word_count].color = color;
 					words[word_count].width = x;
+					words[word_count].force = force;
 					word_count++;
 					x = 0;
 				}
@@ -241,6 +246,7 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 					words[word_count].text.size = i - last_word_index;
 					words[word_count].color = color;
 					words[word_count].width = x;
+					words[word_count].force = force;
 					word_count++;
 					x = 0;
 					glyph = NULL;
@@ -258,6 +264,7 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 	words[word_count].text.size = str.size - last_word_index;
 	words[word_count].color = color;
 	words[word_count].width = x;
+	words[word_count].force = force;
 	word_count++;
 
 	// split the words into lines based on max_width
@@ -328,6 +335,7 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 							x + iw * 0.5f + entry->value.offset.x,
 							y + icon_mid + entry->value.offset.y},
 						.image = entry->value.image,
+						.force = w->force,
 						.color = w->color | 0xFF000000};
 					x += iw + entry->value.advance;
 					prev_glyph_index = -1;
