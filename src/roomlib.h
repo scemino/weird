@@ -101,7 +101,7 @@ static int32_t cmdFindAllObjects(dink_thread_t *thread, uint32_t num_params) {
 			entity_t *obj = room->entities.data[i];
 			if (obj->type == ENTITY_TYPE_ACTOR)
 				continue;
-			ng_arr_append(state->arena, arr, room->entities.data[i]->table);
+			ng_arr_append(state->arena, arr, obj->table);
 		}
 	}
 	vm_push(thread, v_arr);

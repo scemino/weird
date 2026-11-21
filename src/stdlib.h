@@ -507,13 +507,13 @@ static int32_t cmdRandomFrom(dink_thread_t *thread, uint32_t num_params) {
 		switch (v.type) {
 		case NGArray: {
 			ng_array_t *arr = ng_arr(v);
-			uint32_t index = rnd_random(num_params - 1);
+			uint32_t index = rnd_random(ng_arr_count(arr) - 1);
 			vm_push(thread, ng_arr_v(arr, index));
 			return 1;
 		}
 		case NGDictionary: {
 			ng_dictionary_t *table = ng_dict(v);
-			uint32_t index = rnd_random(num_params - 1);
+			uint32_t index = rnd_random(ng_dict_count(table) - 1);
 			vm_push(thread, ng_dict_get_i(table, index));
 			return 1;
 		}
