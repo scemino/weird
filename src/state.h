@@ -1083,6 +1083,7 @@ typedef struct ng_text_t {
 	float bounds_w;
 	float bounds_h;
 	uint32_t flags;
+	uint16_t atlas_gen;
 } ng_text_t;
 
 typedef struct ng_spine_string {
@@ -1686,6 +1687,8 @@ typedef struct app_state_t {
 		FONScontext *fons;
 		float dpi_scale;
 		sfons_mode mode;
+		uint16_t atlas_gen;
+		uint8_t atlas_full;
 	} font;
 
 	struct {

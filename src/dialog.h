@@ -493,13 +493,13 @@ static void dlg_end_choices(void) {
 
 static int32_t dlg_choose_choice(int32_t index) {
 	if (index < 0 || index > state->dialog.choice_count) {
-		fprintf(stderr, "choice %d out of range", index);
+		fprintf(stderr, "choice %d out of range\n", index);
 		return THREAD_ERROR;
 	}
 
 	int32_t choice_id = state->dialog.choice_redirect[index];
 	if (choice_id < 0 || choice_id > 49) {
-		fprintf(stderr, "choice %d out of range", choice_id);
+		fprintf(stderr, "choice %d out of range\n", choice_id);
 		return THREAD_ERROR;
 	}
 

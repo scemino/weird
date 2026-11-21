@@ -1,5 +1,6 @@
 static void gfx_draw_sprite(ng_image *sprite, color_t color);
 static ng_image *room_image_from_id(arena_t *arena, ng_string_t id);
+static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str);
 
 // round to next power of 2 (see bit-twiddling-hacks)
 static int round_pow2(float v) {
@@ -8,6 +9,21 @@ static int round_pow2(float v) {
 		vi |= (vi >> (1 << i));
 	}
 	return (int)(vi + 1);
+}
+
+static void font_on_error(void *user, int error, int val) {
+	(void)user;
+	(void)val;
+	if (error == FONS_ATLAS_FULL) {
+		state->font.atlas_full = true;
+	}
+}
+
+static void font_atlas_reset(void) {
+	int w = 0, h = 0;
+	fonsGetAtlasSize(state->font.fons, &w, &h);
+	fonsResetAtlas(state->font.fons, w, h);
+	state->font.atlas_gen++;
 }
 
 static void font_init(float dpi_scale) {
@@ -19,16 +35,28 @@ static void font_init(float dpi_scale) {
 		.height = atlas_dim,
 		.mode = SFONS_ZERO_BOTTOMLEFT,
 	});
+	fonsSetErrorCallback(fons_context, font_on_error, NULL);
 	state->font.fons = fons_context;
 }
 
 static ng_font *font_create(ng_string_t name, float size) {
 	NG_ASSERT(name.size < 64);
-	ng_pack_data font_data = ng_packs_read(state->arena, name);
 	char name_buf[64];
 	strncpy(name_buf, (char *)name.data, name.size);
 	name_buf[name.size] = '\0';
-	int font_normal = fonsAddFontMem(state->font.fons, name_buf, (void *)font_data.data, (int)font_data.size, 0);
+	// one FONSfont per TTF (each one owns its own glyph cache in the atlas)
+	int font_normal = fonsGetFontByName(state->font.fons, name_buf);
+	if (font_normal == FONS_INVALID) {
+		ng_pack_data font_data = ng_packs_read(state->arena, name);
+		font_normal = fonsAddFontMem(state->font.fons, name_buf, (void *)font_data.data, (int)font_data.size, 0);
+	}
+	// one ng_font per (font, size)
+	for (int i = 0; i < state->fonts.count; i++) {
+		ng_font *f = &state->fonts.data[i];
+		if (f->font == font_normal && f->size == size) {
+			return f;
+		}
+	}
 	NG_ASSERT(state->fonts.count < MAX_FONTS);
 	ng_font *font = &state->fonts.data[state->fonts.count++];
 	font->font = font_normal;
@@ -91,6 +119,9 @@ static int _font_to_align(uint32_t flags) {
 }
 
 static void font_render_text(ng_text_t *render_text, color_t color) {
+	if (render_text && render_text->atlas_gen != state->font.atlas_gen) {
+		font_update_text(render_text->arena, render_text, render_text->text);
+	}
 	if (render_text && render_text->char_count) {
 		sgl_enable_texture();
 		_sfons_t *sfons = (_sfons_t *)state->font.fons->params.userPtr;
@@ -115,7 +146,7 @@ static void font_render_text(ng_text_t *render_text, color_t color) {
 			sgl_translate(icon->pos.x, icon->pos.y, 0);
 			sgl_scale(1, 1, 1);
 			ng_image *img = icon->image;
-			color_t c = icon->force ? to_color(icon->color) : color_mix(color, to_color(render_text->colors[i / 6]));
+			color_t c = icon->force ? to_color(icon->color) : color_mix(color, to_color(icon->color));
 			gfx_draw_sprite(img, c);
 			sgl_pop_matrix();
 		}
@@ -127,7 +158,7 @@ static uint32_t font_max_width(uint32_t flags) {
 	return flags & 0x000FFFFF;
 }
 
-static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
+static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t str) {
 	uint32_t max_width = font_max_width(text->flags);
 	int align = _font_to_align(text->flags);
 
@@ -341,10 +372,13 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 					prev_glyph_index = -1;
 					continue;
 				}
-				if (glyph != NULL) {
-					fons__getQuad(fs, fons_font, prev_glyph_index, glyph, scale, fons_state->spacing, &x, &y, &q);
-					prev_glyph_index = glyph->index;
+				if (glyph == NULL) {
+					// missing glyph: emit no quad (q would be stale/uninitialized)
+					prev_glyph_index = -1;
+					continue;
 				}
+				fons__getQuad(fs, fons_font, prev_glyph_index, glyph, scale, fons_state->spacing, &x, &y, &q);
+				prev_glyph_index = glyph->index;
 
 				uint32_t o = char_count * 12;
 				NG_ASSERT(o + 12 <= FONS_VERTEX_COUNT * 2);
@@ -403,26 +437,59 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 	_sfons_t *sfons = (_sfons_t *)state->font.fons->params.userPtr;
 	sfons->img_dirty = true;
 
+	// re-layout of an existing text: reuse buffers when sizes match
+	bool same_quads = text->verts && text->char_count == char_count;
+	bool same_icons = text->icons && text->icon_count == icon_count;
 	text->char_count = char_count;
 	text->icon_count = icon_count;
 	text->bounds_w = bounds_w;
 	text->bounds_h = (line_count * lineh);
-	text->verts = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
-	text->tcoords = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
-	text->colors = ARENA_ALLOC_ARRAY(arena, uint32_t, char_count);
-	text->icons = ARENA_ALLOC_ARRAY(arena, ng_text_icon_t, icon_count);
+	if (!same_quads) {
+		text->verts = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
+		text->tcoords = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
+		text->colors = ARENA_ALLOC_ARRAY(arena, uint32_t, char_count);
+	}
+	if (!same_icons) {
+		text->icons = ARENA_ALLOC_ARRAY(arena, ng_text_icon_t, icon_count);
+	}
 	memcpy(text->verts, verts_buf, char_count * 6 * 2 * sizeof(float));
 	memcpy(text->tcoords, tcoords_buf, char_count * 6 * 2 * sizeof(float));
 	memcpy(text->colors, colors_buf, char_count * sizeof(uint32_t));
 	memcpy(text->icons, icons_buf, icon_count * sizeof(ng_text_icon_t));
 }
 
+// layout; if the atlas filled up during the pass, reset it and redo once.
+// text->atlas_gen is the generation the geometry was built against: if it no
+// longer matches state->font.atlas_gen, font_render_text re-lays it out.
+static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
+	for (int attempt = 0; attempt < 2; attempt++) {
+		state->font.atlas_full = false;
+		uint32_t gen = state->font.atlas_gen;
+		font_update_text_once(arena, text, str);
+		text->atlas_gen = gen;
+		if (!state->font.atlas_full) {
+			return;
+		}
+		font_atlas_reset();
+	}
+}
+
 static ng_text_t *font_text(arena_t *arena, ng_font *font, ng_string_t str, uint32_t flags) {
 	ng_text_t *result = ARENA_ALLOC(arena, ng_text_t);
 	result->arena = arena;
+	// own the string: it is needed again to re-layout after an atlas reset
+	void *copy = ARENA_ALLOC_ARRAY(arena, uint8_t, str.size ? str.size : 1);
+	memcpy(copy, str.data, str.size);
 	result->text = str;
+	result->text.data = copy;
 	result->flags = flags;
 	result->font = font;
-	font_update_text(arena, result, str);
+	result->verts = NULL;
+	result->tcoords = NULL;
+	result->colors = NULL;
+	result->icons = NULL;
+	result->char_count = 0;
+	result->icon_count = 0;
+	font_update_text(arena, result, result->text);
 	return result;
 }
