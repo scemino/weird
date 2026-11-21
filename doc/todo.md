@@ -323,12 +323,12 @@
 * [ ] preloadEmitter
 * [ ] actorSpineAttachment
 * [ ] actorScaledWalkSpeed
-* [ ] actorSkew
 * [ ] objectAttachToLayer
 * [ ] createObject
 * [ ] objectDetachEmitter
 * [ ] objectStartEmitter
 * [ ] objectKillEmitter
+* [x] actorSkew
 * [x] isActorInTrigger
 * [x] actorColor
 * [x] objectUseLighting

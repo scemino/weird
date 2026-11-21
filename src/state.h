@@ -735,6 +735,7 @@ typedef struct entity_t {
 	ng_point_t walk_dest_final;
 	color_t color;
 	uint8_t use_lighting;
+	ng_point_t skew;
 } entity_t;
 
 typedef struct ng_zoom_magnet_t {

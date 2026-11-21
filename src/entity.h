@@ -1875,6 +1875,16 @@ static void obj_set_skin(entity_t *e, ng_string_t skin) {
 	}
 }
 
+static void sgl_skew(float skew_x, float skew_y) {
+	float m[16];
+	sgl_get_matrix(m);
+	m[0] += skew_y * m[1];
+	m[1] += skew_x * m[0];
+	m[4] += skew_y * m[5];
+	m[5] += skew_x * m[4];
+	sgl_load_matrix(m);
+}
+
 static void obj_render(entity_t *entity, color_t room_color) {
 	sgl_layer(entity->layer + 5);
 	float sx = (entity->scale.x ? entity->scale.x : 1.0f) * (entity->entity_flipped_x ? -1.f : 1.f);
@@ -1894,6 +1904,7 @@ static void obj_render(entity_t *entity, color_t room_color) {
 	sgl_translate(x, y, 0);
 	sgl_scale(sx, sy, 1.0f);
 	sgl_rotate(sgl_rad(entity->rotate_motor.float_value + entity->room_rotation), 0, 0, 1);
+	sgl_skew(entity->skew.x, entity->skew.y);
 
 	if (entity->color.r != 1.0f) {
 		room_color.r = entity->color.r;

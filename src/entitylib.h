@@ -1176,6 +1176,20 @@ static int32_t cmdIsActorInTrigger(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
+static int32_t cmdObjectSkew(dink_thread_t* thread, uint32_t num_params) {
+    (void)num_params;
+    entity_t* e = vm_get_entity(thread, 0);
+    if (!e) {
+        fprintf(stderr, "Error: actor is NULL\n");
+        vm_dump_callstack(thread);
+        return THREAD_ERROR;
+    }
+
+    ng_point_t skew = to_point(vm_get(thread, 1));
+    e->skew = skew;
+    return 0;
+}
+
 static void entitylib_init(void) {
 	vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
 	vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1267,6 +1281,7 @@ static void entitylib_init(void) {
 	vm_add_native_func("actorDistanceTo", 2, 2, cmdActorDistanceTo);
 	vm_add_native_func("actorWalkForward", 2, 2, cmdActorWalkForward);
 	vm_add_native_func("actorMouthFrames", 2, 2, cmdActorMouthFrames);
+	vm_add_native_func("actorSkew", 2, 2, cmdObjectSkew);
 
 	vm_add_native_func("preloadSpine", 1, 0x63, cmdPreloadSpine);
 	vm_add_native_func("actorAnimationTimeScale", 1, 2, cmdActorAnimationTimeScale);
