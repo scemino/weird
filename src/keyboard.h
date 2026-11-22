@@ -267,7 +267,7 @@ static void keyboard_init(void) {
 }
 
 static uint32_t keyboard_translate_key(uint32_t key) {
-	if (key > 0xff)
+	if (key >= NG_ARRAY_SIZE(state->input.keys))
 		return 0;
 
 	return state->input.keys[key];

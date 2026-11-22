@@ -260,9 +260,14 @@ static int32_t cmdQuickMessage(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdIsKeyDown(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmdIsKeyDown
-	fprintf(stderr, "TODO: isKeyDown\n");
-	return 0;
+	int32_t key = to_int(vm_get(thread, 0));
+	if(key >= 0 && key < NG_ARRAY_SIZE(state->input.keys_down)) {
+		vm_push(thread, ng_integer(state->input.keys_down[key]));
+	} else {
+		fprintf(stderr, "Invalid key index: 0x%x\n", key);
+		vm_push(thread, ng_integer(0));
+	}
+	return 1;
 }
 
 static int32_t cmdCutsceneDoOverride(dink_thread_t *thread, uint32_t num_params) {

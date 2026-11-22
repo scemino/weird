@@ -1844,6 +1844,7 @@ typedef struct app_state_t {
 		uint32_t inv_keys[356];
 		ng_modifier_keymap_t modifier_keys[0xc];
 		ng_key_bindings_t key_bindings;
+		uint8_t keys_down[356];
 	} input;
 
 	ng_animation_t animations[MAX_ANIMATIONS];

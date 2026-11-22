@@ -40,6 +40,9 @@
 
 ## Known Bugs
 
+* [ ] tab key doesn't work in game
+* [ ] in settings, checkboxes don't work anymore
+* [ ] in control settings, texts are not in the good locations
 * [ ] bug in Elaine.yack with goodbye_counter++
 * [ ] bug in yack with block containing statements not table statements
 * [x] invalid layer -2 in Dock
@@ -194,7 +197,6 @@
 ### [ ] GameLib
 
 * [ ] reloadLanguage (debug)
-* [ ] iskeydown
 * [ ] joystickPosition
 * [ ] joystickVibrate
 * [ ] send_key
@@ -214,6 +216,7 @@
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] iskeydown
 * [x] emitterProp
 * [x] pauseYack
 * [x] endYack
