@@ -135,8 +135,9 @@ static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_
 	ng_array_t *anims_array = ng_arr(anims);
 	sprite->anim_sprite.animation_count = anims_array->size;
 	for (uint32_t i = 0; i < anims_array->size; i++) {
-		NG_ASSERT(state->animation_count < MAX_ANIMATIONS);
+		NG_ASSERT(i < MAX_ANIMATIONS_BY_SPRITE);
 		sprite->anim_sprite.animations[i] = state->animation_count;
+		NG_ASSERT(state->animation_count < MAX_ANIMATIONS);
 		ng_animation_t *anim = &state->animations[state->animation_count];
 		anim_sprite_init_anim(anim, ng_arr_v(anims_array, i), sheet, anim_prefix);
 		ng_shput(sprite->anim_sprite.anim_dict, anim->name, state->animation_count);

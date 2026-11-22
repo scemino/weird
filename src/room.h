@@ -286,16 +286,18 @@ static void room_create_images(arena_t *arena, ng_room *room, uint8_t just_backg
 			ng_value_t j_layer = ng_arr_v(j_layers, i);
 			ng_string_t layer_fit = ng_dict_str(ng_dict(j_layer), NG_STRING("fit"));
 			int zsort = ng_dict_int(ng_dict(j_layer), NG_STRING("zsort"));
-			room->layer_fit[zsort + 5] = str_parse_fit(layer_fit);
+			int idx = zsort + 5;
+			NG_ASSERT(idx >= 0 && idx < MAX_LAYERS);
+			room->layer_fit[idx] = str_parse_fit(layer_fit);
 			ng_value_t j_offset = ng_dict_get(ng_dict(j_layer), NG_STRING("offset"));
 			if (j_offset.type != NGNull) {
-				room->layer_offset[zsort + 5] = ng_pt(j_offset);
+				room->layer_offset[idx] = ng_pt(j_offset);
 			}
-			room->layer_hidden[zsort + 5] = ng_dict_int(ng_dict(j_layer), NG_STRING("hidden"));
+			room->layer_hidden[idx] = ng_dict_int(ng_dict(j_layer), NG_STRING("hidden"));
 			if (ng_dict_get(ng_dict(j_layer), NG_STRING("parallax")).type != NGNull) {
-				room->layer_parallax[zsort + 5] = _ng_read_parallax(ng_dict(j_layer));
+				room->layer_parallax[idx] = _ng_read_parallax(ng_dict(j_layer));
 			} else {
-				room->layer_parallax[zsort + 5] = (ng_point_t){1.0f, 1.0f};
+				room->layer_parallax[idx] = (ng_point_t){1.0f, 1.0f};
 			}
 			ng_value_t layer_name = ng_dict_get(ng_dict(j_layer), NG_STRING("name"));
 			if (layer_name.type == NGString) {
@@ -303,18 +305,27 @@ static void room_create_images(arena_t *arena, ng_room *room, uint8_t just_backg
 				if (!layer_image) {
 					continue;
 				}
-				layer_image->offset = room->layer_offset[zsort + 5];
-				_ng_image_add(&room->layer_images[zsort + 5], layer_image);
+				layer_image->offset = room->layer_offset[idx];
+				_ng_image_add(&room->layer_images[idx], layer_image);
 			} else if (layer_name.type == NGArray) {
-				for (uint32_t j = 0; j < ng_arr_count(ng_arr(layer_name)); j++) {
-					ng_value_t j_name = ng_arr_v(ng_arr(layer_name), j);
-					if (j_name.type != NGString)
-						continue;
-					ng_image *layer_image = room_get_image(arena, room->sheet, ng_str(j_name));
-					if (!layer_image)
-						continue;
-					layer_image->offset = room->layer_offset[zsort + 5];
-					_ng_image_add(&room->layer_images[zsort + 5], layer_image);
+				ng_array_t *a = ng_arr(layer_name);
+				uint32_t n = ng_arr_count(a);
+				ng_image *i1 = 0;
+				ng_image *i2 = 0;
+				if (n > 0 && ng_arr_v(a, 0).type == NGString)
+					i1 = room_get_image(arena, room->sheet, ng_str(ng_arr_v(a, 0)));
+				if (i1 && n > 1 && ng_arr_v(a, 1).type == NGString)
+					i2 = room_get_image(arena, room->sheet, ng_str(ng_arr_v(a, 1)));
+				if (!i1)
+					continue;
+				ng_point_t off = room->layer_offset[idx];
+				i1->offset = off;
+				_ng_image_add(&room->layer_images[idx], i1);
+				if (i2) {
+					float w1 = i1->ss_img->sourceSize.x, w2 = i2->ss_img->sourceSize.x;
+					i1->offset = (ng_point_t){ceilf(-w2 * 0.5f) + 0.0625f + off.x, off.y};
+					i2->offset = (ng_point_t){floorf(w1 * 0.5f) - 0.0625f, 0.0f};
+					_ng_image_add(&room->layer_images[idx], i2);
 				}
 			}
 		}

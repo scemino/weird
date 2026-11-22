@@ -40,6 +40,9 @@
 
 ## Known Bugs
 
+* [ ] bug in Elaine.yack with goodbye_counter++
+* [ ] bug in yack with block containing statements not table statements
+* [x] invalid layer -2 in Dock
 * [x] invalid color icon in settings
 * [x] can't hear any sound
 * [x] autosavegame crashes
