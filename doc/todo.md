@@ -43,8 +43,8 @@
 * [ ] tab key doesn't work in game
 * [ ] in settings, checkboxes don't work anymore
 * [ ] in control settings, texts are not in the good locations
-* [ ] bug in Elaine.yack with goodbye_counter++
-* [ ] bug in yack with block containing statements not table statements
+* [x] bug in Elaine.yack with goodbye_counter++
+* [x] bug in yack with block containing statements not table statements
 * [x] invalid layer -2 in Dock
 * [x] invalid color icon in settings
 * [x] can't hear any sound

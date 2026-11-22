@@ -139,7 +139,8 @@ static void cmp_emit_push_var_ref(dk_expr *expr, dk_opcodes *opcodes) {
 		return;
 	}
 
-	if (expr->symbol->local) {
+	// Check if the local variable is valid and not a special case
+	if (((uint32_t)expr->symbol->local + 1) & 0xfffffeff) { 
 		if (!expr->symbol->upvar_depth) {
 			cmp_add_opcode3(opcodes, expr->symbol->line_number, OP_PUSH_LOCALREF, expr->symbol->local, 0, expr->symbol->name);
 			return;
