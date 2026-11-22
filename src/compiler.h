@@ -812,6 +812,9 @@ static void cmp_statements_emit(dk_statements *statements, dk_opcodes *opcodes) 
 		case DK_STATEMENT_GLOBAL:
 			cmp_global_statement_emit(stmt->global_statement, opcodes);
 			break;
+		case DK_STATEMENT_BLOCK:
+			cmp_statements_emit(stmt->block, opcodes);
+			break;
 		default:
 			printf("Statement type not implemented: %x\n", stmt->type);
 			break;

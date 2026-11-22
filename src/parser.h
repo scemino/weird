@@ -365,6 +365,7 @@ typedef enum dk_statement_type {
 	DK_STATEMENT_BREAK,
 	DK_STATEMENT_CONTINUE,
 	DK_STATEMENT_GLOBAL,
+	DK_STATEMENT_BLOCK,
 } dk_statement_type;
 
 // TODO: break, continue, dowhile, for, foreach, global, simple for, switch, while,
@@ -386,6 +387,7 @@ typedef struct dk_statement {
 		struct dk_assign_statement *assignment;
 		struct dk_newslot_statement *newslot_statement;
 		struct dk_global_statement *global_statement;
+		struct dk_statements *block;
 	};
 } dk_statement;
 
@@ -1853,6 +1855,15 @@ dk_statement *parser_parse_statement(dk_parser *parser) {
 		} else {
 			statement->return_statement->expr = 0; // return without expression
 		}
+		return statement;
+	}
+
+	if (parser_match(parser, DK_TOKEN_LEFTCURLY, -1)) {
+		parser_expect_token(parser, DK_TOKEN_LEFTCURLY); // consume '{'
+		dk_statement *statement = ARENA_ALLOC(parser->arena, dk_statement);
+		statement->type = DK_STATEMENT_BLOCK;
+		statement->block = parser_parse_statements(parser);
+		parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
 		return statement;
 	}
 
