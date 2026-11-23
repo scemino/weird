@@ -179,12 +179,13 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 
 	FONScontext *fs = state->font.fons;
 	FONSstate *fons_state = fons__getState(fs);
+	FONSfont *fons_font = fs->fonts[text->font->font];
+	float em_k = stbtt_ScaleForMappingEmToPixels(&fons_font->font.font, 1.0f) / fons__tt_getPixelHeightScale(&fons_font->font, 1.0f);
 	fonsSetAlign(fs, align);
 	fonsSetFont(fs, text->font->font);
-	fonsSetSize(fs, text->font->size * state->font.dpi_scale);
+	fonsSetSize(fs, text->font->size * state->font.dpi_scale * em_k);
 	FONSglyph *glyph = 0;
 	FONSquad q;
-	FONSfont *fons_font = fs->fonts[text->font->font];
 
 	uint32_t color = 0xFFFFFFFF; // default color
 	uint8_t escaped = 0;         // 0: normal, 1: escaped
