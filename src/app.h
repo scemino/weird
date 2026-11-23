@@ -914,7 +914,11 @@ static void app_frame(void) {
 
 	ng_rect_t viewport;
 	scene_screen_frame(&viewport, LAYOUT_PIXELS);
-	sgl_viewportf(viewport.x1, viewport.y1, rect_width(viewport), rect_height(viewport), true);
+	for (int32_t layer = MAX_LAYERS; layer >= -1; layer--) {
+		sgl_layer(layer);
+		sgl_viewportf(viewport.x1, viewport.y1, rect_width(viewport), rect_height(viewport), true);
+	}
+	sgl_layer(0);
 
 	sgl_load_pipeline(state->gfx.pip);
 	sgl_enable_texture();

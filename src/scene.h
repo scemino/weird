@@ -510,8 +510,6 @@ static void scene_fade_color_to(color_t color, float duration) {
 }
 
 static void scene_render_overlays(void) {
-	sgl_viewportf(0, 0, sapp_width(), sapp_height(), 1);
-
 	sgl_matrix_mode_projection();
 	sgl_load_identity();
 	sgl_ortho(0.0f, state->scene.virtual_screen_size.x, 0.0f, state->scene.virtual_screen_size.y, -1.0f, +1.0f);
