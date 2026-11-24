@@ -184,6 +184,14 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 	fonsSetAlign(fs, align);
 	fonsSetFont(fs, text->font->font);
 	fonsSetSize(fs, text->font->size * state->font.dpi_scale * em_k);
+
+	int a, d, gap;
+	stbtt_GetFontVMetrics(&fons_font->font.font, &a, &d, &gap);
+	float px   = stbtt_ScaleForMappingEmToPixels(&fons_font->font.font, text->font->size * state->font.dpi_scale);
+	float asc  = ceilf(a * px);
+	float desc = floorf(d * px);
+	float line_sp = asc - desc;
+
 	FONSglyph *glyph = 0;
 	FONSquad q;
 
@@ -193,17 +201,8 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 	unsigned int utf8state = 0;
 	int prev_glyph_index = -1;
 	short isize = (short)(fons_state->size * 10.0f);
-	float lineh = fons_font->lineh * isize / 10.0f;
 	short iblur = (short)fons_state->blur;
 	float scale = fons__tt_getPixelHeightScale(&fons_font->font, (float)isize / 10.0f);
-
-	float icon_mid = 0.0f;
-	FONSglyph *gx = fons__getGlyph(fs, fons_font, 'x', isize, iblur);
-	if (gx) {
-		float top = -(float)(short)(gx->yoff + 1);
-		float h = (float)(gx->y1 - gx->y0 - 2);
-		icon_mid = top - h * 0.5f;
-	}
 
 	float x = 0;
 	float y = 0;
@@ -337,7 +336,7 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 
 	for (uint32_t i = 0; i < line_count; i++) {
 		if (align & FONS_ALIGN_CENTER) {
-			x = -lines[i].width * 0.5f;
+			x = -(float)(int)(lines[i].width * 0.5f);
 		} else if (align & FONS_ALIGN_RIGHT) {
 			x = -lines[i].width;
 		} else {
@@ -362,10 +361,11 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 				if (entry) {
 					NG_ASSERT(icon_count < 128);
 					float iw = entry->value.image->ss_img->sourceSize.x;
+					float ih = entry->value.image->ss_img->sourceSize.y;
 					icons_buf[icon_count++] = (ng_text_icon_t){
 						.pos = (ng_point_t){
 							x + iw * 0.5f + entry->value.offset.x,
-							y + icon_mid + entry->value.offset.y},
+							y + ih * 0.5f + entry->value.offset.y},
 						.image = entry->value.image,
 						.force = w->force,
 						.color = w->color | 0xFF000000};
@@ -415,24 +415,15 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 		}
 
 		last_word_index = lines[i].index + 1;
-		y -= lineh;
+		y -= line_sp;
 		bounds_w = NG_MAX(bounds_w, lines[i].width);
 	}
 
-	if (char_count) {
-		float ymin = 1e9f, ymax = -1e9f;
-		for (uint32_t i = 0; i < char_count * 6; i++) {
-			float yy = verts_buf[i * 2 + 1];
-			if (yy < ymin)
-				ymin = yy;
-			if (yy > ymax)
-				ymax = yy;
-		}
-		float dy = roundf(-(ymin + ymax) * 0.5f);
-		for (uint32_t i = 0; i < char_count * 6; i++)
-			verts_buf[i * 2 + 1] += dy;
-		for (uint32_t i = 0; i < icon_count; i++)
-			icons_buf[i].pos.y += dy;
+	float block_h = line_sp * (line_count - 1) + (asc - desc);
+	if (text->flags & 0x02000000) {
+		float dy = block_h * 0.5f - asc;
+		for (uint32_t i = 0; i < char_count * 6; i++) verts_buf[i * 2 + 1] += dy;
+		for (uint32_t i = 0; i < icon_count; i++) icons_buf[i].pos.y += dy;
 	}
 
 	_sfons_t *sfons = (_sfons_t *)state->font.fons->params.userPtr;
@@ -444,7 +435,8 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 	text->char_count = char_count;
 	text->icon_count = icon_count;
 	text->bounds_w = bounds_w;
-	text->bounds_h = (line_count * lineh);
+	text->bounds_h = block_h;
+	text->ascender = asc;
 	if (!same_quads) {
 		text->verts = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
 		text->tcoords = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);

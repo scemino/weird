@@ -1,5 +1,6 @@
 #define MIN_ASPECT_RATIO (4.f / 3.f)
 #define MAX_ASPECT_RATIO (16.f / 9.f)
+#define NG_HD_POINT_SCALE 1.5f
 
 static void room_exit(arena_t *arena, ng_room *room);
 static uint8_t quad_contains_point(ng_quad_t *quad, ng_point_t point, float tolerance);
@@ -180,12 +181,17 @@ static ng_image *room_image(arena_t *arena, ng_string_t name) {
 	sg_image_desc view_img_desc = sg_query_image_desc(view_img);
 
 	ng_rect_t frame = (ng_rect_t){.x1 = 0, .y1 = 0, .x2 = view_img_desc.width, .y2 = view_img_desc.height};
+	ng_rect_t src = (ng_rect_t){
+		.x1 = 0, .y1 = 0,
+		.x2 = view_img_desc.width / NG_HD_POINT_SCALE,
+		.y2 = view_img_desc.height / NG_HD_POINT_SCALE};
 	ng_spritesheet_image *img = ARENA_ALLOC(arena, ng_spritesheet_image);
 	*img = (ng_spritesheet_image){
 		.name = name,
 		.frame = frame,
-		.spriteSourceSize = frame,
-		.sourceSize = (ng_point_t){rect_width(frame), rect_height(frame)}};
+		.spriteSourceSize = src,
+		.sourceSize = (ng_point_t){rect_width(src), rect_height(src)}};
+
 	ng_image *image = ARENA_ALLOC(arena, ng_image);
 	image->ss_img = img;
 	image->image_name = ss_image_name;

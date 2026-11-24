@@ -1082,6 +1082,7 @@ typedef struct ng_text_t {
 	uint32_t char_count;
 	float bounds_w;
 	float bounds_h;
+	float ascender;
 	uint32_t flags;
 	uint16_t atlas_gen;
 } ng_text_t;
