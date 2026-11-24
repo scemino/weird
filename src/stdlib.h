@@ -676,9 +676,12 @@ static int32_t cmdPow(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t fmt = ng_str(vm_get(thread, 0));
+	char c_fmt[256];
+	memcpy(c_fmt, fmt.data, fmt.size);
+	c_fmt[fmt.size] = '\0';
 	char buf[256];
 	ng_value_t* args = &thread->stack.data[thread->stack.count + 1];
-	stbsp_snprintf(buf, sizeof(buf), (char *)fmt.data, num_params - 1, args);
+	stbsp_snprintf(buf, sizeof(buf), c_fmt, num_params - 1, args);
 	vm_push(thread, ng_string(state->arena, (uint8_t *)buf, (uint32_t)strlen(buf)));
 	return 1;
 }
