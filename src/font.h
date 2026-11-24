@@ -323,7 +323,7 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 
 				if (codepoint == ' ' || codepoint == '\t' || codepoint == '\n') {
 					uint32_t seg_size = cp_start - last_word_index;
-					if (seg_size > 0) {
+					if (seg_size > 0 || codepoint != '\n') {
 						NG_ASSERT(word_count < 256);
 						words[word_count].text.data = &str.data[last_word_index];
 						words[word_count].text.size = seg_size;
@@ -332,7 +332,7 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 						words[word_count].force = force;
 						words[word_count].newline = (codepoint == '\n') ? 1 : 0;
 						word_count++;
-					} else if (codepoint == '\n' && word_count > 0) {
+					} else if (word_count > 0) {
 						words[word_count - 1].newline = 1;
 					}
 					x = 0;
