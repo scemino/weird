@@ -40,8 +40,8 @@
 
 ## Known Bugs
 
-* [ ] tab key doesn't work in game
 * [ ] in settings, checkboxes don't work anymore
+* [x] tab key doesn't work in game
 * [x] in control settings, texts are not in the good locations
 * [x] bug in Elaine.yack with goodbye_counter++
 * [x] bug in yack with block containing statements not table statements

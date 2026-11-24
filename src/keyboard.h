@@ -133,7 +133,10 @@ static int32_t str_to_key(ng_string_t str) {
 		}
 	}
 
-	key |= (int)tolower(str.data[str.size - 1]);
+	if(str.size == 1 || (str.size > 1 && str.data[str.size - 2] == '+')) {
+		key |= (int)tolower(str.data[str.size - 1]);
+	}
+	
 	printf("stringToKey(%.*s) = 0x%x\n", (int)str.size, str.data, key);
 
 	return key;
