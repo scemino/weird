@@ -40,6 +40,7 @@
 
 ## Known Bugs
 
+* [ ] Assertion failed: (open_list_count < 96), function wb_do_a_star_search, file walkbox.h, line 1027. in TerrorDecoyA
 * [ ] in settings, checkboxes don't work anymore
 * [x] tab key doesn't work in game
 * [x] in control settings, texts are not in the good locations
@@ -200,7 +201,6 @@
 * [ ] joystickPosition
 * [ ] joystickVibrate
 * [ ] send_key
-* [ ] overlayFlashColor
 * [ ] overlayLightning
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
@@ -216,6 +216,7 @@
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] overlayFlashColor
 * [x] iskeydown
 * [x] emitterProp
 * [x] pauseYack

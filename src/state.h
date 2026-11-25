@@ -1764,6 +1764,7 @@ typedef struct app_state_t {
 		float turbo;
 		float turbo_silent;
 		uint32_t sound_listener;
+		ng_motor overlay_flash_color_motor;
 	} scene;
 
 	struct {

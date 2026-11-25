@@ -277,6 +277,10 @@ static void scene_render(void) {
 			gfx_draw_fill_rect(0, 0, dw, dh, state->scene.master_fade_color_motor.color_value);
 		}
 
+		if(state->scene.overlay_flash_color_motor.enabled) {
+			gfx_draw_fill_rect(0, 0, dw, dh, state->scene.overlay_flash_color_motor.color_value);
+		}
+
 		if (state->game.input_state & NG_INPUT_CURSOR) {
 			ng_point_t p = scene_screen_to_window(state->cursor.pos, true);
 
@@ -309,6 +313,7 @@ static void scene_update_images(void) {
 static void scene_update(float elapsed_s) {
 	ng_motor_update(&state->room_fade_color_motor, elapsed_s);
 	ng_motor_update(&state->scene.master_fade_color_motor, elapsed_s);
+	ng_motor_update(&state->scene.overlay_flash_color_motor, elapsed_s);
 	scene_update_images();
 
 	if (state->scene.input_on_delay > 0) {
@@ -1389,4 +1394,15 @@ static void img_offset_noise(ng_game_image *this, float v) {
 	double offset = (double)rand() / 32767.0;
 	offset *= 1000.0;
 	this->noise_offset = (float)offset;
+}
+
+static void scene_overlay_flash_color(color_t color, float time) {
+    if (time == 0.0f) {
+        return;
+    }
+
+    color_t end = color;
+    end.a = 0.0f;
+
+	ng_motor_from_to_color(&state->scene.overlay_flash_color_motor, color, end, time, 1);
 }
