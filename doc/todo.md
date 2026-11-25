@@ -331,10 +331,10 @@
 * [ ] actorSpineAttachment
 * [ ] actorScaledWalkSpeed
 * [ ] objectAttachToLayer
-* [ ] createObject
 * [ ] objectDetachEmitter
 * [ ] objectStartEmitter
 * [ ] objectKillEmitter
+* [x] createObject
 * [x] actorSkew
 * [x] isActorInTrigger
 * [x] actorColor

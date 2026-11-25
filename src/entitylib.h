@@ -1189,6 +1189,21 @@ static int32_t cmdObjectSkew(dink_thread_t* thread, uint32_t num_params) {
     e->skew = skew;
     return 0;
 }
+static int32_t cmdCreateObject(dink_thread_t* thread, uint32_t num_params) {
+	(void)num_params;
+	ng_string_t sheet_name = ng_str(vm_get(thread, 0));
+	ng_string_t image_name = num_params == 2 ? ng_str(vm_get(thread, 1)) : NG_STR_EMPTY();
+	entity_t* e = obj_create(sheet_name, image_name);
+	ng_value_t table = ng_dictionary(state->arena);
+	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_id"), ng_integer(e->id));
+	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_key"), ng_string(state->arena, e->key.data, e->key.size));
+	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_room_id"), ng_integer(e->room_id));
+	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_type"), ng_integer(e->type));
+	e->table = table;
+	ng_dict_set(state->arena, ng_dict(state->scene.room->table), e->key, e->table);
+	vm_push(thread, e->table);
+	return 1;
+}
 
 static void entitylib_init(void) {
 	vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
@@ -1288,4 +1303,6 @@ static void entitylib_init(void) {
 	vm_add_native_func("actorAnimationInterlaced", 1, 2, cmdActorAnimationInterlaced);
 	vm_add_native_func("objectEmitter", 2, 3, cmdObjectEmitter);
 	vm_add_native_func("playRandomLoop", 2, 2, cmdActorPlayRandomLoop);
+
+	vm_add_native_func("createObject", 2, 3, cmdCreateObject);
 }

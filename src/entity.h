@@ -493,6 +493,37 @@ static uint8_t obj_is_in_current_room(entity_t *entity) {
 	return entity->room && entity->room == current_room;
 }
 
+static entity_t *obj_create(ng_string_t sheet_name, ng_string_t image_name) {
+	NG_ASSERT(state->entities.count < MAX_ENTITIES);
+	entity_t *entity = &state->entities.data[state->entities.count++];
+	memset(entity, 0, sizeof(entity_t));
+	entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
+	NG_ASSERT(state->object_id.next_id < state->object_id.end);
+	entity->id = state->object_id.next_id;
+	state->object_id.next_id++;
+	entity->key = str_format(state->arena, "entity-%u", entity->id);
+	entity->sheet = sheet_name;
+	entity->use_lighting = 1;
+	entity->temporary = 1;
+	entity->scale = (ng_point_t){1.0f, 1.0f};
+	entity->room_scale = (ng_point_t){1.0f, 1.0f};
+	entity->master_scale = (ng_point_t){1.0f, 1.0f};
+	if(sheet_name.size) {
+		ng_image *img = room_get_image(state->arena, sheet_name, image_name);
+		NG_ASSERT(img);
+		ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+		game_image->type = IMG_IMAGE;
+		game_image->image = img;
+		game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
+		game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
+		entity->sprite = game_image;
+	} else if (image_name.size) {
+        ng_string_t filename = str_format(state->arena, "%.*s.png", image_name.size, image_name.data);
+		NG_ASSERT(filename.size);
+    }
+	return entity;
+}
+
 static entity_t *obj_new_with_anim(ng_string_t key, ng_string_t filename, uint8_t spine) {
 	NG_ASSERT(state->entities.count < MAX_ENTITIES);
 	entity_t *entity = &state->entities.data[state->entities.count++];
@@ -517,8 +548,8 @@ static entity_t *obj_new_with_text(arena_t *arena, ng_font *font, ng_string_t te
 	entity_t *entity = &state->entities.data[state->entities.count++];
 	memset(entity, 0, sizeof(entity_t));
 	entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
-	NG_ASSERT(state->actor_id.next_id < state->actor_id.end);
-	entity->id = state->actor_id.next_id;
+	NG_ASSERT(state->object_id.next_id < state->object_id.end);
+	entity->id = state->object_id.next_id;
 	uint8_t *buf = ARENA_ALLOC_ARRAY(arena, uint8_t, 64);
 	snprintf((char *)buf, 64, "text-%u", entity->id);
 	entity->key = NG_STRING((char *)buf);
@@ -529,7 +560,7 @@ static entity_t *obj_new_with_text(arena_t *arena, ng_font *font, ng_string_t te
 	game_image->origin = (ng_point_t){game_image->text->bounds_w * 0.5f, game_image->text->bounds_h * 0.5f};
 	entity->sprite = game_image;
 	entity->type = ENTITY_TYPE_OBJECT;
-	state->actor_id.next_id++;
+	state->object_id.next_id++;
 	entity->table = ng_dictionary(arena);
 	ng_dict_set(arena, ng_dict(entity->table), NG_STRING("_id"), ng_integer(entity->id));
 	ng_dict_set(arena, ng_dict(entity->table), NG_STRING("_key"), ng_string(arena, entity->key.data, entity->key.size));
