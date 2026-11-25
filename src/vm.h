@@ -1309,6 +1309,9 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 			} else if (table_value.type == NGArray && index.type == NGInteger) {
 				ng_array_t *arr = ng_arr(table_value);
 				ng_arr_set_v(arr, ng_int(index), value);
+			} else if(table_value.type == NGString && index.type == NGString) {
+				ng_value_t table = ng_dict_get(ng_dict(this_table), ng_str(table_value));
+				vm_set(arena, table, ng_str(index), value);
 			} else {
 				fprintf(stderr, "Invalid types for STORE_INDEXED: %d and %d\n", table_value.type, index.type);
 				vm_dump_callstack(thread);
