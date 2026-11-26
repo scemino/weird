@@ -393,6 +393,13 @@ static int32_t cmdSpyglassFilter(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
+static int32_t cmdKeyToString(dink_thread_t *thread, uint32_t num_params) {
+	int32_t key = to_int(vm_get(thread, 0));
+	const char* str = key_to_str(key);
+	vm_push(thread, NG_STR(state->arena, str));
+	return 1;
+}
+
 static void gamelib_init(void) {
 	vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
 	vm_add_native_func("inYack", 0, 0, cmdInYack);
@@ -437,4 +444,5 @@ static void gamelib_init(void) {
 	vm_add_native_func("lightingFilter", 1, 8, cmdLightingFilter);
 	vm_add_native_func("spyglassFilter", 1, 1, cmdSpyglassFilter);
 	vm_add_native_func("stanOverlayImage", 1, 2, cmdStanOverlayImage);
+	vm_add_native_func("keyToString", 1, 1, cmdKeyToString);
 }

@@ -46,6 +46,114 @@ static ng_modifier_key_t keyboard_translate_modifiers(uint32_t modifiers) {
 	return modifierKey | state->input.modifier_keys[0xb].modifier_key;
 }
 
+static void append_str(char* buf, size_t buf_size, const char* s) {
+    size_t len = strlen(buf);
+    if (len + 1 < buf_size) {
+        strncat(buf, s, buf_size - len - 1);
+    }
+}
+
+static const char* key_to_str(int32_t key) {
+    uint32_t k = (uint32_t)key;
+
+    static char g_key_buffer[256];
+
+    if (k & kNGKeyModifierShift) {
+        append_str(g_key_buffer, sizeof(g_key_buffer), "shift+");
+    }
+    if (k & kNGKeyModifierControl) {
+        append_str(g_key_buffer, sizeof(g_key_buffer), "control+");
+    }
+    if (k & kNGKeyModifierAlt) {
+        append_str(g_key_buffer, sizeof(g_key_buffer), "alt+");
+    }
+    if (k & kNGKeyModifierCommand) {
+        append_str(g_key_buffer, sizeof(g_key_buffer), "command+");
+    }
+
+    int32_t base_key = (int32_t)(k & 0xfff0ffff);
+
+    switch (base_key) {
+        case 0x08: append_str(g_key_buffer, sizeof(g_key_buffer), "backspace"); return g_key_buffer;
+        case 0x09: append_str(g_key_buffer, sizeof(g_key_buffer), "tab");       return g_key_buffer;
+        case 0x0a: append_str(g_key_buffer, sizeof(g_key_buffer), "return");    return g_key_buffer;
+        case 0x1b: append_str(g_key_buffer, sizeof(g_key_buffer), "esc");       return g_key_buffer;
+        case 0x20: append_str(g_key_buffer, sizeof(g_key_buffer), "space");     return g_key_buffer;
+        case 0x2c: append_str(g_key_buffer, sizeof(g_key_buffer), "comma");     return g_key_buffer;
+        case 0x2d: append_str(g_key_buffer, sizeof(g_key_buffer), "minus");     return g_key_buffer;
+        case 0x2e: append_str(g_key_buffer, sizeof(g_key_buffer), "period");    return g_key_buffer;
+
+        case 0x30: append_str(g_key_buffer, sizeof(g_key_buffer), "0"); return g_key_buffer;
+        case 0x31: append_str(g_key_buffer, sizeof(g_key_buffer), "1"); return g_key_buffer;
+        case 0x32: append_str(g_key_buffer, sizeof(g_key_buffer), "2"); return g_key_buffer;
+        case 0x33: append_str(g_key_buffer, sizeof(g_key_buffer), "3"); return g_key_buffer;
+        case 0x34: append_str(g_key_buffer, sizeof(g_key_buffer), "4"); return g_key_buffer;
+        case 0x35: append_str(g_key_buffer, sizeof(g_key_buffer), "5"); return g_key_buffer;
+        case 0x36: append_str(g_key_buffer, sizeof(g_key_buffer), "6"); return g_key_buffer;
+        case 0x37: append_str(g_key_buffer, sizeof(g_key_buffer), "7"); return g_key_buffer;
+        case 0x38: append_str(g_key_buffer, sizeof(g_key_buffer), "8"); return g_key_buffer;
+        case 0x39: append_str(g_key_buffer, sizeof(g_key_buffer), "9"); return g_key_buffer;
+
+        case 0x3d: append_str(g_key_buffer, sizeof(g_key_buffer), "equals");    return g_key_buffer;
+        case 0x5c: append_str(g_key_buffer, sizeof(g_key_buffer), "backslash"); return g_key_buffer;
+        case 0x60: append_str(g_key_buffer, sizeof(g_key_buffer), "backtick");  return g_key_buffer;
+
+        case 0x82: append_str(g_key_buffer, sizeof(g_key_buffer), "keypad1"); return g_key_buffer;
+        case 0x83: append_str(g_key_buffer, sizeof(g_key_buffer), "keypad2"); return g_key_buffer;
+        case 0x84: append_str(g_key_buffer, sizeof(g_key_buffer), "keypad3"); return g_key_buffer;
+        case 0x85: append_str(g_key_buffer, sizeof(g_key_buffer), "keypad4"); return g_key_buffer;
+        case 0x86: append_str(g_key_buffer, sizeof(g_key_buffer), "keypad5"); return g_key_buffer;
+        case 0x87: append_str(g_key_buffer, sizeof(g_key_buffer), "keypad6"); return g_key_buffer;
+        case 0x88: append_str(g_key_buffer, sizeof(g_key_buffer), "keypad7"); return g_key_buffer;
+        case 0x89: append_str(g_key_buffer, sizeof(g_key_buffer), "keypad8"); return g_key_buffer;
+        case 0x8a: append_str(g_key_buffer, sizeof(g_key_buffer), "keypad9"); return g_key_buffer;
+
+        case 0x8b: append_str(g_key_buffer, sizeof(g_key_buffer), "home");     return g_key_buffer;
+        case 0x8c: append_str(g_key_buffer, sizeof(g_key_buffer), "pageup");   return g_key_buffer;
+        case 0x8d: append_str(g_key_buffer, sizeof(g_key_buffer), "delete");   return g_key_buffer;
+        case 0x8e: append_str(g_key_buffer, sizeof(g_key_buffer), "end");      return g_key_buffer;
+        case 0x8f: append_str(g_key_buffer, sizeof(g_key_buffer), "pagedown"); return g_key_buffer;
+        case 0x90: append_str(g_key_buffer, sizeof(g_key_buffer), "right");    return g_key_buffer;
+        case 0x91: append_str(g_key_buffer, sizeof(g_key_buffer), "left");     return g_key_buffer;
+        case 0x92: append_str(g_key_buffer, sizeof(g_key_buffer), "down");     return g_key_buffer;
+        case 0x93: append_str(g_key_buffer, sizeof(g_key_buffer), "up");       return g_key_buffer;
+        case 0xa6: append_str(g_key_buffer, sizeof(g_key_buffer), "plus");     return g_key_buffer;
+
+        case 0x4001: append_str(g_key_buffer, sizeof(g_key_buffer), "buttonx");      return g_key_buffer;
+        case 0x4002: append_str(g_key_buffer, sizeof(g_key_buffer), "buttona");      return g_key_buffer;
+        case 0x4003: append_str(g_key_buffer, sizeof(g_key_buffer), "buttonb");      return g_key_buffer;
+        case 0x4004: append_str(g_key_buffer, sizeof(g_key_buffer), "buttony");      return g_key_buffer;
+        case 0x4005: append_str(g_key_buffer, sizeof(g_key_buffer), "bumperleft");   return g_key_buffer;
+        case 0x4006: append_str(g_key_buffer, sizeof(g_key_buffer), "bumperright");  return g_key_buffer;
+        case 0x4007: append_str(g_key_buffer, sizeof(g_key_buffer), "triggerright"); return g_key_buffer;
+        case 0x4008: append_str(g_key_buffer, sizeof(g_key_buffer), "triggerleft");  return g_key_buffer;
+        case 0x4009: append_str(g_key_buffer, sizeof(g_key_buffer), "buttonstart");  return g_key_buffer;
+        case 0x400a: append_str(g_key_buffer, sizeof(g_key_buffer), "buttonback");   return g_key_buffer;
+        case 0x400b: append_str(g_key_buffer, sizeof(g_key_buffer), "stickleft");    return g_key_buffer;
+        case 0x400c: append_str(g_key_buffer, sizeof(g_key_buffer), "stickright");   return g_key_buffer;
+        case 0x400d: append_str(g_key_buffer, sizeof(g_key_buffer), "mouseleft");    return g_key_buffer;
+        case 0x400e: append_str(g_key_buffer, sizeof(g_key_buffer), "mousemiddle");  return g_key_buffer;
+        case 0x400f: append_str(g_key_buffer, sizeof(g_key_buffer), "mouseright");   return g_key_buffer;
+        case 0x4010: append_str(g_key_buffer, sizeof(g_key_buffer), "dpadup");       return g_key_buffer;
+        case 0x4011: append_str(g_key_buffer, sizeof(g_key_buffer), "dpadright");    return g_key_buffer;
+        case 0x4012: append_str(g_key_buffer, sizeof(g_key_buffer), "dpaddown");     return g_key_buffer;
+        case 0x4013: append_str(g_key_buffer, sizeof(g_key_buffer), "dpadleft");     return g_key_buffer;
+
+        default:
+            break;
+    }
+
+    if (base_key != 0 && isalnum((unsigned char)base_key)) {
+        size_t len = strlen(g_key_buffer);
+        if (len + 2 < sizeof(g_key_buffer)) {
+            g_key_buffer[len] = (char)base_key;
+            g_key_buffer[len + 1] = '\0';
+        }
+    }
+
+    return g_key_buffer;
+}
+
 static int32_t str_to_key(ng_string_t str) {
 	static struct {
 		const char *str;

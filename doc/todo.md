@@ -205,7 +205,6 @@
 * [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
 * [ ] refreshUI
-* [ ] keyToString
 * [ ] quickMessage
 * [ ] copyGame
 * [ ] lightingFilter
@@ -216,6 +215,7 @@
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] keyToString
 * [x] overlayFlashColor
 * [x] iskeydown
 * [x] emitterProp
