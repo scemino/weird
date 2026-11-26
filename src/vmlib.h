@@ -137,6 +137,7 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
 		return 1;
 	}
 	fprintf(stderr, "TODO: gameprop(%.*s, %u)\n", (int)key.size, key.data, v2.type);
+	vm_dump_callstack(thread);
 	vm_push(thread, v2);
 	return 1;
 }

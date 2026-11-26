@@ -345,6 +345,7 @@ static int32_t cmdImageMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdImageAlign(dink_thread_t *thread, uint32_t num_params) {
 	// TODO: cmdImageAlign
 	fprintf(stderr, "TODO: cmdImageAlign\n");
+	vm_dump_callstack(thread);
 	return 0;
 }
 

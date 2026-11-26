@@ -527,6 +527,7 @@ static int32_t cmdRoomLayer(dink_thread_t *th, uint32_t num_params) {
 static int32_t cmdCameraShipMotion(dink_thread_t *th, uint32_t num_params) {
 	(void)num_params;
 	fprintf(stderr, "TODO: cameraShipMotion\n");
+	vm_dump_callstack(th);
 	return 0;
 }
 

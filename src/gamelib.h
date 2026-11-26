@@ -97,7 +97,7 @@ static int32_t cmdDefineAchievement(dink_thread_t *thread, uint32_t num_params) 
 
 static int32_t cmdMarkAchievement(dink_thread_t *thread, uint32_t num_params) {
 	fprintf(stderr, "TODO: markAchievement\n");
-	// vm_dump_callstack(thread);
+	vm_dump_callstack(thread);
 	return 0;
 }
 
@@ -335,6 +335,7 @@ static int32_t cmdYackChoice(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdJoystickVibrate(dink_thread_t *thread, uint32_t num_params) {
 	fprintf(stderr, "TODO: joystickVibrate\n");
+	vm_dump_callstack(thread);
 	return 0;
 }
 
@@ -369,6 +370,7 @@ static int32_t cmdEmitterProp(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdStanOverlayImage(dink_thread_t *thread, uint32_t num_params) {
 	fprintf(stderr, "TODO: stanOverlayImage\n");
+	vm_dump_callstack(thread);
 	return 0;
 }
 
@@ -376,6 +378,18 @@ static int32_t cmdOverlayFlashColor(dink_thread_t *thread, uint32_t num_params) 
 	color_t color = to_color_v(vm_get(thread, 0));
 	float time = to_float(vm_get(thread, 1));
 	scene_overlay_flash_color(color, time);
+	return 0;
+}
+
+static int32_t cmdDistortionFilter(dink_thread_t *thread, uint32_t num_params) {
+	fprintf(stderr, "TODO: distortionFilter\n");
+	vm_dump_callstack(thread);
+	return 0;
+}
+
+static int32_t cmdSpyglassFilter(dink_thread_t *thread, uint32_t num_params) {
+	fprintf(stderr, "TODO: spyglassFilter\n");
+	vm_dump_callstack(thread);
 	return 0;
 }
 
@@ -414,11 +428,13 @@ static void gamelib_init(void) {
 	vm_add_native_func("pauseGame", 0, 1, cmdPauseGame);
 	vm_add_native_func("yackChoice", 1, 1, cmdYackChoice);
 	vm_add_native_func("joystickVibrate", 2, 0x63, cmdJoystickVibrate);
-	vm_add_native_func("lightingFilter", 1, 8, cmdLightingFilter);
 	vm_add_native_func("yackDoOverride", 0, 0, cmdYackDoOverride);
 	vm_add_native_func("endYack", 0, 0, cmdEndYack);
 	vm_add_native_func("pauseYack", 1, 1, cmdPauseYack);
 	vm_add_native_func("emitterProp", 3, 5, cmdEmitterProp);
-	vm_add_native_func("stanOverlayImage", 2, 2, cmdStanOverlayImage);
 	vm_add_native_func("overlayFlashColor", 2, 2, cmdOverlayFlashColor);
+	vm_add_native_func("distortionFilter", 1, 8, cmdDistortionFilter);
+	vm_add_native_func("lightingFilter", 1, 8, cmdLightingFilter);
+	vm_add_native_func("spyglassFilter", 1, 1, cmdSpyglassFilter);
+	vm_add_native_func("stanOverlayImage", 1, 2, cmdStanOverlayImage);
 }
