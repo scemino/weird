@@ -107,7 +107,7 @@ static void img_bounds(ng_game_image *img, float r[4]) {
 	float minx = r[0], miny = r[1], maxx = r[2], maxy = r[3];
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
 		ng_game_image *c = state->gfx.images.data[i];
-		if (c->parent != img)
+		if (c->parent != img || c->deleted || c->untouchable || c->hidden)
 			continue;
 		float cr[4];
 		img_bounds(c, cr);
@@ -160,7 +160,7 @@ static void btn_bounds(ng_button *button, float *bounds) {
 	}
 
 	float local[4];
-	img_bounds_only(button->img, local);
+	img_bounds(button->img, local);
 
 	bounds[0] = parent_x + (button->img->pos.x + local[0]) * outer_scale;
 	bounds[2] = parent_x + (button->img->pos.x + local[2]) * outer_scale;

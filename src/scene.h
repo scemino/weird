@@ -458,12 +458,22 @@ static void scene_set_actor(entity_t *e) {
 	vm_call_root_func(NG_STRING("_selectedActorChanged"), e ? e->table : ng_null());
 }
 
+static bool btn_active(ng_button *b) {
+	ng_game_image *i = b->img;
+	if (!i || i->hidden || i->untouchable || i->frozen)
+		return false;
+	for (ng_game_image *p = b->parent; p; p = p->parent)
+		if (p->hidden || p->untouchable || p->frozen)
+			return false;
+	return true;
+}
+
 static ng_button *scene_find_button_at(ng_point_t pos) {
 	int zsort = INT_MIN;
 	ng_button *hover_button = 0;
 	for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
 		ng_button *btn = state->scene.buttons.data[i];
-		if (btn->deleted)
+		if (btn->deleted || !btn_active(btn))
 			continue;
 		uint8_t is_hover = is_in_button(btn, pos);
 		if (is_hover && btn->zsort >= zsort) {
