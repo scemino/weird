@@ -28,7 +28,7 @@ static sayline_t parse_sayline(ng_string_t text) {
 	uint32_t i = 0;
 	translate_t text_info = translate(state->arena, text);
 	ng_string_t t = text_info.text;
-	char buffer[256];
+	char buffer[512];
 	uint32_t buf_len = 0;
 
 	ng_string_t anim = {0};
@@ -79,6 +79,7 @@ static sayline_t parse_sayline(ng_string_t text) {
 			i += dir.size + 2;
 			printf("Sayline direction: %.*s\n", (int)dir.size, dir.data);
 		} else {
+			NG_ASSERT(buf_len < sizeof(buffer));
 			buffer[buf_len++] = t.data[i];
 			i++;
 		}
