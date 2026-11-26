@@ -1536,6 +1536,45 @@ static void obj_start_emitter(entity_t *e) {
 	}
 }
 
+static void obj_start_emitter_slot(entity_t* self, int32_t slot) {
+    if (!self) {
+        return;
+    }
+
+    if (slot < MAX_ATTACHED_EMITTERS) {
+		attached_emitter_t *emitter = &self->attached_emitters[slot];
+        particle_system_t* ps = emitter->emitter;
+        if (ps) {
+            float matrix[16];
+            obj_attach_matrix(self, matrix);
+
+            ng_point_t pos = (ng_point_t){0.0f, 0.0f};
+            obj_attach_position(self, &pos, emitter->name, matrix, NULL);
+
+            ng_point_t scale;
+            scale.x = self->room_scale.x * self->scale.x;
+            scale.y = self->room_scale.y * self->scale.y;
+
+            ps_attached_emitter_position(emitter, pos, scale, self->room_rotation);
+            ps_particle_system_restart(ps);
+        }
+    }
+}
+
+static void obj_kill_emitter(entity_t* self, int32_t slot) {
+    if (!self) {
+        return;
+    }
+
+    if (slot < MAX_ATTACHED_EMITTERS) {
+        attached_emitter_t *emitter = &self->attached_emitters[slot];
+        particle_system_t* ps = emitter->emitter;
+        if (ps) {
+            ps_particle_system_die(ps, 1);
+        }
+    }
+}
+
 static void obj_set_room_position(entity_t *this, ng_point_t new_pos, uint8_t skip_scale_and_triggers) {
 	this->pos = new_pos;
 
@@ -3027,7 +3066,7 @@ static void obj_rebuilt_walkboxes(entity_t *this) {
 	_obj_walk_to(this, dest_dir, walk_dest_dir);
 }
 
-int32_t obj_attach_emitter(entity_t *this, ng_string_t name, ng_string_t attach_point, ng_point_t offset, float size, float angle, float time, int32_t flags) {
+static int32_t obj_attach_emitter(entity_t *this, ng_string_t name, ng_string_t attach_point, ng_point_t offset, float size, float angle, float time, int32_t flags) {
 	int32_t slot = 0;
 	while (slot < MAX_ATTACHED_EMITTERS) {
 		if (this->attached_emitters[slot].emitter == NULL) {
@@ -3053,6 +3092,7 @@ int32_t obj_attach_emitter(entity_t *this, ng_string_t name, ng_string_t attach_
 		ps_particle_system_fast_forward(e, time);
 	}
 
+	this->attached_emitters[slot].name = name;
 	this->attached_emitters[slot].attach_point = attach_point;
 	this->attached_emitters[slot].angle = angle;
 	this->attached_emitters[slot].offset = offset;
@@ -3063,6 +3103,23 @@ int32_t obj_attach_emitter(entity_t *this, ng_string_t name, ng_string_t attach_
 	obj_update_emitter(this, slot, 0);
 
 	return slot + 1;
+}
+
+static void obj_detach_emitter(entity_t *this, int32_t slot) {
+	if (slot < 0 || slot >= MAX_ATTACHED_EMITTERS) {
+		return;
+	}
+
+	this->attached_emitters[slot].emitter = NULL;
+}
+
+static int32_t obj_emitter_by_name(entity_t *this, ng_string_t name) {
+	for (int32_t i = 0; i < MAX_ATTACHED_EMITTERS; i++) {
+		if (this->attached_emitters[i].emitter && str_equals(this->attached_emitters[i].name, name)) {
+			return i;
+		}
+	}
+	return -1;
 }
 
 static void obj_sprite_spine_set_random_loops(ng_spine_t *self, ng_value_t loops) {

@@ -1205,6 +1205,40 @@ static int32_t cmdCreateObject(dink_thread_t* thread, uint32_t num_params) {
 	return 1;
 }
 
+static int32_t cmdEntityStartEmitter(dink_thread_t* thread, uint32_t num_params) {
+	(void)num_params;
+	entity_t* e = vm_get_entity(thread, 0);
+	int32_t slot = to_int(vm_get(thread, 1));
+	obj_start_emitter_slot(e, slot);
+	return 0;
+}
+
+static int32_t cmdEntityDetachEmitter(dink_thread_t* thread, uint32_t num_params) {
+	(void)num_params;
+	entity_t* e = vm_get_entity(thread, 0);
+	ng_value_t slot = vm_get(thread, 1);
+	if(slot.type == NGInteger || slot.type == NGFloat) {
+		int32_t slot_int = to_int(slot);
+		obj_detach_emitter(e, slot_int);
+	} else if(slot.type == NGString) {
+		ng_string_t slot_str = ng_str(slot);
+		int32_t slot_int = obj_emitter_by_name(e, slot_str);
+		obj_detach_emitter(e, slot_int);
+	} else {
+		fprintf(stderr, "Error: invalid slot type for detaching emitter\n");
+		vm_dump_callstack(thread);
+	}
+	return 0;
+}
+
+static int32_t cmdEntityKillEmitter(dink_thread_t* thread, uint32_t num_params) {
+	(void)num_params;
+	entity_t* e = vm_get_entity(thread, 0);
+	int32_t slot = to_int(vm_get(thread, 1));
+	obj_kill_emitter(e, slot);
+	return 0;
+}
+
 static void entitylib_init(void) {
 	vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
 	vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1305,4 +1339,7 @@ static void entitylib_init(void) {
 	vm_add_native_func("playRandomLoop", 2, 2, cmdActorPlayRandomLoop);
 
 	vm_add_native_func("createObject", 2, 3, cmdCreateObject);
+	vm_add_native_func("objectStartEmitter", 2, 2, cmdEntityStartEmitter);
+	vm_add_native_func("objectDetachEmitter", 2, 2, cmdEntityDetachEmitter);
+	vm_add_native_func("objectKillEmitter", 2, 2, cmdEntityKillEmitter);
 }
