@@ -2818,6 +2818,7 @@ static void obj_enter_room(entity_t *e) {
 }
 
 static void obj_release_images(entity_t *e) {
+	anim_sprite_destroy(e->sprite);
 	e->sprite = 0;
 }
 
@@ -3134,4 +3135,24 @@ static uint8_t obj_is_in_trigger(entity_t *this, int32_t trigger_id, uint32_t in
 		}
 	}
 	return 0;
+}
+
+static float obj_room_scale(entity_t *this) {
+	float room_scale = 1.0f;
+	ng_room* room =  this->room;
+	if (room) {
+		room_scale = room_scale_at_pos(room, this->pos) * room->room_scale;
+	}
+	return room_scale;
+}
+
+static ng_point_t obj_scaled_walk_speed(entity_t *this) {
+	float room_scale = obj_room_scale(this);
+	if (this->fast_walk)
+		room_scale *= state->settings.FAST_WALK_SPEED;
+
+	ng_point_t scaled_speed = this->walk_speed;
+	scaled_speed.x *= room_scale;
+	scaled_speed.y *= room_scale;
+	return scaled_speed;
 }

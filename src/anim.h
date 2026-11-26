@@ -126,6 +126,24 @@ static ng_animation_t *anim_get_by_id(uint32_t anim_id) {
 	return &state->animations[anim_id];
 }
 
+static uint32_t anim_slot_alloc(void) {
+	uint32_t idx;
+	if (state->anim_free_count > 0) {
+		idx = state->anim_free[--state->anim_free_count];
+	} else {
+		NG_ASSERT(state->animation_count < MAX_ANIMATIONS);
+		idx = state->animation_count++;
+	}
+	memset(&state->animations[idx], 0, sizeof(ng_animation_t));
+	return idx;
+}
+
+static void anim_slot_free(uint32_t idx) {
+	NG_ASSERT(idx < state->animation_count);
+	NG_ASSERT(state->anim_free_count < MAX_ANIMATIONS);
+	state->anim_free[state->anim_free_count++] = idx;
+}
+
 static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_t anims, ng_string_t sheet, ng_string_t anim_prefix) {
 	ng_game_image *sprite = ARENA_ALLOC(state->arena, ng_game_image);
 	sprite->type = IMG_ANIM_SPRITE;
@@ -133,17 +151,26 @@ static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_
 	sprite->anim_sprite.fps = fps;
 	sprite->anim_sprite.sheet = sheet;
 	ng_array_t *anims_array = ng_arr(anims);
+	NG_ASSERT(anims_array->size <= MAX_ANIMATIONS_BY_SPRITE);
 	sprite->anim_sprite.animation_count = anims_array->size;
 	for (uint32_t i = 0; i < anims_array->size; i++) {
-		NG_ASSERT(i < MAX_ANIMATIONS_BY_SPRITE);
-		sprite->anim_sprite.animations[i] = state->animation_count;
-		NG_ASSERT(state->animation_count < MAX_ANIMATIONS);
-		ng_animation_t *anim = &state->animations[state->animation_count];
+		uint32_t idx = anim_slot_alloc();
+		sprite->anim_sprite.animations[i] = idx;
+		ng_animation_t *anim = &state->animations[idx];
 		anim_sprite_init_anim(anim, ng_arr_v(anims_array, i), sheet, anim_prefix);
-		ng_shput(sprite->anim_sprite.anim_dict, anim->name, state->animation_count);
-		state->animation_count++;
+		ng_shput(sprite->anim_sprite.anim_dict, anim->name, idx);
 	}
 	return sprite;
+}
+
+static void anim_sprite_destroy(ng_game_image *img) {
+	if (!img || img->type != IMG_ANIM_SPRITE)
+		return;
+	for (uint32_t i = 0; i < img->anim_sprite.animation_count; i++)
+		anim_slot_free(img->anim_sprite.animations[i]);
+	img->anim_sprite.animation_count = 0;
+	ng_shfree(img->anim_sprite.anim_dict);
+	img->deleted = 1;
 }
 
 static void anim_sprite_show_layer(ng_anim_sprite *this, ng_string_t layer_name, uint8_t layer_state, uint8_t persistant) {

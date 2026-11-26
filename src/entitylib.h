@@ -1257,6 +1257,14 @@ static int32_t cmdObjectAttachToLayer(dink_thread_t* thread, uint32_t num_params
 	return 0;
 }
 
+static int32_t cmdActorScaledWalkSpeed(dink_thread_t* thread, uint32_t num_params) {
+	(void)num_params;
+	entity_t* e = vm_get_entity(thread, 0);
+	ng_point_t scaled_speed = obj_scaled_walk_speed(e);
+	vm_push(thread, ng_point(scaled_speed.x, scaled_speed.y));
+	return 1;
+}
+
 static void entitylib_init(void) {
 	vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
 	vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1361,4 +1369,5 @@ static void entitylib_init(void) {
 	vm_add_native_func("objectDetachEmitter", 2, 2, cmdEntityDetachEmitter);
 	vm_add_native_func("objectKillEmitter", 2, 2, cmdEntityKillEmitter);
 	vm_add_native_func("objectAttachToLayer", 2, 2, cmdObjectAttachToLayer);
+	vm_add_native_func("actorScaledWalkSpeed", 1, 1, cmdActorScaledWalkSpeed);
 }
