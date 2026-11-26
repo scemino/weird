@@ -1265,6 +1265,29 @@ static int32_t cmdActorScaledWalkSpeed(dink_thread_t* thread, uint32_t num_param
 	return 1;
 }
 
+static int32_t cmdActorSpineAttachment(dink_thread_t *th, uint32_t num_params) {
+	(void)num_params;
+    entity_t *e = vm_get_entity(th, 0);
+
+    if (e) {
+        ng_string_t name = ng_str(vm_get(th, 1));
+
+        if (!e->sprite)
+            obj_create_sprite(e);
+
+        if (e->sprite && e->spine) {
+            spine_set_attachment(e, NG_STRING("TOOL_1_EXTRA"), name);
+            return 0;
+        }
+
+        fprintf(stderr, "Failed to set spine attachment for entity\n");
+    } else {
+		fprintf(stderr, "Entity not found for actorSpineAttachment\n");
+	}
+
+    return THREAD_ERROR;
+}
+
 static void entitylib_init(void) {
 	vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
 	vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1370,4 +1393,5 @@ static void entitylib_init(void) {
 	vm_add_native_func("objectKillEmitter", 2, 2, cmdEntityKillEmitter);
 	vm_add_native_func("objectAttachToLayer", 2, 2, cmdObjectAttachToLayer);
 	vm_add_native_func("actorScaledWalkSpeed", 1, 1, cmdActorScaledWalkSpeed);
+	vm_add_native_func("actorSpineAttachment", 2, 2, cmdActorSpineAttachment);
 }

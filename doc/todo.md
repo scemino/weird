@@ -328,7 +328,7 @@
 * [ ] preloadActor
 * [ ] preloadSpine
 * [ ] preloadEmitter
-* [ ] actorSpineAttachment
+* [x] actorSpineAttachment
 * [x] actorScaledWalkSpeed
 * [x] objectAttachToLayer
 * [x] objectKillEmitter

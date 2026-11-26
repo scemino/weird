@@ -455,3 +455,31 @@ static void spine_update_state(ng_spine_t *instance) {
 	spAnimationState_apply(instance->sp_anim_state, instance->sp_skel);
 	instance->world_dirty = 1;
 }
+
+static void spine_set_attachment(entity_t *e, ng_string_t slot, ng_string_t name) {
+    // mtx_lock(&this->mutex);
+
+    e->flags &= ~0x4;
+
+	char slot_c[256];
+	memcpy(slot_c, slot.data, slot.size);
+	slot_c[slot.size] = '\0';
+
+	char name_c[256];
+	memcpy(name_c, name.data, name.size);
+	name_c[name.size] = '\0';
+	
+    bool missing = false;
+    if (name.size) {
+        spAttachment *att = spSkeleton_getAttachmentForSlotName(e->sprite->spine.sp_skel, slot_c, name_c);
+        missing = (att == NULL);
+    }
+
+    if (!missing) {
+        spSkeleton_setAttachment(e->sprite->spine.sp_skel, slot_c, name_c);
+    } else {
+        fprintf(stderr, "Attachment %s:%s doesn't exist. (3)", slot_c, name_c);
+    }
+
+    // mtx_unlock(&this->mutex);
+}
