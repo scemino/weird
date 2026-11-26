@@ -719,7 +719,6 @@ static ng_value_t ng_nat_function(int nat_func) {
 }
 
 static ng_value_t ng_pointer(void *ptr) {
-	NG_ASSERT(ptr && "Pointer must not be NULL");
 	ng_value_t new_value;
 	new_value.type = NGNatPtr;
 	new_value.value.nat_ptr = ptr;

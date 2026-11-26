@@ -41,7 +41,7 @@
 ## Known Bugs
 
 * [ ] Assertion failed: (open_list_count < 96), function wb_do_a_star_search, file walkbox.h, line 1027. in TerrorDecoyA
-* [ ] in settings, checkboxes don't work anymore
+* [x] in settings, checkboxes don't work anymore
 * [x] tab key doesn't work in game
 * [x] in control settings, texts are not in the good locations
 * [x] bug in Elaine.yack with goodbye_counter++
