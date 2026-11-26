@@ -225,6 +225,11 @@ static int spine_anim_by_name(ng_spine_t *instance, ng_string_t name) {
 	return -1;
 }
 
+static ng_string_t spine_anim_name_by_index(ng_spine_t *instance, int index) {
+	NG_ASSERT(index >= 0 && index < instance->sp_skel->data->animationsCount);
+	return NG_STRING(instance->sp_skel->data->animations[index]->name);
+}
+
 static void spine_set_animation_ex(ng_spine_t *instance, int anim_index, int track_index, bool loop, float start_time, float end_time, float mix_duration) {
 	spAnimation *sp_anim = instance->sp_skel->data->animations[anim_index];
 	spTrackEntry *entry = spAnimationState_setAnimation(instance->sp_anim_state, track_index, sp_anim, loop ? 1 : 0);

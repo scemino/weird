@@ -78,42 +78,48 @@ static int32_t cmdSayLine(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
-	int flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
 
 	if (num_params == 1) {
-		vm_push(thread, ng_integer(e->state));
+		vm_push(thread, ng_integer(e ? e->state : 0));
 		return 1;
 	}
 
-	ng_value_t state_value = vm_get(thread, 1);
-	if (state_value.type == NGInteger || state_value.type == NGFloat) {
-		int state_i = to_int(state_value);
-		set_anim_index(state->arena, e, state_i);
-		e->zsort_id = ++state->game.zsort_id;
-		printf("%.*s:%d Set anim %d for entity %.*s\n", (int)thread->closure->func->name.size, thread->closure->func->name.data, thread->closure->pc, state_i, (int)e->key.size, e->key.data);
-		// TODO:
-	} else if (state_value.type == NGString) {
-		// TODO:
-		vm_set(state->arena, e->table, NG_STRING("state"), state_value);
-		e->zsort_id = ++state->game.zsort_id;
-		set_anim(state->arena, e, ng_str(state_value));
-		printf("%.*s:%d Set anim %.*s for entity %.*s\n", (int)thread->closure->func->name.size, thread->closure->func->name.data, thread->closure->pc, (int)ng_str(state_value).size, ng_str(state_value).data, (int)e->key.size, e->key.data);
+	int flags = num_params == 3 ? ng_int(vm_get(thread, 2)) : 0;
+	bool bit13 = NG_TEST_BIT(flags, 0xd);
+	ng_value_t v = vm_get(thread, 1);
+	bool is_str = v.type == NGString;
+	ng_string_t name;
+
+	if (is_str) {
+		name = ng_str(v);
+		if (!name.size) name = NG_STRING("default");
+	} else {
+		int idx = to_int(v);
+		name = obj_anim_name_at_index(e, idx);
+		if (!name.size) name = NG_STRING("default");
 	}
-	if (num_params == 3) {
-		if (NG_TEST_BIT(flags, 0xb)) {
-			e->untouchable = 0;
-		}
-		if (NG_TEST_BIT(flags, 0xc)) {
-			e->untouchable = 1;
-		}
-		if (NG_TEST_BIT(flags, 0x9)) {
-			e->hidden = 1;
-		}
-		if (NG_TEST_BIT(flags, 0xa)) {
-			e->hidden = 0;
-		}
+
+	e->zsort_id = ++state->game.zsort_id;
+	set_anim(state->arena, e, name);
+
+	if (is_str) {
+		if (NG_TEST_BIT(flags, 0xb)) e->untouchable = 0;
+		if (NG_TEST_BIT(flags, 0xc)) e->untouchable = 1;
+		if (NG_TEST_BIT(flags, 0x9)) e->hidden = 1;
+		if (NG_TEST_BIT(flags, 0xa)) e->hidden = 0;
 	}
-	vm_call_table_func(e->table, NG_STRING("receiveStateChange"), ng_integer(NG_TEST_BIT(flags, 0xd) ? 1 : 0));
+
+	vm_set(state->arena, e->table, NG_STRING("state"), is_str ? v : ng_string(state->arena, name.data, name.size));
+
+	if (e->table.type == NGNull) return 0;
+
+	// if (e->state_change_nest >= 5) {
+	// 	vm_raise_error(thread, "Nested stateChange in %.*s", (int)e->key.size, e->key.data);
+	// 	return 0;
+	// }
+	// e->state_change_nest++;
+	vm_call_table_func(e->table, NG_STRING("receiveStateChange"), ng_integer(bit13 ? 1 : 0));
+	// e->state_change_nest--;
 	return 0;
 }
 
