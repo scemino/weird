@@ -1239,6 +1239,24 @@ static int32_t cmdEntityKillEmitter(dink_thread_t* thread, uint32_t num_params) 
 	return 0;
 }
 
+static int32_t cmdObjectAttachToLayer(dink_thread_t* thread, uint32_t num_params) {
+	(void)num_params;
+
+	if(state->scene.room) {
+		entity_t* e = vm_get_entity(thread, 0);
+		ng_value_t layer_v = vm_get(thread, 1);
+		int32_t layer;
+		if(!layer_v.type) {
+			layer = -999;
+		} else {
+			layer = to_int(layer_v);
+		}
+		room_attach_to_layer(state->scene.room, e, layer);
+	}
+	
+	return 0;
+}
+
 static void entitylib_init(void) {
 	vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
 	vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1342,4 +1360,5 @@ static void entitylib_init(void) {
 	vm_add_native_func("objectStartEmitter", 2, 2, cmdEntityStartEmitter);
 	vm_add_native_func("objectDetachEmitter", 2, 2, cmdEntityDetachEmitter);
 	vm_add_native_func("objectKillEmitter", 2, 2, cmdEntityKillEmitter);
+	vm_add_native_func("objectAttachToLayer", 2, 2, cmdObjectAttachToLayer);
 }

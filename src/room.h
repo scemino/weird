@@ -1801,3 +1801,14 @@ static void room_layer_hidden(ng_room *this, int32_t layer_id, uint8_t hidden) {
 		this->layer_hidden[5 + layer_id] = hidden;
 	}
 }
+
+static void room_attach_to_layer(ng_room *room, entity_t *e, int32_t layer) {
+	room_detach_from_layer(room, e);
+
+	if (!e || layer == -999) {
+		return;
+	}
+
+	e->layer = layer;
+	NG_ASSERT(layer >= -5 && layer < (MAX_LAYERS-5));
+}
