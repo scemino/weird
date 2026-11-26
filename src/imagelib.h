@@ -280,7 +280,7 @@ static int32_t cmdImageHide(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdImagePushPopFrozen(dink_thread_t *thread, uint32_t num_params) {
-	scene_img_push_pop_frozen(to_int(vm_get(thread, 0)));
+	scene_img_push_pop_frozen(to_int(vm_get(thread, 0)) ? 1 : -1);
 	return 0;
 }
 
