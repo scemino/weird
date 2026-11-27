@@ -73,97 +73,6 @@ static void obj_init_defaults(entity_t *e) {
 	e->use_walkbox_set = true;
 }
 
-static entity_t *obj_new_from_table(ng_string_t key, ng_value_t table, ng_string_t sheet) {
-	NG_ASSERT(state->entities.count < MAX_ENTITIES);
-	entity_t *e = &state->entities.data[state->entities.count++];
-	obj_init_defaults(e);
-
-	NG_ASSERT(state->object_id.next_id < state->object_id.end);
-	e->id = state->object_id.next_id;
-	state->object_id.next_id++;
-	e->key = key;
-
-	if (table.type == NGDictionary) {
-		ng_dictionary_t *d = ng_dict(table);
-		e->table = table;
-		e->sheet = ng_dict_str_or(d, NG_STRING("sheet"), sheet);
-
-		e->pos = ng_dict_point_or(d, NG_STRING("pos"), (ng_point_t){0, 0});
-		e->room_scale = ng_dict_point_or(d, NG_STRING("scale"), (ng_point_t){1, 1});
-		e->room_rotation = ng_dict_float_or(d, NG_STRING("rotation"), 0.0f);
-		e->timescale = ng_dict_float_or(d, NG_STRING("timescale"), 1.0f);
-		e->room_windfactor = ng_dict_point_or(d, NG_STRING("windfactor"), (ng_point_t){0, 0});
-
-		e->zsort = ng_dict_int_or(d, NG_STRING("zsort"), (int)e->pos.y);
-		e->raw_zsort = ng_dict_int_or(d, NG_STRING("zsort"), -123456789);
-
-		e->use_pos = ng_dict_point_or(d, NG_STRING("usepos"), (ng_point_t){0, 0});
-		e->use_dir = ng_dict_int_or(d, NG_STRING("usedir"), 0);
-		e->use_pos2 = ng_dict_point_or(d, NG_STRING("usepos2"), (ng_point_t){0, 0});
-		e->use_dir2 = ng_dict_int_or(d, NG_STRING("usedir2"), 0);
-
-		e->hotspot = ng_dict_quad_or(d, NG_STRING("hotspot"), (ng_quad_t){0});
-
-		e->layer = ng_dict_int_or(d, NG_STRING("layer"), 0);
-		NG_ASSERT(e->layer >= -5 && e->layer < (MAX_LAYERS - 5));
-
-		e->color.a = ng_dict_float_or(d, NG_STRING("alpha"), 1.0f);
-		e->hidden = false;
-		 e->use_lighting = (uint8_t)ng_dict_int_or(d, NG_STRING("lighting"), 0);
-		// TODO:
-		//  e->shader       = ng_dict_get(d, NG_STRING("shader"));
-		e->render_group = ng_dict_int_or(d, NG_STRING("renderGroup"), 0);
-
-		// e->type = 2;
-		e->spine = ng_dict_int_or(d, NG_STRING("spine"), 0);
-
-		// TODO:
-		//  if (e->spine)
-		//      e->spinefile = ng_dict_string_or(d, NG_STRING("spinefile"), (ng_string_t){0});
-
-		// if (ng_dict_int_or(d, NG_STRING("prop"),    0)) e->type = 3;
-		// if (ng_dict_int_or(d, NG_STRING("spot"),    0)) e->type = 4;
-		// if (ng_dict_int_or(d, NG_STRING("trigger"), 0)) e->type = 5;
-
-		if (ng_dict_int_or(d, NG_STRING("emitter"), 0)) {
-			// e->type = 7;
-			ng_emitter_data_t *em = &e->emitter_data;
-			em->name = ng_dict_str_or(d, NG_STRING("emitterName"), (ng_string_t){0});
-			em->type = ng_dict_int_or(d, NG_STRING("emitterType"), 0);
-			em->autostart = (uint8_t)ng_dict_int_or(d, NG_STRING("emitterAutostart"), 1);
-			em->prime = ng_dict_float_or(d, NG_STRING("emitterPrime"), 0.0f);
-			em->count_factor = ng_dict_float_or(d, NG_STRING("emitterCountFactor"), 1.0f);
-			em->lifetime_factor = ng_dict_float_or(d, NG_STRING("emitterLifetimeFactor"), 1.0f);
-			if (em->count_factor >= 0.0f)
-				em->count_factor = 1.0f;
-			if (em->lifetime_factor >= 0.0f)
-				em->lifetime_factor = 1.0f;
-		} else {
-			qd_normalize(&e->hotspot);
-		}
-
-		e->untouchable = (e->type == ENTITY_TYPE_EMITTER);
-
-		if (!ng_dict_has_key(d, NG_STRING("targetPos"))) {
-			e->target_pos.x = (e->hotspot.p2.x + e->hotspot.p1.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f;
-			e->target_pos.y = (e->hotspot.p2.y + e->hotspot.p1.y + e->hotspot.p3.y + e->hotspot.p4.y) * 0.25f;
-		} else {
-			e->target_pos = ng_dict_point_or(d, NG_STRING("targetPos"), (ng_point_t){0, 0});
-		}
-
-		e->init_state = (ng_string_t){0};
-		ng_value_t anims = ng_dict_get(d, NG_STRING("animations"));
-		if (anims.type == NGArray && ng_arr_count(ng_arr(anims)) > 0) {
-			ng_value_t first = ng_arr_v(ng_arr(anims), 0);
-			if (first.type == NGDictionary) {
-				e->init_state = ng_dict_str(ng_dict(first), NG_STRING("name"));
-			}
-		}
-	}
-
-	return e;
-}
-
 static void obj_create_sprite(entity_t *this) {
 	// Synchronize entity transition count with current room state
 	// TODO: this->transition_count = Room::_room_transition_count;
@@ -1132,7 +1041,7 @@ static void obj_stop_walking(entity_t *self) {
 static void obj_clear_animation(entity_t *e, uint8_t track_index, float mix_duration) {
 	e->flags = e->flags & 0xfffffffb;
 
-	if (e->sprite && e->sprite->spine.sp_anim_state) {
+	if (e->sprite && e->sprite->type == IMG_SPINE && e->sprite->spine.sp_anim_state) {
 		spAnimationState_setEmptyAnimation(e->sprite->spine.sp_anim_state, track_index, mix_duration);
 	}
 }
@@ -2779,16 +2688,20 @@ static void obj_put_at(entity_t *this, ng_point_t pos, int32_t dir) {
 }
 
 static void obj_enter_room(entity_t *e) {
+	e->last_triggers_mask = 0;
 	if (e->type == ENTITY_TYPE_SPOT)
 		return;
 
 	if (e->type == ENTITY_TYPE_ACTOR) {
 		vm_call_root_func(NG_STRING("_receiveEnterActor"), e->table);
-	} else {
+		return;
+	}
+	if (e->table.type) {
 		vm_call_root_func(NG_STRING("_receiveEnterObject"), e->table);
+		return;
 	}
 	if (e->type != ENTITY_TYPE_TRIGGER) {
-		// TODO: play default state animation
+		set_anim(state->arena, e, NG_STRING("default"));
 	}
 }
 
@@ -2846,19 +2759,21 @@ static void obj_load_dict(entity_t *self, ng_value_t dict) {
 	}
 
 	ng_value_t dinky_table = self->table;
-	remove_saveable_vars(ng_dict(dinky_table));
+	if(dinky_table.type) {
+		remove_saveable_vars(ng_dict(dinky_table));
 
-	do {
-		for (uint32_t i = 0; i < ng_dict_count(vars_obj); i++) {
-			ng_map_t *node = &vars_obj->map[i];
-			ng_string_t key_str = node->key;
-			ng_value_t val_obj = node->value;
+		do {
+			for (uint32_t i = 0; i < ng_dict_count(vars_obj); i++) {
+				ng_map_t *node = &vars_obj->map[i];
+				ng_string_t key_str = node->key;
+				ng_value_t val_obj = node->value;
 
-			ng_value_t res_val = savegame_load_value(val_obj);
-			ng_dict_set(state->arena, ng_dict(dinky_table), key_str, res_val);
-		}
-		vars_obj = ng_dict(vars_obj->parent_table);
-	} while (vars_obj);
+				ng_value_t res_val = savegame_load_value(val_obj);
+				ng_dict_set(state->arena, ng_dict(dinky_table), key_str, res_val);
+			}
+			vars_obj = ng_dict(vars_obj->parent_table);
+		} while (vars_obj);
+	}
 
 	color_t default_color_val = {1.f, 1.f, 1.f, 1.f};
 	color_t color_res = ng_dict_color_or(ng_dict(dict), NG_STRING("color"), default_color_val);
@@ -3130,4 +3045,76 @@ static ng_point_t obj_scaled_walk_speed(entity_t *this) {
 	scaled_speed.x *= room_scale;
 	scaled_speed.y *= room_scale;
 	return scaled_speed;
+}
+
+// Entity::newWithDict
+static entity_t *obj_new_with_dict(ng_string_t key, ng_dictionary_t *d, ng_string_t default_sheet) {
+	NG_ASSERT(state->entities.count < MAX_ENTITIES);
+	entity_t *e = &state->entities.data[state->entities.count++];
+	obj_init_defaults(e);
+	NG_ASSERT(state->object_id.next_id < state->object_id.end);
+	e->id = state->object_id.next_id++;
+	e->key = key;
+	if (!d) {
+		e->type = ENTITY_TYPE_CODE;
+		return e;
+	}
+	e->sheet = ng_dict_str_or(d, NG_STRING("sheet"), default_sheet);
+	e->pos = ng_dict_point_or(d, NG_STRING("pos"), (ng_point_t){0, 0});
+	e->room_scale = ng_dict_point_or(d, NG_STRING("scale"), (ng_point_t){1, 1});
+	e->room_rotation = ng_dict_float_or(d, NG_STRING("rotation"), 0.0f);
+	e->rotate_motor.float_value = e->room_rotation;
+	e->timescale = ng_dict_float_or(d, NG_STRING("timescale"), 1.0f);
+	e->room_windfactor = ng_dict_point_or(d, NG_STRING("windfactor"), (ng_point_t){0, 0});
+	e->windfactor = e->room_windfactor;
+	e->zsort = ng_dict_int_or(d, NG_STRING("zsort"), (int)e->pos.y);
+	e->raw_zsort = ng_dict_int_or(d, NG_STRING("zsort"), -123456789);
+	e->use_pos = ng_dict_point_or(d, NG_STRING("usepos"), (ng_point_t){0, 0});
+	e->use_dir = ng_dict_dir_or(d, NG_STRING("usedir"), 0);
+	e->use_pos2 = ng_dict_point_or(d, NG_STRING("usepos2"), (ng_point_t){0, 0});
+	e->use_dir2 = ng_dict_dir_or(d, NG_STRING("usedir2"), 0);
+	e->hotspot = ng_dict_quad_or(d, NG_STRING("hotspot"), (ng_quad_t){0});
+	e->layer = ng_dict_int_or(d, NG_STRING("layer"), 0);
+	e->color.a = ng_dict_float_or(d, NG_STRING("alpha"), 1.0f);
+	e->alpha_motor.float_value = e->color.a;
+	e->hidden = false;
+	e->use_lighting = (uint8_t)ng_dict_int_or(d, NG_STRING("lighting"), 0);
+	e->render_group = ng_dict_int_or(d, NG_STRING("renderGroup"), 0);
+	e->spine = ng_dict_int_or(d, NG_STRING("spine"), 0);
+
+	e->type = ENTITY_TYPE_OBJECT; // 2
+	if (ng_dict_int_or(d, NG_STRING("prop"), 0))    e->type = ENTITY_TYPE_PROP;
+	if (ng_dict_int_or(d, NG_STRING("spot"), 0))    e->type = ENTITY_TYPE_SPOT;
+	if (ng_dict_int_or(d, NG_STRING("trigger"), 0)) e->type = ENTITY_TYPE_TRIGGER;
+	if (ng_dict_int_or(d, NG_STRING("emitter"), 0)) {
+		e->type = ENTITY_TYPE_EMITTER;
+		ng_emitter_data_t *em = &e->emitter_data;
+		em->name = ng_dict_str_or(d, NG_STRING("emitterName"), (ng_string_t){0});
+		em->type = ng_dict_int_or(d, NG_STRING("emitterType"), 0);
+		em->autostart = (uint8_t)ng_dict_int_or(d, NG_STRING("emitterAutostart"), 1);
+		em->prime = ng_dict_float_or(d, NG_STRING("emitterPrime"), 0.0f);
+		em->count_factor = ng_dict_float_or(d, NG_STRING("emitterCountFactor"), 1.0f);
+		em->lifetime_factor = ng_dict_float_or(d, NG_STRING("emitterLifetimeFactor"), 1.0f);
+		if (!(em->count_factor > 0.0f)) em->count_factor = 1.0f;
+		if (!(em->lifetime_factor > 0.0f)) em->lifetime_factor = 1.0f;
+	} else {
+		qd_normalize(&e->hotspot);
+	}
+	e->untouchable = (e->type != ENTITY_TYPE_OBJECT);
+
+	if (ng_dict_has_key(d, NG_STRING("targetPos")))
+		e->target_pos = ng_dict_point_or(d, NG_STRING("targetPos"), (ng_point_t){0, 0});
+	else
+		e->target_pos = (ng_point_t){
+			(e->hotspot.p2.x + e->hotspot.p1.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f,
+			(e->hotspot.p2.y + e->hotspot.p1.y + e->hotspot.p3.y + e->hotspot.p4.y) * 0.25f};
+
+	e->init_state = (ng_string_t){0};
+	ng_value_t anims = ng_dict_get(d, NG_STRING("animations"));
+	if (anims.type == NGArray && ng_arr_count(ng_arr(anims)) > 0) {
+		ng_value_t first = ng_arr_v(ng_arr(anims), 0);
+		if (first.type == NGDictionary)
+			e->init_state = ng_dict_str(ng_dict(first), NG_STRING("name"));
+	}
+	return e;
 }

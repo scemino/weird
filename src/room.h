@@ -397,11 +397,21 @@ static ng_point_t ng_use_pos(entity_t *e) {
 	return (ng_point_t){0, 0};
 }
 
+static int etype_from_dict(ng_dictionary_t *d) {
+	int t = ENTITY_TYPE_OBJECT;
+	if (ng_dict_int_or(d, NG_STRING("prop"), 0))    t = ENTITY_TYPE_PROP;
+	if (ng_dict_int_or(d, NG_STRING("spot"), 0))    t = ENTITY_TYPE_SPOT;
+	if (ng_dict_int_or(d, NG_STRING("trigger"), 0)) t = ENTITY_TYPE_TRIGGER;
+	if (ng_dict_int_or(d, NG_STRING("emitter"), 0)) t = ENTITY_TYPE_EMITTER;
+	return t;
+}
+
 static void room_create_objects(arena_t *arena, ng_room *room) {
 	ng_dictionary_t *j_room_obj = ng_dict(room->j_room);
 	if (!j_room_obj)
 		return;
 
+	ng_dictionary_t *room_tbl = ng_dict(room->table);
 	ng_array_t *j_objects = ng_dict_arr(j_room_obj, NG_STRING("objects"));
 	uint32_t objs_count = ng_arr_count(j_objects);
 	for (uint32_t i = 0; i < objs_count; i++) {
@@ -413,17 +423,26 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
 		NG_ASSERT(layer >= -5 && layer < (MAX_LAYERS - 5));
 		ng_string_t key = ng_dict_str(j_object, NG_STRING("name"));
 		ng_value_t j_entt = ng_arr_v(j_objects, i);
-		ng_value_t obj_table = ng_dict_get(ng_dict(room->table), key);
-		if (obj_table.type == NGNull) {
+		int etype = etype_from_dict(ng_dict(j_entt));
+		ng_value_t obj_table = ng_dict_get(room_tbl, key);
+		if ((obj_table.type != NGDictionary && etype == ENTITY_TYPE_TRIGGER) || etype == ENTITY_TYPE_SPOT) {
 			obj_table = ng_dictionary(arena);
 			ng_dict_set(arena, ng_dict(room->table), key, obj_table);
 		}
-		entity_t *obj = obj_new_from_table(key, obj_table, room->sheet);
+
+		entity_t *obj = obj_new_with_dict(key, j_object, room->sheet);
 		obj->j_dict = j_entt;
-		ng_dict_set(state->arena, ng_dict(obj_table), NG_STRING("_id"), ng_integer(obj->id));
+		obj->type = etype;
+		obj->table = obj_table;
 
 		obj_set_room(obj, room);
-		ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_key"), ng_string(arena, key.data, key.size));
+
+		if(obj_table.type) {
+			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_id"), ng_integer(obj->id));
+			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_key"), ng_string(arena, key.data, key.size));
+			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_type"), ng_integer((int)obj->type));
+			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_room_id"), ng_integer(room->id));
+		}
 
 		obj->scale = (ng_point_t){1.0f, 1.0f};
 		obj->pos = ng_dict_point_or(ng_dict(j_entt), NG_STRING("pos"), (ng_point_t){0.0f, 0.0f});
@@ -444,40 +463,31 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
 		obj->use_lighting = ng_dict_int_or(ng_dict(j_entt), NG_STRING("lighting"), 0);
 		// TODO: obj->render_group = ng_dict_int_or(ng_dict(j_entt), NG_STRING("renderGroup"), 0);
 
-		ng_string_t tmp_key = ng_dict_str(ng_dict(obj_table), NG_STRING("_key"));
-		ng_log("Creating object 0x%x %.*s (%.*s) in layer %d\n", obj->id, (int)key.size, key.data, (int)tmp_key.size, tmp_key.data, layer);
-
-		obj->type = ENTITY_TYPE_OBJECT;
-		if (ng_int(ng_dict_get(j_object, NG_STRING("prop")))) {
-			obj->type = ENTITY_TYPE_PROP;
-		} else if (ng_int(ng_dict_get(j_object, NG_STRING("spot")))) {
-			obj->type = ENTITY_TYPE_SPOT;
+		if (obj->type == ENTITY_TYPE_SPOT) {
 			ng_point_t use_pos = ng_use_pos(obj);
 			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("point"), ng_point(use_pos.x, use_pos.y));
 			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("x"), ng_float(use_pos.x));
 			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("y"), ng_float(use_pos.y));
 			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("dir"), ng_float(obj->use_dir));
-		} else if (ng_int(ng_dict_get(j_object, NG_STRING("trigger")))) {
-			obj->type = ENTITY_TYPE_TRIGGER;
-		} else if (ng_int(ng_dict_get(j_object, NG_STRING("emitter")))) {
-			obj->type = ENTITY_TYPE_EMITTER;
+		} else if (obj->type == ENTITY_TYPE_EMITTER) {
 			obj->emitter_data.type = ng_dict_int_or(ng_dict(j_entt), NG_STRING("emitterType"), 0);
 			obj->emitter_data.autostart = ng_dict_int_or(ng_dict(j_entt), NG_STRING("emitterAutostart"), 1);
 			obj->emitter_data.count_factor = ng_dict_float_or(ng_dict(j_entt), NG_STRING("emitterCountFactor"), 1.0f);
 			obj->emitter_data.lifetime_factor = ng_dict_float_or(ng_dict(j_entt), NG_STRING("emitterLifetimeFactor"), 1.0f);
 			obj->emitter_data.name = ng_dict_str(ng_dict(j_entt), NG_STRING("emitterName"));
 			obj->emitter_data.prime = ng_dict_float_or(ng_dict(j_entt), NG_STRING("emitterPrime"), 0.f);
+		} else if(obj_table.type == NGNull) {
+			obj->type = ENTITY_TYPE_PROP;
+			obj->untouchable = 1;
 		}
-		ng_dict_set(state->arena, ng_dict(obj->table), NG_STRING("_type"), ng_integer((int)obj->type));
-		ng_dict_set(state->arena, ng_dict(obj->table), NG_STRING("_room_id"), ng_integer(room->id));
-
+		
 		if (obj->type != ENTITY_TYPE_EMITTER) {
 			// normalize hotspot
 			qd_normalize(&obj->hotspot);
 		}
 
-		if (ng_dict_has_key(ng_dict(obj->table), NG_STRING("targetPos"))) {
-			obj->target_pos = ng_dict_point_or(ng_dict(obj->table), NG_STRING("targetPos"), (ng_point_t){0, 0});
+		if (ng_dict_has_key(ng_dict(obj_table), NG_STRING("targetPos"))) {
+			obj->target_pos = ng_dict_point_or(ng_dict(obj_table), NG_STRING("targetPos"), (ng_point_t){0, 0});
 		} else {
 			obj->target_pos = (ng_point_t){
 				(obj->hotspot.p1.x + obj->hotspot.p2.x + obj->hotspot.p3.x + obj->hotspot.p4.x) * 0.25f,
@@ -489,18 +499,21 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
 		obj->layer = layer;
 	}
 
-	ng_dict_iter_t it = ng_dict_iter(ng_dict(room->table));
+	ng_dict_iter_t it = ng_dict_iter(room_tbl);
 	ng_string_t k = {0};
 	while (ng_dict_next(&it, &k)) {
-		ng_value_t v = ng_dict_get(ng_dict(room->table), k);
+		ng_value_t v = ng_dict_get(room_tbl, k);
 		if (v.type != NGDictionary)
 			continue;
 		ng_dictionary_t *t = ng_dict(v);
-		if (ng_dict_int(t, NG_STRING("_type")) != 6)
+		if (ng_dict_int_or(t, NG_STRING("_type"), 0) != 6) {
+			if (ng_dict_int_or(t, NG_STRING("_id"), 0) == -12345) {
+				fprintf(stderr, "Warning: Object %.*s as no .wimpy object.\n", (int)k.size, k.data);
+			}
 			continue;
-
-		entity_t *e = obj_new_from_table(k, v, room->sheet);
-		e->type = ENTITY_TYPE_CODE;
+		}
+		entity_t *e = obj_new_with_dict(k, NULL, (ng_string_t){0});
+		e->table = v;
 		obj_set_room(e, room);
 		ng_dict_set(arena, t, NG_STRING("_id"), ng_integer(e->id));
 		ng_dict_set(arena, t, NG_STRING("_room_id"), ng_integer(room->id));
@@ -1459,8 +1472,8 @@ static void _room_process_entity(entity_t *entity, ng_point_t room_pos, ng_point
 	float posX = target_pos.x;
 	float posY = target_pos.y;
 
-	uint32_t layer = entity->layer;
-	NG_ASSERT(layer >= 0 && layer < MAX_LAYERS);
+	int32_t layer = entity->layer;
+	NG_ASSERT(layer >= -5 && layer < (MAX_LAYERS-5));
 	if (layer != 0) {
 		float half_width = entity->room->room_source_size.x * 0.5f;
 		float half_height = entity->room->room_source_size.y * 0.5f;
