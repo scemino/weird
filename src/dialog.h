@@ -92,13 +92,13 @@ static uint8_t _dlg_check_conditions(yack_statement_t *statement, uint32_t flags
 			else if (prefix == '#')
 				should_add = (flags & 2) != 0;
 			else if (prefix == '^')
-				should_add = (flags & 1) == 0;
+				should_add = (flags & 1) != 0;
 			else if (prefix == '*')
-				should_add = (flags & 2) == 0;
+				should_add = (flags & 2) != 0;
 
 			if (should_add) {
-				double time_val = get_time(cond);
-				ng_dict_set(state->arena, ng_dict(dict), cond, ng_integer((uint32_t)time_val));
+				float time_val = get_time(cond);
+				ng_dict_set(state->arena, ng_dict(dict), cond, ng_float(time_val));
 			}
 		}
 	}

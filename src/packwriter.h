@@ -137,7 +137,8 @@ void ng_pack_write_value(ng_pack_writer *writer, ng_stream_writer *stream, ng_va
 			uint16_t index = ng_pack_add_string_dict_item(writer, key);
 			NG_ASSERT(index < NG_MAX_STRINGS && "Exceeded maximum number of strings in pack");
 			stream->write(stream, (uint8_t *)&index, sizeof(uint16_t));
-			ng_pack_write_value(writer, stream, ng_dict_get(ng_dict(value), key));
+			ng_value_t dict_value = ng_dict_get(ng_dict(value), key);
+			ng_pack_write_value(writer, stream, dict_value);
 		}
 		stream->write(stream, &type, sizeof(uint8_t));
 		break;

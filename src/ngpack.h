@@ -177,12 +177,12 @@ static ng_value_t _ng_read_array(_ng_pack *pack) {
 }
 
 // static void ng_pack_list(ng_pack* pack) {
-//     map_iter_t iter = map_iter(pack->files);
-//     ng_string_t key;
-//     while ((key = map_next(&pack->files, &iter))) {
-//         ng_pack_file_info* info = (ng_pack_file_info*)map_get(&pack->files,
-//         key); ng_log("%s -> (%u, %u)\n", key, info->offset, info->len);
-//     }
+// 	uint32_t count = ng_shlenu(pack->files);
+// 	for (uint32_t i = 0; i < count; i++) {
+// 		ng_string_t key = pack->files[i].key;
+// 		ng_pack_file_info info = pack->files[i].value;
+// 		fprintf(stdout, "'%.*s' -> (%u, %u)\n", (int)key.size, key.data, info.offset, info.len);
+// 	}
 // }
 
 // initialize a pack from the path of the pack to read.
@@ -223,7 +223,8 @@ static void _ng_pack_init(arena_t *arena, ng_string_t path, ng_pack *pack) {
 		uint32_t offset = (uint32_t)ng_dict_int(j_file, NG_STRING("offset"));
 		uint32_t size = (uint32_t)ng_dict_int(j_file, NG_STRING("size"));
 		ng_pack_file_info info = {.offset = offset, .len = size};
-		ng_shput(pack->files, filename, info);
+		ng_string_t filename_lower = str_to_lower(arena, filename);
+		ng_shput(pack->files, filename_lower, info);
 	}
 
 	arena_reset(state->temp_arena);
@@ -246,7 +247,8 @@ static void _ng_packs_add(arena_t *arena, ng_string_t path) {
 
 // PUBLIC implementations
 static ng_pack_data ng_pack_read(ng_pack *pack, ng_string_t entry, ng_pack_data buf) {
-	ptrdiff_t index = ng_shgeti(pack->files, entry);
+	ng_string_t lower_entry = str_to_lower(pack->arena, entry);
+	ptrdiff_t index = ng_shgeti(pack->files, lower_entry);
 	if (index == -1)
 		return (ng_pack_data){0, 0};
 	ng_pack_file_info info = pack->files[index].value;
@@ -258,7 +260,8 @@ static ng_pack_data ng_pack_read(ng_pack *pack, ng_string_t entry, ng_pack_data 
 }
 
 static ng_pack_data ng_pack_read_raw(ng_pack *pack, ng_string_t entry, ng_pack_data buf) {
-	ng_pack_file_info info = ng_shget(pack->files, entry);
+	ng_string_t lower_entry = str_to_lower(pack->arena, entry);
+	ng_pack_file_info info = ng_shget(pack->files, lower_entry);
 	if (info.offset == 0 && info.len == 0)
 		return (ng_pack_data){NULL, 0};
 
@@ -269,7 +272,8 @@ static ng_pack_data ng_pack_read_raw(ng_pack *pack, ng_string_t entry, ng_pack_d
 }
 
 static ng_pack_data ng_pack_read_yack(ng_pack *pack, ng_string_t entry, ng_pack_data buf) {
-	ng_pack_file_info info = ng_shget(pack->files, entry);
+	ng_string_t lower_entry = str_to_lower(pack->arena, entry);
+	ng_pack_file_info info = ng_shget(pack->files, lower_entry);
 	if (info.offset == 0 && info.len == 0)
 		return (ng_pack_data){0, 0};
 
@@ -281,7 +285,8 @@ static ng_pack_data ng_pack_read_yack(ng_pack *pack, ng_string_t entry, ng_pack_
 }
 
 static ng_value_t ng_pack_read_dict(ng_pack *pack, ng_string_t entry, ng_pack_data buf) {
-	ng_pack_file_info info = ng_shget(pack->files, entry);
+	ng_string_t lower_entry = str_to_lower(pack->arena, entry);
+	ng_pack_file_info info = ng_shget(pack->files, lower_entry);
 	if (info.offset == 0 && info.len == 0)
 		return ng_null();
 
@@ -337,9 +342,10 @@ static void ng_packs_uninit(void) {
 #endif
 
 static ng_pack_file_info ng_packs_entry(ng_string_t entry) {
+	ng_string_t lower_entry = str_to_lower(state->arena, entry); 
 	for (int i = 0; i < ng_packs.num_packs; i++) {
 		ng_pack *pack = &ng_packs.packs[i];
-		ptrdiff_t index = ng_shgeti(pack->files, entry);
+		ptrdiff_t index = ng_shgeti(pack->files, lower_entry);
 		if (index != -1) {
 			ng_pack_file_info info = pack->files[index].value;
 			return info;
@@ -389,11 +395,13 @@ static ng_pack_data ng_packs_read_buf(ng_string_t entry, ng_pack_data buf) {
 	return (ng_pack_data){.data = 0, .size = 0};
 }
 
+#if 0
 static ng_pack_data ng_packs_read_raw(arena_t *arena, ng_string_t entry) {
 	ng_pack_file_info info = ng_packs_entry(entry);
 	ng_pack_data data = (ng_pack_data){.data = ARENA_ALLOC_ARRAY(arena, uint8_t, info.len), .size = info.len};
 	return ng_packs_read_raw_buf(entry, data);
 }
+#endif
 
 static ng_pack_data ng_packs_read_raw_buf(ng_string_t entry, ng_pack_data buf) {
 	for (int i = 0; i < ng_packs.num_packs; i++) {

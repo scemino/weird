@@ -451,3 +451,12 @@ static ng_string_t str_copy(arena_t *arena, ng_string_t str) {
 	memcpy(data, str.data, str.size);
 	return (ng_string_t){data, str.size};
 }
+
+static ng_string_t str_to_lower(arena_t* arena, ng_string_t s) {
+	uint8_t *data = ARENA_ALLOC_ARRAY(arena, uint8_t, s.size);
+	memcpy(data, s.data, s.size);
+	for (uint32_t i = 0; i < s.size; i++) {
+		data[i] = tolower(data[i]);
+	}
+	return (ng_string_t){data, s.size};
+}

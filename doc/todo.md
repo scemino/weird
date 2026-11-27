@@ -40,6 +40,9 @@
 
 ## Known Bugs
 
+* [ ] when loading a savegame, actors are not visible
+* [ ] wrong yack text color
+* [ ] carla: I need more thant that (text don't vanish)
 * [ ] Assertion failed: (open_list_count < 96), function wb_do_a_star_search, file walkbox.h, line 1027. in TerrorDecoyA
 * [x] in settings, checkboxes don't work anymore
 * [x] tab key doesn't work in game
