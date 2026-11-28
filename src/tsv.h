@@ -154,6 +154,13 @@ static ng_value_t load_array(arena_t *arena, ng_pack_data data) {
 	uint64_t last_pos = 0;
 	ng_value_t arr_value = ng_array(arena);
 	ng_array_t *arr = ng_arr(arr_value);
+	if(data.size >= 3) {
+		if(!memcmp(data.data, "\xef\xbb\xbf", 3)) {
+			// ignore UTF8-BOM
+			last_pos = 3;
+			pos = 3;
+		}
+	}
 	while (pos < data.size) {
 		char c = data.data[pos++];
 		switch (c) {

@@ -1270,9 +1270,11 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 			} else if (value.type == NGString && index.type == NGInteger) {
 				ng_string_t arr = ng_str(value);
 				int idx = ng_int(index);
-				NG_ASSERT(idx >= 0 && "Array index out of bounds");
-				NG_ASSERT((idx < arr.size) && "Array index out of bounds");
-				vm_push(thread, ng_integer(arr.data[idx]));
+				if(idx >= 0 && idx < arr.size) {
+					vm_push(thread, ng_integer(arr.data[idx]));
+				} else {
+					vm_push(thread, ng_integer(0));	
+				}
 			} else if (value.type == NGPoint && index.type == NGString) {
 				ng_string_t key = ng_str(index);
 				ng_point_t point = ng_pt(value);
