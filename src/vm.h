@@ -1306,6 +1306,10 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 				if (mode == 0x1000000) {
 					ng_dict_rm(ng_dict(table_value), slot_key);
 				} else {
+					if(value.type == NGClosure) {
+						dink_func_closure_t* closure = ng_func(value);
+						closure->table = table_value;
+					}
 					vm_set(arena, table_value, slot_key, value);
 				}
 			} else if (table_value.type == NGArray && index.type == NGInteger) {
