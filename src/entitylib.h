@@ -1294,6 +1294,13 @@ static int32_t cmdActorSpineAttachment(dink_thread_t *th, uint32_t num_params) {
     return THREAD_ERROR;
 }
 
+static int32_t cmdPreloadActor(dink_thread_t* thread, uint32_t num_params) {
+	(void)num_params;
+	fprintf(stderr, "TODO: Preload actor\n");
+	vm_dump_callstack(thread);
+	return 0;
+}
+
 static void entitylib_init(void) {
 	vm_add_native_func("objectAlpha", 2, 2, cmdObjectAlpha);
 	vm_add_native_func("objectAlphaTo", 4, 4, cmdObjectAlpha);
@@ -1400,4 +1407,5 @@ static void entitylib_init(void) {
 	vm_add_native_func("objectAttachToLayer", 2, 2, cmdObjectAttachToLayer);
 	vm_add_native_func("actorScaledWalkSpeed", 1, 1, cmdActorScaledWalkSpeed);
 	vm_add_native_func("actorSpineAttachment", 2, 2, cmdActorSpineAttachment);
+	vm_add_native_func("preloadActor", 1, 0x63, cmdPreloadActor);
 }
