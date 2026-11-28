@@ -50,7 +50,11 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 		ng_string_t sheet = ng_str(vm_get(thread, 0));
 		// HACK: I have to trim this string due to a bug in regex capture ("@image fmod")
 		ng_string_t name = str_trim_start(ng_str(vm_get(thread, 1)));
-		ng_image *img = room_get_image(state->arena, sheet, name);
+		str_find_result_t res = str_find(name, '.');
+		if(!sheet.size && res.found) {
+			name = str_slice(name, 0, res.index);
+		}
+		ng_image *img = sheet.size ? room_get_image(state->arena, sheet, name) : room_image(state->arena, name);
 		NG_ASSERT(img);
 		ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
 		game_image->type = IMG_IMAGE;
