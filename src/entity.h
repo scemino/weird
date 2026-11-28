@@ -1445,13 +1445,14 @@ static void obj_start_emitter_slot(entity_t* self, int32_t slot) {
     }
 }
 
-static void obj_kill_emitter(entity_t* self, int32_t slot) {
+static void obj_kill_emitter(entity_t* self, ng_string_t name) {
     if (!self) {
         return;
     }
 
-    if (slot < MAX_ATTACHED_EMITTERS) {
-        attached_emitter_t *emitter = &self->attached_emitters[slot];
+    for(uint32_t i=0; i<MAX_ATTACHED_EMITTERS; i++) {
+        attached_emitter_t *emitter = &self->attached_emitters[i];
+		if(!str_equals(emitter->name, name)) continue;
         particle_system_t* ps = emitter->emitter;
         if (ps) {
             ps_particle_system_die(ps, 1);

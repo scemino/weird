@@ -1247,8 +1247,9 @@ static int32_t cmdEntityDetachEmitter(dink_thread_t* thread, uint32_t num_params
 static int32_t cmdEntityKillEmitter(dink_thread_t* thread, uint32_t num_params) {
 	(void)num_params;
 	entity_t* e = vm_get_entity(thread, 0);
-	int32_t slot = to_int(vm_get(thread, 1));
-	obj_kill_emitter(e, slot);
+	vm_get(thread, 1);
+	ng_string_t name = ng_str(vm_get(thread, 1));
+	obj_kill_emitter(e, name);
 	return 0;
 }
 
