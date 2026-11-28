@@ -341,6 +341,7 @@ static ng_string_t str_format(arena_t *arena, const char *format, ...) {
 	memcpy(str_data, buffer, len);
 	return (ng_string_t){.data = (uint8_t *)str_data, .size = (uint32_t)len};
 }
+
 static int str_cequals(ng_string_t a, const char *b) {
 	if (a.size != strlen(b)) {
 		return 0;
@@ -459,4 +460,14 @@ static ng_string_t str_to_lower(arena_t* arena, ng_string_t s) {
 		data[i] = tolower(data[i]);
 	}
 	return (ng_string_t){data, s.size};
+}
+
+static ng_string_t str_slice(ng_string_t str, uint32_t start, int32_t end) {
+	uint32_t size;
+	if (end <= 0) {
+		size = str.size - start + end;
+	} else {
+		size = end - start;
+	}
+	return (ng_string_t){.data = str.data + start, .size = size};
 }

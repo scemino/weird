@@ -581,7 +581,7 @@ static int32_t cmdStrSlice(dink_thread_t *thread, uint32_t num_params) {
 	} else if (num_params == 3) {
 		int end = ng_int(vm_get(thread, 2));
 		uint32_t size;
-		if (end < 0) {
+		if (end <= 0) {
 			size = str.size - start + end;
 		} else {
 			size = end - start;
@@ -778,8 +778,22 @@ static int32_t cmdLoadTsvArray(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdLoadArray(dink_thread_t *thread, uint32_t num_params) {
+	(void)num_params;
 	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
-	ng_pack_data text_data = ng_packs_read(state->arena, ng_str(vm_get(thread, 0)));
+	ng_string_t filename = ng_str(vm_get(thread, 0));
+	str_find_result_t result = str_find(filename, '.');
+	if(result.found) {
+		ng_string_t filename_without_ext = str_slice(filename, 0, result.index);
+		if(str_cends_with(filename_without_ext, "_en")) {
+			ng_string_t filename_without_lang = str_slice(filename_without_ext, 0, -2);
+			ng_string_t ext = str_slice(filename, result.index, 0);
+			filename = str_format(state->temp_arena, "%.*s%.*s%.*s", 
+				filename_without_lang.size, filename_without_lang.data, 
+				state->game.language.size, state->game.language.data,
+				ext.size, ext.data);
+		}
+	}
+	ng_pack_data text_data = ng_packs_read(state->temp_arena, filename);
 	vm_push(thread, load_array(state->arena, text_data));
 	arena_restore(state->temp_arena, temp_arena_pos);
 	return 1;
