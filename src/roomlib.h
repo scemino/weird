@@ -531,6 +531,13 @@ static int32_t cmdCameraShipMotion(dink_thread_t *th, uint32_t num_params) {
 	return 0;
 }
 
+static int32_t cmdCameraStopShipMotion(dink_thread_t *th, uint32_t num_params) {
+	(void)num_params;
+	fprintf(stderr, "TODO: cmdCameraStopShipMotion\n");
+	vm_dump_callstack(th);
+	return 0;
+}
+
 static void roomlib_init(void) {
 	vm_add_native_func("defineRoom", 1, 1, cmdDefineRoom);
 	vm_add_native_func("enterRoom", 1, 2, cmdEnterRoom);
@@ -568,4 +575,5 @@ static void roomlib_init(void) {
 	vm_add_native_func("cameraBounds", 2, 2, cmdCameraBounds);
 	vm_add_native_func("roomLayer", 3, 3, cmdRoomLayer);
 	vm_add_native_func("cameraShipMotion", 4, 4, cmdCameraShipMotion);
+	vm_add_native_func("cameraStopShipMotion", 0, 0, cmdCameraStopShipMotion);
 }
