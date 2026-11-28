@@ -493,6 +493,7 @@ static int32_t cmdEntityHotspot(dink_thread_t *thread, uint32_t num_params) {
 		ng_arr_append(state->arena, arr, ng_point(e->hotspot.p3.x, e->hotspot.p3.y));
 		ng_arr_append(state->arena, arr, ng_point(e->hotspot.p4.x, e->hotspot.p4.y));
 		vm_push(thread, arr_v);
+		return 1;
 	} else {
 		ng_point_t p1 = ng_pt(vm_get(thread, 1));
 		ng_point_t p2 = ng_pt(vm_get(thread, 2));
@@ -613,6 +614,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
 	ng_room *current_room = state->scene.room;
 	NG_ASSERT(current_room);
 	// TODO create method attach to layer
+	NG_ASSERT(current_room->entities.count < MAX_OBJECTS_BY_ROOM);
 	current_room->entities.data[current_room->entities.count++] = e;
 	e->layer = 0;
 	e->room = current_room;

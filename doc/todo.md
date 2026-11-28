@@ -51,7 +51,8 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] invalid layers drawing in LeAnchor
 * [ ] The hint book does not work
 * [ ] LeDiary texts is out of the book's bounds
-* [ ] crash when reading LeChuck LeDiary
+* [ ] LeDiary texts is always in english
+* [x] crash when reading LeChuck LeDiary
 * [x] in settings, checkboxes don't work anymore
 * [x] tab key doesn't work in game
 * [x] in control settings, texts are not in the good locations
