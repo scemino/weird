@@ -237,6 +237,10 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
 			}
 		}
 
+		if(str_cends_with(name, "_en")) {
+			name = str_format(arena, "%.*s%.*s", name.size-2, name.data, state->game.language.size, state->game.language.data);
+		}
+
 		for (uint16_t i = 0; i < spritesheet->images.count; i++) {
 			if (str_equals(spritesheet->images.data[i].name, name)) {
 				ng_spritesheet_image *img = &spritesheet->images.data[i];
