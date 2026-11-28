@@ -556,6 +556,11 @@ static int32_t cmdActorUseWalkboxSet(dink_thread_t *thread, uint32_t num_params)
 
 static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
+	if(!e) {
+		fprintf(stderr, "playAnimation with null entity\n");
+		vm_dump_callstack(thread);
+		return 0;
+	}
 	ng_value_t anim_value = vm_get(thread, 1);
 	int flags = num_params > 2 ? ng_int(vm_get(thread, 2)) : 0;
 	float start_frac = 0.f;
