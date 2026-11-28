@@ -159,11 +159,7 @@ static ng_value_t load_array(arena_t *arena, ng_pack_data data) {
 		switch (c) {
 		case '\n': {
 			ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
-			if (s.size > 0) {
-				ng_arr_append(arena, arr, ng_string(arena, s.data, s.size));
-			} else {
-				ng_arr_append(arena, arr, ng_null());
-			}
+			ng_arr_append(arena, arr, ng_string(arena, s.data, s.size));
 			last_pos = pos;
 		} break;
 		}
