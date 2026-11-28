@@ -898,6 +898,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 		NG_ASSERT(opcode >= 0 && opcode <= 0x36);
 
 		switch (opcode) {
+		case OP_BREAKPOINT:
 		case OP_NOP:
 			break;
 		case OP_PUSH_CONST: {
