@@ -38,7 +38,7 @@ static ng_array_t *ng_arr(ng_value_t value);
 static void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t value);
 static uint32_t ng_arr_count(ng_array_t *arr);
 static ng_value_t ng_arr_v(ng_array_t *arr, uint32_t index);
-static void ng_arr_set_v(ng_array_t *arr, uint32_t index, ng_value_t value);
+static void ng_arr_set_v(arena_t *arena, ng_array_t *arr, uint32_t index, ng_value_t value);
 static ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index);
 static ng_string_t ng_arr_str(ng_array_t *arr, uint32_t index);
 static ng_value_t ng_arr_resize(arena_t *arena, ng_value_t v_arr, uint32_t size, ng_value_t v);
@@ -155,10 +155,14 @@ static ng_value_t *ng_arr_v_ref(ng_array_t *arr, uint32_t index) {
 	return &arr->data[index];
 }
 
-static void ng_arr_set_v(ng_array_t *arr, uint32_t index, ng_value_t value) {
-	NG_ASSERT(index < arr->size && "Array index out of bounds");
-	arr->data[index].type = value.type;
-	arr->data[index].value = value.value;
+static void ng_arr_set_v(arena_t *arena, ng_array_t *arr, uint32_t index, ng_value_t value) {
+	if(index == arr->size) {
+		ng_arr_append(arena, arr, value);
+	} else {
+		NG_ASSERT(index < arr->size && "Array index out of bounds");
+		arr->data[index].type = value.type;
+		arr->data[index].value = value.value;
+	}
 }
 
 static ng_dictionary_t *ng_arr_dict(ng_array_t *arr, uint32_t index) {

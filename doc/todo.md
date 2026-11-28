@@ -53,6 +53,7 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] there is no swim animation in volcano beach
 * [ ] random crahs in savegame_create_save_dictionary
 * [ ] in belowcliff after the cutscene, the input is not restored
+* [x] crash when combining elaine photo with guybrush photo
 * [x] createImage with sheet null cant' find image
 * [x] there is a breakpoint OP in AbandonedShip.dinky (TRBBOOKYBJSHHRVE, PC=24)
 * [x] infinite loop in NewLeadersMonkeyHead.yack with multiple next_catch_phrase
