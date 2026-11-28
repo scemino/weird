@@ -53,7 +53,7 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] there is no swim animation in volcano beach
 * [ ] random crahs in savegame_create_save_dictionary
 * [ ] in belowcliff after the cutscene, the input is not restored
-* [ ] crash when avaluating: CustomsForm.form_lines_checked?[0]
+* [x] crash when evaluating: CustomsForm.form_lines_checked?[0]
 * [x] crash: createImage with 3 arguments
 * [x] crash when combining elaine photo with guybrush photo
 * [x] createImage with sheet null cant' find image

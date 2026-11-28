@@ -272,6 +272,8 @@ static void _app_init_consts(void) {
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("false"), ng_integer(0));
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("YES"), ng_integer(1));
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("NO"), ng_integer(0));
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("yes"), ng_integer(1));
+	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("no"), ng_integer(0));
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("TRUE"), ng_integer(1));
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("FALSE"), ng_integer(0));
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("AYE"), ng_integer(1));

@@ -879,6 +879,28 @@ dk_expr *parser_parse_prefixed_expr(dk_parser *parser) {
 			exp->math_expr = math_expr;
 			break;
 		}
+		case DK_TOKEN_QUESTIONLEFTBRACKET: {
+			dk_math_expr *math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+			math_expr->line_number = parser_line_number(parser);
+			math_expr->op = DK_MATH_NULLCONDITIONAL;
+			math_expr->left = exp;
+
+			parser_read_token(parser, &tmp); // consume number token
+
+			dk_expr *right_expr = ARENA_ALLOC(parser->arena, dk_expr);
+			right_expr->type = DK_EXPR_CONST;
+			right_expr->const_expr = ARENA_ALLOC(parser->arena, dk_const_expr);
+			right_expr->const_expr->int_value = atoi((char *)parser->lexer._data.data + tmp.start);
+			right_expr->const_expr->line_number = parser_line_number(parser);
+			right_expr->const_expr->type = DK_CONST_INT;
+			math_expr->right = right_expr;
+			parser_expect_token(parser, DK_TOKEN_RIGHTBRACKET); // consume ']'
+
+			exp = ARENA_ALLOC(parser->arena, dk_expr);
+			exp->type = DK_EXPR_MATH;
+			exp->math_expr = math_expr;
+			break;
+		}
 		case DK_TOKEN_LEFTBRACKET: {
 			dk_math_expr *math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
 			math_expr->op = DK_MATH_DOT;

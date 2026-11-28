@@ -10,6 +10,7 @@ typedef enum dk_token_id {
 	DK_TOKEN_DOTDOT,
 	DK_TOKEN_QUESTION,
 	DK_TOKEN_QUESTIONDOT,
+	DK_TOKEN_QUESTIONLEFTBRACKET,
 	DK_TOKEN_IDENTIFIER,
 	DK_TOKEN_FUNCTION,
 	DK_TOKEN_LOCAL,
@@ -275,6 +276,10 @@ dk_token_id lex_read_token_id(dk_lexer *lex) {
 		if (lex_peek_char(lex) == '.') {
 			lex_read_char(lex);
 			return DK_TOKEN_QUESTIONDOT;
+		}
+		if (lex_peek_char(lex) == '[') {
+			lex_read_char(lex);
+			return DK_TOKEN_QUESTIONLEFTBRACKET;
 		}
 		return DK_TOKEN_QUESTION;
 	case '|':
