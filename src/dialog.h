@@ -107,11 +107,22 @@ static uint8_t _dlg_check_conditions(yack_statement_t *statement, uint32_t flags
 }
 
 static int32_t _dlg_find_label(ng_string_t label) {
-	for (uint32_t i = 0; i < state->dialog.yack.num_statements; i++) {
+	int start = state->dialog.pc;
+	for (uint32_t i = start; i < state->dialog.yack.num_statements; i++) {
 		yack_statement_t *s = &state->dialog.yack.statements[i];
 		if (s->opcode == YACK_LABEL) {
 			if (str_equals(label, s->param1)) {
 				return i;
+			}
+		}
+	}
+	if(start != 0) {
+		for (uint32_t i = 0; i < start; i++) {
+			yack_statement_t *s = &state->dialog.yack.statements[i];
+			if (s->opcode == YACK_LABEL) {
+				if (str_equals(label, s->param1)) {
+					return i;
+				}
 			}
 		}
 	}

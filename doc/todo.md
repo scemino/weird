@@ -52,6 +52,9 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] The hint book does not work
 * [ ] there is no swim animation in volcano beach
 * [ ] random crahs in savegame_create_save_dictionary
+* [ ] in belowcliff after the cutscene, the input is not restored
+* [ ] there is a breakpoint OP in AbandonedShip.dinky (TRBBOOKYBJSHHRVE, PC=24)
+* [x] infinite loop in NewLeadersMonkeyHead.yack with multiple next_catch_phrase
 * [x] invalid 'this' in grabSkullSentence
 * [x] credits don't work anymore
 * [x] LeDiary texts is out of the book's bounds
