@@ -314,6 +314,7 @@ static void scene_update(float elapsed_s) {
 	ng_motor_update(&state->room_fade_color_motor, elapsed_s);
 	ng_motor_update(&state->scene.master_fade_color_motor, elapsed_s);
 	ng_motor_update(&state->scene.overlay_flash_color_motor, elapsed_s);
+	ng_motor_update(&state->scene.motor, elapsed_s);
 	scene_update_images();
 
 	if (state->scene.input_on_delay > 0) {

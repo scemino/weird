@@ -17,6 +17,19 @@ static void ng_motor_from_to_float(ng_motor *motor, float from, float to, float 
 	motor->enabled = 1;
 }
 
+static void ng_motor_from_to_closure(ng_motor *motor, float from, float to, float duration, ng_motor_easing easing, dink_func_closure_t* closure) {
+	motor->type = NG_MOTOR_TYPE_CLOSURE;
+	motor->from_float = from;
+	motor->to_float = to;
+	motor->float_value = from;
+	motor->duration = duration;
+	motor->elapsed = 0.0f;
+	motor->easing = easing & 0xff;
+	motor->looping = (easing & 0x100) ? 1 : 0;
+	motor->closure = closure;
+	motor->enabled = 1;
+}
+
 static void ng_motor_from_to_point(ng_motor *motor, ng_point_t from, ng_point_t to, float duration, ng_motor_easing easing) {
 	motor->type = NG_MOTOR_TYPE_POINT;
 	motor->from_point = from;
@@ -243,5 +256,9 @@ static void ng_motor_update(ng_motor *motor, float elapsed) {
 			ef(f, motor->from_color.b, motor->to_color.b),
 			ef(f, motor->from_color.a, motor->to_color.a)};
 		break;
+	case NG_MOTOR_TYPE_CLOSURE:
+		motor->float_value = ef(f, motor->from_float, motor->to_float);
+		vm_call_root_closure(motor->closure, 0, ng_float(motor->float_value));
+	break;
 	}
 }

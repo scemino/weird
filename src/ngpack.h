@@ -41,9 +41,9 @@ static ng_pack_data ng_packs_read_yack_buf(ng_string_t entry, ng_pack_data buffe
 static ng_value_t ng_packs_read_dict(ng_string_t entry);
 static ng_value_t ng_packs_read_dict_buf(ng_string_t entry, ng_pack_data buffer);
 
-static ng_pack_data ng_packs_read_raw(arena_t *arena, ng_string_t entry);
 static ng_pack_data ng_packs_read_raw_buf(ng_string_t entry, ng_pack_data buffer);
 #if 0
+static ng_pack_data ng_packs_read_raw(arena_t *arena, ng_string_t entry);
 static void ng_packs_uninit(void);
 static ng_pack_iter ng_packs_iter(void);
 static char* ng_packs_next(ng_pack_iter* iter);

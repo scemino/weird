@@ -362,6 +362,7 @@ typedef enum ng_motor_type {
 	NG_MOTOR_TYPE_POINT,
 	NG_MOTOR_TYPE_WIGGLE_POINT,
 	NG_MOTOR_TYPE_COLOR,
+	NG_MOTOR_TYPE_CLOSURE,
 } ng_motor_type;
 
 typedef enum ng_motor_easing {
@@ -393,6 +394,7 @@ typedef struct color_t {
 } color_t;
 
 typedef struct ng_motor {
+	struct dink_func_closure_t* closure;
 	ng_point_t from_point;
 	ng_point_t to_point;
 	ng_point_t point_value;
@@ -1765,6 +1767,7 @@ typedef struct app_state_t {
 		float turbo_silent;
 		uint32_t sound_listener;
 		ng_motor overlay_flash_color_motor;
+		ng_motor motor;
 	} scene;
 
 	struct {

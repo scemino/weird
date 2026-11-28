@@ -1078,6 +1078,23 @@ static int32_t cmdArrayFilter(dink_thread_t* thread, uint32_t num_params) {
     return 1;
 }
 
+static int32_t cmdMotor(dink_thread_t *thread, uint32_t num_params) {
+	float from = to_float(vm_get(thread, 0));
+	float to = to_float(vm_get(thread, 1));
+	float duration = to_float(vm_get(thread, 2));
+	int easing;
+	dink_func_closure_t* closure = NULL;
+	if(num_params == 5) {
+		easing = to_int(vm_get(thread, 3));
+		closure = ng_func(vm_get(thread, 4));
+	} else {
+		easing = NG_MOTOR_EASING_LINEAR;
+		closure = ng_func(vm_get(thread, 3));
+	}
+	ng_motor_from_to_closure(&state->scene.motor, from, to, duration, easing, closure);
+	return 0;
+}
+
 static void stdlib_init(void) {
 	vm_add_native_func("abs", 1, 1, cmdAbs);
 	vm_add_native_func("min", 2, 2, cmdMin);
@@ -1153,4 +1170,5 @@ static void stdlib_init(void) {
 	vm_add_native_func("arraylast", 1, 1, cmdArrayLast);
 	vm_add_native_func("strfindi", 2, 2, cmdStringFindi);
 	vm_add_native_func("chr", 1, 1, cmdChr);
+	vm_add_native_func("motor", 4, 5, cmdMotor);
 }

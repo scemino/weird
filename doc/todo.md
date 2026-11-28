@@ -44,6 +44,14 @@
 * [ ] wrong yack text color
 * [ ] carla: I need more thant that (text don't vanish)
 * [ ] Assertion failed: (open_list_count < 96), function wb_do_a_star_search, file walkbox.h, line 1027. in TerrorDecoyA
+* [ ] entity is null when executing 'foreach (local obj in [Trap.rustlingPlantsVine, Trap.rustlingPlantsBack,
+Trap.rustlingPlantsFore, Trap.rustlingPlantSoloA]) {
+playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
+}'
+* [ ] invalid layers drawing in LeAnchor
+* [ ] The hint book does not work
+* [ ] LeDiary texts is out of the book's bounds
+* [ ] crash when reading LeChuck LeDiary
 * [x] in settings, checkboxes don't work anymore
 * [x] tab key doesn't work in game
 * [x] in control settings, texts are not in the good locations
@@ -123,8 +131,8 @@
 
 ### [] Stdlib
 
-* [ ] motor
 * [ ] appendfile
+* [x] motor
 * [x] arrayfilter
 * [x] arrayrsort
 * [x] randomodds
