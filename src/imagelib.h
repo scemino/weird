@@ -66,24 +66,34 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 		return 1;
 	} else if (num_params == 3) {
 		ng_string_t sheet = ng_str(vm_get(thread, 0));
-		ng_array_t *names = ng_arr(vm_get(thread, 1));
-		ng_point_t pos = ng_pt(vm_get(thread, 2));
-		// TODO: use all the frames available
-		ng_value_t v = ng_arr_v(names, 0);
-		if (v.type != NGString) {
-			v = ng_arr_v(names, 1);
+		ng_value_t names_v = vm_get(thread, 1);
+		if(names_v.type == NGArray) {
+			ng_point_t pos = ng_pt(vm_get(thread, 2));
+			ng_array_t* arr = ng_arr(names_v);
+			ng_value_t frames = ng_array(state->arena);
+			for (uint32_t i = 1; i < ng_arr_count(arr); i++) {
+				ng_arr_append(state->arena, ng_arr(frames), ng_arr_v(arr, i));
+			}
+			float fps = to_float(ng_arr_v(arr, 0));
+			ng_game_image *game_image = anim_sprite_new_with_animations_array(fps, frames, sheet, (ng_string_t){0});
+			game_image->pos = pos;
+			scene_add(game_image);
+			vm_push(thread, ng_pointer(game_image));
+			return 1;
+		} else if(names_v.type == NGString) {
+			ng_point_t pos = ng_pt(vm_get(thread, 2));
+			ng_image *img = room_get_image(state->arena, sheet, ng_str(names_v));
+			NG_ASSERT(img);
+			ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+			game_image->type = IMG_IMAGE;
+			game_image->image = img;
+			game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
+			game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
+			game_image->pos = pos;
+			scene_add(game_image);
+			vm_push(thread, ng_pointer(game_image));
+			return 1;
 		}
-		ng_image *img = room_get_image(state->arena, sheet, ng_str(v));
-		NG_ASSERT(img);
-		ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
-		game_image->type = IMG_IMAGE;
-		game_image->image = img;
-		game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
-		game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
-		game_image->pos = pos;
-		scene_add(game_image);
-		vm_push(thread, ng_pointer(game_image));
-		return 1;
 	} else {
 		NG_ASSERT(0 && "Invalid number of parameters for CreateImage");
 	}

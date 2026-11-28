@@ -54,6 +54,7 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] random crahs in savegame_create_save_dictionary
 * [ ] in belowcliff after the cutscene, the input is not restored
 * [ ] crash when avaluating: CustomsForm.form_lines_checked?[0]
+* [x] crash: createImage with 3 arguments
 * [x] crash when combining elaine photo with guybrush photo
 * [x] createImage with sheet null cant' find image
 * [x] there is a breakpoint OP in AbandonedShip.dinky (TRBBOOKYBJSHHRVE, PC=24)
