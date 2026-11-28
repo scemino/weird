@@ -400,6 +400,12 @@ static int32_t cmdKeyToString(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
+static int32_t cmdOverlayLightning(dink_thread_t *thread, uint32_t num_params) {
+	fprintf(stderr, "TODO: overlayLightning\n");
+	vm_dump_callstack(thread);
+	return 0;
+}
+
 static void gamelib_init(void) {
 	vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
 	vm_add_native_func("inYack", 0, 0, cmdInYack);
@@ -445,4 +451,5 @@ static void gamelib_init(void) {
 	vm_add_native_func("spyglassFilter", 1, 1, cmdSpyglassFilter);
 	vm_add_native_func("stanOverlayImage", 1, 2, cmdStanOverlayImage);
 	vm_add_native_func("keyToString", 1, 1, cmdKeyToString);
+	vm_add_native_func("overlayLightning", 4, 4, cmdOverlayLightning);
 }
