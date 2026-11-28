@@ -580,7 +580,13 @@ static int32_t cmdStrSlice(dink_thread_t *thread, uint32_t num_params) {
 		vm_push(thread, ng_string(state->arena, str.data + start, str.size - start));
 	} else if (num_params == 3) {
 		int end = ng_int(vm_get(thread, 2));
-		vm_push(thread, ng_string(state->arena, str.data + start, end - start));
+		uint32_t size;
+		if (end < 0) {
+			size = str.size - start + end;
+		} else {
+			size = end - start;
+		}
+		vm_push(thread, ng_string(state->arena, str.data + start, size));
 	}
 	return 1;
 }
