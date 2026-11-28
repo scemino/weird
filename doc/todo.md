@@ -50,9 +50,9 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 }'
 * [ ] invalid layers drawing in LeAnchor
 * [ ] The hint book does not work
-* [ ] LeDiary texts is out of the book's bounds
 * [ ] there is no swim animation in volcano beach
 * [ ] random crahs in savegame_create_save_dictionary
+* [x] LeDiary texts is out of the book's bounds
 * [x] LeDiary texts is always in english
 * [x] crash when reading LeChuck LeDiary
 * [x] in settings, checkboxes don't work anymore

@@ -488,10 +488,12 @@ static int32_t cmdEntityHotspot(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 1) {
 		ng_value_t arr_v = ng_array(state->arena);
 		ng_array_t *arr = ng_arr(arr_v);
-		ng_arr_append(state->arena, arr, ng_point(e->hotspot.p1.x, e->hotspot.p1.y));
-		ng_arr_append(state->arena, arr, ng_point(e->hotspot.p2.x, e->hotspot.p2.y));
-		ng_arr_append(state->arena, arr, ng_point(e->hotspot.p3.x, e->hotspot.p3.y));
-		ng_arr_append(state->arena, arr, ng_point(e->hotspot.p4.x, e->hotspot.p4.y));
+		ng_quad_t hotspot;
+		obj_hotspot(e, &hotspot);
+		ng_arr_append(state->arena, arr, ng_point(hotspot.p1.x, hotspot.p1.y));
+		ng_arr_append(state->arena, arr, ng_point(hotspot.p2.x, hotspot.p2.y));
+		ng_arr_append(state->arena, arr, ng_point(hotspot.p3.x, hotspot.p3.y));
+		ng_arr_append(state->arena, arr, ng_point(hotspot.p4.x, hotspot.p4.y));
 		vm_push(thread, arr_v);
 		return 1;
 	} else {
