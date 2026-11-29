@@ -664,8 +664,8 @@ static void vm_math(dink_thread_t *thread, uint8_t opcode, ng_value_t a, ng_valu
 			if (a.type == NGString) {
 				ng_dictionary_t *table = ng_dict(b);
 				ng_string_t str_key = ng_str(a);
-				ng_value_t slot_value = ng_dict_get(table, str_key);
-				vm_push(thread, ng_integer((slot_value.type != NGNull) ? 1 : 0));
+				uint8_t has_key = ng_dict_has_key(table, str_key);
+				vm_push(thread, ng_integer(has_key));
 			} else if (a.type == NGInteger) {
 				ng_dictionary_t *table = ng_dict(b);
 				int index = ng_int(a);
