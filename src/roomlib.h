@@ -19,7 +19,7 @@ static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
 	int32_t entity_id = 0;
 
 	if (!room) {
-		entity_t *door_entity = vm_get_entity(thread, 1);
+		entity_t *door_entity = vm_get_entity(thread, 0);
 		if (!door_entity) {
 			NG_ASSERT(0 && "enterRoom() unknown door");
 		}

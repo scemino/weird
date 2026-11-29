@@ -54,6 +54,8 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] random crahs in savegame_create_save_dictionary
 * [ ] in belowcliff after the cutscene, the input is not restored
 * [ ] framedPicture icon is not correct in inventory
+* [ ] impossible to enter courthouse
+* [x] crash with a door as arg in enterRoom
 * [x] crash when talking to the queen in french, character U+00D4 (212) (0xC394)
 * [x] crash when talking to stan in brrrmuda
 * [x] inventory items are not animated
