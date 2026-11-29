@@ -124,7 +124,7 @@ struct dk_expr;
 typedef struct dk_func_call_expr {
 	uint32_t line_number;
 	struct dk_expr *target;
-	struct dk_expr *args[10];
+	struct dk_expr *args[20];
 	uint32_t arg_count;
 } dk_func_call_expr;
 

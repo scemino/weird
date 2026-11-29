@@ -107,6 +107,7 @@ static void cmp_symbol_exp_emit(dk_symbol_expr *symbol_expr, dk_opcodes *opcodes
 
 static void cmp_func_call_exp_emit(dk_func_call_expr *func_call_expr, dk_opcodes *opcodes) {
 	for (uint32_t i = 0; i < func_call_expr->arg_count; i++) {
+		NG_ASSERT(i < sizeof(func_call_expr->args));
 		cmp_exp_emit(func_call_expr->args[i], opcodes);
 	}
 	cmp_exp_emit(func_call_expr->target, opcodes);
