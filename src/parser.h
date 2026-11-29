@@ -763,6 +763,24 @@ dk_expr *parser_parse_factor(dk_parser *parser) {
 		expr->math_expr = math_expr;
 	} else if (parser_match(parser, DK_TOKEN_SLOTASSIGN, -1)) {
 		return expr;
+	} else if (parser_match(parser, DK_TOKEN_PLUSPLUS, -1)) {
+		dk_token tmp;
+		parser_read_token(parser, &tmp); // consume ++ token
+		dk_math_expr *math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+		math_expr->line_number = parser_line_number(parser);
+		math_expr->op = DK_MATH_PLUSPLUS;
+		math_expr->left = parser_parse_expression(parser);
+		expr->type = DK_EXPR_MATH;
+		expr->math_expr = math_expr;
+	} else if (parser_match(parser, DK_TOKEN_MINUSMINUS, -1)) {
+		dk_token tmp;
+		parser_read_token(parser, &tmp); // consume -- token
+		dk_math_expr *math_expr = ARENA_ALLOC(parser->arena, dk_math_expr);
+		math_expr->line_number = parser_line_number(parser);
+		math_expr->op = DK_MATH_MINUSMINUS;
+		math_expr->left = parser_parse_expression(parser);
+		expr->type = DK_EXPR_MATH;
+		expr->math_expr = math_expr;
 	} else {
 		dk_token tmp;
 		parser_read_token(parser, &tmp);
@@ -906,7 +924,7 @@ dk_expr *parser_parse_prefixed_expr(dk_parser *parser) {
 			math_expr->op = DK_MATH_DOT;
 			math_expr->line_number = parser_line_number(parser);
 			math_expr->left = exp;
-			math_expr->right = parser_parse_factor(parser);
+			math_expr->right = parser_parse_expression(parser);
 			exp = ARENA_ALLOC(parser->arena, dk_expr);
 			exp->type = DK_EXPR_MATH;
 			exp->math_expr = math_expr;
