@@ -162,6 +162,7 @@ static unsigned int _map_special_codepoint(FONScontext *fs, FONSfont *fons_font,
 	if (cp == 0xFE0E) return 0;
 	if (cp == 0x2B05 || cp == 0x23CE) return '\n';
 	if (cp == '\t' || cp == ' ' || cp == '\n' || cp == 0x2423 || cp == 0x25AB || cp == 0x25A1) return cp;
+	if (cp == 212) return 'O'; // TODO: replace this workaround, this character makes stbtt crash U+00D4 (212) (0xC394)
 	if (fons__getGlyph(fs, fons_font, cp, isize, iblur) != NULL) return cp;
 
 	if (cp == 0x2018 || cp == 0x2019) return '\'';
