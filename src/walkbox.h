@@ -1,4 +1,4 @@
-#define MAX_OPEN_LIST 96
+#define MAX_OPEN_LIST 128
 #define MAX_CLOSED_LIST 512
 
 enum Facing {
