@@ -657,9 +657,9 @@ static int32_t cmdEntityZSort(dink_thread_t *thread, uint32_t num_params) {
 		vm_push(thread, ng_integer(e->zsort));
 		return 1;
 	}
-	int sort = ng_int(vm_get(thread, 1));
+	int sort = to_int(vm_get(thread, 1));
 	e->zsort = sort;
-	e->zsort_fixed = num_params == 3 && ng_int(vm_get(thread, 2));
+	e->zsort_fixed = num_params == 3 && to_int(vm_get(thread, 2));
 	e->zsort_id = ++state->game.zsort_id;
 	return 0;
 }
