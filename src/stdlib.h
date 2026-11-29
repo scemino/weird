@@ -1087,7 +1087,7 @@ static int32_t cmdArrayFilter(dink_thread_t* thread, uint32_t num_params) {
         uint32_t count = ng_arr_count(ng_arr(array));
         for (uint32_t i = 0; i < count; i++) {
             ng_value_t value = ng_arr_v(ng_arr(array), i);
-            ng_value_t result = vm_call_root_closure(filter_func, 1, ng_integer(i), value);
+			ng_value_t result = vm_call_table_closure(filter_func->table, filter_func, 1, ng_integer(i), value);
             if(ng_int(result)) {
                 ng_arr_append(state->arena, ng_arr(a), value);
             }

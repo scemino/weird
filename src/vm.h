@@ -1872,6 +1872,42 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 	return ng_null();
 }
 
+static ng_value_t vm_call_table_closure_a(ng_value_t table, dink_func_closure_t *closure, uint8_t expect_return, const ng_value_t *args, int n) {
+	dink_thread_t *thread = vm_new_thread();
+	closure->locals.data[0] = table;
+
+	int i = 1;
+	for (int j = 0; j < n; j++) {
+		NG_ASSERT(i < MAX_LOCALS);
+		closure->locals.data[i] = args[j];
+		vm_push(thread, args[j]);
+		i++;
+	}
+
+	int32_t status = vm_call_closure(thread, table, closure, i - 1, expect_return);
+	if (status == THREAD_ERROR) {
+		// breakpoints are unsupported during direct synchronous system calls
+		fprintf(stderr, "Breakpoints not allowed in non-threads (i.e. direct system calls)\n");
+		// GGRelease_Thread(thread);
+		thread->dying = 1;
+		return ng_null();
+	} else if (status < 0) {
+		// GGRelease_Thread(thread);
+		thread->dying = 1;
+		return ng_null();
+	} else if (status != THREAD_PAUSED) {
+		ng_value_t ret_val = ng_null();
+		if(expect_return) {
+			ret_val = _vm_pop(thread);
+		}
+		// GGRelease_Thread(thread);
+		thread->dying = 1;
+		return ret_val;
+	}
+
+	return ng_null();
+}
+
 static ng_value_t vm_call_root_closure_a(dink_func_closure_t *closure, uint8_t expect_return, const ng_value_t *args, int n) {
 	dink_thread_t *thread = vm_new_thread();
 	closure->locals.data[0] = state->vm.root_table;
