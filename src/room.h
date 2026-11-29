@@ -869,6 +869,10 @@ static void img_update(ng_game_image *img, float elapsed_s) {
 		img->offset = img->offset_motor.point_value;
 	}
 
+	if (img->type == IMG_ANIM_SPRITE && !img->hidden) {
+		anim_sprite_update(&img->anim_sprite, elapsed_s);
+	}
+
 	if (img->noise_value == 0.0f) {
 		return;
 	}

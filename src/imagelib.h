@@ -70,12 +70,19 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 		if(names_v.type == NGArray) {
 			ng_point_t pos = ng_pt(vm_get(thread, 2));
 			ng_array_t* arr = ng_arr(names_v);
-			ng_value_t frames = ng_array(state->arena);
-			for (uint32_t i = 1; i < ng_arr_count(arr); i++) {
-				ng_arr_append(state->arena, ng_arr(frames), ng_arr_v(arr, i));
+			ng_value_t first_value = ng_arr_v(arr, 0);
+			float fps = 0;
+			ng_value_t frames;
+			if(first_value.type != NGString) {
+				fps = to_float(first_value);
+				frames = ng_array(state->arena);	
+				for (uint32_t i = 1; i < ng_arr_count(arr); i++) {
+					ng_arr_append(state->arena, ng_arr(frames), ng_arr_v(arr, i));
+				}
+			} else {
+				frames = names_v;
 			}
-			float fps = to_float(ng_arr_v(arr, 0));
-			ng_game_image *game_image = anim_sprite_new_with_animations_array(fps, frames, sheet, (ng_string_t){0});
+			ng_game_image *game_image = anim_sprite_new_with_images(fps, frames, sheet);
 			game_image->pos = pos;
 			scene_add(game_image);
 			vm_push(thread, ng_pointer(game_image));

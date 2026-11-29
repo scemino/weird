@@ -40,7 +40,7 @@
 #define MAX_ANIMATIONS (1024)
 #define MAX_ANIMATIONS_BY_SPRITE (64)
 #define MAX_ANIMATION_LAYERS (16)
-#define MAX_ANIMATION_FRAMES (64)
+#define MAX_ANIMATION_FRAMES (128)
 #define MAX_LIGHTS (16)
 
 #define NG_INPUT_ON 0x0000000f           // Keyboard, Mouse, Cursor is all ON

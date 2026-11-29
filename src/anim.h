@@ -1,5 +1,6 @@
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_t anims, ng_string_t sheet, ng_string_t anim_prefix);
+static void anim_sprite_play_animation(ng_anim_sprite *this, ng_string_t name, uint8_t looping);
 
 static void anim_frame_init(ng_animation_frame_t *frame, ng_image *image, ng_point_t offset, ng_string_t trigger, ng_string_t name) {
 	frame->image = image;
@@ -160,6 +161,37 @@ static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_
 		anim_sprite_init_anim(anim, ng_arr_v(anims_array, i), sheet, anim_prefix);
 		ng_shput(sprite->anim_sprite.anim_dict, anim->name, idx);
 	}
+	return sprite;
+}
+
+static ng_game_image *anim_sprite_new_with_images(float fps, ng_value_t images, ng_string_t sheet) {
+	ng_game_image *sprite = ARENA_ALLOC(state->arena, ng_game_image);
+	sprite->type = IMG_ANIM_SPRITE;
+	sprite->color = (color_t){1.f, 1.f, 1.f, 1.f};
+	sprite->anim_sprite.fps = fps;
+	sprite->anim_sprite.sheet = sheet;
+	sprite->anim_sprite.animation_count = 1;
+
+	uint32_t idx = anim_slot_alloc();
+	sprite->anim_sprite.animations[0] = idx;
+	ng_animation_t *anim = &state->animations[idx];
+	anim->name = NG_STRING("default");
+	anim->fps = fps;
+	anim->layer_count = 1;
+	
+	ng_animation_layer_t* layer = &anim->layers[0];
+	layer->fps = fps;
+	layer->looping = 1;
+	for(uint32_t i = 0; i < ng_arr_count(ng_arr(images)); i++) {
+		ng_string_t name = ng_arr_str(ng_arr(images), i);
+		NG_ASSERT(layer->frame_count < MAX_ANIMATION_FRAMES);
+		ng_animation_frame_t *frame = &layer->frames[layer->frame_count++];
+		frame->image = room_get_image(state->arena, sheet, name);
+		frame->name = name;
+	}
+
+	ng_shput(sprite->anim_sprite.anim_dict, anim->name, idx);
+	anim_sprite_play_animation(&sprite->anim_sprite, anim->name, 1);
 	return sprite;
 }
 

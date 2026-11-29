@@ -662,7 +662,7 @@ static void _dbg_img_node(ng_game_image *image) {
 		igText("Image size: %.0fx%.0f", size.x, size.y);
 		for (uint32_t i = 0; i < state->gfx.images.count; i++) {
 			ng_game_image *child = state->gfx.images.data[i];
-			if (child->parent == image) {
+			if (!child->hidden && !child->deleted && child->parent == image) {
 				_dbg_img_node(child);
 			}
 		}
