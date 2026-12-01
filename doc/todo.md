@@ -52,8 +52,8 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] random crahs in savegame_create_save_dictionary
 * [ ] in belowcliff after the cutscene, the input is not restored
 * [ ] framedPicture icon is not correct in inventory
-* [ ] bug in bellafischer cutscene
-* [ ] crash in staring contest:
+* [x] bug in bellafischer cutscene
+* [x] crash in staring contest:
 
 ```dinky
   for (local i = 1..3) {

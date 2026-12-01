@@ -644,6 +644,7 @@ static ng_room *room_add_with_name(arena_t *arena, ng_string_t room_key) {
 	room->room_scale = to_float(ng_dict_get(j_room_obj, NG_STRING("room_scale")));
 	room->room_bounds = ng_dict_rect_or(j_room_obj, NG_STRING("room_bounds"), (ng_rect_t){0, 0, 0, 0});
 	room->camera_bounds = room->room_bounds;
+	room->camera_bounds_original = room->room_bounds;
 	room->key = room->name;
 	room->id = state->next_room_id.next_id;
 	state->next_room_id.next_id++;

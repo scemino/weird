@@ -505,10 +505,10 @@ static int32_t cmdCameraBounds(dink_thread_t *th, uint32_t num_params) {
 	if(rect.type == NGNull) {
 		room->camera_bounds = room->camera_bounds_original;
 	} else {
-		float x = ng_dict_float(ng_dict(rect), NG_STRING("x"));
-		float y = ng_dict_float(ng_dict(rect), NG_STRING("y"));
-		float w = ng_dict_float(ng_dict(rect), NG_STRING("w"));
-		float h = ng_dict_float(ng_dict(rect), NG_STRING("h"));
+		float x = (float)ng_dict_int(ng_dict(rect), NG_STRING("x"));
+		float y = (float)ng_dict_int(ng_dict(rect), NG_STRING("y"));
+		float w = (float)ng_dict_int(ng_dict(rect), NG_STRING("w"));
+		float h = (float)ng_dict_int(ng_dict(rect), NG_STRING("h"));
 		room->camera_bounds = (ng_rect_t){x, y, x + w, y + h};
 	}
 	
