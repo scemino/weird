@@ -933,7 +933,7 @@ static uint8_t obj_play_anim(entity_t *e, ng_string_t anim_name, int flags, floa
 			result = 1;
 		}
 	} else if (img->type == IMG_IMAGE) {
-		img->image = room_get_image(state->arena, e->room->sheet, anim_name);
+		img->image = room_get_image(state->arena, e->sheet, anim_name);
 	} else if (img->type == IMG_SPINE) {
 		ng_string_t real_name = obj_get_animation_real_name(e, anim_name);
 		if (!obj_has_animation(e, real_name)) {
