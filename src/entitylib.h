@@ -740,14 +740,12 @@ static int32_t cmdObjectRotate(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 2) {
 		float value = to_float(vm_get(thread, 1));
 		e->rotate_motor.float_value = value;
-	}
-	if (num_params == 4) {
+	} else if (num_params == 4) {
 		int easing = ng_int(vm_get(thread, 1));
 		float duration = to_float(vm_get(thread, 2));
 		float to = to_float(vm_get(thread, 3));
 		ng_motor_from_to_float(&e->rotate_motor, e->rotate_motor.float_value, to, duration, easing);
-	}
-	if (num_params == 5) {
+	} else if (num_params == 5) {
 		int easing = ng_int(vm_get(thread, 1));
 		float duration = to_float(vm_get(thread, 2));
 		float from = to_float(vm_get(thread, 3));
