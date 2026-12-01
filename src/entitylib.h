@@ -566,7 +566,7 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
 		return 0;
 	}
 	ng_value_t anim_value = vm_get(thread, 1);
-	int flags = num_params > 2 ? ng_int(vm_get(thread, 2)) : 0;
+	int flags = num_params > 2 ? to_int(vm_get(thread, 2)) : 0;
 	float start_frac = 0.f;
 	float end_frac = 1.f;
 	if (num_params >= 4) {
