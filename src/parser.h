@@ -1591,23 +1591,45 @@ dk_do_statement *parser_parse_do(dk_parser *parser) {
 	return do_stmt;
 }
 
-// dk_switch_statement* parser_parse_switch(dk_parser* parser) {
-//     dk_switch_statement* switch_stmt = ARENA_ALLOC(parser->arena, dk_switch_statement);
-//     switch_stmt->line_number = parser_line_number(parser);
-//     dk_token tmp;
-//     parser_expect_token(parser, DK_TOKEN_SWITCH); // consume 'switch' keyword
-//     parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
-//     switch_stmt->expr = parser_parse_expression(parser);
-//     parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
-//     parser_expect_token(parser, DK_TOKEN_LEFTCURLY); // consume '{'
-//     while(!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1)) {
-//         dk_token case_token;
-//         parser_read_token(parser, &case_token);
-//         NG_ASSERT(0 && "not implemented");
-//     }
-//     parser_expect_token(parser, DK_TOKEN_RIGHTCURLY); // consume '}'
-//     return switch_stmt;
-// }
+static dk_switch_statement *parser_parse_switch(dk_parser *parser) {
+	dk_switch_statement *sw = ARENA_ALLOC(parser->arena, dk_switch_statement);
+	sw->line_number = parser_line_number(parser);
+	parser_expect_token(parser, DK_TOKEN_SWITCH);
+	parser_expect_token(parser, DK_TOKEN_LEFTPAREN);
+	sw->expr = parser_parse_expression(parser);
+	parser_expect_token(parser, DK_TOKEN_RIGHTPAREN);
+	parser_expect_token(parser, DK_TOKEN_LEFTCURLY);
+	while (!parser_match(parser, DK_TOKEN_RIGHTCURLY, -1)) {
+		NG_ASSERT(sw->case_count < 10 && "Too many cases in switch");
+		dk_switch_case *sc = ARENA_ALLOC(parser->arena, dk_switch_case);
+		if (parser_match(parser, DK_TOKEN_DEFAULT, -1)) {
+			parser_expect_token(parser, DK_TOKEN_DEFAULT);
+		} else {
+			while (1) {
+				NG_ASSERT(sc->case_count < 10 && "Too many expressions in case");
+				sc->case_expr[sc->case_count++] = parser_parse_expression(parser);
+				dk_lexer_state state = lex_save_state(&parser->lexer);
+				dk_token tmp;
+				parser_read_token(parser, &tmp);
+				if (tmp.id != DK_TOKEN_COMMA) {
+					lex_restore_state(&parser->lexer, state);
+					break;
+				}
+			}
+		}
+		parser_expect_token(parser, DK_TOKEN_COLON);
+		dk_statements *body = ARENA_ALLOC(parser->arena, dk_statements);
+		body->count = 1;
+		body->statements[0] = parser_parse_statement(parser);
+		sc->body = body;
+		sw->cases[sw->case_count++] = sc;
+		dk_token tmp; // ';' optional after a simple statement
+		parser_read_token(parser, &tmp);
+		parser->lexer._pos = tmp.id == DK_TOKEN_SEMICOLON ? tmp.end : tmp.start;
+	}
+	parser_expect_token(parser, DK_TOKEN_RIGHTCURLY);
+	return sw;
+}
 
 static ng_string_t randomidentifier(void) {
 	static const char *alphaCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -1821,12 +1843,12 @@ dk_statement *parser_parse_statement(dk_parser *parser) {
 		statement->do_statement = parser_parse_do(parser);
 		return statement;
 	}
-	// if(parser_match(parser, DK_TOKEN_SWITCH, -1)) {
-	//     dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
-	//     statement->type = DK_STATEMENT_SWITCH;
-	//     statement->switch_statement = parser_parse_switch(parser);
-	//     return statement;
-	// }
+	if(parser_match(parser, DK_TOKEN_SWITCH, -1)) {
+	    dk_statement* statement = ARENA_ALLOC(parser->arena, dk_statement);
+	    statement->type = DK_STATEMENT_SWITCH;
+	    statement->switch_statement = parser_parse_switch(parser);
+	    return statement;
+	}
 	if (parser_match(parser, DK_TOKEN_BREAK, -1)) {
 		parser_expect_token(parser, DK_TOKEN_BREAK); // consume 'break' keyword
 		dk_statement *statement = ARENA_ALLOC(parser->arena, dk_statement);

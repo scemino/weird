@@ -744,6 +744,57 @@ static void cmp_global_statement_emit(dk_global_statement *global_stmt, dk_opcod
 	cmp_add_opcode1(opcodes, global_stmt->line_number, OP_NEW_THIS_SLOT, 1);
 }
 
+static void cmp_switch_statement_emit(dk_switch_statement *sw, dk_opcodes *opcodes) {
+	if (!sw->case_count) {
+		return;
+	}
+	dk_compiler *compiler = cmp_current_compiler();
+	uint32_t line = sw->line_number;
+	compiler->label_index++;
+	ng_string_t exit_label = str_format(compiler->arena, "$switch_exit%06d:", compiler->label_index);
+
+	cmp_exp_emit(sw->expr, opcodes);
+
+	for (uint32_t c = 0; c < sw->case_count; c++) {
+		dk_switch_case *sc = sw->cases[c];
+		if (!sc->case_count) {
+			continue;
+		}
+		compiler->label_index++;
+		ng_string_t code_label = str_format(compiler->arena, "$switch_case_code%06d:", compiler->label_index);
+		uint32_t first = 1;
+		for (uint32_t e = 0; e < sc->case_count; e++) {
+			compiler->label_index++;
+			ng_string_t next_label = str_format(compiler->arena, "$switch_next%06d:", compiler->label_index);
+			cmp_add_opcode(opcodes, line, OP_DUP_TOP);
+			cmp_exp_emit(sc->case_expr[e], opcodes);
+			cmp_add_opcode1(opcodes, line, OP_MATH, 0x3f);
+			if (first) {
+				cmp_add_opcode3(opcodes, line, OP_JUMP_FALSE, 0, 0, next_label);
+				cmp_add_opcode3(opcodes, line, _OP_COMMENT_, 0, 0, code_label);
+				cmp_statements_emit(sc->body, opcodes);
+				first = 0;
+				cmp_add_opcode3(opcodes, line, OP_JUMP, 0, 0, exit_label);
+			} else {
+				cmp_add_opcode3(opcodes, line, OP_JUMP_TRUE, 0, 0, code_label);
+			}
+			cmp_add_opcode3(opcodes, line, _OP_COMMENT_, 0, 0, next_label);
+		}
+	}
+
+	uint32_t has_default = 0;
+	for (uint32_t c = 0; c < sw->case_count; c++) {
+		dk_switch_case *sc = sw->cases[c];
+		if (!sc->case_count) {
+			NG_ASSERT(!has_default && "Multiple 'defaults' in a switch statement.");
+			has_default = 1;
+			cmp_statements_emit(sc->body, opcodes);
+		}
+	}
+	cmp_add_opcode3(opcodes, line, _OP_COMMENT_, 0, 0, exit_label);
+	cmp_add_opcode1(opcodes, line, OP_POP, 1);
+}
+
 static void cmp_statements_emit(dk_statements *statements, dk_opcodes *opcodes) {
 	for (uint32_t i = 0; i < statements->count; i++) {
 		dk_statement *stmt = statements->statements[i];
@@ -792,6 +843,9 @@ static void cmp_statements_emit(dk_statements *statements, dk_opcodes *opcodes) 
 			break;
 		case DK_STATEMENT_BLOCK:
 			cmp_statements_emit(stmt->block, opcodes);
+			break;
+		case DK_STATEMENT_SWITCH:
+			cmp_switch_statement_emit(stmt->switch_statement, opcodes);
 			break;
 		default:
 			printf("Statement type not implemented: %x\n", stmt->type);
