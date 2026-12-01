@@ -129,10 +129,6 @@ static int32_t _dlg_find_label(ng_string_t label) {
 	return -1;
 }
 
-static ng_string_t dlg_expand_string(ng_string_t text) {
-	return translate(state->arena, text).text;
-}
-
 static void yack_override_label(dialog_t *self, ng_string_t label) {
 	// TODO: check this code
 	for (uint32_t i = 0; i < self->yack.num_statements; i++) {
@@ -176,7 +172,7 @@ static ng_string_t yack_expand_string(ng_string_t str) {
 	}
 
 	if (first_char == '"') {
-		return (ng_string_t){str.data + 1, str.size - 2};
+		return str_slice(str, 1, -1);
 	}
 
 	return str;
@@ -525,7 +521,7 @@ static int32_t dlg_choose_choice(int32_t index) {
 
 	_dlg_check_conditions(cmd, 1);
 
-	ng_string_t expanded_text = dlg_expand_string(cmd->param1);
+	ng_string_t expanded_text = yack_expand_string(cmd->param1);
 	vm_call_root_func(NG_STRING("_receiveYackChoice"), ng_integer(choice_id), ng_string(state->arena, expanded_text.data, expanded_text.size));
 
 	if (state->dialog.parrot_choices && state->dialog.actor1.size) {

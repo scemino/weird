@@ -53,7 +53,7 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] in belowcliff after the cutscene, the input is not restored
 * [ ] framedPicture icon is not correct in inventory
 * [ ] bug in bellafischer cutscene
-* [ ] text not transformed: ""@34490:GUYBRUSH:{point}Look behind you, a three-headed monkey?""
+* [x] text not transformed: ""@34490:GUYBRUSH:{point}Look behind you, a three-headed monkey?""
 * [x] wrong yack text color
 * [x] ++::_g_eating_contest_fish crash
 * [x] variable above_seafloor not found in arrayfilter
