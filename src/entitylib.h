@@ -310,7 +310,8 @@ static int32_t cmdActorSpineCostume(dink_thread_t *thread, uint32_t num_params) 
 static int32_t cmdObjectOffset(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
 	if (num_params == 2) {
-		ng_point_t to = ng_pt(vm_get(thread, 1));
+		ng_point_t to;
+		vm_get_point_ex(thread, 1, &to, 0, 0);
 		e->offset = to;
 	} else if (num_params == 4) {
 		int method = ng_int(vm_get(thread, 1));
