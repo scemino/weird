@@ -902,6 +902,7 @@ typedef struct ng_font {
 	ng_string_t name;
 	int font;
 	float size;
+	int32_t indent;
 	ng_font_image_entry_t *images;
 } ng_font;
 

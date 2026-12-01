@@ -43,11 +43,10 @@
 * [ ] when loading a savegame, actors are not visible
 * [ ] wrong yack text color
 * [ ] carla: I need more thant that (text don't vanish)
-* [ ] Assertion failed: (open_list_count < 96), function wb_do_a_star_search, file walkbox.h, line 1027. in TerrorDecoyA
 * [ ] entity is null when executing 'foreach (local obj in [Trap.rustlingPlantsVine, Trap.rustlingPlantsBack,
 Trap.rustlingPlantsFore, Trap.rustlingPlantSoloA]) {
 playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
-}'
+}' in SpringTrap.yack
 * [ ] invalid layers drawing in LeAnchor
 * [ ] The hint book does not work
 * [ ] there is no swim animation in volcano beach
@@ -55,6 +54,7 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] in belowcliff after the cutscene, the input is not restored
 * [ ] framedPicture icon is not correct in inventory
 * [ ] bug in bellafischer cutscene
+* [ ] text not transformed: ""@34490:GUYBRUSH:{point}Look behind you, a three-headed monkey?""
 * [x] ++::_g_eating_contest_fish crash
 * [x] variable above_seafloor not found in arrayfilter
 * [x] impossible to enter courthouse
