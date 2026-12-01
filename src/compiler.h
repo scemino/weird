@@ -419,38 +419,44 @@ static void cmp_if_statement_emit(dk_if_statement *if_stmt, dk_opcodes *opcodes)
 	cmp_add_opcode3(opcodes, if_stmt->line_number, _OP_COMMENT_, 0, 0, if_stmt->end_label);
 }
 
-static void cmp_simple_for_statement_emit(dk_for_statement *for_stmt, dk_opcodes *opcodes) {
+static void cmp_for_init_emit(dk_for_statement *for_stmt, dk_opcodes *opcodes) {
 	if (for_stmt->var->type != DK_EXPR_SYMBOL) {
 		cmp_exp_emit(for_stmt->from, opcodes);
 		cmp_exp_emit(for_stmt->var, opcodes);
 		if (opcodes->opcodes[opcodes->count - 1].op == OP_INDEX) {
 			opcodes->opcodes[opcodes->count - 1].op = OP_STORE_INDEXED;
 		}
-	} else {
-		cmp_exp_emit(for_stmt->from, opcodes);
-		if (!for_stmt->from->symbol->global) {
-			uint32_t operand2 = for_stmt->from->symbol->local;
-			if (!((operand2 + 1) & 0xfffffeff)) {
-				dk_local_variable *local = cmp_get_local_var(cmp_current_func(), for_stmt->from->symbol->name);
-				if (!local) {
-					uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), for_stmt->from->symbol->name);
-					cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_VAR, operand1, 0, for_stmt->from->symbol->name);
-				} else {
-					cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_LOCAL, local->slot, 0, for_stmt->from->symbol->name);
-				}
+		return;
+	}
+
+	dk_symbol_expr *sym = for_stmt->var->symbol;
+	cmp_exp_emit(for_stmt->from, opcodes);
+	if (!sym->global) {
+		uint32_t operand2 = sym->local;
+		if (!((operand2 + 1) & 0xfffffeff)) {
+			dk_local_variable *local = cmp_get_local_var(cmp_current_func(), sym->name);
+			if (!local) {
+				uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), sym->name);
+				cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_VAR, operand1, 0, sym->name);
 			} else {
-				uint32_t upvar_depth = for_stmt->from->symbol->upvar_depth;
-				if (!upvar_depth) {
-					cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_LOCAL, operand2, 0, for_stmt->from->symbol->name);
-				} else {
-					cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_UPVAR, operand2, upvar_depth, for_stmt->from->symbol->name);
-				}
+				cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_LOCAL, local->slot, 0, sym->name);
 			}
 		} else {
-			uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), for_stmt->from->symbol->name);
-			cmp_add_opcode1(opcodes, for_stmt->line_number, OP_STORE_ROOT, operand1);
+			uint32_t upvar_depth = sym->upvar_depth;
+			if (!upvar_depth) {
+				cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_LOCAL, operand2, 0, sym->name);
+			} else {
+				cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_UPVAR, operand2, upvar_depth, sym->name);
+			}
 		}
+	} else {
+		uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), sym->name);
+		cmp_add_opcode1(opcodes, for_stmt->line_number, OP_STORE_ROOT, operand1);
 	}
+}
+
+static void cmp_simple_for_statement_emit(dk_for_statement *for_stmt, dk_opcodes *opcodes) {
+	cmp_for_init_emit(for_stmt, opcodes);
 
 	int32_t step_value;
 	if (for_stmt->from->type == DK_EXPR_CONST && for_stmt->to->type == DK_EXPR_CONST) {
@@ -461,7 +467,7 @@ static void cmp_simple_for_statement_emit(dk_for_statement *for_stmt, dk_opcodes
 	cmp_add_opcode3(opcodes, for_stmt->line_number, _OP_COMMENT_, 0, 0, for_stmt->label_top);
 	cmp_exp_emit(for_stmt->var, opcodes);
 	cmp_exp_emit(for_stmt->to, opcodes);
-	cmp_add_opcode3(opcodes, for_stmt->line_number, step_value > 0 ? 0x42 : 0x41, 0, 0, for_stmt->label_top);
+	cmp_add_opcode1(opcodes, for_stmt->line_number, OP_MATH, step_value > 0 ? 0x42 : 0x41);
 	cmp_add_opcode3(opcodes, for_stmt->line_number, OP_JUMP_TRUE, 0, 0, for_stmt->label_exit);
 	cmp_add_break_continue_labels(for_stmt->label_exit, for_stmt->label_next);
 	cmp_statements_emit(for_stmt->body, opcodes);
@@ -486,37 +492,7 @@ static void cmp_for_statement_emit(dk_for_statement *for_stmt, dk_opcodes *opcod
 		return;
 	}
 
-	if (for_stmt->var->type != DK_EXPR_SYMBOL) {
-		cmp_exp_emit(for_stmt->from, opcodes);
-		cmp_exp_emit(for_stmt->var, opcodes);
-		if (opcodes->opcodes[opcodes->count - 1].op == OP_INDEX) {
-			opcodes->opcodes[opcodes->count - 1].op = OP_STORE_INDEXED;
-		}
-	} else {
-		cmp_exp_emit(for_stmt->from, opcodes);
-		if (!for_stmt->from->symbol->global) {
-			uint32_t operand2 = for_stmt->from->symbol->local;
-			if (!((operand2 + 1) & 0xfffffeff)) {
-				dk_local_variable *local = cmp_get_local_var(cmp_current_func(), for_stmt->from->symbol->name);
-				if (!local) {
-					uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), for_stmt->from->symbol->name);
-					cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_VAR, operand1, 0, for_stmt->from->symbol->name);
-				} else {
-					cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_LOCAL, local->slot, 0, for_stmt->from->symbol->name);
-				}
-			} else {
-				uint32_t upvar_depth = for_stmt->from->symbol->upvar_depth;
-				if (!upvar_depth) {
-					cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_LOCAL, operand2, 0, for_stmt->from->symbol->name);
-				} else {
-					cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_UPVAR, operand2, upvar_depth, for_stmt->from->symbol->name);
-				}
-			}
-		} else {
-			uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), for_stmt->from->symbol->name);
-			cmp_add_opcode1(opcodes, for_stmt->line_number, OP_STORE_ROOT, operand1);
-		}
-	}
+	cmp_for_init_emit(for_stmt, opcodes);
 
 	cmp_add_opcode3(opcodes, for_stmt->line_number, _OP_COMMENT_, 0, 0, for_stmt->label_top);
 	cmp_exp_emit(for_stmt->to, opcodes);

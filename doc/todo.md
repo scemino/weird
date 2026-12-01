@@ -53,6 +53,18 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] in belowcliff after the cutscene, the input is not restored
 * [ ] framedPicture icon is not correct in inventory
 * [ ] bug in bellafischer cutscene
+* [ ] crash in staring contest:
+
+```dinky
+  for (local i = 1..3) {
+    local actr = roottable()["brrrmudian"+i]
+    local _cheer_sid = []
+    breaktime(random(0.0,0.4))
+    actorAnimationTimeScale(actr, random(0.9,1.1))
+    playAnimation(actr, ["contests/clap_start", "contests/clap_loop"], LOOPING)
+  }
+```
+
 * [x] text not transformed: ""@34490:GUYBRUSH:{point}Look behind you, a three-headed monkey?""
 * [x] wrong yack text color
 * [x] ++::_g_eating_contest_fish crash
