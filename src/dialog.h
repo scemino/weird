@@ -468,7 +468,7 @@ static void dlg_start(ng_string_t name, entity_t *e1, entity_t *e2) {
 
 	if (!str_cequals(node, "init")) {
 		state->dialog.yack_started = 1;
-		vm_call_root_func(NG_STRING("_receiveStartYack"), e1 ? ng_string(state->arena, e1->key.data, e1->key.size) : ng_null(), e2 ? ng_string(state->arena, e2->key.data, e2->key.size) : ng_null());
+		vm_call_root_func(NG_STRING("_receiveStartYack"), e1 ? e1->table : ng_null(), e2 ? e2->table : ng_null());
 	}
 
 	state->dialog.actor1 = e1 ? e1->key : (ng_string_t){0};
