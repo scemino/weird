@@ -130,18 +130,11 @@ static int32_t _dlg_find_label(ng_string_t label) {
 }
 
 static void yack_override_label(dialog_t *self, ng_string_t label) {
-	// TODO: check this code
-	for (uint32_t i = 0; i < self->yack.num_statements; i++) {
-		yack_statement_t *s = &self->yack.statements[i];
-		if (s->opcode == YACK_LABEL) {
-			if (str_equals(label, s->param1)) {
-				self->pc = i;
-				self->override_label = label;
-				return;
-			}
-		}
+	if (!label.size || str_cequals(label, "off")) {
+		self->override_label = NG_STR_EMPTY();
+		return;
 	}
-	self->override_label = NG_STR_EMPTY();
+	self->override_label = label;
 }
 
 static ng_string_t yack_expand_string(ng_string_t str) {
@@ -253,6 +246,9 @@ static uint8_t _dlg_exec(void) {
 			entity_t *actor = obj_from_key(cmd->param1);
 			if (!actor) {
 				ng_value_t ret = ng_dict_get(ng_dict(state->vm.root_table), cmd->param1);
+				if(ret.type == NGDictionary) {
+					ret = ng_dict_get(ng_dict(ret), NG_STRING("_id"));
+				}
 				actor = vm_get_entity_by_id(to_int(ret));
 			}
 
