@@ -328,10 +328,11 @@ static void scene_update(float elapsed_s) {
 		}
 	}
 
-	if (!state->dialog.pause_yack && !state->dialog.is_done) {
-		dlg_update();
-	} else {
-		scene_end_yack();
+	if (state->dialog.yack_started && !state->dialog.pause_yack) {
+		if (!state->dialog.is_done)
+			dlg_update();
+		else
+			scene_end_yack();
 	}
 
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
@@ -1166,12 +1167,11 @@ static void scene_post_load(ng_value_t dict) {
 }
 
 static void scene_end_yack(void) {
-	if (!state->dialog.yack_started || !state->dialog.is_done)
+	if (!state->dialog.yack_started)
 		return;
 	state->dialog.yack_started = 0;
 	state->dialog.deleted = 1;
 	state->dialog.pause_yack = 0;
-
 	vm_call_root_func(NG_STRING("_receiveEndYack"));
 }
 

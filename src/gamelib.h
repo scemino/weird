@@ -45,21 +45,15 @@ static int32_t cmdGetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
-	if (num_params == 0) {
-		uint32_t current_state = state->game.input_state;
-		vm_push(thread, ng_integer(current_state));
-		return 1;
-	}
-
-	if (num_params == 1) {
-		uint32_t new_state = ng_int(vm_get(thread, 0));
-		printf("Setting new input state: 0x%x\n", new_state);
-		scene_input_state(new_state);
+	if (num_params) {
+		scene_input_state(ng_int(vm_get(thread, 0)));
 		return 0;
 	}
-
-	NG_ASSERT(0 && "Invalid number of parameters for inputState");
-	return 0;
+	if (state->scene.input_on_delay == 0)
+		vm_push(thread, ng_integer(state->game.input_state));
+	else
+		vm_push(thread, ng_integer(0));
+	return 1;
 }
 
 static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {

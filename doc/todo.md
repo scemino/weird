@@ -50,8 +50,8 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] The hint book does not work
 * [ ] there is no swim animation in volcano beach
 * [ ] random crash in savegame_create_save_dictionary
-* [ ] in belowcliff after the cutscene, the input is not restored
 * [ ] framedPicture icon is not correct in inventory
+* [x] in belowcliff after the cutscene, the input is not restored
 * [x] walkpath has only a blue background
 * [x] stack overflow in opensafe
 * [x] bug in bellafischer cutscene
