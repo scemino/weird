@@ -394,9 +394,29 @@ static dink_func_t *dink_get_func(ng_string_t filename, ng_string_t name, ng_str
 	return 0;
 }
 
+// Call frames are recycled through a free list: a frame is released when its call returns
+// (unless a closure captured it), so calls don't consume arena memory.
+static dink_func_closure_t *vm_frame_alloc(arena_t *arena) {
+	dink_func_closure_t *f = state->vm.free_frames;
+	if (!f) {
+		(void)arena; // frames captured by closures die with them: the garbage collected heap reclaims them
+		return (dink_func_closure_t *)gc_alloc(GC_SCAN, sizeof(dink_func_closure_t));
+	}
+	state->vm.free_frames = f->parent_closure;
+	return f;
+}
+
+static void vm_frame_release(dink_func_closure_t *f) {
+	if (!f->is_clone || f->captured)
+		return;
+	f->parent_closure = state->vm.free_frames;
+	state->vm.free_frames = f;
+}
+
 static dink_func_closure_t *clone_closure(arena_t *arena, dink_func_closure_t *original_func) {
-	dink_func_closure_t *clone = ARENA_ALLOC(arena, dink_func_closure_t);
+	dink_func_closure_t *clone = vm_frame_alloc(arena);
 	clone->is_clone = 1;
+	clone->captured = 0;
 	clone->expect_return = original_func->expect_return;
 	clone->func = original_func->func;
 	clone->parent_closure = original_func->parent_closure;
@@ -404,13 +424,16 @@ static dink_func_closure_t *clone_closure(arena_t *arena, dink_func_closure_t *o
 	clone->table = original_func->table;
 	clone->enclosing_table = original_func->enclosing_table;
 	clone->locals.count = clone->func->local_count;
-	for (uint32_t i = 0; i < MAX_LOCALS; i++) {
-		clone->locals.data[i] = ng_null();
-	}
+	memset(clone->locals.data, 0, sizeof(clone->locals.data)); // NGNull is 0
 	return clone;
 }
 
+static void vm_dump_callstack(dink_thread_t *t);
+
 static int32_t vm_call_func(dink_thread_t *thread, ng_value_t table, dink_func_closure_t *original_closure, uint32_t num_params, uint32_t expect_return) {
+	if(thread->callstack.count >= MAX_CALLSTACK) {
+		vm_dump_callstack(thread);
+	}
 	NG_ASSERT(thread->callstack.count < MAX_CALLSTACK && "Callstack limit reached");
 
 	if (!thread->closure)
@@ -454,18 +477,29 @@ static int32_t vm_call_func(dink_thread_t *thread, ng_value_t table, dink_func_c
 }
 
 static dink_func_closure_t *vm_closure(arena_t *arena, dink_func_t *func, dink_func_closure_t *parent_closure, ng_value_t table) {
-	dink_func_closure_t *closure = ARENA_ALLOC(arena, dink_func_closure_t);
+	dink_func_closure_t *closure = vm_frame_alloc(arena);
 	closure->is_clone = 0;
+	closure->captured = 0;
 	closure->func = func;
 	closure->parent_closure = parent_closure;
 	closure->pc = 0;
 	closure->locals.count = func->local_count;
-	for (uint32_t i = 0; i < MAX_LOCALS; i++) {
-		closure->locals.data[i] = ng_null();
-	}
+	memset(closure->locals.data, 0, sizeof(closure->locals.data)); // NGNull is 0
 	closure->table = table;
 	closure->enclosing_table = ng_null();
 	return closure;
+}
+
+// Recycles a temporary closure instance once its (synchronous) call is over.
+static void vm_instance_release(dink_thread_t *thread, dink_func_closure_t *instance, int32_t status) {
+	if (status == THREAD_PAUSED || status == THREAD_ERROR || instance->captured)
+		return;
+	if (thread->closure == instance)
+		thread->closure = 0;
+	if (thread->callstack.count && thread->callstack.data[thread->callstack.count - 1] == instance)
+		thread->callstack.count--;
+	instance->is_clone = 1;
+	vm_frame_release(instance);
 }
 
 static dink_func_closure_t *vm_get_closure(dink_func_closure_t *closure, uint32_t index) {
@@ -494,22 +528,24 @@ static void vm_math(dink_thread_t *thread, uint8_t opcode, ng_value_t a, ng_valu
 		if (a.type == NGInteger && b.type == NGInteger) {
 			vm_push(thread, ng_integer(a.value.integer + b.value.integer));
 		} else if (a.type == NGString && b.type == NGString) {
-			uint32_t size = a.value.string->size + b.value.string->size;
-			uint8_t *data = ARENA_ALLOC_ARRAY(state->arena, uint8_t, size);
-			memcpy(data, a.value.string->data, a.value.string->size);
-			memcpy(data + a.value.string->size, b.value.string->data, b.value.string->size);
-			vm_push(thread, ng_string(state->arena, data, size));
+			ng_value_t r = ng_string_alloc(state->arena, a.value.string->size + b.value.string->size);
+			memcpy(r.value.string->data, a.value.string->data, a.value.string->size);
+			memcpy(r.value.string->data + a.value.string->size, b.value.string->data, b.value.string->size);
+			vm_push(thread, r);
 		} else if (a.type == NGString) {
 			if (b.type == NGInteger) {
-				uint32_t size = a.value.string->size + 11;
-				uint8_t *data = ARENA_ALLOC_ARRAY(state->arena, uint8_t, size);
-				int len = snprintf((char *)data + a.value.string->size, 11, "%d", b.value.integer);
-				memcpy(data, a.value.string->data, a.value.string->size);
-				vm_push(thread, ng_string(state->arena, data, a.value.string->size + (uint32_t)len));
+				char num[12];
+				uint32_t len = (uint32_t)snprintf(num, sizeof(num), "%d", b.value.integer);
+				ng_value_t r = ng_string_alloc(state->arena, a.value.string->size + len);
+				memcpy(r.value.string->data, a.value.string->data, a.value.string->size);
+				memcpy(r.value.string->data + a.value.string->size, num, len);
+				vm_push(thread, r);
 			} else if (b.type == NGNull) {
 				ng_string_t str_a = ng_str(a);
-				ng_string_t result = str_format(state->arena, "%.*s(null)", (int)str_a.size, str_a.data);
-				vm_push(thread, ng_string(state->arena, result.data, result.size));
+				ng_value_t r = ng_string_alloc(state->arena, str_a.size + 6);
+				memcpy(r.value.string->data, str_a.data, str_a.size);
+				memcpy(r.value.string->data + str_a.size, "(null)", 6);
+				vm_push(thread, r);
 			} else {
 				NG_ASSERT(0);
 			}
@@ -723,8 +759,11 @@ static void vm_math_ref(dink_thread_t *thread, uint8_t opcode, ng_value_t *a, ng
 			a->value.fvalue = (float)a->value.integer + b->value.fvalue;
 			vm_push(thread, *a);
 		} else if (a->type == NGString && b->type == NGString) {
-			ng_string_t s = str_append(state->arena, ng_str(*a), ng_str(*b));
-			a->value = ng_string(state->arena, s.data, s.size).value;
+			ng_string_t sa = ng_str(*a), sb = ng_str(*b);
+			ng_value_t r = ng_string_alloc(state->arena, sa.size + sb.size);
+			memcpy(r.value.string->data, sa.data, sa.size);
+			memcpy(r.value.string->data + sa.size, sb.data, sb.size);
+			a->value = r.value;
 			vm_push(thread, *a);
 		} else if (a->type == NGPoint && b->type == NGPoint) {
 			a->value.point.x += b->value.point.x;
@@ -1258,8 +1297,6 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 				if ((flags & 4) && value.type == NGDictionary)
 					pending_parent_table = value;
 				vm_push(thread, *val);
-			} else if (value.type == NGDictionary && index.type == NGNull) {
-				vm_push_null(thread);
 			} else if (value.type == NGArray && index.type == NGInteger) {
 				ng_array_t *arr = ng_arr(value);
 				int idx = ng_int(index);
@@ -1459,6 +1496,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 		case OP_PUSH_FUNCTION: {
 			ng_string_t slot_key = ng_str(_vm_get_const(closure->func, NG_PARAM3(inst)));
 			dink_func_t *proto = dink_get_func(closure->func->script_name, NG_STR_EMPTY(), slot_key);
+			closure->captured = 1;
 			dink_func_closure_t *closure2 = vm_closure(state->arena, proto, closure, this_table);
 			vm_push(thread, ng_function(closure2));
 			break;
@@ -1512,6 +1550,7 @@ static int32_t vm_resume(dink_thread_t *self, uint32_t exit_stack_top) {
 			}
 
 			self->callstack.count--;
+			vm_frame_release(closure);
 
 			// If result is THREAD_READY, continue the execution loop without unwinding the stack pointer
 		} else if (result != THREAD_READY) {
@@ -1539,6 +1578,10 @@ static dink_thread_t *vm_new_thread(void) {
 	dink_thread_t *thread = &state->vm.threads.data[slot];
 	if (slot == state->vm.threads.count) {
 		state->vm.threads.count++;
+	}
+	// recycle the frames of a thread that died before unwinding its callstack
+	for (uint32_t i = 0; i < thread->callstack.count; i++) {
+		vm_frame_release(thread->callstack.data[i]);
 	}
 	memset(thread, 0, sizeof(dink_thread_t));
 	thread->pauseable = 1;
@@ -1780,6 +1823,7 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
 
 	dink_func_closure_t *closure_instance = vm_closure(state->arena, f, 0, state->vm.root_table);
 	int32_t status = vm_call_closure(thread, ng_null(), closure_instance, 0, 0);
+	vm_instance_release(thread, closure_instance, status);
 
 	return (status == THREAD_PAUSED || status == THREAD_ERROR) ? thread->id : 0;
 }
@@ -1824,10 +1868,11 @@ static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
 	thread->state = THREAD_RUNNING;
 
 	dink_func_closure_t *closure_instance = vm_closure(state->arena, f, 0, state->vm.root_table);
-	dink_func_closure_t *closure = clone_closure(state->arena, closure_instance);
-	int32_t status = vm_call_closure(thread, state->vm.root_table, closure, 0, 1);
+	int32_t status = vm_call_closure(thread, state->vm.root_table, closure_instance, 0, 1);
 	NG_ASSERT(status == 0 || status == 0xc9);
-	return _vm_pop(thread);
+	ng_value_t result = _vm_pop(thread);
+	vm_instance_release(thread, closure_instance, status);
+	return result;
 }
 
 static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const ng_value_t *args, int n) {

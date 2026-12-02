@@ -79,20 +79,29 @@ static ng_value_t ng_integer(int value) {
 	return new_value;
 }
 
-static ng_value_t ng_string(arena_t *arena, const uint8_t *str, uint32_t size) {
+static ng_value_t *ng_values_alloc(uint32_t count) { return (ng_value_t *)gc_alloc(GC_SCAN, sizeof(ng_value_t) * count); }
+
+// Allocates a string value whose data is left for the caller to fill.
+static ng_value_t ng_string_alloc(arena_t *arena, uint32_t size) {
+	(void)arena; // value objects live in the garbage collected heap
 	ng_value_t new_value;
 	new_value.type = NGString;
-	new_value.value.string = ARENA_ALLOC(arena, ng_string_t);
-	new_value.value.string->data = ARENA_ALLOC_ARRAY(arena, uint8_t, size);
-	memcpy(new_value.value.string->data, str, size);
+	new_value.value.string = (ng_string_t *)gc_alloc(GC_ATOMIC, sizeof(ng_string_t) + size);
+	new_value.value.string->data = (uint8_t *)(new_value.value.string + 1);
 	new_value.value.string->size = size;
+	return new_value;
+}
+
+static ng_value_t ng_string(arena_t *arena, const uint8_t *str, uint32_t size) {
+	ng_value_t new_value = ng_string_alloc(arena, size);
+	memcpy(new_value.value.string->data, str, size);
 	return new_value;
 }
 
 static ng_value_t ng_array(arena_t *arena) {
 	ng_value_t new_value;
 	new_value.type = NGArray;
-	new_value.value.array = ARENA_ALLOC(arena, ng_array_t);
+	new_value.value.array = (ng_array_t *)gc_alloc(GC_SCAN, sizeof(ng_array_t));
 	new_value.value.array->size = 0;
 	new_value.value.array->capacity = 0;
 	new_value.value.array->data = 0;
@@ -102,10 +111,10 @@ static ng_value_t ng_array(arena_t *arena) {
 static ng_value_t ng_array_with_size(arena_t *arena, uint32_t size, ng_value_t v) {
 	ng_value_t new_value;
 	new_value.type = NGArray;
-	new_value.value.array = ARENA_ALLOC(arena, ng_array_t);
+	new_value.value.array = (ng_array_t *)gc_alloc(GC_SCAN, sizeof(ng_array_t));
 	new_value.value.array->size = size;
 	new_value.value.array->capacity = size;
-	new_value.value.array->data = ARENA_ALLOC_ARRAY(arena, ng_value_t, size);
+	new_value.value.array->data = ng_values_alloc(size);
 	for (uint32_t i = 0; i < size; i++) {
 		new_value.value.array->data[i] = v;
 	}
@@ -120,7 +129,7 @@ static ng_array_t *ng_arr(ng_value_t value) {
 }
 
 static void ng_arr_prepend(arena_t *arena, ng_array_t *arr, ng_value_t value) {
-	ng_value_t *data = ARENA_ALLOC_ARRAY(arena, ng_value_t, arr->size + 1);
+	ng_value_t *data = ng_values_alloc(arr->size + 1);
 	memmove(data + 1, arr->data, sizeof(ng_value_t) * arr->size);
 	arr->data = data;
 	arr->capacity = arr->size + 1;
@@ -131,7 +140,7 @@ static void ng_arr_prepend(arena_t *arena, ng_array_t *arr, ng_value_t value) {
 static void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t value) {
 	if (arr->size >= arr->capacity) {
 		uint32_t new_capacity = arr->capacity < 4 ? 4 : arr->capacity * 2;
-		ng_value_t *data = ARENA_ALLOC_ARRAY(arena, ng_value_t, new_capacity);
+		ng_value_t *data = ng_values_alloc(new_capacity);
 		if (arr->size)
 			memcpy(data, arr->data, sizeof(ng_value_t) * arr->size);
 		arr->data = data;
@@ -143,7 +152,7 @@ static void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t value) {
 
 static void ng_arr_insert(arena_t *arena, ng_array_t *arr, uint32_t index, ng_value_t value) {
 	NG_ASSERT(index <= arr->size && "Array index out of bounds");
-	ng_value_t *data = ARENA_ALLOC_ARRAY(arena, ng_value_t, arr->size + 1);
+	ng_value_t *data = ng_values_alloc(arr->size + 1);
 	memmove(data, arr->data, sizeof(ng_value_t) * index);
 	data[index] = value;
 	memmove(data + index + 1, arr->data + index, sizeof(ng_value_t) * (arr->size - index));
@@ -210,8 +219,7 @@ static ng_value_t ng_dictionary(arena_t *arena) {
 	ng_value_t new_value;
 	memset(&new_value, 0, sizeof(ng_value_t));
 	new_value.type = NGDictionary;
-	new_value.value.dictionary = ARENA_ALLOC(arena, ng_dictionary_t);
-	memset(new_value.value.dictionary, 0, sizeof(ng_dictionary_t));
+	new_value.value.dictionary = (ng_dictionary_t *)gc_alloc(GC_DICT, sizeof(ng_dictionary_t));
 	return new_value;
 }
 
@@ -226,7 +234,7 @@ static ng_value_t ng_point(float x, float y) {
 static ng_value_t ng_rect(arena_t *arena, ng_rect_t rect) {
 	ng_value_t new_value = {0};
 	new_value.type = NGRect;
-	new_value.value.rect = ARENA_ALLOC(arena, ng_rect_t);
+	new_value.value.rect = (ng_rect_t *)gc_alloc(GC_ATOMIC, sizeof(ng_rect_t));
 	*new_value.value.rect = rect;
 	return new_value;
 }
@@ -234,7 +242,7 @@ static ng_value_t ng_rect(arena_t *arena, ng_rect_t rect) {
 static ng_value_t ng_quad(arena_t *arena, ng_quad_t quad) {
 	ng_value_t new_value = {0};
 	new_value.type = NGQuad;
-	new_value.value.quad = ARENA_ALLOC(arena, ng_quad_t);
+	new_value.value.quad = (ng_quad_t *)gc_alloc(GC_ATOMIC, sizeof(ng_quad_t));
 	*new_value.value.quad = quad;
 	return new_value;
 }
@@ -315,6 +323,12 @@ static void *ng_ptr(ng_value_t value) {
 static void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, ng_string_t key, ng_value_t value) {
 	(void)arena;
 	NG_ASSERT(dict);
+	// the map stores the key by reference: a new key gets its own GC-owned copy (kept alive by the map entry)
+	if (ng_shgeti(dict->map, key) < 0 && key.size) {
+		uint8_t *copy = (uint8_t *)gc_alloc(GC_ATOMIC, key.size);
+		memcpy(copy, key.data, key.size);
+		key.data = copy;
+	}
 	ng_shput(dict->map, key, value);
 }
 
@@ -397,10 +411,10 @@ static ng_value_t ng_arr_resize(arena_t *arena, ng_value_t v_arr, uint32_t size,
 	NG_ASSERT(v_arr.type == NGArray);
 	ng_array_t *old_arr = v_arr.value.array;
 
-	ng_array_t *array = ARENA_ALLOC(arena, ng_array_t);
+	ng_array_t *array = (ng_array_t *)gc_alloc(GC_SCAN, sizeof(ng_array_t));
 	array->size = size;
 	array->capacity = size;
-	array->data = ARENA_ALLOC_ARRAY(arena, ng_value_t, size);
+	array->data = ng_values_alloc(size);
 	for (uint32_t i = 0; i < old_arr->size && i < size; i++) {
 		array->data[i] = old_arr->data[i];
 	}

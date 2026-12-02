@@ -7,7 +7,7 @@ void _spAtlasPage_createTexture(spAtlasPage *self, const char *path) {
 }
 
 void _spAtlasPage_disposeTexture(spAtlasPage *self) {
-	sg_destroy_view(*(const sg_view *)self->rendererObject);
+	free(self->rendererObject); // the page only holds the name of a cached texture
 }
 
 char *_spUtil_readFile(const char *path, int *length) {
@@ -21,9 +21,13 @@ static spAtlas *spine_make_atlas(arena_t *arena, ng_pack_data atlas_data) {
 	for (spAtlasPage *page = sp_atlas->pages; page != 0; page = page->next) {
 		ng_string_t path = NG_STRING(page->name);
 		if (str_ends_with(path, NG_STRING(".png"))) {
-			ng_string_t entry = str_format(arena, "%.*s.ktxbz", (int)path.size - 4, path.data);
-			ng_string_t *entry_ptr = ARENA_ALLOC(state->arena, ng_string_t);
-			*entry_ptr = entry;
+			// one block: the entry followed by its characters, released with the page
+			uint32_t size = path.size + 2; // ".png" -> ".ktxbz"
+			ng_string_t *entry_ptr = (ng_string_t *)malloc(sizeof(ng_string_t) + size + 1);
+			uint8_t *chars = (uint8_t *)(entry_ptr + 1);
+			memcpy(chars, path.data, path.size - 4);
+			memcpy(chars + path.size - 4, ".ktxbz", 7); // with the terminator
+			*entry_ptr = (ng_string_t){chars, size};
 			page->rendererObject = entry_ptr;
 		}
 	}
@@ -33,13 +37,23 @@ static spAtlas *spine_make_atlas(arena_t *arena, ng_pack_data atlas_data) {
 static void spine_make_skeleton(ng_spine_t *spine, arena_t *arena, ng_string_t spine_file) {
 	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
 	ng_string_t skel_json_entry = str_format(state->temp_arena, "%.*s.anim", spine_file.size, spine_file.data);
-	ng_pack_data skel_json_data = ng_packs_read(state->arena, skel_json_entry);
+	ng_pack_data skel_json_data = ng_packs_read(state->temp_arena, skel_json_entry);
 	spSkeletonJson *skel_json = spSkeletonJson_create(spine->sp_atlas);
 	spSkeletonData *sp_skel_data = spSkeletonJson_readSkeletonData(skel_json, (const char *)skel_json_data.data);
 	spSkeletonJson_dispose(skel_json);
 	spine->sp_anim_data = spAnimationStateData_create(sp_skel_data);
 	spine->sp_skel_data = sp_skel_data;
 	arena_restore(state->temp_arena, temp_arena_pos);
+}
+
+static void spine_destroy(ng_spine_t *spine) {
+	spSkeletonClipping_dispose(spine->sp_clip);
+	spFloatArray_dispose(spine->vertices);
+	spAnimationState_dispose(spine->sp_anim_state);
+	spSkeleton_dispose(spine->sp_skel);
+	spAnimationStateData_dispose(spine->sp_anim_data);
+	spSkeletonData_dispose(spine->sp_skel_data);
+	spAtlas_dispose(spine->sp_atlas);
 }
 
 static ng_spine_triggered_event_info_t *_spine_next_triggered_event_info(ng_spine_t *instance) {

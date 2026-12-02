@@ -19,6 +19,13 @@ static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h
 }
 
 static uint32_t _scene_find_empty_img_slot(void) {
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		ng_game_image *image = state->gfx.images.data[i];
+		if (image->deleted && image->pooled) {
+			game_image_release(image);
+			return i;
+		}
+	}
 	if (state->gfx.images.count < 1024)
 		return state->gfx.images.count++;
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
@@ -306,6 +313,7 @@ static void scene_update_images(void) {
 			sg_destroy_view(entry->value.view);
 			sg_destroy_image(entry->value.image);
 			ng_shdel(state->cache.images, name);
+			free(name.data);
 		}
 	}
 }
@@ -810,6 +818,10 @@ static void scene_preload(void) {
 	audio_update();
 	vm_stop_all_threads();
 	state->scene.buttons.count = 0;
+	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
+		if (state->gfx.images.data[i]->pooled)
+			game_image_release(state->gfx.images.data[i]);
+	}
 	state->gfx.images.count = 0;
 	scene_remove_all_screen_entities();
 	color_t to_color = {0};

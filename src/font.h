@@ -98,6 +98,11 @@ static void font_add_image(arena_t *arena, ng_font *font, ng_string_t code, ng_s
 	}
 
 	ng_image *img = room_image_from_id(arena, img_name);
+	if (img) { // the font map is malloc'd (not scanned by the GC): keep a copy in the arena
+		ng_image *copy = ARENA_ALLOC(arena, ng_image);
+		*copy = *img;
+		img = copy;
+	}
 	ng_font_image_t entry = (ng_font_image_t){img, offset, advance};
 	ng_hmput(font->images, codepoint, entry);
 }
@@ -506,6 +511,7 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 	_sfons_t *sfons = (_sfons_t *)state->font.fons->params.userPtr;
 	sfons->img_dirty = true;
 
+	// text buffers are GC-allocated: they die with the image or object holding the text
 	// re-layout of an existing text: reuse buffers when sizes match
 	bool same_quads = text->verts && text->char_count == char_count;
 	bool same_icons = text->icons && text->icon_count == icon_count;
@@ -515,12 +521,12 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 	text->bounds_h = block_h;
 	text->ascender = asc;
 	if (!same_quads) {
-		text->verts = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
-		text->tcoords = ARENA_ALLOC_ARRAY(arena, float, char_count * 6 * 2);
-		text->colors = ARENA_ALLOC_ARRAY(arena, uint32_t, char_count);
+		text->verts = (float *)gc_alloc(GC_ATOMIC, sizeof(float) * char_count * 6 * 2);
+		text->tcoords = (float *)gc_alloc(GC_ATOMIC, sizeof(float) * char_count * 6 * 2);
+		text->colors = (uint32_t *)gc_alloc(GC_ATOMIC, sizeof(uint32_t) * char_count);
 	}
 	if (!same_icons) {
-		text->icons = ARENA_ALLOC_ARRAY(arena, ng_text_icon_t, icon_count);
+		text->icons = (ng_text_icon_t *)gc_alloc(GC_SCAN, sizeof(ng_text_icon_t) * icon_count);
 	}
 	memcpy(text->verts, verts_buf, char_count * 6 * 2 * sizeof(float));
 	memcpy(text->tcoords, tcoords_buf, char_count * 6 * 2 * sizeof(float));
@@ -545,10 +551,10 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 }
 
 static ng_text_t *font_text(arena_t *arena, ng_font *font, ng_string_t str, uint32_t flags) {
-	ng_text_t *result = ARENA_ALLOC(arena, ng_text_t);
+	ng_text_t *result = (ng_text_t *)gc_alloc(GC_SCAN, sizeof(ng_text_t));
 	result->arena = arena;
 	// own the string: it is needed again to re-layout after an atlas reset
-	void *copy = ARENA_ALLOC_ARRAY(arena, uint8_t, str.size ? str.size : 1);
+	void *copy = gc_alloc(GC_ATOMIC, str.size ? str.size : 1);
 	memcpy(copy, str.data, str.size);
 	result->text = str;
 	result->text.data = copy;

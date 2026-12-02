@@ -126,6 +126,7 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #include "rect.h"
 #define NG_DS_IMPLEMENTATION
 #include "nghashmap.h"
+#include "gc.h"
 #include "ngobject.h"
 #define STB_SPRINTF_IMPLEMENTATION
 #include "../libs/stb/stb_sprintf.h"

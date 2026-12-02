@@ -125,6 +125,10 @@ static int32_t cmdObjectState(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdObjectTouchable(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
+	if(!e) {
+		fprintf(stderr, "cmdObjectTouchable: entity not found\n");
+		return 0;
+	}
 	if (num_params == 1) {
 		vm_push(thread, ng_integer(!e->untouchable));
 		return 1;

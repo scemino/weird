@@ -1,4 +1,26 @@
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
+
+static ng_game_image *game_image_alloc(void) {
+	ng_game_image *image = state->gfx.free_images;
+	if (image)
+		state->gfx.free_images = image->parent;
+	else
+		image = ARENA_ALLOC(state->arena, ng_game_image);
+	memset(image, 0, sizeof(*image));
+	return image;
+}
+
+static ng_game_image *scene_image_new(void) {
+	ng_game_image *image = game_image_alloc();
+	image->pooled = 1;
+	return image;
+}
+
+static void game_image_release(ng_game_image *image) {
+	image->parent = state->gfx.free_images;
+	state->gfx.free_images = image;
+}
+
 static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_t anims, ng_string_t sheet, ng_string_t anim_prefix);
 static void anim_sprite_play_animation(ng_anim_sprite *this, ng_string_t name, uint8_t looping);
 
@@ -146,7 +168,7 @@ static void anim_slot_free(uint32_t idx) {
 }
 
 static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_t anims, ng_string_t sheet, ng_string_t anim_prefix) {
-	ng_game_image *sprite = ARENA_ALLOC(state->arena, ng_game_image);
+	ng_game_image *sprite = game_image_alloc();
 	sprite->type = IMG_ANIM_SPRITE;
 	sprite->color = (color_t){1.f, 1.f, 1.f, 1.f};
 	sprite->anim_sprite.fps = fps;
@@ -165,7 +187,7 @@ static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_
 }
 
 static ng_game_image *anim_sprite_new_with_images(float fps, ng_value_t images, ng_string_t sheet) {
-	ng_game_image *sprite = ARENA_ALLOC(state->arena, ng_game_image);
+	ng_game_image *sprite = game_image_alloc();
 	sprite->type = IMG_ANIM_SPRITE;
 	sprite->color = (color_t){1.f, 1.f, 1.f, 1.f};
 	sprite->anim_sprite.fps = fps;
@@ -203,6 +225,7 @@ static void anim_sprite_destroy(ng_game_image *img) {
 	img->anim_sprite.animation_count = 0;
 	ng_shfree(img->anim_sprite.anim_dict);
 	img->deleted = 1;
+	game_image_release(img);
 }
 
 static void anim_sprite_show_layer(ng_anim_sprite *this, ng_string_t layer_name, uint8_t layer_state, uint8_t persistant) {

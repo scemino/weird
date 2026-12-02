@@ -26,8 +26,8 @@ static int32_t cmdIsImageValid(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 0) {
-		ng_image *image = ARENA_ALLOC(state->arena, ng_image);
-		ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+		ng_image *image = (ng_image *)gc_alloc(GC_SCAN, sizeof(ng_image));
+		ng_game_image *game_image = scene_image_new();
 		game_image->type = IMG_IMAGE;
 		game_image->image = image;
 		game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
@@ -38,7 +38,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 		ng_string_t sheet_name = ng_str(vm_get(thread, 0));
 		ng_image *img = room_image_from_id(state->arena, sheet_name);
 		NG_ASSERT(img);
-		ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+		ng_game_image *game_image = scene_image_new();
 		game_image->type = IMG_IMAGE;
 		game_image->image = img;
 		game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
@@ -56,7 +56,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 		}
 		ng_image *img = sheet.size ? room_get_image(state->arena, sheet, name) : room_image(state->arena, name);
 		NG_ASSERT(img);
-		ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+		ng_game_image *game_image = scene_image_new();
 		game_image->type = IMG_IMAGE;
 		game_image->image = img;
 		game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
@@ -91,7 +91,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 			ng_point_t pos = ng_pt(vm_get(thread, 2));
 			ng_image *img = room_get_image(state->arena, sheet, ng_str(names_v));
 			NG_ASSERT(img);
-			ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+			ng_game_image *game_image = scene_image_new();
 			game_image->type = IMG_IMAGE;
 			game_image->image = img;
 			game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
@@ -113,7 +113,7 @@ static int32_t cmdCreateLineImage(dink_thread_t *thread, uint32_t num_params) {
 	ng_point_t p2 = ng_pt(vm_get(thread, 1));
 	color_t color = to_color_v(vm_get(thread, 2));
 	int width = ng_int(vm_get(thread, 3));
-	ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+	ng_game_image *game_image = scene_image_new();
 	game_image->type = IMG_LINE;
 	game_image->line.p1 = p1;
 	game_image->line.p2 = p2;
@@ -185,7 +185,7 @@ static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
 	ng_game_image *img = ng_ptr(vm_get(thread, 1));
 	ng_game_image *parent = ng_ptr(vm_get(thread, 2));
 	ng_value_t code = vm_get(thread, 3);
-	ng_button *button = ARENA_ALLOC(state->arena, ng_button);
+	ng_button *button = (ng_button *)gc_alloc(GC_SCAN, sizeof(ng_button));
 	button->id = id;
 	button->img = img;
 	button->code = code;
@@ -205,10 +205,12 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
 	if (!flags) {
 		flags = ALIGN_CENTER;
 	}
-	ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+	ng_game_image *game_image = scene_image_new();
 	game_image->type = IMG_TEXT;
 	game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
-	game_image->text = font_text(state->arena, font, translate_text(state->arena, text), flags);
+	uint64_t temp_pos = arena_pos(state->temp_arena);
+	game_image->text = font_text(state->arena, font, translate_text(state->temp_arena, text), flags);
+	arena_restore(state->temp_arena, temp_pos);
 	game_image->origin = (ng_point_t){game_image->text->bounds_w * 0.5f, game_image->text->bounds_h * 0.5f};
 	scene_add(game_image);
 	vm_push(thread, ng_pointer(game_image));
@@ -328,7 +330,7 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
 		fill_color = to_color_v(vm_get(thread, 2));
 		radius = num_params == 4 ? ng_int(vm_get(thread, 3)) : 0;
 	}
-	ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+	ng_game_image *game_image = scene_image_new();
 	game_image->type = IMG_SHAPE;
 	game_image->shape.rect = (ng_rect_t){p1.x, p1.y, p2.x, p2.y};
 	game_image->color = color_a(fill_color, 1.f);

@@ -118,8 +118,7 @@ static emitter_template_t *ps_new_emitter_template(arena_t *arena, ng_dictionary
 			e->texture_name = str_append(arena, e->texture_name, NG_STRING(".png"));
 		}
 
-		ng_pack_data data = ng_packs_read(state->arena, e->texture_name);
-		if (data.size) {
+		if (ng_packs_entry(e->texture_name).len) {
 			e->texture_name = e->texture_name;
 			e->texture_type = NG_IMAGE_TYPE_PNG;
 		} else {
@@ -301,18 +300,68 @@ static void ps_load_template(particle_emitter_t *e, emitter_template_t *template
 	particle_emitter_setup_arrays(e);
 }
 
+// Templates are immutable, so they are loaded once per emitter file.
+typedef struct ps_template_cache_entry_t {
+	ng_string_t name;
+	emitter_template_t **templates;
+} ps_template_cache_entry_t;
+
+static ps_template_cache_entry_t ps_template_cache[128];
+static uint32_t ps_template_cache_count;
+
+static emitter_template_t **ps_cached_templates(ng_string_t name) {
+	for (uint32_t i = 0; i < ps_template_cache_count; i++) {
+		if (str_equals(ps_template_cache[i].name, name))
+			return ps_template_cache[i].templates;
+	}
+	emitter_template_t **templates = ps_load_templates(name);
+	if (ps_template_cache_count < 128) {
+		ps_template_cache[ps_template_cache_count++] = (ps_template_cache_entry_t){str_copy(state->arena, name), templates};
+	}
+	return templates;
+}
+
+// Systems and emitters are recycled through free lists (linked through their first word).
+static void *ps_free_systems;
+static void *ps_free_emitters;
+
+static void *ps_alloc_zeroed(void **free_list, size_t size) {
+	void *p = *free_list;
+	if (!p)
+		return arena_alloc(state->arena, size, 16);
+	memcpy(free_list, p, sizeof(void *));
+	memset(p, 0, size);
+	return p;
+}
+
+static void ps_recycle(void **free_list, void *p) {
+	memcpy(p, free_list, sizeof(void *));
+	*free_list = p;
+}
+
+static void ps_particle_system_free(particle_system_t *self) {
+	for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
+		particle_emitter_t *emitter = self->emitters[i];
+		free(emitter->particles);
+		free(emitter->quads);
+		ps_recycle(&ps_free_emitters, emitter);
+	}
+	ng_arrfree(self->emitters);
+	ps_recycle(&ps_free_systems, self);
+}
+
 static particle_system_t *ps_new_with_name(ng_string_t name, uint8_t no_cache) {
-	ng_string_t emitterName = str_append(state->arena, name, NG_STRING(".emitter"));
+	uint64_t temp_pos = arena_pos(state->temp_arena);
+	ng_string_t emitterName = str_append(state->temp_arena, name, NG_STRING(".emitter"));
+	emitter_template_t **templates = ps_cached_templates(emitterName);
+	arena_restore(state->temp_arena, temp_pos);
 
-	// TODO: cache
-	emitter_template_t **templates = ps_load_templates(emitterName);
-
-	particle_system_t *system = ARENA_ZALLOC(state->arena, particle_system_t);
+	particle_system_t *system = (particle_system_t *)ps_alloc_zeroed(&ps_free_systems, sizeof(particle_system_t));
 
 	if (templates) {
 		for (uint32_t i = 0; i < ng_arrlenu(templates); i++) {
 			emitter_template_t *template = templates[i];
-			particle_emitter_t *emitter = ARENA_ZALLOC(state->arena, particle_emitter_t);
+			particle_emitter_t *emitter = (particle_emitter_t *)ps_alloc_zeroed(&ps_free_emitters, sizeof(particle_emitter_t));
 			ps_load_template(emitter, template);
 			ng_arrpush(system->emitters, emitter);
 		}
@@ -418,6 +467,8 @@ static uint8_t ps_particle_system_is_stopped(particle_system_t *self) {
 }
 
 static void attached_emitter_free(attached_emitter_t *self) {
+	if (self->emitter)
+		ps_particle_system_free(self->emitter);
 	self->emitter = NULL;
 }
 

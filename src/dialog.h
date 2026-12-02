@@ -26,9 +26,11 @@ static uint8_t _dlg_yack_error(yack_statement_t *statement, ng_string_t message)
 }
 
 static bool evaluate_dinky_expression(yack_statement_t *statement, ng_string_t expr) {
-	ng_string_t code = str_format(state->arena, "return %.*s", expr.size, expr.data);
+	uint64_t temp_pos = arena_pos(state->temp_arena);
+	ng_string_t code = str_format(state->temp_arena, "return %.*s", expr.size, expr.data);
 
 	ng_value_t result = vm_exec_string(code, state->dialog.name);
+	arena_restore(state->temp_arena, temp_pos);
 
 	if (result.type & 0xc) {
 		_dlg_yack_error(statement, NG_STRING("Exec error."));
@@ -145,7 +147,7 @@ static ng_string_t yack_expand_string(ng_string_t str) {
 	uint8_t first_char = str.data[0];
 	if (first_char == '$') {
 		ng_string_t expr = (ng_string_t){str.data + 1, str.size - 1};
-		ng_string_t script = str_format(state->arena, "return %.*s", (int)expr.size, expr.data);
+		ng_string_t script = str_format(state->temp_arena, "return %.*s", (int)expr.size, expr.data);
 
 		// const char* filename = this->_filename ? this->_filename->getCString() : "";
 		// int32_t lineNumber = this->_line_number;
@@ -447,8 +449,13 @@ static void dlg_start(ng_string_t name, entity_t *e1, entity_t *e2) {
 
 	str_find_result_t result = str_find(name, ':');
 
-	ng_string_t buf = str_format(state->arena, "%.*s.yack", result.found ? result.index : name.size, (char *)name.data);
-	ng_pack_data data = ng_packs_read_yack(buf);
+	// the parsed yack points into its file data: keep it in one of two arenas, alternating so that
+	// a name taken from the previous yack stays valid while the next one is loaded
+	state->dialog_arena_index ^= 1;
+	arena_t *yack_arena = state->dialog_arenas[state->dialog_arena_index];
+	arena_reset(yack_arena);
+	ng_string_t buf = str_format(state->temp_arena, "%.*s.yack", result.found ? result.index : name.size, (char *)name.data);
+	ng_pack_data data = ng_packs_read_yack(yack_arena, buf);
 	memset(&state->dialog, 0, sizeof(state->dialog));
 	yack_parse(data, &state->dialog.yack);
 

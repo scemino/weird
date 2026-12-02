@@ -84,7 +84,7 @@ static sayline_t parse_sayline(ng_string_t text) {
 			i++;
 		}
 	}
-	uint8_t *str = ARENA_ALLOC_ARRAY(state->arena, uint8_t, buf_len);
+	uint8_t *str = (uint8_t *)gc_alloc(GC_ATOMIC, buf_len ? buf_len : 1);
 	memcpy(str, buffer, buf_len);
 	return (sayline_t){(ng_string_t){str, buf_len}, anim, flags, text_info.id};
 }
@@ -267,7 +267,9 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 		snprintf(lip_path, sizeof(lip_path), "%.*s_%d_%.*s.lip", (int)talkie_symbol.size, talkie_symbol.data, id, (int)state->game.language_vo.size, (char*)state->game.language_vo.data);
 		ng_value_t lip_lines = (ng_value_t){0};
 		if (ng_packs_entry(NG_STRING(lip_path)).len) {
-			lip_lines = load_lines(state->arena, ng_packs_read(state->arena, NG_STRING(lip_path)));
+			uint64_t temp_pos = arena_pos(state->temp_arena);
+			lip_lines = load_lines(state->arena, ng_packs_read(state->temp_arena, NG_STRING(lip_path)));
+			arena_restore(state->temp_arena, temp_pos);
 		}
 		obj_lip_sync_data(actor, lip_lines);
 		state->sayline_time = state->game.game_time;

@@ -277,7 +277,7 @@ static void obj_set_talk_frame(entity_t *this, int32_t frame) {
 
 			// check flag 0x800 (bit 11): Use explicit named animation tracks for mouths
 			if (NG_TEST_BIT(this->flags, 11)) {
-				ng_string_t mouthAnimName = str_format(state->arena, "mouths/%d", talkFrame);
+				ng_string_t mouthAnimName = str_format(state->temp_arena, "mouths/%d", talkFrame);
 				ng_string_t realAnimName = obj_get_animation_real_name(this, mouthAnimName);
 
 				// Play mouth animation on track 2 (no loop, 1.0x speed, 0 delay, 0.0s mix)
@@ -525,10 +525,10 @@ static void obj_load_spine(arena_t *arena, ng_string_t spine_file, entity_t *ent
 		spine_file = (ng_string_t){spine_file.data, res.index};
 	}
 	ng_string_t atlas = str_format(state->temp_arena, "%.*s-hd.atlas", (int)spine_file.size, spine_file.data);
-	ng_pack_data atlas_data = ng_packs_read(state->arena, atlas);
+	ng_pack_data atlas_data = ng_packs_read(state->temp_arena, atlas);
 
 	// create atlas from file data
-	entity->sprite = ARENA_ZALLOC(arena, ng_game_image);
+	entity->sprite = game_image_alloc();
 	entity->sprite->spine.actor = entity;
 	entity->sprite->type = IMG_SPINE;
 	entity->sprite->spine.sp_atlas = spine_make_atlas(arena, atlas_data);
@@ -849,10 +849,10 @@ static ng_string_t obj_get_animation_real_name(entity_t *e, ng_string_t anim_nam
 
 			if (e->spine) {
 				// Spine : "direction/anim_name" (ex: "right/walk")
-				result = str_format(state->arena, "%.*s/%.*s", dir_suffix.size, dir_suffix.data, result.size, result.data);
+				result = str_format(state->temp_arena, "%.*s/%.*s", dir_suffix.size, dir_suffix.data, result.size, result.data);
 			} else {
 				// AnimatedSprite : "anim_name_direction" (ex: "walk_right")
-				result = str_format(state->arena, "%.*s_%.*s", result.size, result.data, dir_suffix.size, dir_suffix.data);
+				result = str_format(state->temp_arena, "%.*s_%.*s", result.size, result.data, dir_suffix.size, dir_suffix.data);
 			}
 		}
 	}
@@ -2710,7 +2710,12 @@ static void obj_enter_room(entity_t *e) {
 }
 
 static void obj_release_images(entity_t *e) {
-	anim_sprite_destroy(e->sprite);
+	if (e->sprite && e->sprite->type == IMG_SPINE) {
+		spine_destroy(&e->sprite->spine);
+		game_image_release(e->sprite);
+	} else {
+		anim_sprite_destroy(e->sprite);
+	}
 	e->sprite = 0;
 }
 

@@ -560,12 +560,7 @@ static int32_t cmdStrEndsWith(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdStrUpper(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t str = ng_str(vm_get(thread, 0));
-	ng_value_t new_value;
-	;
-	new_value.type = NGString;
-	new_value.value.string = ARENA_ALLOC(state->arena, ng_string_t);
-	new_value.value.string->data = ARENA_ALLOC_ARRAY(state->arena, uint8_t, str.size);
-	new_value.value.string->size = str.size;
+	ng_value_t new_value = ng_string_alloc(state->arena, str.size);
 	for (size_t i = 0; i < str.size; i++) {
 		new_value.value.string->data[i] = toupper(str.data[i]);
 	}
@@ -695,7 +690,7 @@ static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdLoadTsv(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t filename = ng_str(vm_get(thread, 0));
 	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
-	ng_pack_data text_data = ng_packs_read(state->arena, filename);
+	ng_pack_data text_data = ng_packs_read(state->temp_arena, filename);
 	ng_value_t value = load_tsv(state->arena, text_data);
 	vm_push(thread, value);
 	arena_restore(state->temp_arena, temp_arena_pos);
@@ -771,7 +766,7 @@ static int32_t cmdNormalize(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdLoadTsvArray(dink_thread_t *thread, uint32_t num_params) {
 	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
-	ng_pack_data text_data = ng_packs_read(state->arena, ng_str(vm_get(thread, 0)));
+	ng_pack_data text_data = ng_packs_read(state->temp_arena, ng_str(vm_get(thread, 0)));
 	vm_push(thread, load_tsv_array_array(state->arena, text_data));
 	arena_restore(state->temp_arena, temp_arena_pos);
 	return 1;

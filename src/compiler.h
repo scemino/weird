@@ -1377,13 +1377,21 @@ static ng_pack_data write_bytecode(arena_t *arena, dk_compiler *compiler) {
 	return (ng_pack_data){.data = buf, .size = (uint32_t)writer.get_pos(&writer)};
 }
 
-static void compile_script_data(ng_string_t filename, ng_pack_data script) {
-	cmp_compile(state->arena, filename, script);
+static void compile_script_data(arena_t *arena, ng_string_t filename, ng_pack_data script) {
+	cmp_compile(arena, filename, script);
 	cmp_optimize_all();
 }
 
 static ng_pack_data compile_script_to_bytecode(arena_t *arena, ng_string_t filename, ng_pack_data script) {
-	compile_script_data(filename, script);
+	arena_t *scratch = state->compiler_arena;
+	arena_reset(scratch);
+
+	compile_script_data(scratch, filename, script);
 	dk_compiler *compiler = cmp_current_compiler();
-	return write_bytecode(arena, compiler);
+	ng_pack_data tmp = write_bytecode(scratch, compiler);
+
+	ng_pack_data result = {.data = ARENA_ALLOC_ARRAY(arena, uint8_t, tmp.size), .size = tmp.size};
+	memcpy(result.data, tmp.data, tmp.size);
+	arena_reset(scratch);
+	return result;
 }

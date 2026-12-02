@@ -33,7 +33,11 @@ static void app_state_init(void) {
 	}
 	state->arena = arena;
 	state->temp_arena = arena_init(MB(1));
-	state->game.game_speed = 1.0f;
+	state->compiler_arena = arena_init(MB(256));
+	state->dialog_arenas[0] = arena_init(MB(4));
+	state->dialog_arenas[1] = arena_init(MB(4));
+	// state->game.game_speed = 1.0f;
+	state->game.game_speed = 30.0f;
 	state->game.language = NG_STRING("en");
 	state->game.language_vo = NG_STRING("en");
 	state->thread_id = (ng_id){0x2710, 0x7fffffff, 0x2710};
@@ -759,7 +763,7 @@ static void app_event(const sapp_event *event) {
 				vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(ip.x, ip.y));
 			} else if (state->game.input_state & 0x11) {
 				vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(ip.x, ip.y));
-				app_update_hover();
+				PHASE("app_update_hover", app_update_hover());
 			}
 		}
 
@@ -890,7 +894,22 @@ static void _app_update_sound_pos(void) {
 	audio_set_listener_at(x, y, 0.0f);
 }
 
+static void app_gc(void) {
+	gc_mark_range(&ng_spritesheets, &ng_spritesheets + 1);
+	gc_mark_dict_map(&state->cache.spritesheets);
+	for (arena_t *a = state->arena->current; a; a = a->prev)
+		gc_mark_range(a->memory + ARENA_HEADER_SIZE, a->memory + a->offset);
+	for (uint32_t i = 0; i < state->entities.count; i++) {
+		entity_t *e = &state->entities.data[i];
+		gc_mark_range(e->sayline_queue, e->sayline_queue + ng_arrlen(e->sayline_queue));
+	}
+	gc_finish();
+}
+
 static void app_frame(void) {
+	arena_reset(state->temp_arena);
+	if (gc_wanted())
+		app_gc();
 	PHASE("audio_update", audio_update());
 
 	if (!(state->game.game_running_state & 0x780)) {
@@ -902,13 +921,13 @@ static void app_frame(void) {
 		frame_time_s *= state->game.game_speed;
 		state->game.game_time += frame_time_s;
 
-		scene_check_events();
-		camera_update(frame_time_s);
+		PHASE("scene_check_events", scene_check_events());
+		PHASE("camera_update", camera_update(frame_time_s));
 		_app_update_sound_pos();
-		ng_room_update(room, frame_time_s);
-		scene_update(frame_time_s);
-		vm_run_threads(frame_time_s);
-		sayline_update(frame_time_s);
+		PHASE("ng_room_update", ng_room_update(room, frame_time_s));
+		PHASE("scene_update", scene_update(frame_time_s));
+		PHASE("vm_run_threads", vm_run_threads(frame_time_s));
+		PHASE("sayline_update", sayline_update(frame_time_s));
 		if(!state->scene.input_on_delay && state->game.input_state & 1) {
 			app_update_hover();
 		}

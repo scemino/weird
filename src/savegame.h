@@ -87,7 +87,7 @@ static ng_game_image *_savegame_image_with_data(ng_pack_data imageData, ng_strin
 	img->image_name = imageName;
 	ng_image_data img_data = ng_load_png_data(imageData, imageName);
 	ng_image_entry_value value = (ng_image_entry_value){img_data.view, img_data.image, state->game.game_time};
-	ng_shput(state->cache.images, imageName, value);
+	ng_image_cache_put(imageName, value);
 
 	ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
 	game_image->type = IMG_IMAGE;
@@ -490,7 +490,15 @@ typedef struct savegame_value_t {
 	uint8_t valid;
 } savegame_value_t;
 
+static savegame_value_t savegame_save_value_impl(ng_string_t value_key, ng_value_t obj, int depth);
 static savegame_value_t savegame_save_value(ng_string_t value_key, ng_value_t obj) {
+	return savegame_save_value_impl(value_key, obj, 0);
+}
+
+static savegame_value_t savegame_save_value_impl(ng_string_t value_key, ng_value_t obj, int depth) {
+	if (depth > 64) {
+		return (savegame_value_t){ .value = ng_null(), .valid = 0 };
+	}
 	if (obj.type == NGNull) {
 		ng_string_t str_null = NG_STRING("!#null#!");
 		return (savegame_value_t){ .value = ng_string(state->arena, str_null.data, str_null.size), .valid = 1 };
@@ -511,7 +519,7 @@ static savegame_value_t savegame_save_value(ng_string_t value_key, ng_value_t ob
 
 		for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
 			ng_value_t item = ng_arr_v(arr, i);
-			savegame_value_t saved_item = savegame_save_value(NG_STR_EMPTY(), item);
+			savegame_value_t saved_item = savegame_save_value_impl(NG_STR_EMPTY(), item, depth + 1);
 			if(saved_item.valid) {
 				ng_arr_append(state->arena, ng_arr(result_array), saved_item.value);
 			}
@@ -529,13 +537,19 @@ static savegame_value_t savegame_save_value(ng_string_t value_key, ng_value_t ob
 			if(id >= 0x3d0900 && id < 0x4c4b40) {
 				// room id range
 				ng_string_t key = ng_dict_str(dict, NG_STRING("_key"));
-				ng_string_t str = str_format(state->arena, "!#room#!%.*s", (int)key.size, key.data);
-				return (savegame_value_t){ .value = ng_string(state->arena, str.data, str.size), .valid = 1 };
+				uint64_t tp_ = arena_pos(state->temp_arena);
+				ng_string_t str = str_format(state->temp_arena, "!#room#!%.*s", (int)key.size, key.data);
+				savegame_value_t res_ = (savegame_value_t){ .value = ng_string(state->arena, str.data, str.size), .valid = 1 };
+				arena_restore(state->temp_arena, tp_);
+				return res_;
 			} else if(id >= 0x4c4b40 && id < 0x5b8d80) {
 				// actor id range
 				ng_string_t key = ng_dict_str(dict, NG_STRING("_key"));
-				ng_string_t str = str_format(state->arena, "!#actor#!%.*s", (int)key.size, key.data);
-				return (savegame_value_t){ .value = ng_string(state->arena, str.data, str.size), .valid = 1 };
+				uint64_t tp_ = arena_pos(state->temp_arena);
+				ng_string_t str = str_format(state->temp_arena, "!#actor#!%.*s", (int)key.size, key.data);
+				savegame_value_t res_ = (savegame_value_t){ .value = ng_string(state->arena, str.data, str.size), .valid = 1 };
+				arena_restore(state->temp_arena, tp_);
+				return res_;
 			} else if(id >= 0x5b8d80 && id < 0x6acfbf) {
 				// object id range
 				ng_string_t key = ng_dict_str(dict, NG_STRING("_key"));
@@ -544,13 +558,23 @@ static savegame_value_t savegame_save_value(ng_string_t value_key, ng_value_t ob
 
 				int room_id = ng_dict_int(dict, NG_STRING("_room_id"));
 				ng_room* room = ng_room_by_id(room_id);
+				if(!room) {
+					// object not attached to any known room: cannot be referenced
+					return (savegame_value_t){ .value = ng_null(), .valid = 0 };
+				}
 				int type = ng_dict_int(dict, NG_STRING("_type"));
 				if(type == 6) {
-					ng_string_t str = str_format(state->arena, "!#inventory#!%.*s.%.*s", (int)room->key.size, room->key.data, (int)key.size, key.data);
-					return (savegame_value_t){ .value = ng_string(state->arena, str.data, str.size), .valid = 1 };
+					uint64_t tp_ = arena_pos(state->temp_arena);
+					ng_string_t str = str_format(state->temp_arena, "!#inventory#!%.*s.%.*s", (int)room->key.size, room->key.data, (int)key.size, key.data);
+					savegame_value_t res_ = (savegame_value_t){ .value = ng_string(state->arena, str.data, str.size), .valid = 1 };
+					arena_restore(state->temp_arena, tp_);
+					return res_;
 				}
-				ng_string_t str = str_format(state->arena, "!#object#!%.*s.%.*s", (int)room->key.size, room->key.data, (int)key.size, key.data);
-				return (savegame_value_t){ .value = ng_string(state->arena, str.data, str.size), .valid = 1 };
+				uint64_t tp_ = arena_pos(state->temp_arena);
+				ng_string_t str = str_format(state->temp_arena, "!#object#!%.*s.%.*s", (int)room->key.size, room->key.data, (int)key.size, key.data);
+				savegame_value_t res_ = (savegame_value_t){ .value = ng_string(state->arena, str.data, str.size), .valid = 1 };
+				arena_restore(state->temp_arena, tp_);
+				return res_;
 			}
 		} 
 
@@ -562,7 +586,7 @@ static savegame_value_t savegame_save_value(ng_string_t value_key, ng_value_t ob
 				continue;
 			ng_value_t val_obj = ng_dict_get(dict, key);
 			if (val_obj.type != NGClosure) {
-				savegame_value_t saved_val = savegame_save_value(key, val_obj);
+				savegame_value_t saved_val = savegame_save_value_impl(key, val_obj, depth + 1);
 				if(saved_val.valid) {
 					ng_dict_set(state->arena, ng_dict(result_dict), key, saved_val.value);
 				}
@@ -587,8 +611,10 @@ static ng_value_t obj_to_dict(entity_t *entity) {
 		ng_dict_set(state->arena, dict, NG_STRING("objectOffset"), ng_point(entity->offset.x, entity->offset.y));
 	}
 	if(entity->color.r != 1.f || entity->color.g != 1.f || entity->color.b != 1.f || entity->color.a != 1.f) {
-		ng_string_t str_color = str_format(state->arena, "{%g,%g,%g,%g}", entity->color.r, entity->color.g, entity->color.b, entity->color.a);
+		uint64_t tp_ = arena_pos(state->temp_arena);
+		ng_string_t str_color = str_format(state->temp_arena, "{%g,%g,%g,%g}", entity->color.r, entity->color.g, entity->color.b, entity->color.a);
 		ng_dict_set(state->arena, dict, NG_STRING("color"), ng_string(state->arena, str_color.data, str_color.size));
+		arena_restore(state->temp_arena, tp_);
 	}
 	if(entity->hidden) {
 		ng_dict_set(state->arena, dict, NG_STRING("hidden"), ng_integer(entity->hidden));
@@ -880,7 +906,14 @@ static ng_pack_data take_screenshot(void) {
 		fprintf(stderr, "Failed to write PNG\n");
 		out_len = 0;
 	} else {
-		png_data = ARENA_ALLOC_ARRAY(state->arena, uint8_t, out_len);
+		// one reusable buffer: the screenshot is consumed before the next one is taken
+		static uint8_t *shot_buf;
+		static int shot_cap;
+		if (out_len > shot_cap) {
+			shot_buf = (uint8_t *)realloc(shot_buf, out_len);
+			shot_cap = out_len;
+		}
+		png_data = shot_buf;
 		memcpy(png_data, png_data_src, out_len);
 	}
 
@@ -1021,9 +1054,10 @@ static void savegame_save_to_slot(int32_t slot) {
 		ng_stream_writer stream = ng_mem_stream(&mem_ctx, buffer, MB(2));
 
 		ng_pack_writer writer = {0};
-		writer.arena = state->arena;
+		writer.arena = state->temp_arena;
 		writer.string_dict = NULL;
 		ng_pack_write_dict(&writer, &stream, state->save.save_dict);
+		ng_shfree(writer.string_dict);
 
 		uint64_t data_size = stream.get_pos(&stream);
 		ng_decrypt_savefile_data(buffer, data_size);

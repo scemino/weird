@@ -1042,6 +1042,7 @@ typedef struct dink_func_closure_t {
 	struct ng_value_t table; /// the environment object
 	struct ng_value_t enclosing_table;
 	uint8_t is_clone;
+	uint8_t captured; /// a closure created in this frame keeps a reference to it
 } dink_func_closure_t;
 
 typedef struct {
@@ -1208,6 +1209,7 @@ typedef struct ng_game_image {
 	uint32_t frozen;
 	ng_point_t scale;
 	uint8_t deleted;
+	uint8_t pooled; // allocated by scene_image_new: recycled once deleted
 	uint8_t hidden;
 	uint8_t untouchable;
 	uint8_t clamp_to_screen;
@@ -1623,6 +1625,9 @@ typedef struct app_state_t {
 	uint64_t last_time;
 	arena_t *arena;
 	arena_t *temp_arena;
+	arena_t *compiler_arena; // scratch space for compiling scripts at runtime
+	arena_t *dialog_arenas[2];
+	uint8_t dialog_arena_index;
 	dink_thread_t *thread;
 	ng_string_t pack_path;
 	uint8_t pan_enabled;
@@ -1677,6 +1682,7 @@ typedef struct app_state_t {
 		sgl_pipeline pip_blend_screen;
 		sg_sampler smp;
 		ng_game_images images;
+		struct ng_game_image *free_images; /// recycled images (linked by parent)
 	} gfx;
 
 	struct {
@@ -1782,6 +1788,7 @@ typedef struct app_state_t {
 			dink_thread_t data[MAX_THREADS];
 			uint32_t count;
 		} threads;
+		struct dink_func_closure_t *free_frames; /// free list of call frames (linked by parent_closure)
 		FILE *log_file;
 		exec_code_cache_t *exec_code;
 		uint8_t booted;

@@ -124,17 +124,33 @@ static ng_image_data ng_load_png_data(ng_pack_data data, ng_string_t label) {
 	return (ng_image_data){.view = view, .image = image};
 }
 
+// The map keeps its key by reference: cached images own a copy, freed when the entry is evicted.
+static void ng_image_cache_put(ng_string_t name, ng_image_entry_value value) {
+	ng_image_entry *existing = ng_shgetp_null(state->cache.images, name);
+	if (existing) {
+		sg_destroy_view(existing->value.view);
+		sg_destroy_image(existing->value.image);
+		existing->value = value;
+		return;
+	}
+	uint8_t *copy = (uint8_t *)malloc(name.size + 1);
+	memcpy(copy, name.data, name.size);
+	copy[name.size] = 0;
+	name.data = copy;
+	ng_shput(state->cache.images, name, value);
+}
+
 static sg_view ng_load_png(ng_string_t name) {
 	ng_image_entry *entry = ng_shgetp_null(state->cache.images, name);
 	sg_view view;
 	if (!entry) {
 		uint64_t temp_arena_pos = arena_pos(state->temp_arena);
-		ng_pack_data data = ng_packs_read(state->arena, name);
+		ng_pack_data data = ng_packs_read(state->temp_arena, name);
 		ng_image_data img_data = ng_load_png_data(data, name);
 		arena_restore(state->temp_arena, temp_arena_pos);
 		ng_image_entry_value value = (ng_image_entry_value){img_data.view, img_data.image, state->game.game_time};
 		view = img_data.view;
-		ng_shput(state->cache.images, name, value);
+		ng_image_cache_put(name, value);
 	} else {
 		view = entry->value.view;
 		entry->value.access_time = state->game.game_time;
@@ -147,12 +163,12 @@ static sg_view ng_load_ktx(ng_string_t name) {
 	sg_view view;
 	if (!entry) {
 		uint64_t temp_arena_pos = arena_pos(state->temp_arena);
-		ng_pack_data data = ng_packs_read(state->arena, name);
+		ng_pack_data data = ng_packs_read(state->temp_arena, name);
 		ng_image_data img_data = ng_load_ktx_data(data, name);
 		arena_restore(state->temp_arena, temp_arena_pos);
 		ng_image_entry_value value = (ng_image_entry_value){img_data.view, img_data.image, state->game.game_time};
 		view = img_data.view;
-		ng_shput(state->cache.images, name, value);
+		ng_image_cache_put(name, value);
 	} else {
 		view = entry->value.view;
 		entry->value.access_time = state->game.game_time;
@@ -192,7 +208,7 @@ static ng_image *room_image(arena_t *arena, ng_string_t name) {
 		.spriteSourceSize = src,
 		.sourceSize = (ng_point_t){rect_width(src), rect_height(src)}};
 
-	ng_image *image = ARENA_ALLOC(arena, ng_image);
+	ng_image *image = (ng_image *)gc_alloc(GC_SCAN, sizeof(ng_image));
 	image->ss_img = img;
 	image->image_name = ss_image_name;
 	image->type = NG_IMAGE_TYPE_KTX;
@@ -226,25 +242,25 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
 		if (!entry) {
 			ng_string_t image_ktx = str_format(state->temp_arena, "%.*s.ktxbz", (int)ss_image_name.size, ss_image_name.data);
 			if (ng_packs_has_entry(image_ktx)) {
-				real_image_name = str_copy(state->arena, image_ktx);
+				real_image_name = str_equals(spritesheet->image_name, image_ktx) ? spritesheet->image_name : str_copy(state->arena, image_ktx);
 				spritesheet->image_name = real_image_name;
 			} else {
 				ng_string_t image_png = str_format(state->temp_arena, "%.*s.png", (int)ss_image_name.size, ss_image_name.data);
 				if (ng_packs_has_entry(image_png)) {
-					real_image_name = str_copy(state->arena, image_png);
+					real_image_name = str_equals(spritesheet->image_name, image_png) ? spritesheet->image_name : str_copy(state->arena, image_png);
 					spritesheet->image_name = real_image_name;
 				}
 			}
 		}
 
 		if(str_cends_with(name, "_en")) {
-			name = str_format(arena, "%.*s%.*s", name.size-2, name.data, state->game.language.size, state->game.language.data);
+			name = str_format(state->temp_arena, "%.*s%.*s", name.size-2, name.data, state->game.language.size, state->game.language.data);
 		}
 
 		for (uint16_t i = 0; i < spritesheet->images.count; i++) {
 			if (str_equals(spritesheet->images.data[i].name, name)) {
 				ng_spritesheet_image *img = &spritesheet->images.data[i];
-				ng_image *image = ARENA_ALLOC(arena, ng_image);
+				ng_image *image = (ng_image *)gc_alloc(GC_SCAN, sizeof(ng_image));
 				image->ss_img = img;
 				image->image_name = real_image_name;
 				image->type = str_cends_with(real_image_name, ".ktxbz") ? NG_IMAGE_TYPE_KTX : NG_IMAGE_TYPE_PNG;
@@ -816,10 +832,11 @@ static void room_exit(arena_t *arena, ng_room *room) {
 		entity_t *e = room->entities.data[i];
 		if (e->type == ENTITY_TYPE_ACTOR)
 			continue;
-		// TODO: stop emitter
-		// if(e->type == ENTITY_TYPE_EMITTER) {
-		// obj_stop_emitter(e);
-		//}
+		if (e->type == ENTITY_TYPE_EMITTER) {
+			// obj_start_emitter recreates them when the room is entered again
+			for (uint32_t slot = 0; slot < MAX_ATTACHED_EMITTERS; slot++)
+				attached_emitter_free(&e->attached_emitters[slot]);
+		}
 		// TODO: room_attach_to_layer(room, e, 0xFFFFFC19); ?
 		obj_release_images(e);
 		obj_exit_room(e);
@@ -1104,8 +1121,8 @@ static void room_render(ng_room *room, ng_point_t camera_pos) {
 		return;
 
 	// sort objects
-	sort_entity_t *nodes = malloc(sizeof(sort_entity_t) * room->entities.count);
-	NG_ASSERT(nodes);
+	uint64_t temp_pos = arena_pos(state->temp_arena);
+	sort_entity_t *nodes = ARENA_ALLOC_ARRAY(state->temp_arena, sort_entity_t, room->entities.count);
 	for (uint32_t i = 0; i < room->entities.count; i++) {
 		entity_t *e = room->entities.data[i];
 		nodes[i].e = e;
@@ -1157,7 +1174,7 @@ static void room_render(ng_room *room, ng_point_t camera_pos) {
 		room_render_layer(room, nodes, layer, camera_pos);
 	}
 
-	free(nodes);
+	arena_restore(state->temp_arena, temp_pos);
 }
 
 #if 0

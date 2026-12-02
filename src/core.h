@@ -76,6 +76,8 @@ NG_STATIC_ASSERT(sizeof(uint64_t) == 8);
 #define timespec_diff_ns(x, y) \
 	(int64_t)((((x).tv_sec - (y).tv_sec) * NS_IN_SEC) + (x).tv_nsec - (y).tv_nsec)
 
+// With NG_DEBUG, logs how much the main arena grew during `call`; otherwise just runs it.
+#ifdef NG_DEBUG
 #define PHASE(name, call)                                                                      \
 	do {                                                                                       \
 		int64_t p0_ = (int64_t)arena_pos(state->arena);                                        \
@@ -87,3 +89,6 @@ NG_STATIC_ASSERT(sizeof(uint64_t) == 8);
 			fprintf(stderr, "[arena] %-22s +%.*s\n", name, (int)size_str.size, size_str.data); \
 		}                                                                                      \
 	} while (0)
+#else
+#define PHASE(name, call) call
+#endif
