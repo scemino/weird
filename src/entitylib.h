@@ -1205,9 +1205,25 @@ static int32_t cmdObjectSkew(dink_thread_t* thread, uint32_t num_params) {
 }
 static int32_t cmdCreateObject(dink_thread_t* thread, uint32_t num_params) {
 	(void)num_params;
-	ng_string_t sheet_name = ng_str(vm_get(thread, 0));
-	ng_string_t image_name = num_params == 2 ? ng_str(vm_get(thread, 1)) : NG_STR_EMPTY();
-	entity_t* e = obj_create(sheet_name, image_name);
+	ng_room* current_room = state->scene.room;
+	if(!current_room) {
+		return 0;
+	}
+
+	ng_string_t sheet;
+	ng_string_t image;
+	if (num_params == 1) {
+		sheet = NG_STR_EMPTY();
+		image = ng_str(vm_get(thread, 0));
+	} else if (num_params == 2) {
+		sheet = ng_str(vm_get(thread, 0));
+		image = ng_str(vm_get(thread, 1));
+	} else {
+		sheet = NG_STR_EMPTY();
+		image = NG_STR_EMPTY();
+	}
+
+	entity_t *e = obj_create(sheet, image);
 	ng_value_t table = ng_dictionary(state->arena);
 	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_id"), ng_integer(e->id));
 	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_key"), ng_string(state->arena, e->key.data, e->key.size));
@@ -1215,6 +1231,8 @@ static int32_t cmdCreateObject(dink_thread_t* thread, uint32_t num_params) {
 	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_type"), ng_integer(e->type));
 	e->table = table;
 	ng_dict_set(state->arena, ng_dict(state->scene.room->table), e->key, e->table);
+	NG_ASSERT(current_room->entities.count < MAX_OBJECTS_BY_ROOM);
+	current_room->entities.data[current_room->entities.count++] = e;
 	vm_push(thread, e->table);
 	return 1;
 }

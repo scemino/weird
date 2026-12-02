@@ -417,6 +417,9 @@ static entity_t *obj_create(ng_string_t sheet_name, ng_string_t image_name) {
 	entity->scale = (ng_point_t){1.0f, 1.0f};
 	entity->room_scale = (ng_point_t){1.0f, 1.0f};
 	entity->master_scale = (ng_point_t){1.0f, 1.0f};
+	entity->type = ENTITY_TYPE_OBJECT;
+	entity->hidden = 0;
+	entity->untouchable = 1;
 	if(sheet_name.size) {
 		ng_image *img = room_get_image(state->arena, sheet_name, image_name);
 		NG_ASSERT(img);
