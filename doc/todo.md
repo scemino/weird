@@ -49,9 +49,10 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] invalid layers drawing in LeAnchor
 * [ ] The hint book does not work
 * [ ] there is no swim animation in volcano beach
-* [ ] random crahs in savegame_create_save_dictionary
+* [ ] random crash in savegame_create_save_dictionary
 * [ ] in belowcliff after the cutscene, the input is not restored
 * [ ] framedPicture icon is not correct in inventory
+* [x] stack overflow in opensafe
 * [x] bug in bellafischer cutscene
 * [x] crash in staring contest:
 

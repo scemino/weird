@@ -105,6 +105,10 @@ static void cmp_set_current_func(dk_func_t *func);
 static struct dk_local_variable *cmp_func_add_local(struct dk_func_t *func, ng_string_t var_name);
 struct dk_def_func_expr *parser_parse_function_expr(struct dk_parser *parser);
 static uint32_t cmp_func_add_const(struct dk_func_t *func, struct dk_const_expr *const_expr);
+static dk_local_variable *cmp_get_local_var(dk_func_t *func, ng_string_t name);
+static int32_t cmp_get_local_upvar(dk_func_t *func, ng_string_t name, dk_local_variable **var, uint32_t *upvar_depth);
+static void cmp_const_dict_add(ng_string_t name, dk_const_expr expr);
+static dk_const_expr *cmp_const_dict_find(ng_string_t name);
 
 /// @brief Parser for the scripting language. Converts a stream of tokens into an AST.
 typedef enum dk_expr_type {
@@ -201,7 +205,7 @@ typedef struct dk_symbol_expr {
 	uint32_t line_number;
 	ng_string_t name;
 	uint8_t global;
-	uint8_t local;
+	uint32_t local;
 	uint32_t upvar_depth;
 } dk_symbol_expr;
 
@@ -493,6 +497,25 @@ uint32_t parser_line_number(dk_parser *parser) {
 	return parser->lexer.last_token_line;
 }
 
+static void parser_resolve_symbol(dk_symbol_expr *sym) {
+	dk_func_t *func = cmp_current_func();
+	sym->upvar_depth = 0;
+	dk_local_variable *var = cmp_get_local_var(func, sym->name);
+	if (!var) {
+		uint32_t depth = 0;
+		if (cmp_get_local_upvar(func, sym->name, &var, &depth) < 0) {
+			//printf("[PSR] Failed to resolve symbol: %.*s\n", (int)sym->name.size, sym->name.data);
+			sym->local = 0xff;
+			return;
+		}
+		sym->upvar_depth = depth;
+		//printf("[PSR] Resolved upvar: %.*s at depth %u\n", (int)sym->name.size, sym->name.data, depth);
+	} else {
+		//printf("[PSR] Resolved local variable: %.*s\n", (int)sym->name.size, sym->name.data);
+	}
+	sym->local = var->slot;
+}
+
 /// @brief Parses a function call expression from the input.
 /// @param parser The parser to read from.
 /// @return The parsed function call expression.
@@ -506,6 +529,7 @@ dk_func_call_expr *parser_parse_func_call(dk_parser *parser) {
 	target_expr->symbol->local = 0xff;
 	target_expr->symbol->line_number = parser_line_number(parser);
 	target_expr->symbol->name = identifier;
+	parser_resolve_symbol(target_expr->symbol);
 	func_call->target = target_expr; // function name
 	func_call->arg_count = 0;
 	dk_token tmp;
@@ -680,7 +704,7 @@ dk_expr *parser_parse_factor(dk_parser *parser) {
 		expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
 		expr->symbol->name = parser_identifier(parser);
 		expr->symbol->line_number = parser_line_number(parser);
-		expr->symbol->local = 0xff; // TODO: mark as global symbol
+		expr->symbol->local = 0xff;
 		expr->symbol->global = 1;
 	} else if (parser_match(parser, DK_TOKEN_AT, -1)) {
 		expr->type = DK_EXPR_FUNC_DEF;
@@ -736,11 +760,20 @@ dk_expr *parser_parse_factor(dk_parser *parser) {
 		expr->type = DK_EXPR_FUNC_CALL;
 		expr->func_call = parser_parse_func_call(parser);
 	} else if (parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
-		expr->type = DK_EXPR_SYMBOL;
-		expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
-		expr->symbol->local = 0xff;
-		expr->symbol->name = parser_identifier(parser);
-		expr->symbol->line_number = parser_line_number(parser);
+		ng_string_t name = parser_identifier(parser);
+		dk_const_expr *c = cmp_const_dict_find(name);
+		if (c) {
+			//printf("[PSR] Found constant: %.*s\n", (int)name.size, name.data);
+			expr->type = DK_EXPR_CONST;
+			expr->const_expr = c;
+		} else {
+			//printf("[PSR] Constant not found: %.*s\n", (int)name.size, name.data);
+			expr->type = DK_EXPR_SYMBOL;
+			expr->symbol = ARENA_ALLOC(parser->arena, dk_symbol_expr);
+			expr->symbol->name = name;
+			expr->symbol->line_number = parser_line_number(parser);
+			parser_resolve_symbol(expr->symbol);
+		}
 	} else if (parser_match(parser, DK_TOKEN_LEFTBRACKET, -1)) {
 		expr->type = DK_EXPR_ARRAY;
 		expr->array = parser_array(parser);
@@ -1800,6 +1833,10 @@ dk_newslot_statement *parser_parse_newslot(dk_parser *parser) {
 	return newslot;
 }
 
+static uint8_t parser_expr_is_const(dk_expr *expr) {
+	return expr->type == DK_EXPR_CONST;
+}
+
 /// @brief Parses a single statement.
 /// @param parser The parser to read from.
 /// @return The parsed statement, or null when the end of a block is reached.
@@ -1812,6 +1849,14 @@ dk_statement *parser_parse_statement(dk_parser *parser) {
 		NG_ASSERT(tmp.id == DK_TOKEN_STRING);
 		cmp_current_compiler()->imports[cmp_current_compiler()->import_count++] = (ng_string_t){.data = parser->lexer._data.data + tmp.start + 1, .size = tmp.end - tmp.start - 2};
 		parser_expect_token(parser, DK_TOKEN_RIGHTPAREN); // consume ')'
+	}
+	if (parser_match(parser, DK_TOKEN_CONST, -1)) {
+		parser_expect_token(parser, DK_TOKEN_CONST);
+		ng_string_t name = parser_identifier(parser);
+		parser_expect_token(parser, DK_TOKEN_ASSIGN);
+		dk_expr *expr = parser_parse_expression(parser);
+		NG_ASSERT(parser_expr_is_const(expr) && "does not evaluate to a const.");
+		cmp_const_dict_add(name, *expr->const_expr);
 	}
 	if (parser_match(parser, DK_TOKEN_IF, -1)) {
 		dk_statement *statement = ARENA_ALLOC(parser->arena, dk_statement);

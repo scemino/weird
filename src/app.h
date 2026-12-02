@@ -268,6 +268,17 @@ static void _app_init_consts(void) {
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SORT_GEAR_UI"), ng_integer(-30));
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("SORT_GAME"), ng_integer(-40));
 
+	// cmp_const_dict_add_bool(NG_STRING("true"), 1);
+	// cmp_const_dict_add_bool(NG_STRING("false"), 0);
+	// cmp_const_dict_add_bool(NG_STRING("YES"), 1);
+	// cmp_const_dict_add_bool(NG_STRING("NO"), 0);
+	// cmp_const_dict_add_bool(NG_STRING("yes"), 1);
+	// cmp_const_dict_add_bool(NG_STRING("no"), 0);
+	// cmp_const_dict_add_bool(NG_STRING("TRUE"), 1);
+	// cmp_const_dict_add_bool(NG_STRING("FALSE"), 0);
+	// cmp_const_dict_add_bool(NG_STRING("AYE"), 1);
+	// cmp_const_dict_add_bool(NG_STRING("NAY"), 0);
+
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("true"), ng_integer(1));
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("false"), ng_integer(0));
 	ng_dict_set(state->arena, ng_dict(root_table), NG_STRING("YES"), ng_integer(1));

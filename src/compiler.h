@@ -1,6 +1,16 @@
+#define MAX_CONST_DICT 1024
+
 static struct {
 	dk_compiler compiler;
 } cmp_state;
+
+typedef struct dk_const_entry {
+	ng_string_t name;
+	dk_const_expr expr;
+} dk_const_entry;
+
+static dk_const_entry cmp_const_dict[MAX_CONST_DICT];
+static uint32_t cmp_const_dict_count;
 
 static void cmp_compile(arena_t *arena, ng_string_t filename, ng_pack_data data);
 #if 0
@@ -17,6 +27,9 @@ static uint32_t cmp_func_add_const_string(dk_func_t *func, ng_string_t value);
 static uint32_t cmp_func_add_const_float(dk_func_t *func, float value);
 static dk_local_variable *cmp_func_add_local(dk_func_t *func, ng_string_t var_name);
 static dk_local_variable *cmp_get_local_var(dk_func_t *func, ng_string_t name);
+static int32_t cmp_get_local_upvar(dk_func_t *func, ng_string_t name, dk_local_variable **var, uint32_t *upvar_depth);
+static dk_const_expr *cmp_const_dict_find(ng_string_t name);
+static void cmp_const_dict_add(ng_string_t name, dk_const_expr expr);
 uint32_t cmp_opcode_data(dk_opcode *opcode);
 
 static void cmp_const_exp_emit(dk_const_expr *const_expr, dk_opcodes *opcodes);
@@ -33,6 +46,31 @@ static void cmp_local_statement_emit(dk_local_statement *local, dk_opcodes *opco
 static void cmp_return_statement_emit(dk_return_statement *return_statement, dk_opcodes *opcodes);
 static void cmp_statements_emit(dk_statements *statements, dk_opcodes *opcodes);
 static void cmp_add_return(dk_statements *statements);
+
+static dk_const_expr *cmp_const_dict_find(ng_string_t name) {
+	for (uint32_t i = 0; i < cmp_const_dict_count; i++) {
+		if (str_equals(cmp_const_dict[i].name, name)) {
+			return &cmp_const_dict[i].expr;
+		}
+	}
+	return 0;
+}
+
+static void cmp_const_dict_add(ng_string_t name, dk_const_expr expr) {
+	if (cmp_const_dict_find(name)) {
+		fprintf(stderr, "const %.*s already defined.\n", (int)name.size, name.data);
+		NG_ASSERT(0 && "const already defined.");
+	}
+	NG_ASSERT(cmp_const_dict_count < MAX_CONST_DICT && "Too many constants");
+	dk_const_entry *entry = &cmp_const_dict[cmp_const_dict_count++];
+	entry->name = name;
+	entry->expr = expr;
+	entry->expr.line_number = 0xffffffff;
+}
+
+// static void cmp_const_dict_add_bool(ng_string_t name, int32_t value) {
+// 	cmp_const_dict_add(name, (dk_const_expr){.type = DK_CONST_INT, .int_value = value});
+// }
 
 static dk_func_t *cmp_current_func(void) {
 	NG_ASSERT(cmp_state.compiler.current_func && "No current function in compiler state");
@@ -95,14 +133,33 @@ static void cmp_pop_break_continue_labels(void) {
 }
 
 static void cmp_symbol_exp_emit(dk_symbol_expr *symbol_expr, dk_opcodes *opcodes) {
-	// TODO: global, upvar, etc.
-	dk_local_variable *local_var = cmp_get_local_var(cmp_current_func(), symbol_expr->name);
-	if (local_var) {
-		cmp_add_opcode3(opcodes, symbol_expr->line_number, OP_PUSH_LOCAL, local_var->slot, 0, local_var->name);
-	} else {
-		uint32_t operand1 = cmp_func_add_const_string(cmp_state.compiler.current_func, symbol_expr->name);
-		cmp_add_opcode1(opcodes, symbol_expr->line_number, OP_PUSH_VAR, operand1);
+	dk_func_t *func = cmp_current_func();
+	uint32_t line = symbol_expr->line_number;
+	uint32_t const_idx = cmp_func_add_const_string(func, symbol_expr->name);
+	if (symbol_expr->global) {
+		cmp_add_opcode3(opcodes, line, OP_PUSH_GLOBAL, const_idx, 0, symbol_expr->name);
+		return;
 	}
+	if (((uint32_t)symbol_expr->local + 1) & 0xfffffeff) { // already resolved by the parser
+		if (symbol_expr->upvar_depth) {
+			cmp_add_opcode3(opcodes, line, OP_PUSH_UPVAR, symbol_expr->local, symbol_expr->upvar_depth, symbol_expr->name);
+		} else {
+			cmp_add_opcode3(opcodes, line, OP_PUSH_LOCAL, symbol_expr->local, 0, symbol_expr->name);
+		}
+		return;
+	}
+	// not resolved at parse time: resolve now
+	dk_local_variable *var = cmp_get_local_var(func, symbol_expr->name);
+	if (var) {
+		cmp_add_opcode3(opcodes, line, OP_PUSH_LOCAL, var->slot, 0, symbol_expr->name);
+		return;
+	}
+	uint32_t depth = 0;
+	if (cmp_get_local_upvar(func, symbol_expr->name, &var, &depth) >= 0) {
+		cmp_add_opcode3(opcodes, line, OP_PUSH_UPVAR, var->slot, depth, (ng_string_t){0});
+		return;
+	}
+	cmp_add_opcode3(opcodes, line, OP_PUSH_VAR, const_idx, 0, symbol_expr->name);
 }
 
 static void cmp_func_call_exp_emit(dk_func_call_expr *func_call_expr, dk_opcodes *opcodes) {
@@ -124,6 +181,20 @@ static dk_local_variable *cmp_get_local_var(dk_func_t *func, ng_string_t name) {
 		}
 	}
 	return 0;
+}
+
+static int32_t cmp_get_local_upvar(dk_func_t *func, ng_string_t name, dk_local_variable **var, uint32_t *upvar_depth) {
+	uint32_t depth = 0;
+	for (dk_func_t *parent = func->parent_func; parent; parent = parent->parent_func) {
+		depth++;
+		dk_local_variable *v = cmp_get_local_var(parent, name);
+		if (v) {
+			*var = v;
+			*upvar_depth = depth;
+			return 0;
+		}
+	}
+	return -1;
 }
 
 static void cmp_emit_push_var_ref(dk_expr *expr, dk_opcodes *opcodes) {
@@ -804,6 +875,9 @@ static void cmp_statements_emit(dk_statements *statements, dk_opcodes *opcodes) 
 			break;
 		case DK_STATEMENT_EXPR:
 			cmp_exp_emit(stmt->expr, opcodes);
+			if (opcodes->opcodes[opcodes->count - 1].op == OP_FCALL) {
+				opcodes->opcodes[opcodes->count - 1].op = OP_CALL;
+			}
 			break;
 		case DK_STATEMENT_FUNC_DEF:
 			cmp_func_def_emit(stmt->def_func_statement, opcodes);

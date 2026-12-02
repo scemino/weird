@@ -15,6 +15,7 @@ typedef enum dk_token_id {
 	DK_TOKEN_FUNCTION,
 	DK_TOKEN_LOCAL,
 	DK_TOKEN_IN,
+	DK_TOKEN_CONST,
 	DK_TOKEN_IF,
 	DK_TOKEN_ELSE,
 	DK_TOKEN_SWITCH,
@@ -133,8 +134,8 @@ bool lex_read_token(dk_lexer *lex, dk_token *token) {
 	token->end = lex->_pos;
 	if (id == DK_TOKEN_IDENTIFIER) {
 		ng_string_t str = {.data = lex->_data.data + token->start, .size = token->end - token->start};
-		static const char *keywords[] = {"function", "if", "else", "switch", "null", "local", "return", "for", "script", "in", "foreach", "do", "while", "until", "break", "continue", "case", "default", "delete", "import"};
-		static const dk_token_id keyword_ids[] = {DK_TOKEN_FUNCTION, DK_TOKEN_IF, DK_TOKEN_ELSE, DK_TOKEN_SWITCH, DK_TOKEN_NULL, DK_TOKEN_LOCAL, DK_TOKEN_RETURN, DK_TOKEN_FOR, DK_TOKEN_FUNCTION, DK_TOKEN_IN, DK_TOKEN_FOREACH, DK_TOKEN_DO, DK_TOKEN_WHILE, DK_TOKEN_UNTIL, DK_TOKEN_BREAK, DK_TOKEN_CONTINUE, DK_TOKEN_CASE, DK_TOKEN_DEFAULT, DK_TOKEN_DELETE, DK_TOKEN_IMPORT};
+		static const char *keywords[] = {"function", "if", "else", "switch", "null", "local", "return", "for", "script", "in", "foreach", "do", "while", "until", "break", "continue", "case", "default", "delete", "import", "const"};
+		static const dk_token_id keyword_ids[] = {DK_TOKEN_FUNCTION, DK_TOKEN_IF, DK_TOKEN_ELSE, DK_TOKEN_SWITCH, DK_TOKEN_NULL, DK_TOKEN_LOCAL, DK_TOKEN_RETURN, DK_TOKEN_FOR, DK_TOKEN_FUNCTION, DK_TOKEN_IN, DK_TOKEN_FOREACH, DK_TOKEN_DO, DK_TOKEN_WHILE, DK_TOKEN_UNTIL, DK_TOKEN_BREAK, DK_TOKEN_CONTINUE, DK_TOKEN_CASE, DK_TOKEN_DEFAULT, DK_TOKEN_DELETE, DK_TOKEN_IMPORT, DK_TOKEN_CONST};
 		for (int i = 0; i < NG_ARRAY_SIZE(keywords); i++) {
 			if (str_cequals(str, keywords[i])) {
 				token->id = keyword_ids[i];
