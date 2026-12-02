@@ -278,10 +278,10 @@ typedef struct ng_rect_t {
 	float y2;
 } ng_rect_t;
 
-// TODO: add capacity to arrays to avoid reallocating on every append/set
 typedef struct ng_array_t {
 	struct ng_value_t *data;
 	uint32_t size;
+	uint32_t capacity;
 } ng_array_t;
 
 typedef union ng_value_value {

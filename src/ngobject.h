@@ -94,6 +94,7 @@ static ng_value_t ng_array(arena_t *arena) {
 	new_value.type = NGArray;
 	new_value.value.array = ARENA_ALLOC(arena, ng_array_t);
 	new_value.value.array->size = 0;
+	new_value.value.array->capacity = 0;
 	new_value.value.array->data = 0;
 	return new_value;
 }
@@ -103,6 +104,7 @@ static ng_value_t ng_array_with_size(arena_t *arena, uint32_t size, ng_value_t v
 	new_value.type = NGArray;
 	new_value.value.array = ARENA_ALLOC(arena, ng_array_t);
 	new_value.value.array->size = size;
+	new_value.value.array->capacity = size;
 	new_value.value.array->data = ARENA_ALLOC_ARRAY(arena, ng_value_t, size);
 	for (uint32_t i = 0; i < size; i++) {
 		new_value.value.array->data[i] = v;
@@ -121,14 +123,20 @@ static void ng_arr_prepend(arena_t *arena, ng_array_t *arr, ng_value_t value) {
 	ng_value_t *data = ARENA_ALLOC_ARRAY(arena, ng_value_t, arr->size + 1);
 	memmove(data + 1, arr->data, sizeof(ng_value_t) * arr->size);
 	arr->data = data;
+	arr->capacity = arr->size + 1;
 	arr->data[0] = value;
 	arr->size++;
 }
 
 static void ng_arr_append(arena_t *arena, ng_array_t *arr, ng_value_t value) {
-	ng_value_t *data = ARENA_ALLOC_ARRAY(arena, ng_value_t, arr->size + 1);
-	memcpy(data, arr->data, sizeof(ng_value_t) * arr->size);
-	arr->data = data;
+	if (arr->size >= arr->capacity) {
+		uint32_t new_capacity = arr->capacity < 4 ? 4 : arr->capacity * 2;
+		ng_value_t *data = ARENA_ALLOC_ARRAY(arena, ng_value_t, new_capacity);
+		if (arr->size)
+			memcpy(data, arr->data, sizeof(ng_value_t) * arr->size);
+		arr->data = data;
+		arr->capacity = new_capacity;
+	}
 	arr->data[arr->size] = value;
 	arr->size++;
 }
@@ -140,6 +148,7 @@ static void ng_arr_insert(arena_t *arena, ng_array_t *arr, uint32_t index, ng_va
 	data[index] = value;
 	memmove(data + index + 1, arr->data + index, sizeof(ng_value_t) * (arr->size - index));
 	arr->data = data;
+	arr->capacity = arr->size + 1;
 	arr->size++;
 }
 
@@ -390,6 +399,7 @@ static ng_value_t ng_arr_resize(arena_t *arena, ng_value_t v_arr, uint32_t size,
 
 	ng_array_t *array = ARENA_ALLOC(arena, ng_array_t);
 	array->size = size;
+	array->capacity = size;
 	array->data = ARENA_ALLOC_ARRAY(arena, ng_value_t, size);
 	for (uint32_t i = 0; i < old_arr->size && i < size; i++) {
 		array->data[i] = old_arr->data[i];
