@@ -721,6 +721,7 @@ static void room_enter(arena_t *arena, ng_room *room) {
 			continue;
 		ng_point_t pos = (ng_point_t){0, 0};
 		obj_set_room_position(e, *obj_room_position(e, &pos), 0);
+		obj_create_sprite(e);
 		obj_reset_animation(e);
 	}
 
@@ -744,7 +745,6 @@ static void room_enter(arena_t *arena, ng_room *room) {
 			}
 		}
 		obj_enter_room(e);
-		obj_create_sprite(e);
 		// if (e->layer == 0) {
 		//   obj_update_render_entity(e);
 		// } else {
@@ -772,6 +772,7 @@ static void room_enter(arena_t *arena, ng_room *room) {
 		obj_enter_room(e);
 		e->last_triggers_mask = 0;
 		obj_check_triggers(e, 1);
+		obj_create_sprite(e);
 	}
 
 	vm_call_root_func(NG_STRING("_receiveEnterRoom"), room->table, ng_integer(3));

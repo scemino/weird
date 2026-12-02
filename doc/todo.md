@@ -40,17 +40,23 @@
 
 ## Known Bugs
 
-* [ ] when loading a savegame, actors are not visible
-* [ ] carla: I need more thant that (text don't vanish)
-* [ ] entity is null when executing 'foreach (local obj in [Trap.rustlingPlantsVine, Trap.rustlingPlantsBack,
-Trap.rustlingPlantsFore, Trap.rustlingPlantSoloA]) {
-playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
-}' in SpringTrap.yack
-* [ ] invalid layers drawing in LeAnchor
-* [ ] The hint book does not work
-* [ ] there is no swim animation in volcano beach
 * [ ] random crash in savegame_create_save_dictionary
 * [ ] framedPicture icon is not correct in inventory
+* [ ] The hint book does not work
+* [x] when loading a savegame, actors are not visible
+* [x] carla: I need more than that (text don't vanish)
+* [x] entity is null when executing SpringTrap.yack:
+
+```dinky
+
+foreach (local obj in [Trap.rustlingPlantsVine, Trap.rustlingPlantsBack,
+Trap.rustlingPlantsFore, Trap.rustlingPlantSoloA]) {
+playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
+}
+'''
+
+* [x] invalid layers drawing in LeAnchor
+* [x] there is no swim animation in volcano beach
 * [x] in belowcliff after the cutscene, the input is not restored
 * [x] walkpath has only a blue background
 * [x] stack overflow in opensafe
