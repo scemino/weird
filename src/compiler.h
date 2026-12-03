@@ -363,35 +363,43 @@ static void cmp_math_exp_emit(dk_math_expr *math_expr, dk_opcodes *opcodes) {
 }
 
 static void cmp_ternary_emit(dk_ternary_expr *ternary_expr, dk_opcodes *opcodes) {
+	uint32_t line = ternary_expr->line_number;
+
+	// a ?: b
 	if (!ternary_expr->then_branch) {
 		cmp_exp_emit(ternary_expr->condition, opcodes);
-		cmp_add_opcode(opcodes, ternary_expr->line_number, OP_DUP_TOP);
-
-		cmp_add_opcode1(opcodes, ternary_expr->line_number, OP_POP, 1);
+		cmp_add_opcode(opcodes, line, OP_DUP_TOP);
+		cmp_add_opcode3(opcodes, line, OP_JUMP_TRUE, 0, 0, ternary_expr->label_exit);
+		cmp_add_opcode1(opcodes, line, OP_POP, 1);
 		cmp_exp_emit(ternary_expr->else_branch, opcodes);
-		cmp_add_opcode3(opcodes, ternary_expr->line_number, _OP_COMMENT_, 0, 0, ternary_expr->label_exit);
+		cmp_add_opcode3(opcodes, line, _OP_COMMENT_, 0, 0, ternary_expr->label_exit);
 		return;
 	}
 
-	if (ternary_expr->then_branch->type != DK_EXPR_CONST || ternary_expr->else_branch->type != DK_EXPR_CONST ||
-		ternary_expr->then_branch->const_expr->type != DK_CONST_INT || ternary_expr->else_branch->const_expr->type != DK_CONST_INT ||
-		(((int32_t)ternary_expr->then_branch->const_expr->int_value) + 0x7f > 0xfe) ||
-		(((int32_t)ternary_expr->else_branch->const_expr->int_value) + 0x7f > 0xfe)) {
-		cmp_exp_emit(ternary_expr->condition, opcodes);
-		cmp_add_opcode3(opcodes, ternary_expr->line_number, OP_JUMP_FALSE, 0, 0, ternary_expr->label_false);
-
-		cmp_exp_emit(ternary_expr->then_branch, opcodes);
-		cmp_add_opcode3(opcodes, ternary_expr->line_number, OP_JUMP, 0, 0, ternary_expr->label_exit);
-		cmp_add_opcode3(opcodes, ternary_expr->line_number, _OP_COMMENT_, 0, 0, ternary_expr->label_false);
-
-		cmp_exp_emit(ternary_expr->else_branch, opcodes);
-		cmp_add_opcode3(opcodes, ternary_expr->line_number, _OP_COMMENT_, 0, 0, ternary_expr->label_exit);
-		return;
+	// cond ? const_int : const_int, value between -0x7f and 0x7f -> only 1 opcode OP_TERNARY
+	if (ternary_expr->then_branch->type == DK_EXPR_CONST &&
+		ternary_expr->else_branch->type == DK_EXPR_CONST &&
+		ternary_expr->then_branch->const_expr->type == DK_CONST_INT &&
+		ternary_expr->else_branch->const_expr->type == DK_CONST_INT) {
+		int32_t tv = (int32_t)ternary_expr->then_branch->const_expr->int_value;
+		int32_t fv = (int32_t)ternary_expr->else_branch->const_expr->int_value;
+		if ((uint32_t)(tv + 0x7f) <= 0xfe && (uint32_t)(fv + 0x7f) <= 0xfe) {
+			cmp_exp_emit(ternary_expr->condition, opcodes);
+			cmp_add_opcode2(opcodes, line, OP_TERNARY, (uint32_t)(tv + 0x80), (uint32_t)(fv + 0x80));
+			return;
+		}
 	}
 
+	// general case
 	cmp_exp_emit(ternary_expr->condition, opcodes);
-	cmp_add_opcode(opcodes, ternary_expr->line_number, OP_TERNARY);
-	cmp_add_opcode2(opcodes, ternary_expr->line_number, OP_JUMP, ((int32_t)ternary_expr->then_branch->const_expr->int_value) + 0x80, ((int32_t)ternary_expr->else_branch->const_expr->int_value) + 0x80);
+	cmp_add_opcode3(opcodes, line, OP_JUMP_FALSE, 0, 0, ternary_expr->label_false);
+
+	cmp_exp_emit(ternary_expr->then_branch, opcodes);
+	cmp_add_opcode3(opcodes, line, OP_JUMP, 0, 0, ternary_expr->label_exit);
+	cmp_add_opcode3(opcodes, line, _OP_COMMENT_, 0, 0, ternary_expr->label_false);
+
+	cmp_exp_emit(ternary_expr->else_branch, opcodes);
+	cmp_add_opcode3(opcodes, line, _OP_COMMENT_, 0, 0, ternary_expr->label_exit);
 }
 
 static void cmp_array_emit(dk_array_expr *array_expr, dk_opcodes *opcodes) {

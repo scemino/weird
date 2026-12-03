@@ -1,7 +1,5 @@
 ## TODO
 
-* [ ] fix arena usage
-* [ ] fix mem usage
 * [ ] clean code
 * [ ] shaders
 * [ ] improve savegame screenshot when filters will be applied
@@ -12,6 +10,8 @@
   * [ ] gamepad
   * [ ] touch
   * [x] keyboards
+* [x] fix arena usage
+* [x] fix mem usage
 * [x] sound
 * [x] savegames
   * [x] save thumbnail
@@ -40,9 +40,9 @@
 
 ## Known Bugs
 
-* [ ] random crash in savegame_create_save_dictionary
 * [ ] framedPicture icon is not correct in inventory
-* [ ] The hint book does not work
+* [x] The hint book does not work
+* [x] random crash in savegame_create_save_dictionary
 * [x] when loading a savegame, actors are not visible
 * [x] carla: I need more than that (text don't vanish)
 * [x] entity is null when executing SpringTrap.yack:
