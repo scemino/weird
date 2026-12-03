@@ -355,7 +355,7 @@ static void ng_packs_init(arena_t *arena, ng_string_t pack_path) {
 	ng_packs.arena = arena;
 	// uint64_t pos = arena_pos(arena);
 	char path[256];
-	uint32_t len = MIN(255, pack_path.size);
+	uint32_t len = NG_MIN(255, pack_path.size);
 	memcpy(path, (char *)pack_path.data, len);
 	path[len] = '\0';
 	dir_t *dir = dir_open(path);

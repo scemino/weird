@@ -46,7 +46,7 @@ static void dbg_init(void) {
 	ImGuiTextFilter_Clear(&_dbg_state.console.filter);
 	ng_arrsetcap(_dbg_state.console.items, 1024 * 1024);
 
-	sgimgui_setup(&(sgimgui_desc_t){0});
+	backend_debug_init();
 	_dbg_state.dockspace_id = igGetMainViewport()->ID;
 }
 
@@ -263,7 +263,7 @@ static void dbg_console(void) {
 		igPushStyleVarImVec2(ImGuiStyleVar_ItemSpacing, (ImVec2){4, 1}); // Tighten spacing
 		if (copy_to_clipboard)
 			igLogToClipboard(-1);
-		for (int i = MAX(0, ng_arrlen(_dbg_state.console.items) - 1024); i < ng_arrlen(_dbg_state.console.items); i++) {
+		for (int i = NG_MAX(0, ng_arrlen(_dbg_state.console.items) - 1024); i < ng_arrlen(_dbg_state.console.items); i++) {
 			const char *item = _dbg_state.console.items[i];
 			if (!ImGuiTextFilter_PassFilter(&_dbg_state.console.filter, item, 0))
 				continue;
@@ -941,24 +941,13 @@ static void dbg_threads(void) {
 	igEnd();
 }
 
-static void dbg_sokol_gfx(void) {
+static void dbg_backend_gfx(void) {
 	if (igBeginMainMenuBar()) {
-		if (igBeginMenu("sokol-gfx")) {
-			sgimgui_draw_buffer_menu_item("Buffers");
-			sgimgui_draw_image_menu_item("Images");
-			sgimgui_draw_sampler_menu_item("Samplers");
-			sgimgui_draw_shader_menu_item("Shaders");
-			sgimgui_draw_pipeline_menu_item("Pipelines");
-			sgimgui_draw_view_menu_item("Views");
-			sgimgui_draw_capture_menu_item("Calls");
-			sgimgui_draw_capabilities_menu_item("Capabilities");
-			sgimgui_draw_frame_stats_menu_item("Frame Stats");
-			igEndMenu();
-		}
+		backend_debug_menu();
 		igText("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / igGetIO()->Framerate, igGetIO()->Framerate);
 		igEndMainMenuBar();
 	}
-	sgimgui_draw();
+	backend_debug_draw();
 }
 
 static void dbg_actors(void) {
@@ -1206,7 +1195,7 @@ static void dbg_draw(void) {
 	dbg_vars();
 	dbg_room();
 	dbg_threads();
-	dbg_sokol_gfx();
+	dbg_backend_gfx();
 	dbg_actors();
 	dbg_attachments();
 	dbg_audio();

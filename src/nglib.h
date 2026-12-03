@@ -26,6 +26,7 @@
 #include "fmod_errors.h"
 #include "fmod_studio.h"
 
+#if !defined(WEIRD_BACKEND_SDL3)
 #if defined(_WIN32)
 #  define SOKOL_D3D11
 #elif defined(__APPLE__)
@@ -57,6 +58,9 @@
 #include "../libs/sokol/util/sokol_imgui.h"
 #define SOKOL_GFX_IMGUI_IMPL
 #include "sokol_gfx_imgui.h"
+#else
+#include "../libs/dcimgui/src-docking/cimgui.h"
+#endif
 
 #include "spine/spine.h"
 
@@ -97,10 +101,23 @@
 #  include "os_posix.h"
 #endif
 #include "core.h"
+#include "backend.h"
+#if defined(WEIRD_BACKEND_SDL3)
+#include "backend_sdl3_font.h"
+#include "backend_sdl3_window.h"
+#else
+#include "backend_sokol_font.h"
+#include "backend_sokol_window.h"
+#endif
 #include "pool.h"
 #include "arena.h"
 #include "btea.h"
 #include "state.h"
+#if defined(WEIRD_BACKEND_SDL3)
+#include "backend_sdl3_screenshot.h"
+#else
+#include "backend_sokol_screenshot.h"
+#endif
 static ng_value_t vm_call_root_closure_a(dink_func_closure_t *closure, uint8_t expect_return, const ng_value_t *args, int n);
 static ng_value_t vm_call_root_func_a(ng_string_t name, uint8_t expect_return, const ng_value_t *args, int n);
 static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const ng_value_t *args, int n);
@@ -129,8 +146,21 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #include "gc.h"
 #include "ngobject.h"
 #define STB_SPRINTF_IMPLEMENTATION
+#ifndef MIN
+#define MIN NG_MIN
+#define NG_UNDEF_STB_MIN
+#endif
 #include "../libs/stb/stb_sprintf.h"
+#ifdef NG_UNDEF_STB_MIN
+#undef MIN
+#undef NG_UNDEF_STB_MIN
+#endif
 #include "keyboard.h"
+#if defined(WEIRD_BACKEND_SDL3)
+#include "backend_sdl3_keyboard.h"
+#else
+#include "backend_sokol_keyboard.h"
+#endif
 #include "keys.h"
 #include "clipper_c.h"
 #include "ngpath.h"
@@ -183,3 +213,8 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #endif
 
 #include "app.h"
+#if defined(WEIRD_BACKEND_SDL3)
+#include "backend_sdl3_app.h"
+#else
+#include "backend_sokol_app.h"
+#endif

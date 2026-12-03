@@ -1183,29 +1183,29 @@ static void wb_debug_draw(walkboxes_t *this) {
 	for (uint32_t p = 0; p < this->glued_walk_polys_count; ++p) {
 		joined_walk_polygon_t *poly = &this->glued_walk_polys[p];
 
-		sgl_c3b(0, 255, 0);
-		sgl_begin_line_strip();
+		backend_color3b(0, 255, 0);
+		backend_begin_line_strip();
 		for (uint32_t i = 0; i <= poly->polygon.count; ++i) {
 			ng_point_t pt = poly->polygon.points[i % poly->polygon.count];
 			pt = room_to_screen(pt, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-			sgl_v2f(pt.x, pt.y);
+			backend_vertex2f(pt.x, pt.y);
 		}
-		sgl_end();
+		backend_end();
 
-		sgl_c3b(255, 0, 0);
+		backend_color3b(255, 0, 0);
 		for (uint32_t h = 0; h < poly->holes_count; ++h) {
 			ng_polygon_t *hole = &poly->holes[h];
-			sgl_c3b(255, 0, 0);
-			sgl_begin_line_strip();
+			backend_color3b(255, 0, 0);
+			backend_begin_line_strip();
 			for (uint32_t i = 0; i <= hole->count; ++i) {
 				ng_point_t pt = hole->points[i % hole->count];
 				pt = room_to_screen(pt, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-				sgl_v2f(pt.x, pt.y);
+				backend_vertex2f(pt.x, pt.y);
 			}
-			sgl_end();
+			backend_end();
 		}
 
-		sgl_c3b(255, 255, 0);
+		backend_color3b(255, 255, 0);
 		for (int i = 0; i < poly->path_nodes_count; ++i) {
 			path_node_t *node = &poly->path_nodes[i];
 			ng_point_t pt = room_to_screen(node->location, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
@@ -1219,13 +1219,13 @@ static void wb_debug_draw_path(ng_polygon_t *result) {
 		return;
 	}
 
-	sgl_c3b(255, 0, 255);
-	sgl_begin_line_strip();
+	backend_color3b(255, 0, 255);
+	backend_begin_line_strip();
 	for (uint32_t i = 0; i < result->count; ++i) {
 		ng_point_t pt = room_to_screen(result->points[i], CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-		sgl_v2f(pt.x, pt.y);
+		backend_vertex2f(pt.x, pt.y);
 	}
-	sgl_end();
+	backend_end();
 
 	for (uint32_t i = 0; i < result->count; ++i) {
 		ng_point_t pt = room_to_screen(result->points[i], CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);

@@ -55,11 +55,7 @@ static void font_init(float dpi_scale) {
 	state->font.dpi_scale = dpi_scale;
 	// make sure the fontstash atlas width/height is pow-2
 	const int atlas_dim = round_pow2(512.0f * dpi_scale);
-	FONScontext *fons_context = sfons_create(&(sfons_desc_t){
-		.width = atlas_dim,
-		.height = atlas_dim,
-		.mode = SFONS_ZERO_BOTTOMLEFT,
-	});
+	FONScontext *fons_context = backend_font_create(atlas_dim, atlas_dim);
 	fonsSetErrorCallback(fons_context, font_on_error, NULL);
 	state->font.fons = fons_context;
 }
@@ -112,7 +108,7 @@ static void font_clear_state(void) {
 }
 
 static void font_flush(void) {
-	sfons_flush(state->font.fons);
+	backend_font_flush(state->font.fons);
 }
 
 static int _font_to_align(uint32_t flags) {
@@ -153,37 +149,34 @@ static void font_render_text(ng_text_t *render_text, color_t color) {
 		font_update_text(render_text->arena, render_text, render_text->text);
 	}
 	if (render_text && (render_text->char_count || render_text->icon_count)) {
-		sgl_enable_texture();
+		backend_enable_texture();
 		if (render_text->char_count) {
-			_sfons_t *sfons = (_sfons_t *)state->font.fons->params.userPtr;
-			sgl_texture(sfons->tex_view, sfons->smp);
-			sgl_push_pipeline();
-			sgl_load_pipeline(sfons->pip);
-			sgl_begin_triangles();
+			backend_font_begin(state->font.fons);
+			backend_begin_triangles();
 			for (int i = 0; i < render_text->char_count * 6; i++) {
 				color_t c = color_mix(color, to_color(render_text->colors[i / 6]));
-				sgl_v2f_t2f_c4f(
+				backend_vertex2f_uv2f_color4f(
 					render_text->verts[2 * i + 0],
 					render_text->verts[2 * i + 1],
 					render_text->tcoords[2 * i + 0],
 					render_text->tcoords[2 * i + 1],
 					c.r, c.g, c.b, c.a);
 			}
-			sgl_end();
-			sgl_pop_pipeline();
+			backend_end();
+			backend_font_end();
 		}
 
 		for (int i = 0; i < render_text->icon_count; i++) {
 			ng_text_icon_t *icon = &render_text->icons[i];
-			sgl_push_matrix();
-			sgl_translate(icon->pos.x, icon->pos.y, 0);
-			sgl_scale(1, 1, 1);
+			backend_push_matrix();
+			backend_translate(icon->pos.x, icon->pos.y, 0);
+			backend_scale(1, 1, 1);
 			ng_image *img = icon->image;
 			color_t c = icon->force ? to_color(icon->color) : color_mix(color, to_color(icon->color));
 			gfx_draw_sprite(img, c);
-			sgl_pop_matrix();
+			backend_pop_matrix();
 		}
-		sgl_disable_texture();
+		backend_disable_texture();
 	}
 }
 
@@ -508,8 +501,7 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 		for (uint32_t i = 0; i < icon_count; i++) icons_buf[i].pos.y += dy;
 	}
 
-	_sfons_t *sfons = (_sfons_t *)state->font.fons->params.userPtr;
-	sfons->img_dirty = true;
+	backend_font_atlas_dirty(state->font.fons);
 
 	// text buffers are GC-allocated: they die with the image or object holding the text
 	// re-layout of an existing text: reuse buffers when sizes match

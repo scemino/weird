@@ -1,4 +1,4 @@
-static sg_view ng_load_ktx(ng_string_t entry);
+static backend_texture_t ng_load_ktx(ng_string_t entry);
 
 void _spAtlasPage_createTexture(spAtlasPage *self, const char *path) {
 	// nothing to do here
@@ -321,8 +321,8 @@ static ng_string_t spine_get_track(ng_spine_t *instance, int track_index) {
 	return (ng_string_t){0, 0};
 }
 
-static sg_view spine_load_texture(const spAtlasPage *sp_page) {
-	sg_view texture = {0};
+static backend_texture_t spine_load_texture(const spAtlasPage *sp_page) {
+	backend_texture_t texture = {0};
 	ng_string_t *entry_ptr = (ng_string_t *)sp_page->rendererObject;
 	if (entry_ptr) {
 		texture = ng_load_ktx(*entry_ptr);
@@ -333,7 +333,7 @@ static sg_view spine_load_texture(const spAtlasPage *sp_page) {
 static void spine_draw_layer(ng_spine_t *instance) {
 	spSkeleton *sp_skel = instance->sp_skel;
 	spSkeletonClipping *sp_clip = instance->sp_clip;
-	sg_view texture;
+	backend_texture_t texture;
 	for (int slot_index = 0; slot_index < sp_skel->slotsCount; ++slot_index) {
 		spSlot *slot = sp_skel->drawOrder[slot_index];
 		if (!slot->attachment) {
@@ -420,32 +420,32 @@ static void spine_draw_layer(ng_spine_t *instance) {
 			continue;
 		}
 
-		sgl_push_pipeline();
+		backend_push_blend();
 		switch (slot->data->blendMode) {
 		case SP_BLEND_MODE_NORMAL:
-			sgl_load_pipeline(state->gfx.pip);
+			backend_set_blend(BACKEND_BLEND_NORMAL);
 			break;
 		case SP_BLEND_MODE_MULTIPLY:
-			sgl_load_pipeline(state->gfx.pip);
+			backend_set_blend(BACKEND_BLEND_NORMAL);
 			break;
 		case SP_BLEND_MODE_ADDITIVE:
-			sgl_load_pipeline(state->gfx.pip_blend_add);
+			backend_set_blend(BACKEND_BLEND_ADD);
 			break;
 		case SP_BLEND_MODE_SCREEN:
-			sgl_load_pipeline(state->gfx.pip);
+			backend_set_blend(BACKEND_BLEND_NORMAL);
 			break;
 		}
 
-		sgl_c4b(r, g, b, a);
-		sgl_enable_texture();
-		sgl_texture(texture, state->gfx.smp);
-		sgl_begin_triangles();
+		backend_color4b(r, g, b, a);
+		backend_enable_texture();
+		backend_texture_bind(texture);
+		backend_begin_triangles();
 		for (int j = 0; j < indices_count; j++) {
 			int vi = indices[j] * 2;
-			sgl_v2f_t2f(vertices->items[vi], vertices->items[vi + 1], uvs[vi], uvs[vi + 1]);
+			backend_vertex2f_uv2f(vertices->items[vi], vertices->items[vi + 1], uvs[vi], uvs[vi + 1]);
 		}
-		sgl_end();
-		sgl_pop_pipeline();
+		backend_end();
+		backend_pop_blend();
 
 		spSkeletonClipping_clipEnd(sp_clip, slot);
 	}

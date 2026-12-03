@@ -3,24 +3,11 @@
 int main(int argc, char **argv) {
 	if (argc >= 2) {
 		app_state_init();
-		keyboard_init();
+		backend_keyboard_init();
 		state->pack_path = NG_STRING(argv[1]);
 		state->argc = argc;
 		state->argv = argv;
-		sokol_main(argc, argv);
-		sapp_desc desc = {
-			// .high_dpi = true,
-			.width = 978,
-			.height = 664,
-			.window_title = "Weird",
-			.sample_count = 4,
-			.init_cb = app_init,
-			.frame_cb = app_frame,
-			.event_cb = app_event,
-			.cleanup_cb = app_cleanup,
-			.logger.func = slog_func,
-		};
-		sapp_run(&desc);
+		backend_run(argc, argv);
 		return 0;
 	}
 	fprintf(stderr, "Usage: %s <packfile>\n", argv[0]);

@@ -140,7 +140,7 @@ static void scene_render_saylines(void) {
 	if (!state->scene.room)
 		return;
 
-	sgl_push_matrix();
+	backend_push_matrix();
 	const color_t default_color = {1.0f, 1.0f, 1.0f, 1.0f};
 	for (uint32_t i = 0; i < state->entities.count; i++) {
 		entity_t *e = &state->entities.data[i];
@@ -148,7 +148,7 @@ static void scene_render_saylines(void) {
 			continue;
 		obj_render_attachments(e, 0x800, default_color);
 	}
-	sgl_pop_matrix();
+	backend_pop_matrix();
 }
 
 static void scene_render_screen_entities(void) {
@@ -173,10 +173,10 @@ static void scene_render_room(void) {
 		return;
 
 	float cam_matrix[16];
-	sgl_matrix_mode_modelview();
-	sgl_push_matrix();
+	backend_modelview();
+	backend_push_matrix();
 	camera_matrix(cam_matrix, CAM_OPT_SHAKE | CAM_OPT_ROTATE);
-	sgl_mult_matrix(cam_matrix);
+	backend_mult_matrix(cam_matrix);
 
 	ng_point_t camera_pos;
 	if (!state->scene.camera_detached) {
@@ -186,11 +186,11 @@ static void scene_render_room(void) {
 	}
 
 	room_render(state->scene.room, camera_pos);
-	sgl_pop_matrix();
+	backend_pop_matrix();
 }
 
 static void scene_render_images(int sort) {
-	sgl_push_matrix();
+	backend_push_matrix();
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
 		ng_game_image *img = state->gfx.images.data[i];
 
@@ -227,27 +227,27 @@ static void scene_render_images(int sort) {
 			}
 		}
 
-        sgl_push_matrix();
-        sgl_translate(off.x, off.y, 0);
+        backend_push_matrix();
+        backend_translate(off.x, off.y, 0);
         gfx_draw_image(img, (ng_point_t){0, 0}, 0, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
-        sgl_pop_matrix();
+        backend_pop_matrix();
     }
-    sgl_pop_matrix();
+    backend_pop_matrix();
 }
 
 static void scene_render(void) {
 	ng_point_t screen_size;
 	scene_screen_size(&screen_size, LAYOUT_POINTS);
 
-	sgl_matrix_mode_projection();
-	sgl_load_identity();
+	backend_projection();
+	backend_identity();
 
 	float view_w = screen_size.x;
 	float view_h = screen_size.y;
-	sgl_ortho(0.0f, view_w, 0.0f, view_h, -1.0f, +1.0f);
+	backend_ortho(0.0f, view_w, 0.0f, view_h, -1.0f, +1.0f);
 
-	sgl_matrix_mode_modelview();
-	sgl_load_identity();
+	backend_modelview();
+	backend_identity();
 
 	scene_render_room();
 
@@ -255,10 +255,10 @@ static void scene_render(void) {
 
 	scene_render_overlays();
 
-	sgl_matrix_mode_modelview();
-	sgl_load_identity();
+	backend_modelview();
+	backend_identity();
 
-	sgl_layer(-1);
+	backend_layer(-1);
 
 	if (state->scene.room && state->debug.show_path) {
 		room_debug_draw(state->scene.room);
@@ -269,16 +269,16 @@ static void scene_render(void) {
 		scene_render_saylines();
 		scene_render_images(1);
 
-		float dw = sapp_widthf();
-		float dh = sapp_heightf();
-		sgl_viewportf(0, 0, dw, dh, true);
+		float dw = backend_window_widthf();
+		float dh = backend_window_heightf();
+		backend_viewport(0, 0, dw, dh, true);
 
-		sgl_matrix_mode_projection();
-		sgl_load_identity();
-		sgl_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
+		backend_projection();
+		backend_identity();
+		backend_ortho(0.0f, dw, dh, 0.0f, -1.0f, +1.0f);
 
-		sgl_matrix_mode_modelview();
-		sgl_load_identity();
+		backend_modelview();
+		backend_identity();
 
 		if(state->scene.master_fade_color_motor.enabled) {
 			gfx_draw_fill_rect(0, 0, dw, dh, state->scene.master_fade_color_motor.color_value);
@@ -291,7 +291,7 @@ static void scene_render(void) {
 		if (state->game.input_state & NG_INPUT_CURSOR) {
 			ng_point_t p = scene_screen_to_window(state->cursor.pos, true);
 
-			sgl_translate(p.x, p.y, 0);
+			backend_translate(p.x, p.y, 0);
 			gfx_draw_sprite(state->cursor.image, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
 		}
 	}
@@ -310,8 +310,7 @@ static void scene_update_images(void) {
 		ng_string_t name = entry->key;
 		float age = state->game.game_time - entry->value.access_time;
 		if (age > 6) {
-			sg_destroy_view(entry->value.view);
-			sg_destroy_image(entry->value.image);
+			backend_texture_destroy(entry->value.texture);
 			ng_shdel(state->cache.images, name);
 			free(name.data);
 		}
@@ -535,14 +534,14 @@ static void scene_fade_color_to(color_t color, float duration) {
 }
 
 static void scene_render_overlays(void) {
-	sgl_matrix_mode_projection();
-	sgl_load_identity();
-	sgl_ortho(0.0f, state->scene.virtual_screen_size.x, 0.0f, state->scene.virtual_screen_size.y, -1.0f, +1.0f);
+	backend_projection();
+	backend_identity();
+	backend_ortho(0.0f, state->scene.virtual_screen_size.x, 0.0f, state->scene.virtual_screen_size.y, -1.0f, +1.0f);
 
-	sgl_matrix_mode_modelview();
-	sgl_load_identity();
+	backend_modelview();
+	backend_identity();
 
-	sgl_layer(-1);
+	backend_layer(-1);
 
 	ng_rect_t fullscreen = {0.0f, 0.0f, state->scene.virtual_screen_size.x, state->scene.virtual_screen_size.y};
 	if (state->scene.room_overlay_color.a != 0.0f) {

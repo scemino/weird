@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
-    [Parameter(Mandatory = $true)][string]$Options
+    [Parameter(Mandatory = $true)][string]$Options,
+    [string]$Backend = 'sokol'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,6 +27,11 @@ $libraries = @{
 }
 if (Test-Path -LiteralPath 'libs/onig/include' -PathType Container) {
     $libraries.onig += 'libs/onig/include'
+}
+if ($Backend -eq 'sdl3') {
+    $libraries.imgui_sdl3 = @('libs/imgui-sdl3', 'libs/dcimgui/src-docking',
+        'src/backend_sdl3_imgui.cpp', 'src/backend_sdl3_imgui.h',
+        (Join-Path $env:SDL3_DIR 'include/SDL3'))
 }
 
 foreach ($name in $libraries.Keys) {

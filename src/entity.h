@@ -27,7 +27,7 @@ static ng_string_t obj_get_animation_real_name(entity_t *e, ng_string_t anim_nam
 static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
 static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, color_t parent_color);
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
-static sg_view ng_load_ktx(ng_string_t entry);
+static backend_texture_t ng_load_ktx(ng_string_t entry);
 static ng_point_t img_size(ng_game_image *img);
 static void scene_detach_image(ng_game_image *image);
 static void obj_load_spine(arena_t *arena, ng_string_t spine_file, entity_t *entity);
@@ -1566,24 +1566,24 @@ static void obj_render_attachments(entity_t *e, uint32_t type, color_t room_colo
 	if (e->hidden || !(e->attachment_types & type))
 		return;
 
-	sgl_push_matrix();
-	sgl_push_matrix();
+	backend_push_matrix();
+	backend_push_matrix();
 
 	// Calculate world translation
 	ng_point_t entity_pos;
 	entity_pos.x = e->offset.x + e->render_offset.x + e->pos.x;
 	entity_pos.y = e->offset.y + e->render_offset.y + e->pos.y;
-	sgl_translate(entity_pos.x, entity_pos.y, 0.0f);
+	backend_translate(entity_pos.x, entity_pos.y, 0.0f);
 
 	// Calculate rotation
 	float total_rotation = e->rotate_motor.float_value + e->room_rotation;
-	sgl_rotate(total_rotation, 0.0f, 0.0f, 1.0f);
+	backend_rotate(total_rotation, 0.0f, 0.0f, 1.0f);
 
 	// Calculate composite scale
 	ng_point_t total_scale;
 	total_scale.x = e->room_scale.x * e->scale.x * e->master_scale.x;
 	total_scale.y = e->scale.y * e->room_scale.y * e->master_scale.y;
-	sgl_scale(total_scale.x, total_scale.y, 1.0f);
+	backend_scale(total_scale.x, total_scale.y, 1.0f);
 
 	// -------------------------------------------------------------------------
 	// TODO: Render Attached Sprites (Render Nodes)
@@ -1592,8 +1592,8 @@ static void obj_render_attachments(entity_t *e, uint32_t type, color_t room_colo
 	//     AttachedSprite* att = &e->attached_sprites[i];
 	//     if (att->sprite && (att->flags & type))
 	//     {
-	//         sgl_push_matrix();
-	//         sgl_translate(att->offset);
+	//         backend_push_matrix();
+	//         backend_translate(att->offset);
 
 	//         // Blend room color with entity alpha
 	//         ng_color_t color = {
@@ -1606,16 +1606,16 @@ static void obj_render_attachments(entity_t *e, uint32_t type, color_t room_colo
 	//         att->sprite->setColor(&color); // vtable + 0x118
 	//         att->sprite->render();         // vtable + 0x0a0
 
-	//         sgl_pop_matrix();
+	//         backend_pop_matrix();
 	//     }
 	// }
 
-	sgl_pop_matrix();
+	backend_pop_matrix();
 
 	for (int i = 0; i < MAX_ATTACHED_EMITTERS; ++i) {
 		attached_emitter_t *att = &e->attached_emitters[i];
 		if (att->emitter && (att->flags & type)) {
-			sgl_push_matrix();
+			backend_push_matrix();
 
 			// components below 1/255 or above 254/255 are snapped to 0 or 1
 			float comps[4] = {room_color.r, room_color.g, room_color.b, e->color.a};
@@ -1629,7 +1629,7 @@ static void obj_render_attachments(entity_t *e, uint32_t type, color_t room_colo
 			ps_particle_system_color(att->emitter, (color_t){comps[0], comps[1], comps[2], comps[3]});
 			ps_particle_system_render(att->emitter, (ng_point_t){0.0f, 0.0f});
 
-			sgl_pop_matrix();
+			backend_pop_matrix();
 		}
 	}
 
@@ -1665,15 +1665,15 @@ static void obj_render_attachments(entity_t *e, uint32_t type, color_t room_colo
 			}
 
 			// Set matrix to screen space translation & render
-			sgl_push_matrix();
-			sgl_load_identity();
-			sgl_translate(screen_pos.x, screen_pos.y, 0.0f);
+			backend_push_matrix();
+			backend_identity();
+			backend_translate(screen_pos.x, screen_pos.y, 0.0f);
 			gfx_draw_image(att->image, (ng_point_t){0, 0}, e->entity_flipped_x, e->color);
-			sgl_pop_matrix();
+			backend_pop_matrix();
 		}
 	}
 
-	sgl_pop_matrix();
+	backend_pop_matrix();
 }
 
 static void obj_stop_all_motors(entity_t *e) {
@@ -1833,18 +1833,18 @@ static void obj_set_skin(entity_t *e, ng_string_t skin) {
 	}
 }
 
-static void sgl_skew(float skew_x, float skew_y) {
+static void gfx_skew(float skew_x, float skew_y) {
 	float m[16];
-	sgl_get_matrix(m);
+	backend_get_matrix(m);
 	m[0] += skew_y * m[1];
 	m[1] += skew_x * m[0];
 	m[4] += skew_y * m[5];
 	m[5] += skew_x * m[4];
-	sgl_load_matrix(m);
+	backend_load_matrix(m);
 }
 
 static void obj_render(entity_t *entity, color_t room_color) {
-	sgl_layer(entity->layer + 5);
+	backend_layer(entity->layer + 5);
 	float sx = (entity->scale.x ? entity->scale.x : 1.0f) * (entity->entity_flipped_x ? -1.f : 1.f);
 	float sy = entity->scale.y ? entity->scale.y : 1.0f;
 
@@ -1858,11 +1858,11 @@ static void obj_render(entity_t *entity, color_t room_color) {
 	sx *= entity->room_scale.x ? entity->room_scale.x : 1.0f;
 	sy *= entity->room_scale.y ? entity->room_scale.y : 1.0f;
 
-	sgl_push_matrix();
-	sgl_translate(x, y, 0);
-	sgl_scale(sx, sy, 1.0f);
-	sgl_rotate(sgl_rad(entity->rotate_motor.float_value + entity->room_rotation), 0, 0, 1);
-	sgl_skew(entity->skew.x, entity->skew.y);
+	backend_push_matrix();
+	backend_translate(x, y, 0);
+	backend_scale(sx, sy, 1.0f);
+	backend_rotate(backend_radians(entity->rotate_motor.float_value + entity->room_rotation), 0, 0, 1);
+	gfx_skew(entity->skew.x, entity->skew.y);
 
 	if (entity->color.r != 1.0f) {
 		room_color.r = entity->color.r;
@@ -1877,19 +1877,19 @@ static void obj_render(entity_t *entity, color_t room_color) {
     }
 
 	if (state->debug.show_hotspot) {
-		sgl_disable_texture();
-		sgl_c3f(1.0f, 0.0f, 0.0f);
-		sgl_begin_line_strip();
-		sgl_v2f(entity->hotspot.p1.x, entity->hotspot.p1.y);
-		sgl_v2f(entity->hotspot.p2.x, entity->hotspot.p2.y);
-		sgl_v2f(entity->hotspot.p3.x, entity->hotspot.p3.y);
-		sgl_v2f(entity->hotspot.p4.x, entity->hotspot.p4.y);
-		sgl_v2f(entity->hotspot.p1.x, entity->hotspot.p1.y);
-		sgl_end();
-		sgl_enable_texture();
+		backend_disable_texture();
+		backend_color3f(1.0f, 0.0f, 0.0f);
+		backend_begin_line_strip();
+		backend_vertex2f(entity->hotspot.p1.x, entity->hotspot.p1.y);
+		backend_vertex2f(entity->hotspot.p2.x, entity->hotspot.p2.y);
+		backend_vertex2f(entity->hotspot.p3.x, entity->hotspot.p3.y);
+		backend_vertex2f(entity->hotspot.p4.x, entity->hotspot.p4.y);
+		backend_vertex2f(entity->hotspot.p1.x, entity->hotspot.p1.y);
+		backend_end();
+		backend_enable_texture();
 	}
 
-	sgl_pop_matrix();
+	backend_pop_matrix();
 }
 
 static void obj_set_blend(entity_t *this, ng_string_t anim_in, ng_string_t anim_out, float duration) {

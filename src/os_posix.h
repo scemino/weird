@@ -1,3 +1,6 @@
+#include <pthread.h>
+#include <unistd.h>
+
 typedef struct os_mutex_t {
 	pthread_mutex_t pthread_mutex;
 	pthread_mutexattr_t pthread_mutexattr;

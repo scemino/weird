@@ -40,12 +40,10 @@ static ng_room *ng_room_by_table(ng_value_t table) {
 	return 0;
 }
 
-static ng_image_data ng_load_ktx_data(ng_pack_data data, ng_string_t label) {
-	sg_image image = sg_alloc_image();
+static backend_texture_t ng_load_ktx_data(ng_pack_data data, ng_string_t label) {
 	const uint8_t ktx1Identifier[12] = {
 		0xAB, 0x4B, 0x54, 0x58, 0x20, 0x31,
 		0x31, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A};
-	sg_view view = sg_alloc_view();
 	int size = 0;
 	char *ptr = (char *)(data.data);
 	if (memcmp(ktx1Identifier, ptr, 12)) {
@@ -69,7 +67,11 @@ static ng_image_data ng_load_ktx_data(ng_pack_data data, ng_string_t label) {
 			ptr += kvCount;
 		}
 
-		sg_image_data img_data = {0};
+		backend_mip_t mips[BACKEND_MAX_MIP_LEVELS] = {0};
+		if (!header->numberOfMipmapLevels || header->numberOfMipmapLevels > BACKEND_MAX_MIP_LEVELS) {
+			fprintf(stderr, "Invalid mip count for KTX image: %.*s\n", (int)label.size, label.data);
+			exit(1);
+		}
 		for (uint32_t mip_index = 0; mip_index < header->numberOfMipmapLevels; mip_index++) {
 			// The first four bytes of each mipmap level holds the size of the level
 			// image data.
@@ -79,57 +81,42 @@ static ng_image_data ng_load_ktx_data(ng_pack_data data, ng_string_t label) {
 			if (levelSizeInBytes & 0x03)
 				levelSizeInBytes = (levelSizeInBytes + 0x04) & 0x03;
 
-			img_data.mip_levels[mip_index] = (sg_range){.ptr = ptr, .size = (size_t)(levelSizeInBytes)};
+			mips[mip_index] = (backend_mip_t){.data = ptr, .size = (size_t)(levelSizeInBytes)};
 			ptr += levelSizeInBytes;
 		}
 
 		char c_label[256];
 		snprintf(c_label, sizeof(c_label), "%.*s", (int)label.size, label.data);
-		sg_init_image(image, &(sg_image_desc){
-								 .width = (int)(header->pixelWidth),
-								 .height = (int)(header->pixelHeight),
-								 .num_mipmaps = (int)(header->numberOfMipmapLevels),
-								 .pixel_format = SG_PIXELFORMAT_BC7_RGBA,
-								 .data = img_data,
-								 .label = c_label});
-		sg_init_view(view, &(sg_view_desc){
-							   .texture.image = image,
-							   .label = c_label,
-						   });
+		backend_texture_t texture = backend_texture_create((int)header->pixelWidth, (int)header->pixelHeight,
+														   (int)header->numberOfMipmapLevels,
+														   BACKEND_PIXELFORMAT_BC7, mips, c_label);
 		free(original_ptr);
+		return texture;
 	}
-	return (ng_image_data){.view = view, .image = image};
+	fprintf(stderr, "Invalid KTX image: %.*s\n", (int)label.size, label.data);
+	exit(1);
 }
 
-static ng_image_data ng_load_png_data(ng_pack_data data, ng_string_t label) {
-	sg_view view = sg_alloc_view();
+static backend_texture_t ng_load_png_data(ng_pack_data data, ng_string_t label) {
 	int x, y, comp;
 	uint8_t *pixels = stbi_load_from_memory(data.data, data.size, &x, &y, &comp, 4);
-	sg_image image = sg_alloc_image();
-	sg_image_data img_data = {0};
-	img_data.mip_levels[0].ptr = pixels;
-	img_data.mip_levels[0].size = 4 * x * y;
+	if (!pixels) {
+		fprintf(stderr, "Failed to decode PNG image: %.*s: %s\n", (int)label.size, label.data, stbi_failure_reason());
+		exit(1);
+	}
+	backend_mip_t mip = {.data = pixels, .size = 4 * x * y};
 	char c_label[256];
 	snprintf(c_label, sizeof(c_label), "%.*s", (int)label.size, label.data);
-	sg_init_image(image, &(sg_image_desc){
-							 .width = x,
-							 .height = y,
-							 .pixel_format = SG_PIXELFORMAT_RGBA8,
-							 .data = img_data,
-							 .label = c_label});
-	sg_init_view(view, &(sg_view_desc){
-						   .texture.image = image,
-						   .label = c_label});
+	backend_texture_t texture = backend_texture_create(x, y, 1, BACKEND_PIXELFORMAT_RGBA8, &mip, c_label);
 	free(pixels);
-	return (ng_image_data){.view = view, .image = image};
+	return texture;
 }
 
 // The map keeps its key by reference: cached images own a copy, freed when the entry is evicted.
 static void ng_image_cache_put(ng_string_t name, ng_image_entry_value value) {
 	ng_image_entry *existing = ng_shgetp_null(state->cache.images, name);
 	if (existing) {
-		sg_destroy_view(existing->value.view);
-		sg_destroy_image(existing->value.image);
+		backend_texture_destroy(existing->value.texture);
 		existing->value = value;
 		return;
 	}
@@ -140,43 +127,41 @@ static void ng_image_cache_put(ng_string_t name, ng_image_entry_value value) {
 	ng_shput(state->cache.images, name, value);
 }
 
-static sg_view ng_load_png(ng_string_t name) {
+static backend_texture_t ng_load_png(ng_string_t name) {
 	ng_image_entry *entry = ng_shgetp_null(state->cache.images, name);
-	sg_view view;
+	backend_texture_t texture;
 	if (!entry) {
 		uint64_t temp_arena_pos = arena_pos(state->temp_arena);
 		ng_pack_data data = ng_packs_read(state->temp_arena, name);
-		ng_image_data img_data = ng_load_png_data(data, name);
+		texture = ng_load_png_data(data, name);
 		arena_restore(state->temp_arena, temp_arena_pos);
-		ng_image_entry_value value = (ng_image_entry_value){img_data.view, img_data.image, state->game.game_time};
-		view = img_data.view;
+		ng_image_entry_value value = (ng_image_entry_value){texture, state->game.game_time};
 		ng_image_cache_put(name, value);
 	} else {
-		view = entry->value.view;
+		texture = entry->value.texture;
 		entry->value.access_time = state->game.game_time;
 	}
-	return view;
+	return texture;
 }
 
-static sg_view ng_load_ktx(ng_string_t name) {
+static backend_texture_t ng_load_ktx(ng_string_t name) {
 	ng_image_entry *entry = ng_shgetp_null(state->cache.images, name);
-	sg_view view;
+	backend_texture_t texture;
 	if (!entry) {
 		uint64_t temp_arena_pos = arena_pos(state->temp_arena);
 		ng_pack_data data = ng_packs_read(state->temp_arena, name);
-		ng_image_data img_data = ng_load_ktx_data(data, name);
+		texture = ng_load_ktx_data(data, name);
 		arena_restore(state->temp_arena, temp_arena_pos);
-		ng_image_entry_value value = (ng_image_entry_value){img_data.view, img_data.image, state->game.game_time};
-		view = img_data.view;
+		ng_image_entry_value value = (ng_image_entry_value){texture, state->game.game_time};
 		ng_image_cache_put(name, value);
 	} else {
-		view = entry->value.view;
+		texture = entry->value.texture;
 		entry->value.access_time = state->game.game_time;
 	}
-	return view;
+	return texture;
 }
 
-static sg_view ng_load_image(ng_image *sprite) {
+static backend_texture_t ng_load_image(ng_image *sprite) {
 	return sprite->type == NG_IMAGE_TYPE_KTX ? ng_load_ktx(sprite->image_name) : ng_load_png(sprite->image_name);
 }
 
@@ -192,15 +177,15 @@ static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
 
 static ng_image *room_image(arena_t *arena, ng_string_t name) {
 	ng_string_t ss_image_name = str_format(arena, "%.*s-hd.ktxbz", (int)name.size, name.data);
-	sg_view view = ng_load_ktx(ss_image_name);
-	sg_image view_img = sg_query_view_image(view);
-	sg_image_desc view_img_desc = sg_query_image_desc(view_img);
+	backend_texture_t texture = ng_load_ktx(ss_image_name);
+	int width = backend_texture_width(texture);
+	int height = backend_texture_height(texture);
 
-	ng_rect_t frame = (ng_rect_t){.x1 = 0, .y1 = 0, .x2 = view_img_desc.width, .y2 = view_img_desc.height};
+	ng_rect_t frame = (ng_rect_t){.x1 = 0, .y1 = 0, .x2 = width, .y2 = height};
 	ng_rect_t src = (ng_rect_t){
 		.x1 = 0, .y1 = 0,
-		.x2 = view_img_desc.width / NG_HD_POINT_SCALE,
-		.y2 = view_img_desc.height / NG_HD_POINT_SCALE};
+		.x2 = width / NG_HD_POINT_SCALE,
+		.y2 = height / NG_HD_POINT_SCALE};
 	ng_spritesheet_image *img = ARENA_ALLOC(arena, ng_spritesheet_image);
 	*img = (ng_spritesheet_image){
 		.name = name,
@@ -1041,7 +1026,7 @@ static color_t room_actor_lighting(ng_room* this, entity_t* actor) {
 }
 
 static void room_render_layer(ng_room *room, sort_entity_t *entities, int32_t layer, ng_point_t camera_pos) {
-	sgl_push_matrix();
+	backend_push_matrix();
 
 	ng_point_t half_source_size = (ng_point_t){
 		room->room_source_size.x * 0.5f,
@@ -1083,17 +1068,17 @@ static void room_render_layer(ng_room *room, sort_entity_t *entities, int32_t la
 	parallax_offset.x = -(camera_pos.x - half_source_size.x) * parallax_x;
 	parallax_offset.y = -(camera_pos.y - half_source_size.y) * parallax_y;
 
-	sgl_translate(parallax_offset.x, parallax_offset.y, 0);
+	backend_translate(parallax_offset.x, parallax_offset.y, 0);
 
 	// draw layer background
-	sgl_layer(layer);
+	backend_layer(layer);
 	if (!room->layer_hidden[layer]) {
 		for (ng_image *img = layer_image; img; img = img->next) {
 			gfx_draw_sprite(img, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
 		}
 	}
 
-	sgl_translate(-half_source_size.x, -half_source_size.y, 0);
+	backend_translate(-half_source_size.x, -half_source_size.y, 0);
 
 	// draw objects of the layer
 	if (layer != 5) {
@@ -1113,7 +1098,7 @@ static void room_render_layer(ng_room *room, sort_entity_t *entities, int32_t la
 		}
 	}
 
-	sgl_pop_matrix();
+	backend_pop_matrix();
 }
 
 static void room_render(ng_room *room, ng_point_t camera_pos) {
@@ -1139,17 +1124,17 @@ static void room_render(ng_room *room, ng_point_t camera_pos) {
 	// render the main layer with parallax and center offset
 	room_render_layer(room, nodes, 5, camera_pos);
 
-	sgl_push_matrix();
+	backend_push_matrix();
 
 	ng_point_t parallax_offset;
 	parallax_offset.x = -(camera_pos.x - room->room_source_size.x * 0.5f) * room->layer_parallax[5].x;
 	parallax_offset.y = -(camera_pos.y - room->room_source_size.y * 0.5f) * room->layer_parallax[5].y;
-	sgl_translate(parallax_offset.x, parallax_offset.y, 0);
+	backend_translate(parallax_offset.x, parallax_offset.y, 0);
 
 	ng_point_t center_offset;
 	center_offset.x = -room->room_source_size.x * 0.5f;
 	center_offset.y = -room->room_source_size.y * 0.5f;
-	sgl_translate(center_offset.x, center_offset.y, 0);
+	backend_translate(center_offset.x, center_offset.y, 0);
 
 	// draw objects of the layer
 	for (uint32_t obj_index = 0; obj_index < room->entities.count; obj_index++) {
@@ -1167,7 +1152,7 @@ static void room_render(ng_room *room, ng_point_t camera_pos) {
 		obj_render_attachments(entity, 0x1000, color);
 	}
 
-	sgl_pop_matrix();
+	backend_pop_matrix();
 
 	// render foreground layers
 	for (int32_t layer = 4; layer >= 0; layer--) {
@@ -1738,7 +1723,7 @@ static void room_find_walk_path(ng_polygon_t *result, ng_room *this, int32_t set
 }
 
 static void room_debug_draw(ng_room *room) {
-	sgl_disable_texture();
+	backend_disable_texture();
 	wb_debug_draw(&room->walkboxes);
 
 	for (uint32_t i = 0; i < state->entities.count; ++i) {
@@ -1749,7 +1734,7 @@ static void room_debug_draw(ng_room *room) {
 	}
 
 	for(uint32_t i = 0; i < MAX_LIGHTS; ++i) {
-		sgl_disable_texture();
+		backend_disable_texture();
 		if (room->lights[i].enabled) {
 			float room_center_x = state->scene.room->room_source_size.x * 0.5f;
 			float room_center_y = state->scene.room->room_source_size.y * 0.5f;
@@ -1757,12 +1742,12 @@ static void room_debug_draw(ng_room *room) {
 			float cam_offset_x = state->scene.camera_position.x - room_center_x;
 			float cam_offset_y = state->scene.camera_position.y - room_center_y;
 			
-			sgl_c4f(room->lights[i].color1.r, room->lights[i].color1.g, room->lights[i].color1.b, 1);
+			backend_color4f(room->lights[i].color1.r, room->lights[i].color1.g, room->lights[i].color1.b, 1);
 			draw_circle((circle_t){room->lights[i].pos.x - cam_offset_x, room->lights[i].pos.y - cam_offset_y, room->lights[i].inner_radius, 24});
-			sgl_c4f(room->lights[i].color2.r, room->lights[i].color2.g, room->lights[i].color2.b, 1);
+			backend_color4f(room->lights[i].color2.r, room->lights[i].color2.g, room->lights[i].color2.b, 1);
 			draw_circle((circle_t){room->lights[i].pos.x - cam_offset_x, room->lights[i].pos.y - cam_offset_y, room->lights[i].outer_radius, 24});
 		}
-		sgl_enable_texture();
+		backend_enable_texture();
 	}
 }
 

@@ -363,7 +363,7 @@ static int32_t cmdThreadId(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdQuitGame(dink_thread_t *thread, uint32_t num_params) {
-	sapp_quit();
+	backend_quit();
 	return 0;
 }
 

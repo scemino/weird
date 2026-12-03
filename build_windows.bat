@@ -4,7 +4,10 @@ cd /d "%~dp0"
 
 set "mode=%~1"
 if not defined mode set "mode=debug"
-if not "%~2"=="" goto usage
+set "backend=%~2"
+if not defined backend set "backend=sokol"
+if not "%~3"=="" goto usage
+if /i "%backend%"=="sokol" (set "backend=sokol") else if /i "%backend%"=="sdl3" (set "backend=sdl3") else (goto usage)
 if /i "%mode%"=="debug" (
     set "mode=debug"
     set "flags=/Od /Zi /MDd"
@@ -35,7 +38,17 @@ for %%D in ("%out%\onig" "%out%\spine" "%out%\imgui") do (
     if not exist "%%~D" mkdir "%%~D" || exit /b 1
 )
 
-powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0build_cache.ps1" -OutputDirectory "%out%" -Options "%flags%" || exit /b 1
+set "app_out=%out%"
+if "%backend%"=="sdl3" (
+    if not defined SDL3_DIR (echo Set SDL3_DIR to the SDL3 development SDK directory. 1>&2 & exit /b 1)
+    if not exist "%SDL3_DIR%\include\SDL3\SDL.h" (echo SDL3 headers not found under SDL3_DIR. 1>&2 & exit /b 1)
+    if not exist "%SDL3_DIR%\lib\%arch%\SDL3.lib" (echo SDL3.lib not found for %arch%. 1>&2 & exit /b 1)
+    if not exist "%SDL3_DIR%\lib\%arch%\SDL3.dll" (echo SDL3.dll not found for %arch%. 1>&2 & exit /b 1)
+    set "app_out=%out%\sdl3"
+    if not exist "!app_out!\imgui" mkdir "!app_out!\imgui" || exit /b 1
+)
+
+powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0build_cache.ps1" -OutputDirectory "%out%" -Options "%flags%" -Backend "%backend%" || exit /b 1
 
 call :cache_check onig "%out%\libonig.lib"
 if errorlevel 2 exit /b 1
@@ -100,20 +113,40 @@ if errorlevel 1 (
     echo Using cached clipper library
 )
 cl /c /nologo /EHsc %flags% /Ilibs\clipper src\clipper_c.cpp /Fo"%out%\clipper_c.obj" /Fd"%out%\clipper_c.pdb" || exit /b 1
-cl /c /nologo /std:c11 %flags% /DONIG_STATIC /DSOKOL_WIN32_NO_D3D11_DEBUG ^
+set "backend_flags=/DSOKOL_WIN32_NO_D3D11_DEBUG"
+set "backend_libs=User32.lib Winmm.lib d3d11.lib dxgi.lib d3dcompiler.lib"
+if "%backend%"=="sdl3" (
+    call :cache_check imgui_sdl3 "%app_out%\libimgui_sdl3.lib"
+    if errorlevel 2 exit /b 1
+    if errorlevel 1 (
+        if exist "%out%\imgui_sdl3.key" del "%out%\imgui_sdl3.key" || exit /b 1
+        for %%N in (imgui_impl_sdl3 imgui_impl_sdlgpu3) do (
+            cl /c /nologo /EHsc %flags% /I"%SDL3_DIR%\include" /Ilibs\dcimgui\src-docking "libs\imgui-sdl3\%%N.cpp" /Fo"%app_out%\imgui\%%N.obj" /Fd"%app_out%\imgui.pdb" || exit /b 1
+        )
+        cl /c /nologo /EHsc %flags% /I"%SDL3_DIR%\include" /Ilibs\dcimgui\src-docking src\backend_sdl3_imgui.cpp /Fo"%app_out%\imgui\backend_sdl3_imgui.obj" /Fd"%app_out%\imgui.pdb" || exit /b 1
+        lib /nologo /out:"%app_out%\libimgui_sdl3.lib" "%app_out%\imgui\imgui_impl_sdl3.obj" "%app_out%\imgui\imgui_impl_sdlgpu3.obj" "%app_out%\imgui\backend_sdl3_imgui.obj" || exit /b 1
+        copy /y "%out%\imgui_sdl3.next" "%out%\imgui_sdl3.key" >nul || exit /b 1
+    ) else (
+        echo Using cached SDL3 ImGui backend
+    )
+    set "backend_flags=/DWEIRD_BACKEND_SDL3 /I"%SDL3_DIR%\include""
+    set "backend_libs="%app_out%\libimgui_sdl3.lib" "%SDL3_DIR%\lib\%arch%\SDL3.lib" User32.lib Winmm.lib"
+)
+cl /c /nologo /std:c11 %flags% /DONIG_STATIC %backend_flags% ^
     /Ilibs\fmod\core\inc /Ilibs\fmod\studio\inc /Ilibs\stb /Ilibs\sokol /Ilibs\sokol\util ^
-    /Ilibs\spine-c\spine-c\include /Ilibs\fontstash src\main.c /Fo"%out%\main.obj" /Fd"%out%\main.pdb" || exit /b 1
+    /Ilibs\spine-c\spine-c\include /Ilibs\fontstash src\main.c /Fo"%app_out%\main.obj" /Fd"%app_out%\main.pdb" || exit /b 1
 
 set "linkflags="
 if "%mode%"=="debug" set "linkflags=/DEBUG"
-link /nologo %linkflags% /out:"%out%\weird.exe" ^
-    "%out%\main.obj" "%out%\clipper.obj" "%out%\clipper_c.obj" ^
+link /nologo %linkflags% /out:"%app_out%\weird.exe" ^
+    "%app_out%\main.obj" "%out%\clipper.obj" "%out%\clipper_c.obj" ^
     "%out%\libonig.lib" "%out%\libdcimgui.lib" "%out%\libspine.lib" ^
     /LIBPATH:"%core%" /LIBPATH:"%studio%" fmod_vc.lib fmodstudio_vc.lib ^
-    User32.lib Winmm.lib d3d11.lib dxgi.lib d3dcompiler.lib || exit /b 1
-copy /y "%core%\fmod.dll" "%out%\" >nul || exit /b 1
-copy /y "%studio%\fmodstudio.dll" "%out%\" >nul || exit /b 1
-echo Built %out%\weird.exe
+    %backend_libs% || exit /b 1
+copy /y "%core%\fmod.dll" "%app_out%\" >nul || exit /b 1
+copy /y "%studio%\fmodstudio.dll" "%app_out%\" >nul || exit /b 1
+if "%backend%"=="sdl3" copy /y "%SDL3_DIR%\lib\%arch%\SDL3.dll" "%app_out%\" >nul || exit /b 1
+echo Built %app_out%\weird.exe
 exit /b 0
 
 :cache_check
@@ -129,5 +162,5 @@ cl /c /nologo /std:c11 %flags% /DONIG_STATIC %~3 "%~1" /Fo"%~2" /Fd"%out%\librar
 exit /b %errorlevel%
 
 :usage
-echo Usage: %~nx0 [debug^|release] 1>&2
+echo Usage: %~nx0 [debug^|release] [sokol^|sdl3] 1>&2
 exit /b 1

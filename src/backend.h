@@ -1,0 +1,52 @@
+#define BACKEND_MAX_MIP_LEVELS 16
+
+typedef enum backend_pixel_format_t {
+	BACKEND_PIXELFORMAT_RGBA8,
+	BACKEND_PIXELFORMAT_BC7,
+} backend_pixel_format_t;
+
+typedef struct backend_mip_t {
+	const void *data;
+	size_t size;
+} backend_mip_t;
+
+typedef enum backend_blend_t {
+	BACKEND_BLEND_NORMAL,
+	BACKEND_BLEND_ADD,
+	BACKEND_BLEND_SCREEN,
+} backend_blend_t;
+
+typedef enum backend_event_type_t {
+	BACKEND_EVENT_NONE,
+	BACKEND_EVENT_FOCUSED,
+	BACKEND_EVENT_UNFOCUSED,
+	BACKEND_EVENT_MOUSE_MOVE,
+	BACKEND_EVENT_MOUSE_SCROLL,
+	BACKEND_EVENT_MOUSE_DOWN,
+	BACKEND_EVENT_MOUSE_UP,
+	BACKEND_EVENT_KEY_DOWN,
+	BACKEND_EVENT_KEY_UP,
+	BACKEND_EVENT_RESIZED,
+} backend_event_type_t;
+
+typedef enum backend_mouse_button_t {
+	BACKEND_MOUSE_NONE,
+	BACKEND_MOUSE_LEFT,
+	BACKEND_MOUSE_RIGHT,
+	BACKEND_MOUSE_MIDDLE,
+} backend_mouse_button_t;
+
+typedef struct backend_event_t {
+	backend_event_type_t type;
+	backend_mouse_button_t mouse_button;
+	float mouse_x, mouse_y;
+	float scroll_x, scroll_y;
+	int window_width, window_height;
+	uint32_t key_code, modifiers;
+} backend_event_t;
+
+#if defined(WEIRD_BACKEND_SDL3)
+#include "backend_sdl3.h"
+#else
+#include "backend_sokol.h"
+#endif

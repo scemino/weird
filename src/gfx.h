@@ -2,15 +2,15 @@
 #define SCREEN_HEIGHT (960.f)
 
 static void _img_bounds(ng_game_image *img, float *bounds);
-static sg_view ng_load_image(ng_image *sprite);
+static backend_texture_t ng_load_image(ng_image *sprite);
 
 static void _draw_rect(float x, float y, float w, float h) {
-	sgl_v2f(x, y);
-	sgl_v2f(x, y);
-	sgl_v2f(x + w, y);
-	sgl_v2f(x, y + h);
-	sgl_v2f(x + w, y + h);
-	sgl_v2f(x + w, y + h);
+	backend_vertex2f(x, y);
+	backend_vertex2f(x, y);
+	backend_vertex2f(x + w, y);
+	backend_vertex2f(x, y + h);
+	backend_vertex2f(x + w, y + h);
+	backend_vertex2f(x + w, y + h);
 }
 
 typedef struct circle_t {
@@ -23,12 +23,12 @@ typedef struct circle_t {
 static void draw_circle(circle_t circle) {
 	if (circle.segments <= 0)
 		circle.segments = 12;
-	sgl_begin_line_strip();
+	backend_begin_line_strip();
 	for (int i = 0; i <= circle.segments; ++i) {
 		float angle = (2.0f * (float)M_PI * i) / circle.segments;
-		sgl_v2f(circle.cx + cosf(angle) * circle.radius, circle.cy + sinf(angle) * circle.radius);
+		backend_vertex2f(circle.cx + cosf(angle) * circle.radius, circle.cy + sinf(angle) * circle.radius);
 	}
-	sgl_end();
+	backend_end();
 }
 
 static void _draw_corner(float x, float y, float rx, float ry) {
@@ -53,12 +53,12 @@ static void _draw_corner(float x, float y, float rx, float ry) {
 
 	x -= rx;
 	y -= ry;
-	sgl_v2f(x, y);
+	backend_vertex2f(x, y);
 	for (int i = 0; i < 16; ++i) {
-		sgl_v2f(x, y);
-		sgl_v2f(x + (rx * _SIN[15 - i]), y + (ry * _SIN[i]));
+		backend_vertex2f(x, y);
+		backend_vertex2f(x + (rx * _SIN[15 - i]), y + (ry * _SIN[i]));
 	}
-	sgl_v2f(x + (rx * _SIN[0]), y + (ry * _SIN[15]));
+	backend_vertex2f(x + (rx * _SIN[0]), y + (ry * _SIN[15]));
 }
 
 static void _draw_rect_radius(float x, float y, float w, float h, float r) {
@@ -82,31 +82,27 @@ static void _draw_rect_radius(float x, float y, float w, float h, float r) {
 }
 
 static void gfx_init(void) {
-	state->gfx.smp = sg_make_sampler(&(sg_sampler_desc){
-		.min_filter = SG_FILTER_NEAREST,
-		.mag_filter = SG_FILTER_NEAREST,
-	});
+	backend_texture_init();
 }
 
 static void gfx_draw_sprite(ng_image *sprite, color_t color) {
 	if (!sprite->image_name.size)
 		return;
-	sgl_enable_texture();
-	sg_view view = ng_load_image(sprite);
-	sgl_texture(view, state->gfx.smp);
-
-	sg_image img = sg_query_view_image(view);
-	sg_image_desc desc = sg_query_image_desc(img);
+	backend_enable_texture();
+	backend_texture_t texture = ng_load_image(sprite);
+	backend_texture_bind(texture);
+	int width = backend_texture_width(texture);
+	int height = backend_texture_height(texture);
 	ng_spritesheet_image *ss_img = sprite->ss_img;
 
 	float tx0, ty0, tx1, ty1;
 	float px0, py0, px1, py1;
 
 	if (ss_img) {
-		tx0 = (float)(ss_img->frame.x1) / desc.width;
-		ty0 = (float)(ss_img->frame.y1) / desc.height;
-		tx1 = (float)(ss_img->frame.x2) / desc.width;
-		ty1 = (float)(ss_img->frame.y2) / desc.height;
+		tx0 = (float)(ss_img->frame.x1) / width;
+		ty0 = (float)(ss_img->frame.y1) / height;
+		tx1 = (float)(ss_img->frame.x2) / width;
+		ty1 = (float)(ss_img->frame.y2) / height;
 
 		px0 = ss_img->spriteSourceSize.x1 - ss_img->sourceSize.x * 0.5f + sprite->offset.x;
 		py0 = (ss_img->sourceSize.y - ss_img->spriteSourceSize.y2) - ss_img->sourceSize.y * 0.5f + sprite->offset.y;
@@ -117,30 +113,30 @@ static void gfx_draw_sprite(ng_image *sprite, color_t color) {
 		ty0 = 0.0f;
 		tx1 = 1.0f;
 		ty1 = 1.0f;
-		float w = sg_query_image_width(img);
-		float h = sg_query_image_height(img);
+		float w = (float)width;
+		float h = (float)height;
 		px0 = -w * 0.5f;
 		py0 = -h * 0.5f;
 		px1 = w * 0.5f;
 		py1 = h * 0.5f;
 	}
 
-	sgl_begin_quads();
-	sgl_c4f(color.r, color.g, color.b, color.a);
-	sgl_v2f_t2f(px0, py0, tx0, ty1);
-	sgl_v2f_t2f(px1, py0, tx1, ty1);
-	sgl_v2f_t2f(px1, py1, tx1, ty0);
-	sgl_v2f_t2f(px0, py1, tx0, ty0);
-	sgl_end();
+	backend_begin_quads();
+	backend_color4f(color.r, color.g, color.b, color.a);
+	backend_vertex2f_uv2f(px0, py0, tx0, ty1);
+	backend_vertex2f_uv2f(px1, py0, tx1, ty1);
+	backend_vertex2f_uv2f(px1, py1, tx1, ty0);
+	backend_vertex2f_uv2f(px0, py1, tx0, ty0);
+	backend_end();
 }
 
 static void gfx_draw_fill_rect(float x, float y, float w, float h, color_t color) {
-	sgl_disable_texture();
-	sgl_c4f(color.r, color.g, color.b, color.a);
-	sgl_begin_triangle_strip();
+	backend_disable_texture();
+	backend_color4f(color.r, color.g, color.b, color.a);
+	backend_begin_triangle_strip();
 	_draw_rect(x, y, w, h);
-	sgl_end();
-	sgl_enable_texture();
+	backend_end();
+	backend_enable_texture();
 }
 
 static void gfx_draw_anim_layer(ng_anim_sprite *sprite, ng_animation_layer_t *layer, color_t color) {
@@ -161,10 +157,10 @@ static void gfx_draw_anim_layer(ng_anim_sprite *sprite, ng_animation_layer_t *la
 	if (frame_index >= 0 && frame_index < (int32_t)layer->frame_count) {
 		ng_animation_frame_t *frame = &layer->frames[frame_index];
 		if (frame->image) {
-			sgl_push_matrix();
-			sgl_translate(frame->offset.x, frame->offset.y, 0.f);
+			backend_push_matrix();
+			backend_translate(frame->offset.x, frame->offset.y, 0.f);
 			gfx_draw_sprite(frame->image, color);
-			sgl_pop_matrix();
+			backend_pop_matrix();
 		}
 
 		if (frame_index != layer->last_frame && frame->trigger.size && layer->force_frame == -1)
@@ -179,7 +175,7 @@ static void gfx_draw_anim_sprite(ng_anim_sprite *sprite, color_t color) {
 	if (!cur)
 		return;
 
-	sgl_translate(cur->offset.x, cur->offset.y, 0.f);
+	backend_translate(cur->offset.x, cur->offset.y, 0.f);
 	for (uint32_t i = 0; i < cur->layer_count; i++)
 		gfx_draw_anim_layer(sprite, &cur->layers[i], color);
 }
@@ -199,29 +195,29 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, co
 	// if(img->scissor) {
 	//     gfx_scissor((int)img->scissor_rect.p1.x, (int)img->scissor_rect.p1.y,
 	//                 (int)img->scissor_rect.p2.x, (int)img->scissor_rect.p2.y);
-	//     sgl_push_matrix();
-	//     sgl_translate(t.x, t.y, 0);
-	//     sgl_scale(sx, sy, 1.f);
-	//     if(img->rotation != 0.f) sgl_rotate(sgl_rad(-img->rotation), 0, 0, 1);
+	//     backend_push_matrix();
+	//     backend_translate(t.x, t.y, 0);
+	//     backend_scale(sx, sy, 1.f);
+	//     if(img->rotation != 0.f) backend_rotate(backend_radians(-img->rotation), 0, 0, 1);
 	// } else
 	{
-		sgl_push_matrix();
-		sgl_translate(t.x, t.y, 0);
+		backend_push_matrix();
+		backend_translate(t.x, t.y, 0);
 		if (img->rotation != 0.f)
-			sgl_rotate(sgl_rad(-img->rotation), 0, 0, 1);
-		sgl_scale(sx, sy, 1.f);
+			backend_rotate(backend_radians(-img->rotation), 0, 0, 1);
+		backend_scale(sx, sy, 1.f);
 	}
 
 	color_t color = color_mix(parent_color, img->color);
 	if (img->type == IMG_TEXT) {
 		font_render_text(img->text, color);
 	} else if (img->type == IMG_SHAPE) {
-		sgl_c4f(color.r, color.g, color.b, color.a);
-		sgl_disable_texture();
-		sgl_begin_triangle_strip();
+		backend_color4f(color.r, color.g, color.b, color.a);
+		backend_disable_texture();
+		backend_begin_triangle_strip();
 		_draw_rect_radius(img->shape.rect.x1, img->shape.rect.y1, rect_width(img->shape.rect), rect_height(img->shape.rect), img->shape.radius);
-		sgl_end();
-		sgl_enable_texture();
+		backend_end();
+		backend_enable_texture();
 	} else if (img->type == IMG_LINE) {
 		const float line_width = NG_MAX(img->line.width, 1.f);
 		ng_point_t p1 = img->line.p1;
@@ -229,14 +225,14 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, co
 		ng_point_t d = (ng_point_t){p2.x - p1.x, p2.y - p1.y}; // distance
 		float len = sqrt(d.x * d.x + d.y * d.y);
 		ng_point_t n = (ng_point_t){-d.y / len * (line_width * 0.5f), d.x / len * (line_width * 0.5f)}; // normal vector
-		sgl_c4f(color.r, color.g, color.b, color.a);
-		sgl_disable_texture();
-		sgl_begin_quads();
-		sgl_v2f(p1.x + n.x, p1.y + n.y);
-		sgl_v2f(p2.x + n.x, p2.y + n.y);
-		sgl_v2f(p2.x - n.x, p2.y - n.y);
-		sgl_v2f(p1.x - n.x, p1.y - n.y);
-		sgl_end();
+		backend_color4f(color.r, color.g, color.b, color.a);
+		backend_disable_texture();
+		backend_begin_quads();
+		backend_vertex2f(p1.x + n.x, p1.y + n.y);
+		backend_vertex2f(p2.x + n.x, p2.y + n.y);
+		backend_vertex2f(p2.x - n.x, p2.y - n.y);
+		backend_vertex2f(p1.x - n.x, p1.y - n.y);
+		backend_end();
 	} else if (img->type == IMG_IMAGE) {
 		if (img->image) {
 			gfx_draw_sprite(img->image, color);
@@ -251,7 +247,7 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, co
 		sp_skeleton->color.b = color.b;
 		sp_skeleton->color.a = color.a;
 		// Scale down the spine skeleton to match the 1.5x reduction applied to spritesheet images
-		sgl_scale(1.f / 1.5f, 1.f / 1.5f, 1.f);
+		backend_scale(1.f / 1.5f, 1.f / 1.5f, 1.f);
 		if (img->spine.world_dirty) {
 			spSkeleton_updateWorldTransform(img->spine.sp_skel);
 			img->spine.world_dirty = 0;
@@ -277,7 +273,7 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, co
 		gfx_draw_image(next_child, (ng_point_t){0, 0}, flip_x, parent_color);
 	}
 
-	sgl_pop_matrix();
+	backend_pop_matrix();
 
 	// if(img->scissor) {
 	//     ng_point_t scr = screen_size(LAYOUT_POINTS);

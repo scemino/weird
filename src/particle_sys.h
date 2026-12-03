@@ -193,9 +193,8 @@ static void particle_emitter_setup_arrays(particle_emitter_t *e) {
 	ng_point_t texture_size = (ng_point_t){0.0f, 0.0f};
 	ng_point_t coords = (ng_point_t){1.0f, 1.0f};
 	if (tmpl) {
-		sg_view view = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? ng_load_ktx(tmpl->texture_name) : ng_load_png(tmpl->texture_name);
-		sg_image img = sg_query_view_image(view);
-		texture_size = (ng_point_t){(float)sg_query_image_width(img), (float)sg_query_image_height(img)};
+		backend_texture_t texture = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? ng_load_ktx(tmpl->texture_name) : ng_load_png(tmpl->texture_name);
+		texture_size = (ng_point_t){(float)backend_texture_width(texture), (float)backend_texture_height(texture)};
 	}
 
 	float cols = (float)(e->texture_frame_width > 1 ? e->texture_frame_width : 1);
@@ -963,8 +962,8 @@ static void particle_emitter_render_self(particle_emitter_t *self) {
 	if (self->particle_count == 0 || self->hidden || !tmpl) {
 		return;
 	}
-	sg_view view = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? ng_load_ktx(tmpl->texture_name) : ng_load_png(tmpl->texture_name);
-	if (!view.id) {
+	backend_texture_t texture = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? ng_load_ktx(tmpl->texture_name) : ng_load_png(tmpl->texture_name);
+	if (!backend_texture_valid(texture)) {
 		return;
 	}
 
@@ -972,17 +971,17 @@ static void particle_emitter_render_self(particle_emitter_t *self) {
 		return;
 	}
 
-	sgl_pipeline pip = state->gfx.pip;
+	backend_blend_t blend = BACKEND_BLEND_NORMAL;
 	const ng_string_t sd = tmpl->shader_descriptor;
 	if (sd.size >= 3 && memcmp(sd.data, "Add", 3) == 0) {
-		pip = state->gfx.pip_blend_add;
+		blend = BACKEND_BLEND_ADD;
 	} else if (sd.size >= 6 && memcmp(sd.data, "Screen", 6) == 0) {
-		pip = state->gfx.pip_blend_screen;
+		blend = BACKEND_BLEND_SCREEN;
 	}
-	sgl_load_pipeline(pip);
-	sgl_enable_texture();
-	sgl_texture(view, state->gfx.smp);
-	sgl_begin_quads();
+	backend_set_blend(blend);
+	backend_enable_texture();
+	backend_texture_bind(texture);
+	backend_begin_quads();
 	for (uint32_t i = 0; i < self->particle_count; i++) {
 		const ps_quad_t *q = &self->quads[i];
 		const ps_quad_vertex_t *order[4] = {&q->bl, &q->br, &q->tr, &q->tl};
@@ -993,11 +992,11 @@ static void particle_emitter_render_self(particle_emitter_t *self) {
 			uint8_t g = (uint8_t)(int32_t)((float)((v->color >> 8) & 0xff) * self->color.g);
 			uint8_t b = (uint8_t)(int32_t)((float)((v->color >> 16) & 0xff) * self->color.b);
 			uint8_t a = (uint8_t)(int32_t)((float)((v->color >> 24) & 0xff) * self->color.a);
-			sgl_v2f_t2f_c4b(v->x, v->y, v->u, v->v, r, g, b, a);
+			backend_vertex2f_uv2f_color4b(v->x, v->y, v->u, v->v, r, g, b, a);
 		}
 	}
-	sgl_end();
-	sgl_load_pipeline(state->gfx.pip);
+	backend_end();
+	backend_set_blend(BACKEND_BLEND_NORMAL);
 }
 
 static void particle_emitter_render_at(particle_emitter_t *self, ng_point_t pos) {
@@ -1005,12 +1004,12 @@ static void particle_emitter_render_at(particle_emitter_t *self, ng_point_t pos)
 		return;
 	}
 
-	sgl_push_matrix();
-	sgl_translate(pos.x, pos.y, 0.0f);
-	sgl_scale(self->xscale, self->yscale, 1.0f);
-	sgl_rotate(-self->rotation * 0.0174532924f, 0.0f, 0.0f, 1.0f);
+	backend_push_matrix();
+	backend_translate(pos.x, pos.y, 0.0f);
+	backend_scale(self->xscale, self->yscale, 1.0f);
+	backend_rotate(-self->rotation * 0.0174532924f, 0.0f, 0.0f, 1.0f);
 	particle_emitter_render_self(self);
-	sgl_pop_matrix();
+	backend_pop_matrix();
 }
 
 static void ps_particle_system_render(particle_system_t *self, ng_point_t pos) {

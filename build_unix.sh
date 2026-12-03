@@ -4,8 +4,10 @@ cd "$(dirname "$0")"
 
 platform=${1:-}
 mode=${2:-debug}
-if [ "$#" -gt 2 ] || { [ "$mode" != debug ] && [ "$mode" != release ]; }; then
-    echo "Usage: $0 <macos|linux> [debug|release]" >&2
+backend=${3:-sokol}
+if [ "$#" -gt 3 ] || { [ "$mode" != debug ] && [ "$mode" != release ]; } ||
+    { [ "$backend" != sokol ] && [ "$backend" != sdl3 ]; }; then
+    echo "Usage: $0 <macos|linux> [debug|release] [sokol|sdl3]" >&2
     exit 1
 fi
 
@@ -60,6 +62,28 @@ else
         -Wl,-rpath,@loader_path)
 fi
 
+app_out=$out
+backend_flags=()
+backend_libs=()
+sdl_cflags=()
+if [ "$backend" = sdl3 ]; then
+    if ! command -v pkg-config >/dev/null || ! pkg-config --atleast-version=3.2.0 sdl3; then
+        echo "SDL3 >= 3.2 and pkg-config are required for the SDL3 backend." >&2
+        exit 1
+    fi
+    read -r -a sdl_cflags <<< "$(pkg-config --cflags sdl3)"
+    read -r -a sdl_libs <<< "$(pkg-config --libs sdl3)"
+    sdl_include="$(pkg-config --variable=includedir sdl3)/SDL3"
+    app_out="$out/sdl3"
+    mkdir -p "$app_out/imgui"
+    main=src/main.c
+    platform_flags=()
+    backend_flags=(-DWEIRD_BACKEND_SDL3 "${sdl_cflags[@]}")
+    if [ "$platform" = linux ]; then
+        platform_libs=(-ldl -lm -pthread '-Wl,-rpath,$ORIGIN')
+    fi
+fi
+
 for lib in "$core_lib/libfmod.$extension" "$studio_lib/libfmodstudio.$extension"; do
     if [ ! -f "$lib" ]; then
         echo "Missing FMOD library: $lib" >&2
@@ -78,7 +102,7 @@ library_needs_build() {
             "${hashcmd[@]}" build_unix.sh
             printf '%s\n' "$cc_info" "$cxx_info" "${flags[@]}" \
                 "${CPATH:-}" "${C_INCLUDE_PATH:-}" "${CPLUS_INCLUDE_PATH:-}" \
-                "${SDKROOT:-}" "${MACOSX_DEPLOYMENT_TARGET:-}"
+                "${SDKROOT:-}" "${MACOSX_DEPLOYMENT_TARGET:-}" "${cache_extra:-}"
             find "$@" -type f -exec "${hashcmd[@]}" {} + | LC_ALL=C sort
         } | "${hashcmd[@]}"
     ) || { echo "Failed to calculate cache key for $library" >&2; exit 1; }
@@ -150,15 +174,36 @@ else
     echo "Using cached clipper library"
 fi
 "$cxx" "${flags[@]}" -Ilibs/clipper -c src/clipper_c.cpp -o "$out/clipper_c.o"
-"$cc" "${flags[@]}" ${platform_flags[@]+"${platform_flags[@]}"} -std=c99 -c "$main" -o "$out/main.o" \
+if [ "$backend" = sdl3 ]; then
+    cache_extra="$(pkg-config --modversion sdl3) ${sdl_cflags[*]}"
+    if library_needs_build imgui_sdl3 sdl3/libimgui_sdl3.a libs/imgui-sdl3 libs/dcimgui/src-docking "$sdl_include" src/backend_sdl3_imgui.cpp src/backend_sdl3_imgui.h; then
+        rm -f "$out/imgui_sdl3.key"
+        imgui_sdl_objects=()
+        for source in libs/imgui-sdl3/imgui_impl_sdl3.cpp libs/imgui-sdl3/imgui_impl_sdlgpu3.cpp src/backend_sdl3_imgui.cpp; do
+            name=${source##*/}
+            object="$app_out/imgui/${name%.cpp}.o"
+            "$cxx" "${flags[@]}" "${sdl_cflags[@]}" -Ilibs/dcimgui/src-docking -c "$source" -o "$object"
+            imgui_sdl_objects+=("$object")
+        done
+        rm -f "$app_out/libimgui_sdl3.a"
+        ar rc "$app_out/libimgui_sdl3.a" "${imgui_sdl_objects[@]}"
+        printf '%s\n' "$cache_key" > "$out/imgui_sdl3.key"
+    else
+        echo "Using cached SDL3 ImGui backend"
+    fi
+    backend_libs=("$app_out/libimgui_sdl3.a")
+fi
+"$cc" "${flags[@]}" ${platform_flags[@]+"${platform_flags[@]}"} ${backend_flags[@]+"${backend_flags[@]}"} -std=c99 -c "$main" -o "$app_out/main.o" \
     -Ilibs/fmod/core/inc -Ilibs/fmod/studio/inc -Ilibs/stb -Ilibs/sokol -Ilibs/sokol/util \
     -Ilibs/spine-c/spine-c/include -Ilibs/fontstash
-"$cxx" "${flags[@]}" "$out/main.o" "$out/clipper.o" "$out/clipper_c.o" \
+"$cxx" "${flags[@]}" "$app_out/main.o" "$out/clipper.o" "$out/clipper_c.o" \
+    ${backend_libs[@]+"${backend_libs[@]}"} \
     "$out/libonig.a" "$out/libdcimgui.a" "$out/libspine.a" \
-    -L"$core_lib" -L"$studio_lib" -lfmod -lfmodstudio "${platform_libs[@]}" -o "$out/weird"
+    -L"$core_lib" -L"$studio_lib" -lfmod -lfmodstudio "${platform_libs[@]}" \
+    ${sdl_libs[@]+"${sdl_libs[@]}"} -o "$app_out/weird"
 if [ "$platform" = linux ]; then
-    cp -P "$core_lib"/libfmod.so* "$studio_lib"/libfmodstudio.so* "$out/"
+    cp -P "$core_lib"/libfmod.so* "$studio_lib"/libfmodstudio.so* "$app_out/"
 else
-    cp "$core_lib/libfmod.$extension" "$studio_lib/libfmodstudio.$extension" "$out/"
+    cp "$core_lib/libfmod.$extension" "$studio_lib/libfmodstudio.$extension" "$app_out/"
 fi
-echo "Built $out/weird"
+echo "Built $app_out/weird"

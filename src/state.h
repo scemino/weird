@@ -249,8 +249,7 @@ typedef struct ng_string_t {
 } ng_string_t;
 
 typedef struct ng_image_entry_value {
-	sg_view view;
-	sg_image image;
+	backend_texture_t texture;
 	float access_time;
 } ng_image_entry_value;
 
@@ -994,11 +993,6 @@ typedef struct ng_pack_data {
 	uint32_t size;
 } ng_pack_data;
 
-typedef struct ng_image_data {
-	sg_view view;
-	sg_image image;
-} ng_image_data;
-
 typedef struct dink_func_t {
 	// struct {
 	// 	uint32_t start;
@@ -1678,11 +1672,6 @@ typedef struct app_state_t {
 	} cursor;
 
 	struct {
-		sg_pass_action pass_action;
-		sgl_pipeline pip;
-		sgl_pipeline pip_blend_add;
-		sgl_pipeline pip_blend_screen;
-		sg_sampler smp;
 		ng_game_images images;
 		struct ng_game_image *free_images; /// recycled images (linked by parent)
 	} gfx;
@@ -1698,7 +1687,6 @@ typedef struct app_state_t {
 	struct {
 		FONScontext *fons;
 		float dpi_scale;
-		sfons_mode mode;
 		uint16_t atlas_gen;
 		uint8_t atlas_full;
 	} font;

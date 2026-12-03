@@ -48,11 +48,11 @@ static void app_state_init(void) {
 	state->actor_id = (ng_id){0x4c4b40, 0x5b8d7f, 0x4c4b40};
 	state->object_id = (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80};
 	state->scene.device_scale = 1;
-	state->scene.effective_max_aspect = sapp_widthf() / sapp_heightf();
+	state->scene.effective_max_aspect = backend_window_widthf() / backend_window_heightf();
 	state->scene.virtual_screen_size = (ng_point_t){320, 240};
 	state->scene.reference_screen_size = (ng_point_t){1280, 720};
 	state->scene.device_aspect_ratio = (ng_point_t){16, 9};
-	state->scene.window_size = (ng_point_t){sapp_width(), sapp_height()};
+	state->scene.window_size = (ng_point_t){backend_window_width(), backend_window_height()};
 	state->scene.screen_frame = (ng_rect_t){0, 0, 320, 240};
 	state->scene.safe_area_size = 1.0f;
 	state->scene.min_aspect_ratio = 1.33333337f;
@@ -84,7 +84,7 @@ static void app_state_init(void) {
 }
 
 static void app_quit_now(void) {
-	sapp_quit();
+	backend_quit();
 }
 
 static void app_button_event(ng_button *btn, int event, ng_point_t pos) {
@@ -542,7 +542,7 @@ static void app_init(void) {
 	});
 	state->game.language_vo = ng_dict_str_or(ng_dict(state->default_prefs.data), NG_STRING("languageVO"), NG_STRING("en"));
 
-	stm_setup();
+	backend_timer_setup();
 	stdlib_init();
 	corelib_init();
 	roomlib_init();
@@ -552,48 +552,15 @@ static void app_init(void) {
 	soundlib_init();
 	imagelib_init();
 
-	stm_setup();
-	sg_setup(&(sg_desc){
-		.environment = sglue_environment(),
-		.logger.func = slog_func,
-		.view_pool_size = 512,
-		.image_pool_size = 512,
-		.sampler_pool_size = 256,
-	});
-	sgl_setup(&(sgl_desc_t){.logger.func = slog_func});
-
-	simgui_desc_t simgui_desc = {
-		.ini_filename = "imgui.ini",
-		.logger.func = slog_func,
-	};
-	simgui_setup(&simgui_desc);
+	backend_timer_setup();
+	backend_renderer_setup();
+	backend_imgui_setup();
 	igGetIO()->ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
-	state->scene.device_scale = sapp_dpi_scale();
+	state->scene.device_scale = backend_window_dpi_scale();
 	font_init(state->scene.device_scale);
 
-	state->gfx.pip = sgl_make_pipeline(&(sg_pipeline_desc){
-		.colors[0].blend = {
-			.enabled = true,
-			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
-			.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA}});
-
-	state->gfx.pip_blend_add = sgl_make_pipeline(&(sg_pipeline_desc){
-		.colors[0].blend = {
-			.enabled = true,
-			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
-			.dst_factor_rgb = SG_BLENDFACTOR_ONE}});
-
-	state->gfx.pip_blend_screen = sgl_make_pipeline(&(sg_pipeline_desc){
-		.colors[0].blend = {
-			.enabled = true,
-			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
-			.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA}});
-
-	state->gfx.pass_action = (sg_pass_action){
-		.colors[0] = {
-			.load_action = SG_LOADACTION_CLEAR,
-			.clear_value = {0.0f, 0.0f, 0.0f, 1.0f}}};
+	backend_blend_init();
 
 	PHASE("dbg_init", dbg_init());
 	PHASE("gfx_init", gfx_init());
@@ -611,7 +578,7 @@ static void app_init(void) {
 	PHASE("cursor", state->cursor.image = room_get_image(state->arena, NG_STRING("GameSheet"), NG_STRING("cursor"))); // or touch_cursor
 
 	// init constants
-	ng_point_t screen = scene_aspect_size(sapp_widthf(), sapp_heightf(), SCREEN_WIDTH, SCREEN_HEIGHT, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
+	ng_point_t screen = scene_aspect_size(backend_window_widthf(), backend_window_heightf(), SCREEN_WIDTH, SCREEN_HEIGHT, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
 #ifdef _WIN32
 	const int platform = WINDOWS;
 #elif __APPLE__
@@ -678,20 +645,21 @@ static void app_init(void) {
 	}
 	vm_call_root_closure(closure, 0, args);
 
-	scene_set_layout((ng_point_t){sapp_widthf(), sapp_heightf()}, state->scene.window_margins, state->scene.reference_screen_size);
+	scene_set_layout((ng_point_t){backend_window_widthf(), backend_window_heightf()}, state->scene.window_margins, state->scene.reference_screen_size);
 	arena_restore(state->temp_arena, temp_arena_pos);
 }
 
-static int to_mouse_button(int sapp_mouse_button) {
-	switch (sapp_mouse_button) {
-	case SAPP_MOUSEBUTTON_LEFT:
+static int to_mouse_button(backend_mouse_button_t button) {
+	switch (button) {
+	case BACKEND_MOUSE_LEFT:
 		return BUTTON_MOUSE_LEFT;
-	case SAPP_MOUSEBUTTON_RIGHT:
+	case BACKEND_MOUSE_RIGHT:
 		return BUTTON_MOUSE_RIGHT;
-	case SAPP_MOUSEBUTTON_MIDDLE:
+	case BACKEND_MOUSE_MIDDLE:
 		return BUTTON_MOUSE_MIDDLE;
+	default:
+		return 0;
 	}
-	return 0;
 }
 
 static void button_callback(ng_value_t *code, ng_value_t *button_id, int event, ng_point_t pos, int flags) {
@@ -736,18 +704,16 @@ static void app_cancel_hover(ng_point_t pos) {
 	state->hover_entity = NULL;
 }
 
-static void app_event(const sapp_event *event) {
-	if (simgui_handle_event(event))
-		return;
+static void app_event(const backend_event_t *event) {
 	switch (event->type) {
-	case SAPP_EVENTTYPE_FOCUSED:
-	case SAPP_EVENTTYPE_UNFOCUSED: {
-		int focus_state = event->type == SAPP_EVENTTYPE_FOCUSED;
+	case BACKEND_EVENT_FOCUSED:
+	case BACKEND_EVENT_UNFOCUSED: {
+		int focus_state = event->type == BACKEND_EVENT_FOCUSED;
 		vm_call_root_func(NG_STRING("_receiveGameFocus"), ng_integer(focus_state));
 		scene_pause_game(focus_state ^ 1, 0x100);
 		break;
 	}
-	case SAPP_EVENTTYPE_MOUSE_MOVE: {
+	case BACKEND_EVENT_MOUSE_MOVE: {
 		if (state->pan_button_enabled) {
 			ng_point_t delta = (ng_point_t){state->pan_pos.x - event->mouse_x,
 											event->mouse_y - state->pan_pos.y};
@@ -792,14 +758,14 @@ static void app_event(const sapp_event *event) {
 		}
 		break;
 	}
-	case SAPP_EVENTTYPE_MOUSE_SCROLL: {
+	case BACKEND_EVENT_MOUSE_SCROLL: {
 		vm_call_root_func(NG_STRING("_receiveMouseWheel"), ng_point(event->scroll_x * state->settings.WHEEL_SPEED, event->scroll_y * state->settings.WHEEL_SPEED));
 		break;
 	}
-	case SAPP_EVENTTYPE_MOUSE_DOWN:
-	case SAPP_EVENTTYPE_MOUSE_UP: {
+	case BACKEND_EVENT_MOUSE_DOWN:
+	case BACKEND_EVENT_MOUSE_UP: {
 		int flags = to_mouse_button(event->mouse_button);
-		const bool is_down = (event->type == SAPP_EVENTTYPE_MOUSE_DOWN);
+		const bool is_down = (event->type == BACKEND_EVENT_MOUSE_DOWN);
 
 		if (is_down) {
 			state->touchmoved = false;
@@ -850,12 +816,12 @@ static void app_event(const sapp_event *event) {
 		vm_call_root_func(NG_STRING(func_name), ng_point(sp.x, sp.y), e ? e->table : ng_null(), ng_integer(flags));
 		break;
 	}
-	case SAPP_EVENTTYPE_KEY_DOWN:
-	case SAPP_EVENTTYPE_KEY_UP: {
-		int mapped_key = keyboard_translate_key(event->key_code);
+	case BACKEND_EVENT_KEY_DOWN:
+	case BACKEND_EVENT_KEY_UP: {
+		int mapped_key = event->key_code;
 		if (mapped_key) {
-			ng_modifier_key_t mod_keys = keyboard_translate_modifiers(event->modifiers);
-			if (event->type == SAPP_EVENTTYPE_KEY_DOWN) {
+			ng_modifier_key_t mod_keys = event->modifiers;
+			if (event->type == BACKEND_EVENT_KEY_DOWN) {
 				scene_key_down(mapped_key, mod_keys);
 			} else {
 				if ((mod_keys & kNGKeyModifierControl) && mapped_key == kNGKeyD) {
@@ -867,7 +833,7 @@ static void app_event(const sapp_event *event) {
 		}
 		break;
 	}
-	case SAPP_EVENTTYPE_RESIZED: {
+	case BACKEND_EVENT_RESIZED: {
 		scene_set_layout((ng_point_t){event->window_width, event->window_height}, state->scene.window_margins, state->scene.reference_screen_size);
 		break;
 	}
@@ -917,7 +883,7 @@ static void app_frame(void) {
 		ng_room *room = state->scene.room;
 
 		// update
-		double frame_time_s = sapp_frame_duration();
+		double frame_time_s = backend_frame_duration();
 		frame_time_s *= state->game.game_speed;
 		state->game.game_time += frame_time_s;
 
@@ -933,27 +899,27 @@ static void app_frame(void) {
 		}
 	}
 
-	float dw = sapp_widthf();
-	float dh = sapp_heightf();
-	float dpi = sapp_dpi_scale();
+	float dw = backend_window_widthf();
+	float dh = backend_window_heightf();
+	float dpi = backend_window_dpi_scale();
 
 	// draw
-	simgui_new_frame(&(simgui_frame_desc_t){.width = dw, .height = dh, .delta_time = sapp_frame_duration(), .dpi_scale = dpi});
+	backend_imgui_new_frame(dw, dh, dpi, backend_frame_duration());
 	if (state->debug.show_debug) {
 		PHASE("dbg_draw", dbg_draw());
 	}
-	sgl_defaults();
+	backend_defaults();
 
 	ng_rect_t viewport;
 	scene_screen_frame(&viewport, LAYOUT_PIXELS);
 	for (int32_t layer = MAX_LAYERS; layer >= -1; layer--) {
-		sgl_layer(layer);
-		sgl_viewportf(viewport.x1, viewport.y1, rect_width(viewport), rect_height(viewport), true);
+		backend_layer(layer);
+		backend_viewport(viewport.x1, viewport.y1, rect_width(viewport), rect_height(viewport), true);
 	}
-	sgl_layer(0);
+	backend_layer(0);
 
-	sgl_load_pipeline(state->gfx.pip);
-	sgl_enable_texture();
+	backend_set_blend(BACKEND_BLEND_NORMAL);
+	backend_enable_texture();
 	font_clear_state();
 
 	PHASE("scene_render", scene_render());
@@ -961,18 +927,19 @@ static void app_frame(void) {
 	PHASE("font_flush", font_flush());
 
 	// render
-	sg_begin_pass(&(sg_pass){.action = state->gfx.pass_action, .swapchain = sglue_swapchain()});
+	backend_render_begin();
 	for (int32_t layer = MAX_LAYERS; layer >= -1; layer--) {
-		sgl_draw_layer(layer);
+		backend_render_layer(layer);
 	}
 
-	simgui_render();
-	sg_end_pass();
-	sg_commit();
+	backend_imgui_render();
+	if (state->save.pending == 1)
+		backend_request_screenshot();
+	backend_render_end();
 
 	if(state->save.pending == 1) {
 		state->save.pending = 0;
-		ng_pack_data screenshot_data = take_screenshot();
+		ng_pack_data screenshot_data = backend_take_screenshot();
 		state->save.screenshot_data = screenshot_data;
 		if(state->save.slot == 0) {
 			ng_game_image* img = _savegame_image_with_data(screenshot_data, NG_STRING("Savegame"));
@@ -993,11 +960,11 @@ static void app_joystick_vibrate_pause(uint8_t state) {
 }
 
 static uint8_t app_is_fullscreen(void) {
-	return sapp_is_fullscreen();
+	return backend_is_fullscreen();
 }
 
 static void app_set_fullscreen(uint8_t fullscreen) {
 	if (fullscreen != app_is_fullscreen()) {
-		sapp_toggle_fullscreen();
+		backend_toggle_fullscreen();
 	}
 }
