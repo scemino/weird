@@ -4,33 +4,69 @@
 
 This is a rewrite of the `Return to Monkey Island` game engine.
 
-## Build on macOS
+## Build
 
-First build libraries
+The scripts build the libraries and executable together. Pass `debug` (the
+default) or `release`; each platform, architecture and mode has its own output
+directory under `obj/`. Debug builds include symbols and disable optimization;
+release builds use optimization but retain assertions.
 
-```sh
-./build_ig.sh
-./build_onig.sh
-./build_spine.sh
-```
+Unchanged libraries are reused between builds. A library is rebuilt when its
+sources, headers, compiler, or build options change. To force a full rebuild,
+delete the corresponding platform/architecture/mode output directory under `obj/`.
+The application itself is compiled on every run.
 
-Then build executable
+### macOS
 
-`./build.sh`
-
-## Build on Windows
-
-First build libraries
+Install the Xcode command-line tools, then run:
 
 ```sh
-build_ig.bat
-build_onig.bat
-build_spine.bat
+./build.sh debug
+./build.sh release
 ```
 
-Then build executable
+For example, the Apple Silicon debug executable is
+`obj/macos/arm64/debug/weird`. FMOD dylibs are copied beside the executable.
 
-`build.bat`
+### Linux
+
+Install Clang, a C++ compiler, `ar`, and the development packages for X11,
+XInput, Xcursor, OpenGL and ALSA. Provide the FMOD Linux SDK libraries for the
+target architecture as:
+
+```text
+libs/fmod/core/lib/linux/<x64|arm64>/libfmod.so
+libs/fmod/studio/lib/linux/<x64|arm64>/libfmodstudio.so
+```
+
+Keep any versioned `.so` files and symlinks supplied by FMOD in the same
+directories. They are copied beside the executable for runtime loading.
+Then run:
+
+```sh
+./build_linux.sh debug
+./build_linux.sh release
+```
+
+The Linux build uses the X11/OpenGL backend. Linux support has not yet been
+validated on a Linux machine.
+
+### Windows
+
+From a Visual Studio Developer Command Prompt targeting x64 or ARM64:
+
+```bat
+build_windows.bat debug
+build_windows.bat release
+```
+
+`build.bat` is also available as an alias. FMOD DLLs for the selected
+architecture are copied beside the executable. Windows support has not yet
+been validated on a Windows machine.
+
+On macOS and Linux, set `ASAN=1` to enable AddressSanitizer for all compiled
+code, for example `ASAN=1 ./build.sh debug`. Set `CC` and `CXX` to override
+the default `clang` and `clang++`.
 
 ## Dependencies
 
