@@ -36,8 +36,8 @@ static void app_state_init(void) {
 	state->compiler_arena = arena_init(MB(256));
 	state->dialog_arenas[0] = arena_init(MB(4));
 	state->dialog_arenas[1] = arena_init(MB(4));
-	// state->game.game_speed = 1.0f;
-	state->game.game_speed = 30.0f;
+	state->game.game_speed = 1.0f;
+	// state->game.game_speed = 30.0f;
 	state->game.language = NG_STRING("en");
 	state->game.language_vo = NG_STRING("en");
 	state->thread_id = (ng_id){0x2710, 0x7fffffff, 0x2710};

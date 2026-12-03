@@ -513,7 +513,15 @@ static int32_t cmdRandomFrom(dink_thread_t *thread, uint32_t num_params) {
 		}
 		case NGDictionary: {
 			ng_dictionary_t *table = ng_dict(v);
-			uint32_t index = rnd_random(ng_dict_count(table) - 1);
+			uint32_t n = rnd_random(ng_dict_count(table) - 1), index = 0;
+			for (uint32_t i = 0; i < ng_dict_slots(table); i++) {
+				if (!ng_dict_slot_live(table, i))
+					continue;
+				if (n-- == 0) {
+					index = i;
+					break;
+				}
+			}
 			vm_push(thread, ng_dict_get_i(table, index));
 			return 1;
 		}

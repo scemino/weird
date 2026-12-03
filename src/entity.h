@@ -2772,7 +2772,9 @@ static void obj_load_dict(entity_t *self, ng_value_t dict) {
 		remove_saveable_vars(ng_dict(dinky_table));
 
 		do {
-			for (uint32_t i = 0; i < ng_dict_count(vars_obj); i++) {
+			for (uint32_t i = 0; i < ng_dict_slots(vars_obj); i++) {
+				if (!ng_dict_slot_live(vars_obj, i))
+					continue;
 				ng_map_t *node = &vars_obj->map[i];
 				ng_string_t key_str = node->key;
 				ng_value_t val_obj = node->value;

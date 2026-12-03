@@ -41,6 +41,7 @@
 ## Known Bugs
 
 * [ ] framedPicture icon is not correct in inventory
+* [ ] waiting for an event that never occurs
 * [x] The hint book does not work
 * [x] random crash in savegame_create_save_dictionary
 * [x] when loading a savegame, actors are not visible

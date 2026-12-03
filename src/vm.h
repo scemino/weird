@@ -110,13 +110,15 @@ static void dumpf(FILE *f, ng_value_t value, int type) {
 		} else {
 			ng_dictionary_t *dict = ng_dict(value);
 			ng_logf(f, "{\n");
-			uint32_t count = ng_dict_count(dict);
-			for (uint32_t i = 0; i < count; i++) {
+			uint32_t count = ng_dict_count(dict), shown = 0;
+			for (uint32_t i = 0; i < ng_dict_slots(dict); i++) {
+				if (!ng_dict_slot_live(dict, i))
+					continue;
 				ng_string_t key = ng_dict_get_key(dict, i);
 				ng_value_t val = ng_dict_get(dict, key);
 				ng_logf(f, "  \"%.*s\": ", (int)key.size, key.data);
 				dumpf(f, val, type);
-				if(i < count - 1) {
+				if (++shown < count) {
 					ng_logf(f, ",\n");
 				}
 			}
@@ -1381,10 +1383,13 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 				}
 			} else if (value.type == NGDictionary) {
 				ng_dictionary_t *dict = ng_dict(value);
+				uint32_t slots = ng_dict_slots(dict);
+				while ((uint32_t)index < slots && !ng_dict_slot_live(dict, index))
+					index++;
 				ng_string_t key = ng_dict_get_key(dict, index);
-				if (key.size) {
+				if ((uint32_t)index < slots) {
 					index_v->type = NGInteger;
-					index_v->value.integer += 1;
+					index_v->value.integer = index + 1;
 					vm_push(thread, ng_string(arena, (const uint8_t *)key.data, (uint32_t)key.size));
 				} else {
 					int jump_amount = _vm_get_jump_amount(inst);
@@ -1405,7 +1410,10 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 			ng_value_t value = _vm_pop(thread);
 			if (value.type == NGDictionary) {
 				ng_dictionary_t *table = ng_dict(value);
-				if (n < ng_dict_count(table)) {
+				uint32_t slots = ng_dict_slots(table);
+				while ((uint32_t)n < slots && !ng_dict_slot_live(table, n))
+					n++;
+				if ((uint32_t)n < slots) {
 					ng_string_t key = ng_dict_get_key(table, n);
 					*index_v = ng_integer(n + 1);
 					ng_value_t val = ng_dict_get(table, key);

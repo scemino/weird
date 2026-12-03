@@ -132,7 +132,9 @@ void ng_pack_write_value(ng_pack_writer *writer, ng_stream_writer *stream, ng_va
 		stream->write(stream, &type, sizeof(uint8_t));
 		uint32_t dict_count = ng_dict_count(ng_dict(value));
 		stream->write(stream, (uint8_t *)&dict_count, sizeof(uint32_t));
-		for (uint32_t i = 0; i < dict_count; i++) {
+		for (uint32_t i = 0; i < ng_dict_slots(ng_dict(value)); i++) {
+			if (!ng_dict_slot_live(ng_dict(value), i))
+				continue;
 			ng_string_t key = value.value.dictionary->map[i].key;
 			uint16_t index = ng_pack_add_string_dict_item(writer, key);
 			NG_ASSERT(index < NG_MAX_STRINGS && "Exceeded maximum number of strings in pack");

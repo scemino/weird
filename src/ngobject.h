@@ -58,6 +58,8 @@ static ng_dictionary_t *ng_dict_dict(ng_dictionary_t *dict, ng_string_t key);
 static ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict);
 static uint8_t ng_dict_next(ng_dict_iter_t *iter, ng_string_t *key);
 uint32_t ng_dict_count(ng_dictionary_t *dict);
+static uint32_t ng_dict_slots(ng_dictionary_t *dict);
+static uint8_t ng_dict_slot_live(ng_dictionary_t *dict, uint32_t index);
 
 static ng_value_t ng_null(void) {
 	ng_value_t value;
@@ -320,34 +322,60 @@ static void *ng_ptr(ng_value_t value) {
 //   return value.value.ref_value.value;
 // }
 
+// Slots are stable, like Dinky::Table: ng_dict_rm leaves a dead slot (tombstone) instead of
+// swap-removing, so a key can be deleted while the dictionary is being iterated.
+static uint32_t ng_dict_slots(ng_dictionary_t *dict) {
+	return dict ? (uint32_t)ng_shlenu(dict->map) : 0;
+}
+
+static uint8_t ng_dict_slot_live(ng_dictionary_t *dict, uint32_t index) {
+	return index < ng_dict_slots(dict) && !dict->map[index].dead;
+}
+
 static void ng_dict_set(arena_t *arena, ng_dictionary_t *dict, ng_string_t key, ng_value_t value) {
 	(void)arena;
 	NG_ASSERT(dict);
+	ng_map_t *t = ng_shgetp_null(dict->map, key);
+	if (t) {
+		t->value = value;
+		if (t->dead) {
+			t->dead = 0;
+			dict->dead_count--;
+		}
+		return;
+	}
 	// the map stores the key by reference: a new key gets its own GC-owned copy (kept alive by the map entry)
-	if (ng_shgeti(dict->map, key) < 0 && key.size) {
+	if (key.size) {
 		uint8_t *copy = (uint8_t *)gc_alloc(GC_ATOMIC, key.size);
 		memcpy(copy, key.data, key.size);
 		key.data = copy;
 	}
 	ng_shput(dict->map, key, value);
+	dict->map[ng_shlen(dict->map) - 1].dead = 0; // new entries are appended
 }
 
 static void ng_dict_rm(ng_dictionary_t *dict, ng_string_t key) {
 	NG_ASSERT(dict);
-	ng_shdel(dict->map, key);
+	ng_map_t *t = ng_shgetp_null(dict->map, key);
+	if (t && !t->dead) {
+		t->dead = 1;
+		t->value = (ng_value_t){0};
+		dict->dead_count++;
+	}
 }
 
 static void ng_dict_clear(ng_dictionary_t *dict) {
 	NG_ASSERT(dict);
 	ng_shfree(dict->map);
 	dict->map = NULL;
+	dict->dead_count = 0;
 }
 
 static ng_value_t ng_dict_get(ng_dictionary_t *dict, ng_string_t key) {
 	if (!dict)
 		return (ng_value_t){0};
 	ng_map_t *t = ng_shgetp_null(dict->map, key);
-	if (t == 0)
+	if (t == 0 || t->dead)
 		return (ng_value_t){0};
 	return t->value;
 }
@@ -356,19 +384,19 @@ static ng_value_t *ng_dict_get_ref(ng_dictionary_t *dict, ng_string_t key) {
 	if (!dict)
 		return 0;
 	ng_map_t *t = ng_shgetp_null(dict->map, key);
-	if (t == 0)
+	if (t == 0 || t->dead)
 		return 0;
 	return &t->value;
 }
 
 static ng_value_t ng_dict_get_i(ng_dictionary_t *dict, uint32_t index) {
-	if (index >= ng_shlen(dict->map))
+	if (!ng_dict_slot_live(dict, index))
 		return (ng_value_t){0};
 	return dict->map[index].value;
 }
 
 static ng_string_t ng_dict_get_key(ng_dictionary_t *dict, uint32_t index) {
-	if (index >= ng_shlen(dict->map))
+	if (!ng_dict_slot_live(dict, index))
 		return (ng_string_t){0, 0};
 	return dict->map[index].key;
 }
@@ -527,7 +555,7 @@ static uint8_t ng_dict_has_key(ng_dictionary_t *dict, ng_string_t key) {
 	if (!dict)
 		return 0;
 	ng_map_t *t = ng_shgetp_null(dict->map, key);
-	return t != 0;
+	return t != 0 && !t->dead;
 }
 
 static ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
@@ -537,11 +565,10 @@ static ng_dict_iter_t ng_dict_iter(ng_dictionary_t *dict) {
 static uint8_t ng_dict_next(ng_dict_iter_t *iter, ng_string_t *key) {
 	if (!iter->dictionary)
 		return 0;
-	size_t len = ng_shlenu(iter->dictionary->map);
-	if (!len) {
-		return 0;
-	}
-	if (iter->index >= len) {
+	uint32_t slots = ng_dict_slots(iter->dictionary);
+	while (iter->index < slots && iter->dictionary->map[iter->index].dead)
+		iter->index++;
+	if (iter->index >= slots) {
 		return 0;
 	}
 	*key = iter->dictionary->map[iter->index].key;
@@ -552,7 +579,7 @@ static uint8_t ng_dict_next(ng_dict_iter_t *iter, ng_string_t *key) {
 uint32_t ng_dict_count(ng_dictionary_t *dict) {
 	if (!dict)
 		return 0;
-	return (uint32_t)ng_shlenu(dict->map);
+	return ng_dict_slots(dict) - dict->dead_count;
 }
 
 static int ng_equals(ng_value_t a, ng_value_t b) {
@@ -857,7 +884,9 @@ static uint64_t ng_hash(ng_value_t value, uint8_t depth) {
 
 		if (depth <= 10) {
 			int32_t current_depth = depth;
-			for (uint32_t i = 0; i < ng_dict_count(table); i++) {
+			for (uint32_t i = 0; i < ng_dict_slots(table); i++) {
+				if (table->map[i].dead)
+					continue;
 				current_depth++;
 				ng_map_t *elem_val = &table->map[i];
 				uint64_t key_hash = str_hash(elem_val->key);

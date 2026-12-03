@@ -323,12 +323,14 @@ typedef struct ng_value_t {
 typedef struct ng_map_t {
 	ng_string_t key;
 	ng_value_t value;
+	uint8_t dead;
 } ng_map_t;
 
 typedef struct ng_dictionary_t {
 	ng_map_t *map;
 	ng_value_t parent_table;
 	ng_value_t delegate_table;
+	uint32_t dead_count;
 } ng_dictionary_t;
 
 typedef struct ng_button {
