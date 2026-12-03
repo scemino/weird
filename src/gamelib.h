@@ -7,7 +7,7 @@ static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
-	vm_push(thread, ng_integer(!state->dialog.is_done));
+	vm_push(thread, ng_integer(state->dialog.yack_started && !state->dialog.is_done));
 	return 1;
 }
 
