@@ -98,17 +98,45 @@ static int32_t cmdMarkAchievement(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdCreateFont(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t name = ng_str(vm_get(thread, 0));
 	float size = to_float(vm_get(thread, 1));
-	// TODO: float outline = num_params >= 3 ?to_float(vm_get(thread, 2)): 0.f;
-	ng_font *font = font_create(name, size);
+	float outline = num_params >= 3 ? to_float(vm_get(thread, 2)) : 0.f;
+	ng_font *font = font_create(name, size, outline);
 	printf("Created font: %.*s %p, size=%f\n", (int)name.size, name.data, font, size);
 	vm_push(thread, ng_pointer(font));
 	return 1;
 }
 
 static int32_t cmdFontProps(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmdFontProps
-	// ng_font* font = ng_ptr(vm_get(thread, 0));
-	fprintf(stderr, "TODO: cmdFontProps\n");
+	ng_value_t font_value = vm_get(thread, 0);
+	ng_value_t props_value = vm_get(thread, 1);
+	NG_ASSERT(font_value.type == NGNatPtr && "fontProps expects a font");
+	NG_ASSERT(props_value.type == NGDictionary && "fontProps expects a property dictionary");
+	ng_font *font = ng_ptr(font_value);
+	ng_dictionary_t *props = ng_dict(props_value);
+	NG_ASSERT(font && props);
+
+	uint8_t changed = 0;
+	ng_value_t value = ng_dict_get(props, NG_STRING("spacing"));
+	if (value.type != NGNull) {
+		font->spacing = to_float(value);
+		changed = 1;
+	}
+	value = ng_dict_get(props, NG_STRING("lineSpacing"));
+	if (value.type != NGNull) {
+		font->line_spacing = to_float(value);
+		font->has_line_spacing = 1;
+		changed = 1;
+	}
+	value = ng_dict_get(props, NG_STRING("baseLine"));
+	if (value.type != NGNull) {
+		font->baseline = to_float(value);
+		changed = 1;
+	}
+	value = ng_dict_get(props, NG_STRING("indent"));
+	if (value.type != NGNull) {
+		font->indent = to_int(value);
+		changed = 1;
+	}
+	if (changed) font->props_gen++;
 	return 0;
 }
 

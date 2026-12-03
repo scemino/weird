@@ -5,11 +5,11 @@
 * [ ] improve savegame screenshot when filters will be applied
 * [ ] achievements
 * [ ] be more consistent in naming types, functions
-* [ ] font with outlining (only used with "Game Paused")
 * [ ] inputs
   * [ ] gamepad
   * [ ] touch
   * [x] keyboards
+* [x] font with outlining
 * [x] fix arena usage
 * [x] fix mem usage
 * [x] sound

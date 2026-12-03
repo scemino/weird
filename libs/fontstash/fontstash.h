@@ -174,6 +174,11 @@ FONS_DEF void fonsDrawDebug(FONScontext* s, float x, float y);
 
 #ifdef FONTSTASH_IMPLEMENTATION
 
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
 #define FONS_NOTUSED(v)  (void)sizeof(v)
 
 #ifdef FONS_USE_FREETYPE
@@ -424,7 +429,7 @@ struct FONSglyph
 	unsigned int codepoint;
 	int index;
 	int next;
-	short size, blur;
+	short size, blur, outline;
 	short x0,y0,x1,y1;
 	short xadv,xoff,yoff;
 };
@@ -491,6 +496,7 @@ struct FONScontext
 	int nverts;
 	unsigned char* scratch;
 	int nscratch;
+	int sdfHeap;
 	FONSstate states[FONS_MAX_STATES];
 	int nstates;
 	void (*handleError)(void* uptr, int error, int val);
@@ -503,6 +509,15 @@ static void* fons__tmpalloc(size_t size, void* up)
 {
 	unsigned char* ptr;
 	FONScontext* stash = (FONScontext*)up;
+
+	if (stash->sdfHeap) {
+		ptr = (unsigned char*)malloc(size ? size : 1);
+		if (!ptr) {
+			fprintf(stderr, "Failed to allocate font SDF memory\n");
+			exit(1);
+		}
+		return ptr;
+	}
 
 	// 16-byte align the returned pointer
 	size = (size + 0xf) & ~0xf;
@@ -519,9 +534,9 @@ static void* fons__tmpalloc(size_t size, void* up)
 
 static void fons__tmpfree(void* ptr, void* up)
 {
-	(void)ptr;
-	(void)up;
-	// empty
+	FONScontext* stash = (FONScontext*)up;
+	if (stash && stash->sdfHeap)
+		free(ptr);
 }
 
 #endif // STB_TRUETYPE_IMPLEMENTATION
@@ -1146,8 +1161,8 @@ static void fons__blur(FONScontext* stash, unsigned char* dst, int w, int h, int
 //	fons__blurcols(dst, w, h, dstStride, alpha);
 }
 
-static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned int codepoint,
-								 short isize, short iblur)
+static FONSglyph* fons__getGlyphOutline(FONScontext* stash, FONSfont* font, unsigned int codepoint,
+								 short isize, short iblur, short ioutline)
 {
 	int i, g, advance, lsb, x0, y0, x1, y1, gw, gh, gx, gy, x, y;
 	float scale;
@@ -1161,7 +1176,7 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 
 	if (isize < 2) return NULL;
 	if (iblur > 20) iblur = 20;
-	pad = iblur+2;
+	pad = iblur+2+(ioutline+9)/10;
 
 	// Reset allocator.
 	stash->nscratch = 0;
@@ -1170,7 +1185,7 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 	h = fons__hashint(codepoint) & (FONS_HASH_LUT_SIZE-1);
 	i = font->lut[h];
 	while (i != -1) {
-		if (font->glyphs[i].codepoint == codepoint && font->glyphs[i].size == isize && font->glyphs[i].blur == iblur)
+		if (font->glyphs[i].codepoint == codepoint && font->glyphs[i].size == isize && font->glyphs[i].blur == iblur && font->glyphs[i].outline == ioutline)
 			return &font->glyphs[i];
 		i = font->glyphs[i].next;
 	}
@@ -1210,6 +1225,7 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 	glyph->codepoint = codepoint;
 	glyph->size = isize;
 	glyph->blur = iblur;
+	glyph->outline = ioutline;
 	glyph->index = g;
 	glyph->x0 = (short)gx;
 	glyph->y0 = (short)gy;
@@ -1226,7 +1242,66 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 
 	// Rasterize
 	dst = &stash->texData[(glyph->x0+pad) + (glyph->y0+pad) * stash->params.width];
-	fons__tt_renderGlyphBitmap(&renderFont->font, dst, gw-pad*2,gh-pad*2, stash->params.width, scale,scale, g, &renderFont->sdfSettings);
+
+	if (ioutline > 0) {
+		int radius = (ioutline + 9) / 10;
+		float width = ioutline / 10.0f;
+#ifndef FONS_USE_FREETYPE
+		if (renderFont->font.font.cff.size == 0 && !renderFont->sdfSettings.sdfEnabled) {
+			int sdfw = 0, sdfh = 0, sdfx = 0, sdfy = 0;
+			int sdfpad = radius + 1;
+			const unsigned char edge = 128;
+			float distScale = 127.0f / (width + 1.0f);
+			stash->sdfHeap = 1;
+			unsigned char* sdf = stbtt_GetGlyphSDF(&renderFont->font.font, scale, g, sdfpad, edge, distScale,
+													&sdfw, &sdfh, &sdfx, &sdfy);
+			if (sdf) {
+				dst = &stash->texData[(glyph->x0 + pad + sdfx - x0) +
+									 (glyph->y0 + pad + sdfy - y0) * stash->params.width];
+				for (y = 0; y < sdfh; y++) {
+					for (x = 0; x < sdfw; x++) {
+						float coverage = (sdf[y * sdfw + x] - (edge - width * distScale)) / distScale + 0.5f;
+						if (coverage < 0) coverage = 0;
+						if (coverage > 1) coverage = 1;
+						dst[y * stash->params.width + x] = (unsigned char)(coverage * 255.0f + 0.5f);
+					}
+				}
+				stbtt_FreeSDF(sdf, renderFont->font.font.userdata);
+			}
+			stash->sdfHeap = 0;
+		} else
+#endif
+		{
+			fons__tt_renderGlyphBitmap(&renderFont->font, dst, gw-pad*2,gh-pad*2, stash->params.width, scale,scale, g, &renderFont->sdfSettings);
+			unsigned char* source = (unsigned char*)malloc((size_t)gw * (size_t)gh);
+			if (source == NULL) {
+				fprintf(stderr, "Failed to allocate font outline bitmap\n");
+				exit(1);
+			}
+			dst = &stash->texData[glyph->x0 + glyph->y0 * stash->params.width];
+			for (y = 0; y < gh; y++)
+				memcpy(source + y * gw, dst + y * stash->params.width, (size_t)gw);
+			for (y = 1; y < gh - 1; y++) {
+				for (x = 1; x < gw - 1; x++) {
+					int dx, dy, value = 0;
+					for (dy = -radius; dy <= radius; dy++) {
+						for (dx = -radius; dx <= radius; dx++) {
+							int sx = x + dx, sy = y + dy;
+							float coverage = width + 0.5f - sqrtf((float)(dx*dx + dy*dy));
+							if (sx < 0 || sx >= gw || sy < 0 || sy >= gh || coverage <= 0) continue;
+							if (coverage > 1) coverage = 1;
+							int sample = (int)(source[sy * gw + sx] * coverage + 0.5f);
+							if (sample > value) value = sample;
+						}
+					}
+					dst[x + y * stash->params.width] = (unsigned char)value;
+				}
+			}
+			free(source);
+		}
+	} else {
+		fons__tt_renderGlyphBitmap(&renderFont->font, dst, gw-pad*2,gh-pad*2, stash->params.width, scale,scale, g, &renderFont->sdfSettings);
+	}
 
 	// Make sure there is one pixel empty border.
 	dst = &stash->texData[glyph->x0 + glyph->y0 * stash->params.width];
@@ -1262,6 +1337,12 @@ static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned in
 	stash->dirtyRect[3] = fons__maxi(stash->dirtyRect[3], glyph->y1);
 
 	return glyph;
+}
+
+static FONSglyph* fons__getGlyph(FONScontext* stash, FONSfont* font, unsigned int codepoint,
+								 short isize, short iblur)
+{
+	return fons__getGlyphOutline(stash, font, codepoint, isize, iblur, 0);
 }
 
 static void fons__getQuad(FONScontext* stash, FONSfont* font,

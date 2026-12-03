@@ -903,7 +903,14 @@ typedef struct ng_font {
 	ng_string_t name;
 	int font;
 	float size;
+	float outline_width;
+	uint32_t outline_color;
+	float spacing;
+	float line_spacing;
+	float baseline;
 	int32_t indent;
+	uint8_t has_line_spacing;
+	uint32_t props_gen;
 	ng_font_image_entry_t *images;
 } ng_font;
 
@@ -1076,6 +1083,8 @@ typedef struct ng_text_t {
 	ng_string_t text;
 	float *verts;
 	float *tcoords;
+	float *outline_verts;
+	float *outline_tcoords;
 	ng_text_icon_t *icons;
 	uint32_t icon_count;
 	uint32_t *colors;
@@ -1083,6 +1092,8 @@ typedef struct ng_text_t {
 	float bounds_w;
 	float bounds_h;
 	float ascender;
+	float outline_width;
+	uint32_t font_props_gen;
 	uint32_t flags;
 	uint16_t atlas_gen;
 } ng_text_t;
