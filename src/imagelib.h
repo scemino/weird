@@ -229,10 +229,29 @@ static int32_t cmdImageAlpha(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
 	ng_game_image *game_image1 = to_image(vm_get(thread, 0));
 	ng_game_image *game_image2 = to_image(vm_get(thread, 1));
-	// NG_ASSERT(game_image1);
-	// NG_ASSERT(game_image2);
-	// printf("Setting %p.parent = %p\n", game_image2, game_image1);
 	if (game_image2) {
+		// TODO: investigate why we need to do that
+		ng_game_image *slow = game_image1;
+		ng_game_image *fast = game_image1;
+		while (slow) {
+			if (slow == game_image2) {
+				fprintf(stderr, "imageParentChild: parent %p would create a cycle for image %p\n",
+						(void *)game_image1, (void *)game_image2);
+				vm_dump_callstack(thread);
+				return 0;
+			}
+			slow = slow->parent;
+			if (fast && fast->parent)
+				fast = fast->parent->parent;
+			else
+				fast = NULL;
+			if (slow && slow == fast) {
+				fprintf(stderr, "imageParentChild: parent %p already has a cyclic ancestry\n",
+						(void *)game_image1);
+				vm_dump_callstack(thread);
+				return 0;
+			}
+		}
 		game_image2->parent = game_image1;
 		game_image2->child_order = 0;
 		if (game_image1) {

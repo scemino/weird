@@ -256,7 +256,6 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] joystickVibrate
 * [ ] send_key
 * [ ] overlayLightning
-* [ ] fontProps (spacing, baseLine, lineSpacing, indent)
 * [ ] fontProp
 * [ ] refreshUI
 * [ ] quickMessage
@@ -269,6 +268,7 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] fontProps (spacing, baseLine, lineSpacing, indent)
 * [x] keyToString
 * [x] overlayFlashColor
 * [x] iskeydown
