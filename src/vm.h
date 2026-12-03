@@ -2041,11 +2041,11 @@ static void vm_pause_all_threads(uint8_t pause) {
 }
 
 static void vm_stop_all_threads(void) {
+	// A native call can stop its own thread; keep its slot until execution unwinds.
 	for (uint32_t i = 0; i < state->vm.threads.count; i++) {
 		dink_thread_t *t = &state->vm.threads.data[i];
 		if (t->state != THREAD_DEAD) {
 			t->dying = 1;
 		}
 	}
-	state->vm.threads.count = 0;
 }
