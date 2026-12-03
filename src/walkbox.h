@@ -1,6 +1,3 @@
-#define MAX_OPEN_LIST 128
-#define MAX_CLOSED_LIST 512
-
 enum Facing {
 	FACING_NONE = 0,
 	FACING_RIGHT = 1,
@@ -367,7 +364,7 @@ static bool wb_is_in_polygon_complex(ng_polygon_t *poly, ng_point_t *point, bool
 		return false;
 	}
 
-	NG_ASSERT(numPoints < MAX_POLYGON_POINTS);
+	NG_ASSERT(numPoints <= MAX_POLYGON_POINTS);
 	ng_point_t pPrev = poly->points[poly->count - 1];
 	float distPrevSq = (point->x - pPrev.x) * (point->x - pPrev.x) + (point->y - pPrev.y) * (point->y - pPrev.y);
 
@@ -375,22 +372,18 @@ static bool wb_is_in_polygon_complex(ng_polygon_t *poly, ng_point_t *point, bool
 	for (size_t i = 0; i < numPoints; ++i) {
 		NG_ASSERT(i < MAX_POLYGON_POINTS);
 		ng_point_t pCurr = poly->points[i];
-
 		float distCurrSq = (point->x - pCurr.x) * (point->x - pCurr.x) + (point->y - pCurr.y) * (point->y - pCurr.y);
 		float edgeLenSq = (pCurr.x - pPrev.x) * (pCurr.x - pPrev.x) + (pCurr.y - pPrev.y) * (pCurr.y - pPrev.y);
-		float distProductSqrt = sqrtf(distCurrSq * distPrevSq);
-		float collinearityError = (2.0f * distProductSqrt) + distCurrSq + distPrevSq - edgeLenSq;
-
+		float collinearityError = 2.0f * sqrtf(distCurrSq * distPrevSq) + distCurrSq + distPrevSq - edgeLenSq;
 		if (collinearityError < 1e-10f) {
 			return toleranceOnOutside;
 		}
 
 		ng_point_t pMin = (pCurr.x <= pPrev.x) ? pCurr : pPrev;
 		ng_point_t pMax = (pCurr.x <= pPrev.x) ? pPrev : pCurr;
-
 		if (point->x > pMin.x && point->x <= pMax.x) {
-			float crossProduct = (point->x - pMin.x) * (pMax.y - pMin.y) - (point->y - pMin.y) * (pMax.x - pMin.x);
-			if (crossProduct > 0.0f) {
+			float cross = (point->x - pMin.x) * (pMax.y - pMin.y) - (point->y - pMin.y) * (pMax.x - pMin.x);
+			if (cross > 0.0f) {
 				inside = !inside;
 			}
 		}
@@ -482,16 +475,18 @@ static bool wb_do_lines_intersect(ng_point_t p0, ng_point_t p1, ng_point_t p2, n
 		return false;
 	}
 
+	float len1 = sqrtf(lenSq1);
+	ng_point_t direction = {d1.x / len1, d1.y / len1};
 	ng_point_t d2 = {p3.x - p2.x, p3.y - p2.y};
 	ng_point_t deltaP = {p0.x - p2.x, p0.y - p2.y};
-	float det = (d1.y * d2.x) - (d1.x * d2.y);
-	if (fabs(det) < 1.1920929e-07f) {
+	float det = (direction.y * d2.x) - (direction.x * d2.y);
+	if (fabsf(det) < 1.1920929e-07f) {
 		return false;
 	}
 
 	float invDet = 1.0f / det;
-	float t1 = ((deltaP.x * d2.y) - (deltaP.y * d2.x)) * invDet;
-	float t2 = ((deltaP.x * d1.y) - (deltaP.y * d1.x)) * invDet;
+	float t1 = ((deltaP.x * d2.y) - (deltaP.y * d2.x)) * invDet / len1;
+	float t2 = ((deltaP.x * direction.y) - (deltaP.y * direction.x)) * invDet;
 
 	float minBound = epsilon;
 	float maxBound = 1.0f - epsilon;
@@ -507,9 +502,9 @@ static bool wb_do_lines_intersect(ng_point_t p0, ng_point_t p1, ng_point_t p2, n
 	return true;
 }
 
-static bool wb_raycast_edges(joined_walk_polygon_t *walkpoly, ng_point_t start, ng_point_t end, ng_point_t move_dir, ng_point_t *p_out_intersection, ng_point_t *p_out_normal) {
+static bool wb_raycast_edges(joined_walk_polygon_t *walkpoly, ng_point_t start, ng_point_t end, ng_point_t move_dir, ng_point_t *p_out_intersection, ng_point_t *p_out_tangent) {
 	ng_point_t closestIntersection = {0.0f, 0.0f};
-	ng_point_t hitEdgeNormal = {0.0f, 0.0f};
+	ng_point_t hitEdgeTangent = {0.0f, 0.0f};
 
 	float minDistanceSq = FLT_MAX;
 	bool hasHit = false;
@@ -555,17 +550,22 @@ static bool wb_raycast_edges(joined_walk_polygon_t *walkpoly, ng_point_t start, 
 				ng_point_t edgeDir = {edgeEnd.x - edgeStart.x, edgeEnd.y - edgeStart.y};
 				float edgeLenSq = (edgeDir.x * edgeDir.x) + (edgeDir.y * edgeDir.y);
 
-				ng_point_t edgeNormal = {0.0f, 0.0f};
+				ng_point_t edgeTangent = {0.0f, 0.0f};
 				if (edgeLenSq > 1.1920929e-07f) { // FLT_EPSILON
 					float invLen = 1.0f / sqrtf(edgeLenSq);
-					edgeNormal.x = edgeDir.y * invLen;
-					edgeNormal.y = -edgeDir.x * invLen;
+					edgeTangent.x = edgeDir.x * invLen;
+					edgeTangent.y = edgeDir.y * invLen;
+				}
+
+				// Ignore edges crossed toward their walkable side.
+				if (edgeTangent.x * move_dir.y - edgeTangent.y * move_dir.x > 0.0f) {
+					continue;
 				}
 
 				if (distSq < minDistanceSq) {
 					minDistanceSq = distSq;
 					closestIntersection = intersectionPoint;
-					hitEdgeNormal = edgeNormal;
+					hitEdgeTangent = edgeTangent;
 					hasHit = true;
 				}
 			}
@@ -576,8 +576,8 @@ static bool wb_raycast_edges(joined_walk_polygon_t *walkpoly, ng_point_t start, 
 		*p_out_intersection = closestIntersection;
 	}
 
-	if (p_out_normal) {
-		*p_out_normal = hitEdgeNormal;
+	if (p_out_tangent) {
+		*p_out_tangent = hitEdgeTangent;
 	}
 
 	return hasHit;
@@ -598,8 +598,8 @@ static ng_point_t wb_closest_intersection(joined_walk_polygon_t *poly, ng_point_
 	}
 
 	ng_point_t intersectionPoint = {0.0f, 0.0f};
-	ng_point_t hitNormal = {0.0f, 0.0f};
-	bool hit = wb_raycast_edges(poly, start, end, normalizedDir, &intersectionPoint, &hitNormal);
+	ng_point_t hitTangent = {0.0f, 0.0f};
+	bool hit = wb_raycast_edges(poly, start, end, normalizedDir, &intersectionPoint, &hitTangent);
 	if (!hit) {
 		return out_result;
 	}
@@ -612,42 +612,42 @@ static ng_point_t wb_closest_intersection(joined_walk_polygon_t *poly, ng_point_
 	float remainingDist = totalDistance - hitDist;
 
 	for (int iter = 0; iter < 10 && remainingDist > 0.0f; ++iter) {
-		float dot = normalizedDir.x * hitNormal.x + normalizedDir.y * hitNormal.y;
+		float dot = normalizedDir.x * hitTangent.x + normalizedDir.y * hitTangent.y;
 
-		if (fabsf(dot) > state->wb_edge_sliding_limit) {
+		if (fabsf(dot) < state->wb_edge_sliding_limit) {
 			break;
 		}
 
 		ng_point_t shiftedPoint;
-		shiftedPoint.x = intersectionPoint.x - (-hitNormal.x * state->wb_edge_sliding_margin);
-		shiftedPoint.y = intersectionPoint.y - (-hitNormal.y * state->wb_edge_sliding_margin);
+		shiftedPoint.x = intersectionPoint.x - hitTangent.y * state->wb_edge_sliding_margin;
+		shiftedPoint.y = intersectionPoint.y + hitTangent.x * state->wb_edge_sliding_margin;
 
-		ng_point_t fudgedPoint;
-		wb_fudgePointInPoly(poly, shiftedPoint, &fudgedPoint);
+		ng_point_t fudgedPoint = shiftedPoint;
+		if (!wb_fudgePointInPoly(poly, shiftedPoint, &fudgedPoint)) {
+			fprintf(stderr, "Couldnt find a valid point while sliding along a walkbox edge\n");
+		}
 
 		ng_point_t slideTarget;
 		slideTarget.x = fudgedPoint.x + normalizedDir.x * remainingDist;
 		slideTarget.y = fudgedPoint.y + normalizedDir.y * remainingDist;
 
-		hit = wb_raycast_edges(poly, fudgedPoint, slideTarget, normalizedDir, &intersectionPoint, &hitNormal);
+		hit = wb_raycast_edges(poly, fudgedPoint, slideTarget, normalizedDir, &intersectionPoint, &hitTangent);
 
 		if (!hit) {
 			if (wb_is_in_polygon(poly, &slideTarget)) {
 				out_result = slideTarget;
+				break;
 			}
-			break;
+		} else {
+			float stepDistX = intersectionPoint.x - start.x;
+			float stepDistY = intersectionPoint.y - start.y;
+			float stepDist = sqrtf(stepDistX * stepDistX + stepDistY * stepDistY);
+
+			if (stepDist > state->wb_edge_sliding_deadzone) {
+				remainingDist -= stepDist;
+				out_result = intersectionPoint;
+			}
 		}
-
-		float stepDistX = intersectionPoint.x - start.x;
-		float stepDistY = intersectionPoint.y - start.y;
-		float stepDist = sqrtf(stepDistX * stepDistX + stepDistY * stepDistY);
-
-		if (stepDist <= state->wb_edge_sliding_deadzone) {
-			break;
-		}
-
-		remainingDist -= stepDist;
-		out_result = intersectionPoint;
 	}
 
 	return out_result;
@@ -663,6 +663,9 @@ static void wb_line_with_points(ng_polygon_t *pResult, ng_point_t currentStart, 
 static bool wb_polygon_in_line_of_sight(ng_polygon_t *this, ng_point_t *start, ng_point_t *end, bool polygonIsHole) {
 	bool checkInside = !polygonIsHole;
 
+	if (this->count == 0) {
+		return polygonIsHole;
+	}
 	if (wb_is_in_polygon_complex(this, start, checkInside) != checkInside) {
 		return false;
 	}
@@ -670,45 +673,28 @@ static bool wb_polygon_in_line_of_sight(ng_polygon_t *this, ng_point_t *start, n
 		return false;
 	}
 
-	float dx = fabs(end->x - start->x);
-	float dy = fabs(end->y - start->y);
-
-	if (dx <= 1.0f && dy <= 1.0f) {
+	if (fabsf(end->x - start->x) <= 1.0f && fabsf(end->y - start->y) <= 1.0f) {
 		return true;
 	}
 
-	size_t pointCount = this->count;
-	const float thresholdSq = 4.0f;
-
-	for (size_t i = 0; i < pointCount; ++i) {
-		ng_point_t *p2 = &this->points[i];
-		ng_point_t *p3 = &this->points[(i + 1) % pointCount];
-
-		ng_point_t intersectionPoint;
-		if (wb_do_lines_intersect(*start, *end, *p2, *p3, 0, &intersectionPoint)) {
-			float distToStartSq = (intersectionPoint.x - start->x) * (intersectionPoint.x - start->x) + (intersectionPoint.y - start->y) * (intersectionPoint.y - start->y);
-
-			if (distToStartSq > thresholdSq) {
-				float distToEndSq = (intersectionPoint.x - end->x) * (intersectionPoint.x - end->x) + (intersectionPoint.y - end->y) * (intersectionPoint.y - end->y);
-
-				if (distToEndSq > thresholdSq) {
-					return false;
-				}
+	for (size_t i = 0; i < this->count; ++i) {
+		ng_point_t intersection;
+		ng_point_t a = this->points[i];
+		ng_point_t b = this->points[(i + 1) % this->count];
+		if (wb_do_lines_intersect(*start, *end, a, b, 0.0f, &intersection)) {
+			float startDx = intersection.x - start->x;
+			float startDy = intersection.y - start->y;
+			float endDx = intersection.x - end->x;
+			float endDy = intersection.y - end->y;
+			if (startDx * startDx + startDy * startDy > 4.0f &&
+				endDx * endDx + endDy * endDy > 4.0f) {
+				return false;
 			}
 		}
 	}
 
-	ng_point_t midpoint = {
-		(start->x + end->x) * 0.5f,
-		(start->y + end->y) * 0.5f};
-
-	bool midpointIsInside = wb_is_in_polygon_complex(this, &midpoint, checkInside);
-
-	if (polygonIsHole) {
-		return !midpointIsInside;
-	}
-
-	return midpointIsInside;
+	ng_point_t midpoint = {(start->x + end->x) * 0.5f, (start->y + end->y) * 0.5f};
+	return wb_is_in_polygon_complex(this, &midpoint, checkInside) == checkInside;
 }
 
 static bool wb_joined_walk_in_line_of_sight(joined_walk_polygon_t *this, ng_point_t *start, ng_point_t *end) {
@@ -928,9 +914,9 @@ static void wb_do_a_star_search(ng_polygon_t *pResult, joined_walk_polygon_t *th
 		return;
 	}
 
-	path_node_t *openList[MAX_OPEN_LIST];
+	path_node_t *openList[MAX_PATH_NODES];
 	uint32_t open_list_count = 1;
-	path_node_t *closedList[MAX_CLOSED_LIST];
+	path_node_t *closedList[MAX_PATH_NODES];
 	uint32_t closed_list_count = 0;
 
 	openList[0] = start_node;
@@ -942,7 +928,7 @@ static void wb_do_a_star_search(ng_polygon_t *pResult, joined_walk_polygon_t *th
 		float lowest_FS_core = FLT_MAX;
 
 		for (uint32_t i = 0; i < open_list_count; ++i) {
-			NG_ASSERT(i < MAX_OPEN_LIST);
+			NG_ASSERT(i < MAX_PATH_NODES);
 			path_node_t *node = openList[i];
 			if (node->f_score < lowest_FS_core) {
 				lowest_FS_core = node->f_score;
@@ -957,13 +943,21 @@ static void wb_do_a_star_search(ng_polygon_t *pResult, joined_walk_polygon_t *th
 		if (current == end_node) {
 			path_node_t *path_walker = current;
 			while (path_walker) {
-				NG_ASSERT(pResult->count < MAX_POLYGON_POINTS);
+				if (pResult->count >= MAX_POLYGON_POINTS) {
+					fprintf(stderr, "Walkbox path exceeds the maximum number of points\n");
+					pResult->count = 0;
+					return;
+				}
 				pResult->points[pResult->count++] = path_walker->location;
 				path_walker = path_walker->parent;
 			}
 
 			if (p_additional_start_point) {
-				NG_ASSERT(pResult->count < MAX_POLYGON_POINTS);
+				if (pResult->count >= MAX_POLYGON_POINTS) {
+					fprintf(stderr, "Walkbox path exceeds the maximum number of points\n");
+					pResult->count = 0;
+					return;
+				}
 				pResult->points[pResult->count++] = *p_additional_start_point;
 			}
 
@@ -972,14 +966,14 @@ static void wb_do_a_star_search(ng_polygon_t *pResult, joined_walk_polygon_t *th
 		}
 
 		for (uint32_t i = 0; i < open_list_count; ++i) {
-			NG_ASSERT(i < MAX_OPEN_LIST);
+			NG_ASSERT(i < MAX_PATH_NODES);
 			if (openList[i] == current) {
-				openList[i] = openList[open_list_count - 1];
+				memmove(&openList[i], &openList[i + 1], (open_list_count - i - 1) * sizeof(*openList));
 				--open_list_count;
 				break;
 			}
 		}
-		NG_ASSERT(closed_list_count < MAX_CLOSED_LIST);
+		NG_ASSERT(closed_list_count < MAX_PATH_NODES);
 		closedList[closed_list_count++] = current;
 
 		if (current->needs_linking) {
@@ -999,7 +993,7 @@ static void wb_do_a_star_search(ng_polygon_t *pResult, joined_walk_polygon_t *th
 					path_node_t *neighbor = link->node;
 					bool isInClosedList = false;
 					for (uint32_t i = 0; i < closed_list_count; ++i) {
-						NG_ASSERT(i < MAX_CLOSED_LIST);
+						NG_ASSERT(i < MAX_PATH_NODES);
 						if (closedList[i] == neighbor) {
 							isInClosedList = true;
 							break;
@@ -1012,7 +1006,7 @@ static void wb_do_a_star_search(ng_polygon_t *pResult, joined_walk_polygon_t *th
 					float tentativeGScore = current->g_score + link->score;
 					bool isNewNode = true;
 					for (uint32_t i = 0; i < open_list_count; ++i) {
-						NG_ASSERT(i < MAX_OPEN_LIST);
+						NG_ASSERT(i < MAX_PATH_NODES);
 						if (openList[i] == neighbor) {
 							isNewNode = false;
 							break;
@@ -1024,7 +1018,7 @@ static void wb_do_a_star_search(ng_polygon_t *pResult, joined_walk_polygon_t *th
 						neighbor->f_score = tentativeGScore + distance(neighbor->location, end_node->location);
 
 						if (isNewNode) {
-							NG_ASSERT(open_list_count < MAX_OPEN_LIST);
+							NG_ASSERT(open_list_count < MAX_PATH_NODES);
 							openList[open_list_count++] = neighbor;
 						}
 					}
@@ -1035,6 +1029,7 @@ static void wb_do_a_star_search(ng_polygon_t *pResult, joined_walk_polygon_t *th
 }
 
 static bool wb_joined_walk_find_walk_path(joined_walk_polygon_t *this, ng_point_t start, ng_point_t end, uint32_t options, ng_point_t *pAdditionalStartPoint, ng_polygon_t *pResult) {
+	pResult->count = 0;
 	ng_point_t currentStart = start;
 	ng_point_t currentEnd = end;
 
@@ -1088,6 +1083,10 @@ static bool wb_joined_walk_find_walk_path(joined_walk_polygon_t *this, ng_point_
 		return true;
 	}
 
+	if (this->path_nodes_count > MAX_PATH_NODES - 2) {
+		fprintf(stderr, "Walkbox graph has no room for start and end nodes\n");
+		return false;
+	}
 	NG_ASSERT(this->path_nodes_count < MAX_PATH_NODES);
 	path_node_t *startNode = &this->path_nodes[this->path_nodes_count];
 	startNode->location = currentStart;

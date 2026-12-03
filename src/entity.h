@@ -1993,13 +1993,13 @@ static int32_t dir_from_angle2(int32_t angle, int32_t current_dir, int32_t side_
 	// ------------------------------------------------------------------
 	// Sector 3: [225° .. 315°] (around 270° - LEFT)
 	// ------------------------------------------------------------------
-	if (angle < (270 - side_cone) && (current_dir & DIR_BACK))
-		return DIR_BACK;
+	if (angle < (270 - side_cone) && (current_dir & DIR_FRONT))
+		return DIR_FRONT;
 
-	if (angle <= (270 + side_cone) || !(current_dir & DIR_FRONT))
+	if (angle <= (270 + side_cone) || !(current_dir & DIR_BACK))
 		return DIR_LEFT;
 
-	return DIR_FRONT;
+	return DIR_BACK;
 }
 
 static void obj_lock_facing(entity_t *self, uint8_t dir) {
@@ -2284,7 +2284,7 @@ static void obj_walk_to(entity_t *this, ng_point_t target_pos, int32_t dest_dir)
 			_obj_walk_to(this, target_pos, dest_dir);
 		}
 	} else {
-		vm_call_root_func_a(NG_STRING("_receiveActorWalkToAbort"), 0, 0, 0);
+		vm_call_root_func_a(NG_STRING("_receiveActorWalkToAbort"), 0, &this->table, 1);
 	}
 }
 
@@ -2961,9 +2961,9 @@ static void obj_rebuilt_walkboxes(entity_t *this) {
 	path_copy(&this->full_walk_path, &path_object);
 
 	ng_point_t default_point = {-1000000.0f, -1000000.0f};
-	path_remove_first_point(&path_object, default_point);
+	path_remove_first_point(&this->walk_path, default_point);
 	int32_t walk_dest_dir = this->walk_dest_dir;
-	ng_point_t dest_dir = path_first_point(&path_object, default_point);
+	ng_point_t dest_dir = path_first_point(&this->walk_path, default_point);
 
 	_obj_walk_to(this, dest_dir, walk_dest_dir);
 }
