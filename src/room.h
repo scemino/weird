@@ -447,6 +447,10 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
 			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_key"), ng_string(arena, key.data, key.size));
 			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_type"), ng_integer((int)obj->type));
 			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_room_id"), ng_integer(room->id));
+
+			if (obj->type != ENTITY_TYPE_SPOT && obj->init_state.size && !ng_dict_has_key(ng_dict(obj_table), NG_STRING("init_state"))) {
+				ng_dict_set(arena, ng_dict(obj_table), NG_STRING("init_state"), ng_string(arena, obj->init_state.data, obj->init_state.size));
+			}
 		}
 
 		obj->scale = (ng_point_t){1.0f, 1.0f};

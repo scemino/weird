@@ -41,7 +41,7 @@
 ## Known Bugs
 
 * [ ] framedPicture icon is not correct in inventory
-* [ ] wally's door is initially damaged
+* [x] wally's door is initially damaged
 * [x] Carla is stuck near her bedroom
 * [x] waiting for an event that never occurs
 * [x] The hint book does not work
