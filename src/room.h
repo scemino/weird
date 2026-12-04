@@ -1837,3 +1837,8 @@ static void room_attach_to_layer(ng_room *room, entity_t *e, int32_t layer) {
 	e->layer = layer;
 	NG_ASSERT(layer >= -5 && layer < (MAX_LAYERS-5));
 }
+
+static ng_point_t room_find_walk_point(ng_room *r, int set, ng_point_t pos) {
+    (void)set;
+    return wb_find_walk_point(&r->walkboxes, pos, WB_INVALID_POINT);
+}

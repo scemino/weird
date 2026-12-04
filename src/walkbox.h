@@ -1,3 +1,6 @@
+#define WB_INVALID_COORD (-1234567.0f)
+#define WB_INVALID_POINT ((ng_point_t){ WB_INVALID_COORD, WB_INVALID_COORD })
+
 enum Facing {
 	FACING_NONE = 0,
 	FACING_RIGHT = 1,
@@ -1295,46 +1298,102 @@ static int32_t wb_walkboxes_hidden(walkboxes_t *walkboxes, ng_string_t name, uin
 	return 0;
 }
 
-// static ng_point_t wb_findWalkPoint(walkboxes_t* this, ng_point_t from, ng_point_t pos) {
-//     ng_point_t build_pt = wb_build_graph(this, 0);
-//     int32_t _number = -1;
+static bool wb_poly_is_in_polygon(ng_polygon_t *poly, ng_point_t point) {
+    int n = poly->count;
+    bool inside = false;
+    float px = point.x, py = point.y;
 
-//     if (build_pt.x != -1234567.0f || build_pt.y != -1234567.0f) {
-//         ng_point_t dummy_pos = { -1234567.0f, -1234567.0f };
+    for (int i = 0, j = n - 1; i < n; j = i++) {
+        ng_point_t pi = poly->points[i];
+        ng_point_t pj = poly->points[j];
 
-//         walkbox_t* box = wb_find_walkbox_at_point(this, build_pt, dummy_pos);
-//         if (box) {
-//             _number = box->number;
-//         }
-//     }
+        if (pi.y == pj.y && py == pi.y && ((px >= pi.x && pj.x >= px) || (px <= pi.x && px >= pj.x)))
+            return true;
 
-//     ng_point_t result = pos;
+        if (pi.x == pj.x && px == pi.x && ((py >= pi.y && pj.y >= py) || (py <= pi.y && py >= pj.y)))
+            return true;
 
-//     float min_distance = 3.402823466e+38f;
+        if ((pi.y > py) != (pj.y > py) && !((pj.x - pi.x) * (py - pi.y) / (pj.y - pi.y) + pi.x <= px))
+            inside = !inside;
+    }
+    return inside;
+}
 
-//     for (uint32_t i = 0; i < this->walkboxes_count; i++) {
-//         walkbox_t* box = &this->walkboxes[i];
-//         if (!box || box->hidden || !box->polygon.count)
-//             continue;
+static ng_point_t wb_poly_closest_point(ng_polygon_t *poly, ng_point_t point, ng_point_t *line_start, ng_point_t *line_end) {
+    if (wb_poly_is_in_polygon(poly, point))
+        return point;
 
-//         if (_number != -1 && !(box->flags & (1U << (_number - 1))))
-//             continue;
+    ng_point_t result = point;
+    float best = FLT_MAX;
+    int n = poly->count;
 
-//         ng_point_t temp_pt;
-//         ng_point_t closest = wb_closestPointTo(&box->polygon, &temp_pt, pos, NULL, NULL);
+    for (int i = 0; i < n; i++) {
+        ng_point_t p1 = poly->points[i];
+        ng_point_t p2 = poly->points[(i == n - 1) ? 0 : i + 1];
 
-//         if (closest) {
-//             float dx = closest->x - from.x;
-//             float dy = closest->y - from.y;
-//             float distance = sqrtf((dx * dx) + (dy * dy));
+        ng_point_t c = wb_closest_point_to_line(point, p1, p2);
+        float dx = c.x - point.x;
+        float dy = c.y - point.y;
+        float d  = sqrtf(dy*dy + dx*dx);
 
-//             if (distance <= min_distance) {
-//                 result.x = closest->x;
-//                 result.y = closest->y;
-//                 min_distance = distance;
-//             }
-//         }
-//     }
+        if (best <= d) continue;
+        best = d;
+        result = c;
+        if (line_start) *line_start = p1;
+        if (line_end)   *line_end   = p2;
+    }
+    return result;
+}
 
-//     return result;
-// }
+static walkbox_t *wb_find_walkbox_at_point(walkboxes_t *wbs, ng_point_t from, ng_point_t ref) {
+    wb_build_graph(wbs, false);
+
+    int number = -1;
+    if (ref.x != WB_INVALID_COORD || ref.y != WB_INVALID_COORD) {
+        walkbox_t *wb = wb_find_walkbox_at_point(wbs, ref, WB_INVALID_POINT);
+        if (wb) number = wb->number;
+    }
+
+    ng_point_t p = { (float)(int)from.x, (float)(int)from.y };
+
+    for (int i = 0; i < wbs->walkboxes_count; i++) {
+        walkbox_t *wb = &wbs->walkboxes[i];
+        if (wb_poly_is_in_polygon(&wb->polygon, p) &&
+            (number == -1 || ((wb->connected_to >> (number - 1)) & 1)))
+            return wb;
+    }
+    return NULL;
+}
+
+static ng_point_t wb_find_walk_point(walkboxes_t *wbs, ng_point_t from, ng_point_t ref) {
+    wb_build_graph(wbs, false);
+
+    int number = -1;
+    if (ref.x != WB_INVALID_COORD || ref.y != WB_INVALID_COORD) {
+        walkbox_t *wb = wb_find_walkbox_at_point(wbs, ref, WB_INVALID_POINT);
+        if (wb) number = wb->number;
+    }
+
+    ng_point_t result = from;
+    int best = INT32_MAX;
+
+    for (uint32_t i = 0; i < wbs->walkboxes_count; i++) {
+        walkbox_t *wb = &wbs->walkboxes[i];
+        if (!wb->polygon.count || wb->hidden)
+            continue;
+        if (number != -1 && !((wb->connected_to >> (number - 1)) & 1))
+            continue;
+
+        ng_point_t c = wb_poly_closest_point(&wb->polygon, from, NULL, NULL);
+        float cx = (float)(int)c.x;
+        float cy = (float)(int)c.y;
+        float dx = cx - from.x;
+        float dy = cy - from.y;
+        float d  = sqrtf(dx*dx + dy*dy);
+
+        if ((float)best <= d) continue;
+        result = (ng_point_t){ cx, cy };
+        best = (int)d;
+    }
+    return result;
+}

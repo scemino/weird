@@ -40,8 +40,9 @@
 
 ## Known Bugs
 
-* [ ] Carla is stuck near her bedroom
 * [ ] framedPicture icon is not correct in inventory
+* [ ] wally's door is initially damaged
+* [x] Carla is stuck near her bedroom
 * [x] waiting for an event that never occurs
 * [x] The hint book does not work
 * [x] random crash in savegame_create_save_dictionary

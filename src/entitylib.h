@@ -264,7 +264,7 @@ static int32_t cmdEntityAt(dink_thread_t *thread, uint32_t num_params) {
 
 			if (!target_entity) {
 				room = vm_get_room(thread, 1);
-				if (!room || str_cequals(room->key, "Void")) {
+				if (room && str_cequals(room->key, "Void")) {
 					is_void_room = true;
 				}
 			} else {
@@ -756,8 +756,7 @@ static int32_t cmdObjectRotate(dink_thread_t *thread, uint32_t num_params) {
 		float to = to_float(vm_get(thread, 4));
 		ng_motor_from_to_float(&e->rotate_motor, from, to, duration, easing);
 	} else {
-		// TODO:
-		fprintf(stderr, "TODO: objectRotate\n");
+		fprintf(stderr, "objectRotate invalid number of parameters\n");
 	}
 	return 0;
 }

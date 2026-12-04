@@ -8,6 +8,7 @@ static void room_find_walk_path(ng_polygon_t *result, ng_room *this, int32_t set
 static void obj_walk_to(entity_t *this, ng_point_t target_pos, int32_t dest_dir);
 static void _obj_walk_to(entity_t *e, ng_point_t dest_pos, int32_t final_dir);
 static void ps_particle_system_fast_forward(particle_system_t *self, float seconds);
+static ng_point_t room_find_walk_point(ng_room *r, int set, ng_point_t pos);
 
 #define FLAG_CLAMP_SAYLINE_MARGIN (0x100000)
 #define DEG_TO_RAD (0.0174532924f)
@@ -2681,12 +2682,8 @@ static void obj_put_at(entity_t *this, ng_point_t pos, int32_t dir) {
 
 	ng_point_t final_pos = pos;
 	if (this->room_id != 0 && this->use_walkbox_set != 0) {
-		if (this->room) {
-			// TODO:
-			// ng_point_t clamped_point = (ng_point_t){ 0.0f, 0.0f };
-			// wb_room_find_walk_point(this->room, &clamped_point, this->use_walkbox_set, pos);
-			// final_pos = clamped_point;
-		}
+		ng_point_t snapped = { (float)(int)pos.x, (float)(int)pos.y };
+		final_pos = room_find_walk_point(this->room, this->use_walkbox_set, snapped);
 	}
 
 	obj_stop_walking(this);
