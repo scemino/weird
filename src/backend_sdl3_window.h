@@ -1,12 +1,12 @@
 #include "backend_sdl3_imgui.h"
 
 static SDL_Window *backend_window;
-static SDL_GPUTexture *backend_target, *backend_msaa, *backend_swapchain;
+static SDL_GPUTexture *backend_target, *backend_scene_target, *backend_msaa, *backend_swapchain;
 static SDL_GPUCommandBuffer *backend_commands;
 static SDL_GPURenderPass *backend_pass;
 static SDL_GPUTransferBuffer *backend_capture;
 static Uint32 backend_target_width, backend_target_height, backend_capture_width, backend_capture_height;
-static bool backend_running, backend_capture_requested, backend_capture_ready;
+static bool backend_running, backend_capture_requested, backend_capture_ready, backend_postprocess_active;
 static double backend_elapsed;
 
 static int backend_window_width(void) {
@@ -66,8 +66,15 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 	if (backend_target && backend_target_width == width && backend_target_height == height)
 		return;
 	if (backend_target) SDL_ReleaseGPUTexture(backend_device, backend_target);
+	if (backend_scene_target) SDL_ReleaseGPUTexture(backend_device, backend_scene_target);
 	if (backend_msaa) SDL_ReleaseGPUTexture(backend_device, backend_msaa);
 	backend_target = SDL_CreateGPUTexture(backend_device, &(SDL_GPUTextureCreateInfo){
+		.type = SDL_GPU_TEXTURETYPE_2D, .format = backend_render_format,
+		.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
+		.width = width, .height = height, .layer_count_or_depth = 1, .num_levels = 1,
+		.sample_count = SDL_GPU_SAMPLECOUNT_1,
+	});
+	backend_scene_target = SDL_CreateGPUTexture(backend_device, &(SDL_GPUTextureCreateInfo){
 		.type = SDL_GPU_TEXTURETYPE_2D, .format = backend_render_format,
 		.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
 		.width = width, .height = height, .layer_count_or_depth = 1, .num_levels = 1,
@@ -82,25 +89,33 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 			.sample_count = backend_sample_count,
 		});
 	}
-	if (!backend_target || (backend_sample_count != SDL_GPU_SAMPLECOUNT_1 && !backend_msaa))
+	if (!backend_target || !backend_scene_target ||
+		(backend_sample_count != SDL_GPU_SAMPLECOUNT_1 && !backend_msaa))
 		backend_sdl_fail("Failed to create SDL GPU render target", NULL);
 	backend_target_width = width;
 	backend_target_height = height;
 }
 
-static void backend_render_begin(void) {
+static void backend_render_acquire(void) {
 	backend_commands = SDL_AcquireGPUCommandBuffer(backend_device);
 	if (!backend_commands)
 		backend_sdl_fail("Failed to acquire SDL GPU frame", NULL);
 	Uint32 width = 0, height = 0;
 	if (!SDL_WaitAndAcquireGPUSwapchainTexture(backend_commands, backend_window, &backend_swapchain, &width, &height))
 		backend_sdl_fail("Failed to acquire SDL GPU swapchain", NULL);
-	backend_sdl3_upload(backend_commands);
-	backend_sdl3_imgui_prepare(backend_commands);
 	backend_pass = NULL;
 	if (!backend_swapchain)
 		return;
 	backend_sdl3_resize_target(width, height);
+}
+
+static void backend_render_begin(void) {
+	backend_render_acquire();
+	backend_postprocess_active = false;
+	if (!backend_swapchain)
+		return;
+	backend_sdl3_upload(backend_commands);
+	backend_sdl3_imgui_prepare(backend_commands);
 	SDL_GPUColorTargetInfo target = {
 		.texture = backend_msaa ? backend_msaa : backend_target,
 		.load_op = SDL_GPU_LOADOP_CLEAR,
@@ -113,9 +128,59 @@ static void backend_render_begin(void) {
 		backend_sdl_fail("Failed to begin SDL GPU frame", NULL);
 }
 
+static void backend_render_begin_postprocess(void) {
+	backend_render_acquire();
+	backend_postprocess_active = true;
+}
+
+static void backend_render_prepare(void) {
+	backend_sdl3_upload(backend_commands);
+	if (!backend_swapchain)
+		return;
+	backend_sdl3_imgui_prepare(backend_commands);
+	SDL_GPUTexture *target_texture = backend_postprocess_active
+										? (backend_msaa ? backend_msaa : backend_scene_target)
+										: (backend_msaa ? backend_msaa : backend_target);
+	SDL_GPUColorTargetInfo target = {
+		.texture = target_texture,
+		.load_op = SDL_GPU_LOADOP_CLEAR,
+		.store_op = backend_msaa ? SDL_GPU_STOREOP_RESOLVE : SDL_GPU_STOREOP_STORE,
+		.resolve_texture = backend_msaa ? (backend_postprocess_active ? backend_scene_target : backend_target) : NULL,
+		.clear_color = {0, 0, 0, 1},
+	};
+	backend_pass = SDL_BeginGPURenderPass(backend_commands, &target, 1, NULL);
+	if (!backend_pass)
+		backend_sdl_fail("Failed to begin SDL GPU frame", NULL);
+}
+
+static backend_texture_t backend_render_texture(void) {
+	return (backend_texture_t){
+		.texture = backend_scene_target,
+		.width = (int)backend_target_width,
+		.height = (int)backend_target_height,
+	};
+}
+
 static void backend_render_layer(int layer) {
 	if (backend_pass)
-		backend_sdl3_draw_layer(backend_pass, layer);
+		backend_sdl3_draw_layer(backend_commands, backend_pass, layer);
+}
+
+static void backend_render_effect(void) {
+	if (!backend_pass || !backend_postprocess_active)
+		return;
+	SDL_EndGPURenderPass(backend_pass);
+	backend_pass = NULL;
+	SDL_GPUColorTargetInfo target = {
+		.texture = backend_target,
+		.load_op = SDL_GPU_LOADOP_CLEAR,
+		.store_op = SDL_GPU_STOREOP_STORE,
+		.clear_color = {0, 0, 0, 1},
+	};
+	backend_pass = SDL_BeginGPURenderPass(backend_commands, &target, 1, NULL);
+	if (!backend_pass)
+		backend_sdl_fail("Failed to begin SDL GPU postprocess output pass", NULL);
+	backend_sdl3_draw_layer(backend_commands, backend_pass, -2);
 }
 
 static void backend_imgui_render(void) {

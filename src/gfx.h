@@ -121,8 +121,32 @@ static void gfx_draw_sprite(ng_image *sprite, color_t color) {
 		py1 = h * 0.5f;
 	}
 
-	backend_begin_quads();
 	backend_color4f(color.r, color.g, color.b, color.a);
+	if (gfx_deform && gfx_deform->kind != DEFORM_NONE) {
+		// split the quad so that the vertex shader has inner vertices to move
+		const float bounds[4] = {px0, py0, px1 - px0, py1 - py0};
+		deform_begin(gfx_deform, bounds);
+		int cols, rows;
+		deform_grid(gfx_deform, bounds, &cols, &rows);
+		for (int j = 0; j <= rows; j++) {
+			float fy = (float)j / rows;
+			for (int i = 0; i <= cols; i++) {
+				float fx = (float)i / cols;
+				deform_vertex(px0 + (px1 - px0) * fx, py0 + (py1 - py0) * fy,
+							  tx0 + (tx1 - tx0) * fx, ty1 + (ty0 - ty1) * fy);
+			}
+		}
+		for (int j = 0; j < rows; j++) {
+			for (int i = 0; i < cols; i++) {
+				unsigned a = (unsigned)(j * (cols + 1) + i), b = a + 1, c = a + (unsigned)(cols + 1), d = c + 1;
+				deform_index(a); deform_index(b); deform_index(d);
+				deform_index(a); deform_index(d); deform_index(c);
+			}
+		}
+		deform_end();
+		return;
+	}
+	backend_begin_quads();
 	backend_vertex2f_uv2f(px0, py0, tx0, ty1);
 	backend_vertex2f_uv2f(px1, py0, tx1, ty1);
 	backend_vertex2f_uv2f(px1, py1, tx1, ty0);

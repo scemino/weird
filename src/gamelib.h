@@ -404,14 +404,68 @@ static int32_t cmdOverlayFlashColor(dink_thread_t *thread, uint32_t num_params) 
 }
 
 static int32_t cmdDistortionFilter(dink_thread_t *thread, uint32_t num_params) {
-	fprintf(stderr, "TODO: distortionFilter\n");
-	vm_dump_callstack(thread);
+	(void)num_params;
+	ng_value_t props = vm_get(thread, 0);
+	if (props.type != NGDictionary) {
+		fprintf(stderr, "distortionFilter expects a dictionary\n");
+		vm_dump_callstack(thread);
+		return 0;
+	}
+
+	ng_dictionary_t *dict = ng_dict(props);
+	if (!state->scene.distortion.configured) {
+		state->scene.distortion.configured = true;
+		state->scene.distortion.amount = 4.0f;
+		state->scene.distortion.frequency = (ng_point_t){10.0f, 10.0f};
+		state->scene.distortion.amplitude = (ng_point_t){1.0f, 1.0f};
+		state->scene.distortion.speed = (ng_point_t){1.0f, 1.0f};
+	}
+	if (ng_dict_has_key(dict, NG_STRING("enabled")))
+		state->scene.distortion.enabled = to_int(ng_dict_get(dict, NG_STRING("enabled"))) != 0;
+	if (ng_dict_has_key(dict, NG_STRING("amount")))
+		state->scene.distortion.amount = to_float(ng_dict_get(dict, NG_STRING("amount")));
+	if (ng_dict_has_key(dict, NG_STRING("frequency")))
+		state->scene.distortion.frequency = ng_dict_point_or(dict, NG_STRING("frequency"), (ng_point_t){0.0f, 0.0f});
+	if (ng_dict_has_key(dict, NG_STRING("amplitude")))
+		state->scene.distortion.amplitude = ng_dict_point_or(dict, NG_STRING("amplitude"), (ng_point_t){0.0f, 0.0f});
+	if (ng_dict_has_key(dict, NG_STRING("speed")))
+		state->scene.distortion.speed = ng_dict_point_or(dict, NG_STRING("speed"), (ng_point_t){0.0f, 0.0f});
 	return 0;
 }
 
 static int32_t cmdSpyglassFilter(dink_thread_t *thread, uint32_t num_params) {
-	fprintf(stderr, "TODO: spyglassFilter\n");
-	vm_dump_callstack(thread);
+	(void)num_params;
+	ng_value_t props = vm_get(thread, 0);
+	if (props.type != NGDictionary) {
+		fprintf(stderr, "spyglassFilter expects a dictionary\n");
+		vm_dump_callstack(thread);
+		return 0;
+	}
+
+	ng_dictionary_t *dict = ng_dict(props);
+	if (ng_dict_has_key(dict, NG_STRING("enabled")))
+		state->scene.spyglass.enabled = to_int(ng_dict_get(dict, NG_STRING("enabled"))) != 0;
+
+	state->scene.spyglass.iris_radius = ng_dict_has_key(dict, NG_STRING("radius"))
+										   ? to_float(ng_dict_get(dict, NG_STRING("radius")))
+										   : 0.9f;
+	if (ng_dict_has_key(dict, NG_STRING("origin"))) {
+		state->scene.spyglass.iris_origin =
+			ng_dict_point_or(dict, NG_STRING("origin"), (ng_point_t){0.0f, 0.0f});
+	} else {
+		ng_point_t screen_size;
+		scene_screen_size(&screen_size, LAYOUT_POINTS);
+		state->scene.spyglass.iris_origin = (ng_point_t){screen_size.x * 0.5f, screen_size.y * 0.5f};
+	}
+	state->scene.spyglass.iris_color = ng_dict_has_key(dict, NG_STRING("color"))
+										  ? color_from_argb(to_int(ng_dict_get(dict, NG_STRING("color"))))
+										  : (color_t){1.0f, 1.0f, 1.0f, 1.0f};
+	state->scene.spyglass.distortion = ng_dict_has_key(dict, NG_STRING("distortion"))
+										  ? to_float(ng_dict_get(dict, NG_STRING("distortion")))
+										  : 0.05f;
+	state->scene.spyglass.overlay_color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
+	if (ng_dict_has_key(dict, NG_STRING("overlay")))
+		state->scene.spyglass.overlay_color.a = to_float(ng_dict_get(dict, NG_STRING("overlay")));
 	return 0;
 }
 
@@ -474,7 +528,7 @@ static void gamelib_init(void) {
 	vm_add_native_func("pauseYack", 1, 1, cmdPauseYack);
 	vm_add_native_func("emitterProp", 3, 5, cmdEmitterProp);
 	vm_add_native_func("overlayFlashColor", 2, 2, cmdOverlayFlashColor);
-	vm_add_native_func("distortionFilter", 1, 8, cmdDistortionFilter);
+	vm_add_native_func("distortionFilter", 1, 1, cmdDistortionFilter);
 	vm_add_native_func("lightingFilter", 1, 8, cmdLightingFilter);
 	vm_add_native_func("spyglassFilter", 1, 1, cmdSpyglassFilter);
 	vm_add_native_func("stanOverlayImage", 1, 2, cmdStanOverlayImage);

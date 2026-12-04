@@ -1,6 +1,7 @@
 static void app_joystick_vibrate_pause(uint8_t state);
 static void scene_render_overlays(void);
 static ng_point_t scene_screen_to_window(ng_point_t p, uint8_t invertYAxis);
+ng_rect_t *scene_screen_frame(ng_rect_t *out_rect, ng_layout_units_t units);
 static void dlg_update(void);
 static void scene_end_yack(void);
 static void sayline_done(int32_t id);
@@ -297,6 +298,101 @@ static void scene_render(void) {
 	}
 }
 
+static void scene_render_postprocess(void) {
+	ng_point_t screen_size;
+	scene_screen_size(&screen_size, LAYOUT_POINTS);
+	if (screen_size.x <= 0.0f || screen_size.y <= 0.0f)
+		return;
+	backend_texture_t source = backend_render_texture();
+	if (!backend_texture_valid(source))
+		return;
+
+	ng_rect_t frame;
+	scene_screen_frame(&frame, LAYOUT_PIXELS);
+	backend_layer(-2);
+	backend_viewport(frame.x1, frame.y1, rect_width(frame), rect_height(frame), true);
+	backend_projection();
+	backend_identity();
+	backend_ortho(0.0f, screen_size.x, 0.0f, screen_size.y, -1.0f, 1.0f);
+	backend_modelview();
+	backend_identity();
+	backend_enable_texture();
+	backend_texture_bind(source);
+
+	const int columns = 80;
+	const int rows = 45;
+	const float center_x = state->scene.spyglass.iris_origin.x / screen_size.x;
+	const float center_y = 1.0f - state->scene.spyglass.iris_origin.y / screen_size.y;
+	const float iris_radius = state->scene.spyglass.iris_radius / screen_size.y;
+	const float radius = NG_MAX(iris_radius, 0.0001f);
+
+	for (int row = 0; row < rows; row++) {
+		float y0 = screen_size.y * (float)row / (float)rows;
+		float y1 = screen_size.y * (float)(row + 1) / (float)rows;
+		for (int column = 0; column < columns; column++) {
+			float x0 = screen_size.x * (float)column / (float)columns;
+			float x1 = screen_size.x * (float)(column + 1) / (float)columns;
+			float px[4] = {x0, x1, x1, x0};
+			float py[4] = {y0, y0, y1, y1};
+
+			backend_begin_quads();
+			for (int i = 0; i < 4; i++) {
+				float u = px[i] / screen_size.x;
+				float v = 1.0f - py[i] / screen_size.y;
+				float tint[3] = {1.0f, 1.0f, 1.0f};
+
+				if (state->scene.distortion.enabled) {
+					// Same as the original shader: the sine wave is evaluated per vertex in clip space,
+					// and the resulting offset is scaled by `amount` pixels.
+					const float pi = 3.14159265359f;
+					float clip_x = 2.0f * u - 1.0f;
+					float clip_y = 2.0f * v - 1.0f;
+					float wave_x = state->scene.distortion.amplitude.x *
+								   sinf(pi * state->scene.distortion.frequency.x * clip_x + state->scene.distortion.time.x);
+					float wave_y = state->scene.distortion.amplitude.y *
+								   sinf(pi * state->scene.distortion.frequency.y * clip_y + state->scene.distortion.time.y);
+					u += state->scene.distortion.amount * wave_x / screen_size.x;
+					v += state->scene.distortion.amount * wave_y / screen_size.y;
+				}
+
+				if (state->scene.spyglass.enabled && iris_radius > 0.0f) {
+					float dx = (u - center_x) * screen_size.x;
+					float dy = (v - center_y) * screen_size.y;
+					float distance = sqrtf(dx * dx + dy * dy) / (radius * screen_size.y);
+					float lens = 1.0f - NG_CLAMP((distance - 0.55f) / 0.45f, 0.0f, 1.0f);
+					lens = lens * lens * (3.0f - 2.0f * lens);
+					float zoom = 1.0f - 0.35f * lens;
+					u = center_x + (u - center_x) * zoom;
+					v = center_y + (v - center_y) * zoom;
+
+					float ripple = sinf(distance * 28.0f) * state->scene.spyglass.distortion * 0.001f * lens;
+					u += ripple;
+					v -= ripple;
+
+					float edge = NG_CLAMP((distance - 0.78f) / 0.22f, 0.0f, 1.0f);
+					edge = edge * edge * (3.0f - 2.0f * edge);
+					float overlay = state->scene.spyglass.overlay_color.a * edge;
+					float iris = state->scene.spyglass.iris_color.a * (1.0f - edge);
+					for (int channel = 0; channel < 3; channel++) {
+						float overlay_color = channel == 0 ? state->scene.spyglass.overlay_color.r
+											 : channel == 1 ? state->scene.spyglass.overlay_color.g
+															: state->scene.spyglass.overlay_color.b;
+						float iris_color = channel == 0 ? state->scene.spyglass.iris_color.r
+											: channel == 1 ? state->scene.spyglass.iris_color.g
+														   : state->scene.spyglass.iris_color.b;
+						tint[channel] = (1.0f + (overlay_color - 1.0f) * overlay) * (1.0f + (iris_color - 1.0f) * iris);
+					}
+				}
+
+				backend_vertex2f_uv2f_color4f(px[i], py[i], NG_CLAMP(u, 0.0f, 1.0f), NG_CLAMP(v, 0.0f, 1.0f),
+											  tint[0], tint[1], tint[2], 1.0f);
+			}
+			backend_end();
+		}
+	}
+	backend_layer(0);
+}
+
 static void scene_img_push_pop_frozen(int32_t delta) {
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
 		ng_game_image *child = state->gfx.images.data[i];
@@ -322,6 +418,9 @@ static void scene_update(float elapsed_s) {
 	ng_motor_update(&state->scene.master_fade_color_motor, elapsed_s);
 	ng_motor_update(&state->scene.overlay_flash_color_motor, elapsed_s);
 	ng_motor_update(&state->scene.motor, elapsed_s);
+	deform_update_time(elapsed_s);
+	state->scene.distortion.time.x += state->scene.distortion.speed.x * elapsed_s;
+	state->scene.distortion.time.y += state->scene.distortion.speed.y * elapsed_s;
 	scene_update_images();
 
 	if (state->scene.input_on_delay > 0) {
@@ -709,7 +808,7 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 	if (state->scene.actor) {
 		obj_reset_animation(state->scene.actor);
 	}
-	state->scene.distortion_enabled = false;
+	state->scene.distortion.enabled = false;
 
 	state->scene.camera_zoom_speed = state->scene.camera_default_zoom_speed;
 	state->scene.camera_base_zoom = 1.0f;

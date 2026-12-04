@@ -334,6 +334,8 @@ static void spine_draw_layer(ng_spine_t *instance) {
 	spSkeleton *sp_skel = instance->sp_skel;
 	spSkeletonClipping *sp_clip = instance->sp_clip;
 	backend_texture_t texture;
+	const bool deform_active = gfx_deform && gfx_deform->kind != DEFORM_NONE;
+	const float deform_bounds[4] = {sp_skel->data->x, sp_skel->data->y, sp_skel->data->width, sp_skel->data->height};
 	for (int slot_index = 0; slot_index < sp_skel->slotsCount; ++slot_index) {
 		spSlot *slot = sp_skel->drawOrder[slot_index];
 		if (!slot->attachment) {
@@ -439,12 +441,21 @@ static void spine_draw_layer(ng_spine_t *instance) {
 		backend_color4b(r, g, b, a);
 		backend_enable_texture();
 		backend_texture_bind(texture);
-		backend_begin_triangles();
-		for (int j = 0; j < indices_count; j++) {
-			int vi = indices[j] * 2;
-			backend_vertex2f_uv2f(vertices->items[vi], vertices->items[vi + 1], uvs[vi], uvs[vi + 1]);
+		if (deform_active) {
+			deform_begin(gfx_deform, deform_bounds);
+			for (int j = 0; j < (int)vertices_count; j++)
+				deform_vertex(vertices->items[j * 2], vertices->items[j * 2 + 1], uvs[j * 2], uvs[j * 2 + 1]);
+			for (int j = 0; j < indices_count; j++)
+				deform_index(indices[j]);
+			deform_end();
+		} else {
+			backend_begin_triangles();
+			for (int j = 0; j < indices_count; j++) {
+				int vi = indices[j] * 2;
+				backend_vertex2f_uv2f(vertices->items[vi], vertices->items[vi + 1], uvs[vi], uvs[vi + 1]);
+			}
+			backend_end();
 		}
-		backend_end();
 		backend_pop_blend();
 
 		spSkeletonClipping_clipEnd(sp_clip, slot);

@@ -16,6 +16,16 @@ typedef enum backend_blend_t {
 	BACKEND_BLEND_SCREEN,
 } backend_blend_t;
 
+typedef enum backend_deform_kind_t {
+	BACKEND_DEFORM_FOLIAGE,
+	BACKEND_DEFORM_WRITHING,
+} backend_deform_kind_t;
+
+// Constants of the original FoliageVertex / WrithingVertex shaders that follow color (20 floats):
+// Foliage: time[0..3], speed[4..7], weight[8..11], offset[12..15], sway[16], shear[17]
+// Writhing: time[0..3], timeOffset[4..7], warpTransform[8..11], frequency[12..13], amplitude[14..15], speed[16..17]
+#define BACKEND_DEFORM_DATA_FLOATS 20
+
 typedef enum backend_event_type_t {
 	BACKEND_EVENT_NONE,
 	BACKEND_EVENT_FOCUSED,

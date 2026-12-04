@@ -1873,7 +1873,11 @@ static void obj_render(entity_t *entity, color_t room_color) {
 	room_color.a = entity->color.a;
 
     if(!entity->hidden && !entity->deleted && entity->sprite) {
+        if (!entity->deform_resolved)
+            deform_resolve(entity);
+        gfx_deform = entity->deform.kind != DEFORM_NONE ? &entity->deform : NULL;
         gfx_draw_image(entity->sprite, (ng_point_t){0, 0}, entity->entity_flipped_x, room_color);
+        gfx_deform = NULL;
     }
 
 	if (state->debug.show_hotspot) {

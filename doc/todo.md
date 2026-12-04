@@ -40,6 +40,7 @@
 
 ## Known Bugs
 
+* [ ] Carla is stuck near her bedroom
 * [ ] framedPicture icon is not correct in inventory
 * [x] waiting for an event that never occurs
 * [x] The hint book does not work
@@ -261,13 +262,13 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] quickMessage
 * [ ] copyGame
 * [ ] lightingFilter
-* [ ] distortionFilter
-* [ ] spyglassFilter
 * [ ] stanOverlayImage
 * [ ] markAchievement
 * [ ] defineAchievement
 * [ ] achievementProgress
 * [ ] isPreloading
+* [x] distortionFilter
+* [x] spyglassFilter
 * [x] fontProps (spacing, baseLine, lineSpacing, indent)
 * [x] keyToString
 * [x] overlayFlashColor

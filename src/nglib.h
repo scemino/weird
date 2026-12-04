@@ -174,6 +174,7 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #include "yack.h"
 #include "spritesheet.h"
 #include "tsv.h"
+#include "deform.h"
 #include "spine.h"
 #include "anim.h"
 #include "entity.h"

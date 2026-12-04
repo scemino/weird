@@ -927,9 +927,19 @@ static void app_frame(void) {
 	PHASE("font_flush", font_flush());
 
 	// render
-	backend_render_begin();
-	for (int32_t layer = MAX_LAYERS; layer >= -1; layer--) {
-		backend_render_layer(layer);
+	uint8_t postprocess = state->scene.distortion.enabled || state->scene.spyglass.enabled;
+	if (postprocess) {
+		backend_render_begin_postprocess();
+		scene_render_postprocess();
+		backend_render_prepare();
+		for (int32_t layer = MAX_LAYERS; layer >= 0; layer--)
+			backend_render_layer(layer);
+		backend_render_effect();
+		backend_render_layer(-1);
+	} else {
+		backend_render_begin();
+		for (int32_t layer = MAX_LAYERS; layer >= -1; layer--)
+			backend_render_layer(layer);
 	}
 
 	backend_imgui_render();

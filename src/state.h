@@ -635,10 +635,31 @@ typedef struct ng_polygon_t {
 	ng_point_t points[MAX_POLYGON_POINTS];
 } ng_polygon_t;
 
+typedef enum {
+	DEFORM_NONE,
+	DEFORM_FOLIAGE,
+	DEFORM_WRITHING,
+} deform_kind_t;
+
+// vertex shader settings of an object ("Foliage" and "Writhing" shaders)
+typedef struct deform_t {
+	deform_kind_t kind;
+	ng_point_t anchor;
+	ng_point_t shear;
+	ng_point_t speed;
+	ng_point_t sway;
+	ng_point_t amplitude;
+	ng_point_t frequency;
+	float weight[4];
+	float phase;
+} deform_t;
+
 typedef struct entity_t {
 	ng_value_t table;
 	entity_type_t type;
 	ng_value_t j_dict;
+	deform_t deform;
+	uint8_t deform_resolved;
 	uint32_t id;
 	ng_string_t key;
 	ng_string_t sheet;
@@ -1756,7 +1777,26 @@ typedef struct app_state_t {
 		int32_t set_camera;
 		entity_t *screen_entities[MAX_SCREEN_ENTITIES_COUNT];
 		uint32_t screen_entities_count;
-		uint8_t distortion_enabled;
+		struct {
+			uint8_t enabled;
+			float amount;
+			ng_point_t frequency;
+			ng_point_t amplitude;
+			ng_point_t speed;
+			ng_point_t time;
+			uint8_t configured;
+		} distortion;
+		double deform_time;
+		float deform_foliage_time[4];
+		float deform_writhing_time[3];
+		struct {
+			uint8_t enabled;
+			ng_point_t iris_origin;
+			float iris_radius;
+			color_t iris_color;
+			color_t overlay_color;
+			float distortion;
+		} spyglass;
 		uint8_t skip_render;
 		uint8_t entered_room;
 		ng_motor master_fade_color_motor;

@@ -1,11 +1,10 @@
+#include "backend_sokol_deform.glsl.h"
+
 typedef struct backend_texture_t {
 	sg_view view;
 	sg_image image;
 } backend_texture_t;
 
-#define backend_defaults sgl_defaults
-#define backend_viewport sgl_viewportf
-#define backend_layer sgl_layer
 #define backend_projection sgl_matrix_mode_projection
 #define backend_modelview sgl_matrix_mode_modelview
 #define backend_identity sgl_load_identity
@@ -26,10 +25,6 @@ typedef struct backend_texture_t {
 #define backend_begin_quads sgl_begin_quads
 #define backend_begin_line_strip sgl_begin_line_strip
 #define backend_end sgl_end
-#define backend_color3f sgl_c3f
-#define backend_color4f sgl_c4f
-#define backend_color3b sgl_c3b
-#define backend_color4b sgl_c4b
 #define backend_vertex2f sgl_v2f
 #define backend_vertex2f_uv2f sgl_v2f_t2f
 #define backend_vertex2f_uv2f_color4f sgl_v2f_t2f_c4f
@@ -38,7 +33,267 @@ typedef struct backend_texture_t {
 static sg_sampler backend_sampler;
 static sgl_pipeline backend_blend_pipelines[3];
 
+// sokol-gl cannot use custom vertex shaders. Deformed geometry (Foliage, Writhing) is recorded as batches
+// drawn with sokol-gfx between sokol-gl layers: a logical layer is a list of segments, each one being
+// either a sokol-gl layer or a batch, so that the drawing order is preserved.
+#define BACKEND_LAYER_OFFSET 2
+#define BACKEND_LAYER_COUNT 32
+#define BACKEND_SUBLAYER_FIRST 1000
+#define BACKEND_DEFORM_UNIFORM_FLOATS (16 + 16 + 4 + BACKEND_DEFORM_DATA_FLOATS)
+#define BACKEND_DEFORM_VERTEX_FLOATS 8
+#define BACKEND_DEFORM_BUFFER_SIZE (8 * 1024 * 1024)
+
+typedef struct backend_segment_t {
+	int sgl_layer;
+	int batch;
+} backend_segment_t;
+
+typedef struct backend_layer_t {
+	backend_segment_t *segments;
+	int count, capacity;
+	float viewport[4];
+	bool has_viewport;
+} backend_layer_t;
+
+typedef struct backend_batch_t {
+	backend_deform_kind_t kind;
+	backend_blend_t blend;
+	sg_view view;
+	float viewport[4];
+	bool has_viewport;
+	float uniforms[BACKEND_DEFORM_UNIFORM_FLOATS];
+	size_t first, count;
+	size_t first_index, index_count;
+} backend_batch_t;
+
+static struct {
+	backend_layer_t layers[BACKEND_LAYER_COUNT];
+	int current;
+	int next_sublayer;
+	backend_batch_t *batches;
+	int batch_count, batch_capacity;
+	float *vertices;
+	size_t vertex_floats, vertex_capacity;
+	uint32_t *indices;
+	size_t index_count, index_capacity;
+	sg_buffer index_buffer;
+	float color[4];
+	backend_blend_t blend, blend_stack[32];
+	int blend_top;
+	sg_view view;
+	sg_pipeline pipelines[2][3];
+	sg_buffer buffer;
+	float cur[BACKEND_DEFORM_UNIFORM_FLOATS];
+	backend_deform_kind_t kind;
+} backend_sokol;
+
+static backend_layer_t *backend_sokol_layer(int layer) {
+	int index = layer + BACKEND_LAYER_OFFSET;
+	if (index < 0)
+		index = 0;
+	if (index >= BACKEND_LAYER_COUNT)
+		index = BACKEND_LAYER_COUNT - 1;
+	backend_layer_t *result = &backend_sokol.layers[index];
+	if (!result->count) {
+		result->segments = malloc(16 * sizeof(*result->segments));
+		result->capacity = 16;
+		result->segments[result->count++] = (backend_segment_t){.sgl_layer = layer, .batch = -1};
+	}
+	return result;
+}
+
+static void backend_sokol_push_segment(backend_layer_t *layer, backend_segment_t segment) {
+	if (layer->count == layer->capacity) {
+		layer->capacity *= 2;
+		layer->segments = realloc(layer->segments, layer->capacity * sizeof(*layer->segments));
+	}
+	layer->segments[layer->count++] = segment;
+}
+
+static void backend_defaults(void) {
+	sgl_defaults();
+	for (int i = 0; i < BACKEND_LAYER_COUNT; i++) {
+		backend_sokol.layers[i].count = 0;
+		backend_sokol.layers[i].has_viewport = false;
+		free(backend_sokol.layers[i].segments);
+		backend_sokol.layers[i].segments = NULL;
+		backend_sokol.layers[i].capacity = 0;
+	}
+	backend_sokol.current = 0;
+	backend_sokol.next_sublayer = BACKEND_SUBLAYER_FIRST;
+	backend_sokol.batch_count = 0;
+	backend_sokol.vertex_floats = 0;
+	backend_sokol.index_count = 0;
+	backend_sokol.blend = BACKEND_BLEND_NORMAL;
+	backend_sokol.blend_top = 0;
+	for (int i = 0; i < 4; i++)
+		backend_sokol.color[i] = 1.0f;
+}
+
+static void backend_layer(int layer) {
+	backend_layer_t *l = backend_sokol_layer(layer);
+	backend_sokol.current = layer;
+	sgl_layer(l->segments[l->count - 1].sgl_layer);
+}
+
+static void backend_viewport(float x, float y, float width, float height, bool origin_top_left) {
+	backend_layer_t *l = backend_sokol_layer(backend_sokol.current);
+	l->viewport[0] = x; l->viewport[1] = y; l->viewport[2] = width; l->viewport[3] = height;
+	l->has_viewport = true;
+	sgl_viewportf(x, y, width, height, origin_top_left);
+}
+
+static void backend_color4f(float r, float g, float b, float a) {
+	backend_sokol.color[0] = r; backend_sokol.color[1] = g; backend_sokol.color[2] = b; backend_sokol.color[3] = a;
+	sgl_c4f(r, g, b, a);
+}
+static void backend_color3f(float r, float g, float b) { backend_color4f(r, g, b, 1.0f); }
+static void backend_color4b(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+	backend_color4f(r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f);
+}
+static void backend_color3b(uint8_t r, uint8_t g, uint8_t b) { backend_color4b(r, g, b, 255); }
+
+static void backend_matrix_multiply(float *out, const float *left, const float *right) {
+	for (int col = 0; col < 4; col++)
+		for (int row = 0; row < 4; row++) {
+			out[col * 4 + row] = 0;
+			for (int k = 0; k < 4; k++)
+				out[col * 4 + row] += left[k * 4 + row] * right[col * 4 + k];
+		}
+}
+
+static void backend_deform_begin(backend_deform_kind_t kind, const float *data) {
+	float projection[16], model[16];
+	sgl_matrix_mode_projection();
+	sgl_get_matrix(projection);
+	sgl_matrix_mode_modelview();
+	sgl_get_matrix(model);
+	float *u = backend_sokol.cur;
+	backend_matrix_multiply(u, projection, model);
+	memset(u + 16, 0, 16 * sizeof(float));
+	u[16] = u[21] = u[26] = u[31] = 1.0f;
+	memcpy(u + 32, backend_sokol.color, 4 * sizeof(float));
+	memcpy(u + 36, data, BACKEND_DEFORM_DATA_FLOATS * sizeof(float));
+	backend_sokol.kind = kind;
+	backend_sokol.batch_count++;
+	if (backend_sokol.batch_count > backend_sokol.batch_capacity) {
+		backend_sokol.batch_capacity = backend_sokol.batch_capacity ? backend_sokol.batch_capacity * 2 : 64;
+		backend_sokol.batches = realloc(backend_sokol.batches, backend_sokol.batch_capacity * sizeof(*backend_sokol.batches));
+	}
+	backend_batch_t *batch = &backend_sokol.batches[backend_sokol.batch_count - 1];
+	*batch = (backend_batch_t){.kind = kind, .blend = backend_sokol.blend, .view = backend_sokol.view,
+							   .first = backend_sokol.vertex_floats / BACKEND_DEFORM_VERTEX_FLOATS,
+							   .first_index = backend_sokol.index_count};
+	memcpy(batch->uniforms, u, sizeof(batch->uniforms));
+}
+
+static void backend_deform_vertex(float x, float y, float u, float v, const float *fx1) {
+	if (backend_sokol.vertex_floats + BACKEND_DEFORM_VERTEX_FLOATS > backend_sokol.vertex_capacity) {
+		backend_sokol.vertex_capacity = backend_sokol.vertex_capacity ? backend_sokol.vertex_capacity * 2 : 65536;
+		backend_sokol.vertices = realloc(backend_sokol.vertices, backend_sokol.vertex_capacity * sizeof(float));
+	}
+	float *dst = backend_sokol.vertices + backend_sokol.vertex_floats;
+	dst[0] = x; dst[1] = y; dst[2] = u; dst[3] = v;
+	memcpy(dst + 4, fx1, 4 * sizeof(float));
+	backend_sokol.vertex_floats += BACKEND_DEFORM_VERTEX_FLOATS;
+}
+
+static void backend_deform_index(unsigned index) {
+	if (backend_sokol.index_count + 1 > backend_sokol.index_capacity) {
+		backend_sokol.index_capacity = backend_sokol.index_capacity ? backend_sokol.index_capacity * 2 : 65536;
+		backend_sokol.indices = realloc(backend_sokol.indices, backend_sokol.index_capacity * sizeof(uint32_t));
+	}
+	backend_sokol.indices[backend_sokol.index_count++] = index;
+}
+
+static void backend_deform_end(void) {
+	backend_batch_t *batch = &backend_sokol.batches[backend_sokol.batch_count - 1];
+	batch->count = backend_sokol.vertex_floats / BACKEND_DEFORM_VERTEX_FLOATS - batch->first;
+	batch->index_count = backend_sokol.index_count - batch->first_index;
+	backend_layer_t *layer = backend_sokol_layer(backend_sokol.current);
+	batch->has_viewport = layer->has_viewport;
+	memcpy(batch->viewport, layer->viewport, sizeof(batch->viewport));
+	backend_sokol_push_segment(layer, (backend_segment_t){.sgl_layer = -1, .batch = backend_sokol.batch_count - 1});
+	// what is drawn next goes into a new sokol-gl layer, after the batch
+	int sublayer = backend_sokol.next_sublayer++;
+	backend_sokol_push_segment(layer, (backend_segment_t){.sgl_layer = sublayer, .batch = -1});
+	sgl_layer(sublayer);
+	if (layer->has_viewport)
+		sgl_viewportf(layer->viewport[0], layer->viewport[1], layer->viewport[2], layer->viewport[3], true);
+}
+
+static void backend_sokol_draw_batch(const backend_batch_t *batch) {
+	if (!batch->count || !batch->index_count || !backend_sokol.buffer.id)
+		return;
+	if (batch->has_viewport)
+		sg_apply_viewportf(batch->viewport[0], batch->viewport[1], batch->viewport[2], batch->viewport[3], true);
+	sg_range vertices = {
+		.ptr = backend_sokol.vertices + batch->first * BACKEND_DEFORM_VERTEX_FLOATS,
+		.size = batch->count * BACKEND_DEFORM_VERTEX_FLOATS * sizeof(float),
+	};
+	int offset = sg_append_buffer(backend_sokol.buffer, &vertices);
+	sg_range indices = {
+		.ptr = backend_sokol.indices + batch->first_index,
+		.size = batch->index_count * sizeof(uint32_t),
+	};
+	int index_offset = sg_append_buffer(backend_sokol.index_buffer, &indices);
+	if (sg_query_buffer_overflow(backend_sokol.buffer) || sg_query_buffer_overflow(backend_sokol.index_buffer))
+		return;
+	sg_apply_pipeline(backend_sokol.pipelines[batch->kind][batch->blend]);
+	sg_bindings bindings = {.vertex_buffers[0] = backend_sokol.buffer, .vertex_buffer_offsets[0] = offset,
+						   .index_buffer = backend_sokol.index_buffer, .index_buffer_offset = index_offset};
+	bindings.views[VIEW_tex] = batch->view;
+	bindings.samplers[SMP_smp] = backend_sampler;
+	sg_apply_bindings(&bindings);
+	sg_apply_uniforms(UB_foliage_params, &(sg_range){batch->uniforms, sizeof(foliage_params_t)});
+	sg_draw(0, (int)batch->index_count, 1);
+}
+
+static void backend_render_layer(int layer) {
+	backend_layer_t *l = backend_sokol_layer(layer);
+	for (int i = 0; i < l->count; i++) {
+		if (l->segments[i].batch < 0)
+			sgl_draw_layer(l->segments[i].sgl_layer);
+		else
+			backend_sokol_draw_batch(&backend_sokol.batches[l->segments[i].batch]);
+	}
+}
+
+static void backend_sokol_deform_init(void) {
+	for (int kind = 0; kind < 2; kind++) {
+		sg_pipeline_desc desc = {
+			.shader = sg_make_shader(kind == BACKEND_DEFORM_FOLIAGE ? foliage_shader_desc(sg_query_backend())
+																	 : writhing_shader_desc(sg_query_backend())),
+			.index_type = SG_INDEXTYPE_UINT32,
+			.layout.buffers[0].stride = BACKEND_DEFORM_VERTEX_FLOATS * sizeof(float),
+			.layout.attrs[0] = {.format = SG_VERTEXFORMAT_FLOAT2, .offset = 0},
+			.layout.attrs[1] = {.format = SG_VERTEXFORMAT_FLOAT2, .offset = 8},
+			.label = kind == BACKEND_DEFORM_FOLIAGE ? "foliage" : "writhing",
+		};
+		if (kind == BACKEND_DEFORM_FOLIAGE)
+			desc.layout.attrs[ATTR_foliage_fx1] = (sg_vertex_attr_state){.format = SG_VERTEXFORMAT_FLOAT4, .offset = 16};
+		for (int blend = 0; blend < 3; blend++) {
+			desc.colors[0].blend = (sg_blend_state){
+				.enabled = true,
+				.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
+				.dst_factor_rgb = blend == BACKEND_BLEND_ADD ? SG_BLENDFACTOR_ONE : SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA};
+			backend_sokol.pipelines[kind][blend] = sg_make_pipeline(&desc);
+		}
+	}
+	backend_sokol.buffer = sg_make_buffer(&(sg_buffer_desc){
+		.size = BACKEND_DEFORM_BUFFER_SIZE,
+		.usage = {.vertex_buffer = true, .stream_update = true},
+		.label = "deform-vertices",
+	});
+	backend_sokol.index_buffer = sg_make_buffer(&(sg_buffer_desc){
+		.size = BACKEND_DEFORM_BUFFER_SIZE / 2,
+		.usage = {.index_buffer = true, .stream_update = true},
+		.label = "deform-indices",
+	});
+}
+
 static void backend_blend_init(void) {
+	backend_sokol_deform_init();
 	backend_blend_pipelines[BACKEND_BLEND_NORMAL] = sgl_make_pipeline(&(sg_pipeline_desc){
 		.colors[0].blend = {
 			.enabled = true,
@@ -57,14 +312,17 @@ static void backend_blend_init(void) {
 }
 
 static void backend_set_blend(backend_blend_t blend) {
+	backend_sokol.blend = blend;
 	sgl_load_pipeline(backend_blend_pipelines[blend]);
 }
 
 static void backend_push_blend(void) {
+	backend_sokol.blend_stack[backend_sokol.blend_top++] = backend_sokol.blend;
 	sgl_push_pipeline();
 }
 
 static void backend_pop_blend(void) {
+	backend_sokol.blend = backend_sokol.blend_stack[--backend_sokol.blend_top];
 	sgl_pop_pipeline();
 }
 
@@ -123,5 +381,6 @@ static int backend_texture_height(backend_texture_t texture) {
 }
 
 static void backend_texture_bind(backend_texture_t texture) {
+	backend_sokol.view = texture.view;
 	sgl_texture(texture.view, backend_sampler);
 }
