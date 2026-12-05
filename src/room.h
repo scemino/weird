@@ -9,6 +9,7 @@ static ng_value_t savegame_load_value(ng_value_t obj);
 static void room_lazy_init(ng_room *this);
 static void room_rebuild_walkbox_graph(ng_room *this, uint8_t force);
 static double ps_perlin_noise_ex(double x, double persistence);
+static void room_push_entity(ng_room *room, entity_t *e);
 
 static ng_room *ng_room_by_id(uint32_t id) {
 	for (uint32_t i = 0; i < state->rooms.count; i++) {
@@ -503,8 +504,7 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
 				(obj->hotspot.p1.y + obj->hotspot.p2.y + obj->hotspot.p3.y + obj->hotspot.p4.y) * 0.25f};
 		}
 
-		NG_ASSERT(room->entities.count < MAX_OBJECTS_BY_ROOM);
-		room->entities.data[room->entities.count++] = obj;
+		room_push_entity(room, obj);
 		obj->layer = layer;
 	}
 
@@ -1183,7 +1183,7 @@ static void room_add_entity(ng_room *room, int layer, entity_t *e) {
 	e->room = room;
 	e->room_id = room->id;
 	e->layer = layer;
-	room->entities.data[room->entities.count++] = e;
+	room_push_entity(room, e);
 }
 
 static void adjust_camera_magnets(ng_room *room, entity_t *actor) {
@@ -1472,7 +1472,7 @@ static void room_add_actor(ng_room *this, entity_t *actor) {
 			obj_create_sprite(actor);
 		}
 
-		this->entities.data[this->entities.count++] = actor;
+		room_push_entity(this, actor);
 		// TODO: room_add_sorted_object(this, actor, &this->_actor_list);
 	}
 }
@@ -1845,4 +1845,26 @@ static void room_attach_to_layer(ng_room *room, entity_t *e, int32_t layer) {
 static ng_point_t room_find_walk_point(ng_room *r, int set, ng_point_t pos) {
     (void)set;
     return wb_find_walk_point(&r->walkboxes, pos, WB_INVALID_POINT);
+}
+
+static void room_purge_deleted(ng_room *room) {
+	uint32_t j = 0;
+	for (uint32_t i = 0; i < room->entities.count; i++) {
+		entity_t *e = room->entities.data[i];
+		if (e->deleted && e->temporary) {
+			room_detach_from_layer(room, e);
+			obj_delete_all_attachments(e);
+			ng_dict_rm(ng_dict(room->table), e->key);
+			continue;
+		}
+		room->entities.data[j++] = e;
+	}
+	room->entities.count = j;
+}
+
+static void room_push_entity(ng_room *room, entity_t *e) {
+	if (room->entities.count >= MAX_OBJECTS_BY_ROOM)
+		room_purge_deleted(room);
+	NG_ASSERT(room->entities.count < MAX_OBJECTS_BY_ROOM);
+	room->entities.data[room->entities.count++] = e;
 }

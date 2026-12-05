@@ -620,9 +620,7 @@ static int32_t cmdCreateTextObject(dink_thread_t *thread, uint32_t num_params) {
 	e->temporary = 1;
 	ng_room *current_room = state->scene.room;
 	NG_ASSERT(current_room);
-	// TODO create method attach to layer
-	NG_ASSERT(current_room->entities.count < MAX_OBJECTS_BY_ROOM);
-	current_room->entities.data[current_room->entities.count++] = e;
+	room_push_entity(current_room, e);
 	e->layer = 0;
 	e->room = current_room;
 	e->room_id = current_room->id;
@@ -1234,8 +1232,7 @@ static int32_t cmdCreateObject(dink_thread_t* thread, uint32_t num_params) {
 	ng_dict_set(state->arena, ng_dict(table), NG_STRING("_type"), ng_integer(e->type));
 	e->table = table;
 	ng_dict_set(state->arena, ng_dict(state->scene.room->table), e->key, e->table);
-	NG_ASSERT(current_room->entities.count < MAX_OBJECTS_BY_ROOM);
-	current_room->entities.data[current_room->entities.count++] = e;
+	room_push_entity(current_room, e);
 	vm_push(thread, e->table);
 	return 1;
 }
