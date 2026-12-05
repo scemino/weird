@@ -15,6 +15,11 @@ static uint32_t rnd_random(uint32_t max) {
 	return (state->rand_seed * 0xDEADBF03) % (max + 1);
 }
 
+static uint32_t rnd_lcg(void) {
+	state->rand_seed = state->rand_seed * 0x343FD + 0x269EC3;
+	return state->rand_seed >> 16;
+}
+
 static uint32_t rnd_random_rng(uint32_t min, uint32_t max) {
 	return rnd_random(max - min) + min;
 }

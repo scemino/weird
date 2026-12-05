@@ -84,19 +84,15 @@ static void swap_value(ng_value_t *a, ng_value_t *b) {
 }
 
 static int32_t cmdArrayShuffle(dink_thread_t *thread, uint32_t num_params) {
-	ng_log("cmdArrayshuffle called\n");
 	ng_value_t v_arr = vm_get(thread, 0);
 	ng_array_t *arr = ng_arr(v_arr);
-	ng_value_t v_new_arr = ng_array_with_size(state->arena, ng_arr_count(arr), ng_null());
-	ng_array_t *new_arr = ng_arr(v_new_arr);
-	if (ng_arr_count(arr) > 1) {
-		for (uint32_t i = 0; i < ng_arr_count(arr); i++) {
-			uint32_t j = rnd_random(ng_arr_count(arr) - 1);
-			swap_value(&arr->data[j], &arr->data[i]);
-			new_arr->data[i] = arr->data[i];
-		}
+	uint32_t n = ng_arr_count(arr);
+	for (uint32_t i = 0; n > 1 && i < n - 1; i++) {
+		uint32_t j = i + rnd_lcg() % (n - i);
+		if (j != i)
+			swap_value(&arr->data[i], &arr->data[j]);
 	}
-	vm_push(thread, v_new_arr);
+	vm_push(thread, v_arr);
 	return 1;
 }
 
@@ -1055,13 +1051,8 @@ static int32_t cmdRandomOdds(dink_thread_t *thread, uint32_t num_params) {
 	} else if (p == 1.0f) {
 		result = 1;
 	} else {
-		int32_t s1 = (int32_t)((uint32_t)state->rand_seed * 0x343fdu + 0x269ec3u);
-		int32_t s2 = (int32_t)((uint32_t)s1 * 0x343fdu + 0x269ec3u);
-		state->rand_seed = s2;
-
-		int32_t r = (((s1 >> 16) & 0x7fff) << 16) + (s2 >> 16);
-		float f = (float)r * 4.65661287e-10f;
-		result = (p >= f);
+		float roll =rnd_randomf();
+		result = (p >= roll) ? 1 : 0;
 	}
 
 	vm_push(thread, ng_integer(result));
