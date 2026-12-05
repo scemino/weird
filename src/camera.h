@@ -241,8 +241,24 @@ static void camera_update(float delta) {
 	if (state->scene.camera_move_motor.enabled) {
 		camera_at(state->scene.camera_move_motor.point_value);
 	}
-	ng_motor_update(&state->scene.camera_rotate_motor, delta);
-	ng_motor_update(&state->scene.camera_offset_motor, delta);
+
+	if(state->scene.ship_motion) {
+		state->scene.camera_rotate_motor.elapsed += delta;
+		float f = 0;
+		if(state->scene.camera_rotate_motor.elapsed > state->scene.camera_rotate_motor.duration) {
+			state->scene.camera_rotate_motor.elapsed = 0;
+			f = 0.f;
+		} else {
+			f = state->scene.camera_rotate_motor.elapsed / state->scene.camera_rotate_motor.duration;
+		}
+		float a = 2.0f * f * 3.14159274f;
+		state->scene.camera_rotate_angle_value = sinf(a) * state->scene.camera_rotate_motor.to_float;
+		state->scene.camera_offset_value.x = cosf(a + 5.74911499f) * state->scene.camera_offset_motor.to_point.x + state->scene.camera_offset_motor.from_point.x;
+		state->scene.camera_offset_value.y = sinf(a + 8.38805294f) * state->scene.camera_offset_motor.to_point.y + state->scene.camera_offset_motor.from_point.y;
+	} else {
+		ng_motor_update(&state->scene.camera_rotate_motor, delta);
+		ng_motor_update(&state->scene.camera_offset_motor, delta);
+	}
 
 	if (state->scene.camera_paused)
 		return;

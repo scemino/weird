@@ -1772,6 +1772,7 @@ typedef struct app_state_t {
 		ng_motor camera_rotate_motor;
 		ng_motor camera_offset_motor;
 		ng_motor room_overlay_color_motor;
+		uint8_t ship_motion;
 		color_t room_overlay_color;
 		entity_t *camera_following_actor;
 		int32_t set_camera;

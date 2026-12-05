@@ -1527,3 +1527,13 @@ static void scene_overlay_flash_color(color_t color, float time) {
 
 	ng_motor_from_to_color(&state->scene.overlay_flash_color_motor, color, end, time, 1);
 }
+
+static void scene_camera_ship_motion(float time, ng_point_t origin, ng_point_t distance, float roll) {
+	if (time == 0.0f) {
+		return;
+	}
+
+	scene_camera_offset_from_to(1|0x100, time, origin, distance);
+	scene_camera_rotate_from_to(1|0x100, time, -1234567.0f, roll);
+	state->scene.ship_motion = 1;
+}

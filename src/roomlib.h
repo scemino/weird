@@ -529,16 +529,20 @@ static int32_t cmdRoomLayer(dink_thread_t *th, uint32_t num_params) {
 }
 
 static int32_t cmdCameraShipMotion(dink_thread_t *th, uint32_t num_params) {
-	(void)num_params;
-	fprintf(stderr, "TODO: cameraShipMotion\n");
-	vm_dump_callstack(th);
+	float time = to_float(vm_get(th, 0));
+    ng_point_t origin = vm_get_point(th, 1);
+    ng_point_t distance = vm_get_point(th, 2);
+    float roll = to_float(vm_get(th, 3));
+    scene_camera_ship_motion(time, origin, distance, roll);
 	return 0;
 }
 
 static int32_t cmdCameraStopShipMotion(dink_thread_t *th, uint32_t num_params) {
-	(void)num_params;
-	fprintf(stderr, "TODO: cmdCameraStopShipMotion\n");
-	vm_dump_callstack(th);
+	state->scene.camera_rotate_angle_value = 0.0f;
+	state->scene.camera_offset_value = (ng_point_t){0.0f, 0.0f};
+	state->scene.ship_motion = 0;
+	state->scene.camera_rotate_motor.enabled = 0;
+	state->scene.camera_offset_motor.enabled = 0;	
 	return 0;
 }
 
