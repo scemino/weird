@@ -40,6 +40,7 @@
 
 ## Known Bugs
 
+* [ ] Bob is not at the correct position
 * [ ] framedPicture icon is not correct in inventory
 * [x] wally's door is initially damaged
 * [x] Carla is stuck near her bedroom
@@ -56,7 +57,7 @@ foreach (local obj in [Trap.rustlingPlantsVine, Trap.rustlingPlantsBack,
 Trap.rustlingPlantsFore, Trap.rustlingPlantSoloA]) {
 playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 }
-'''
+```
 
 * [x] invalid layers drawing in LeAnchor
 * [x] there is no swim animation in volcano beach

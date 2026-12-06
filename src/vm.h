@@ -542,6 +542,13 @@ static void vm_math(dink_thread_t *thread, uint8_t opcode, ng_value_t a, ng_valu
 				memcpy(r.value.string->data, a.value.string->data, a.value.string->size);
 				memcpy(r.value.string->data + a.value.string->size, num, len);
 				vm_push(thread, r);
+			} else if (b.type == NGFloat) {
+				char num[128];
+				uint32_t len = (uint32_t)snprintf(num, sizeof(num), "%g", b.value.fvalue);
+				ng_value_t r = ng_string_alloc(state->arena, a.value.string->size + len);
+				memcpy(r.value.string->data, a.value.string->data, a.value.string->size);
+				memcpy(r.value.string->data + a.value.string->size, num, len);
+				vm_push(thread, r);
 			} else if (b.type == NGNull) {
 				ng_string_t str_a = ng_str(a);
 				ng_value_t r = ng_string_alloc(state->arena, str_a.size + 6);
