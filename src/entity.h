@@ -1849,8 +1849,8 @@ static void obj_render(entity_t *entity, color_t room_color) {
 	float sx = (entity->scale.x ? entity->scale.x : 1.0f) * (entity->entity_flipped_x ? -1.f : 1.f);
 	float sy = entity->scale.y ? entity->scale.y : 1.0f;
 
-	float x = (entity->pos.x + entity->offset.x);
-	float y = (entity->pos.y + entity->offset.y * sy);
+	float x = entity->pos.x + entity->offset.x + entity->render_offset.x;
+	float y = entity->pos.y + (entity->offset.y +entity->render_offset.y) * sy;
 
 	sx *= state->scene.room->room_scale;
 	sy *= state->scene.room->room_scale;
