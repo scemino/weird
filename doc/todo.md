@@ -40,7 +40,7 @@
 
 ## Known Bugs
 
-* [ ] sometimes actor is walking too fast
+* [x] sometimes actor is walking too fast
 * [ ] framedPicture icon is not correct in inventory
 * [x] Bob is not at the correct position
 * [x] wally's door is initially damaged

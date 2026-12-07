@@ -606,6 +606,10 @@ static void vm_math(dink_thread_t *thread, uint8_t opcode, ng_value_t a, ng_valu
 		break;
 	}
 	case 0x3A: { // MUL
+		if(a.type == NGNull || b.type == NGNull) {
+			vm_push_null(thread);
+			break;
+		}
 		uint32_t type = (a.type | b.type);
 		if (type == NGInteger) {
 			vm_push(thread, ng_integer(a.value.integer * b.value.integer));
