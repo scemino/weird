@@ -501,7 +501,6 @@ static entity_t *obj_from_id(uint32_t id) {
 			}
 		}
 	}
-	NG_ASSERT(0 && "Invalid entity id");
 	return 0;
 }
 
