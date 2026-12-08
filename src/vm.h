@@ -667,9 +667,9 @@ static void vm_math(dink_thread_t *thread, uint8_t opcode, ng_value_t a, ng_valu
 		break;
 	}
 	case 0x3E: { // mod
-		NG_ASSERT(a.type == NGInteger && b.type == NGInteger &&
-				  "Invalid types for mod");
-		vm_push(thread, ng_integer(a.value.integer % b.value.integer));
+		NG_ASSERT(a.type == NGInteger || a.type == NGFloat);
+		NG_ASSERT(b.type == NGInteger || b.type == NGFloat);
+		vm_push(thread, ng_integer(to_int(a) % to_int(b)));
 		break;
 	}
 	case 0x3F: { // equals
