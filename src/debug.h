@@ -364,7 +364,7 @@ static void dbg_room_objects(void) {
 				entity_t *ent = nodes[i].e;
 				if (ent->deleted || ent->hidden == hidden)
 					continue;
-				ng_string_t key = ng_dict_str(ng_dict(ent->table), NG_STRING("_key"));
+				ng_string_t key = ent->key;
 				if (!ImGuiTextFilter_PassFilter(&_dbg_state.objs.filter, (char *)key.data, (char *)key.data + key.size))
 					continue;
 

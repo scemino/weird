@@ -690,7 +690,7 @@ static void scene_event_triggered(entity_t *actor, ng_string_t event_name) {
 static void scene_check_events(void) {
 	for (uint32_t i = 0; i < state->entities.count; i++) {
 		entity_t *e = &state->entities.data[i];
-		if (!e->spine || !e->sprite)
+		if (!e->spine || !e->sprite || e->sprite->type != IMG_SPINE)
 			continue;
 		for (size_t j = 0; j < e->sprite->spine.cur_triggered_event_index; j++) {
 			ng_spine_triggered_event_info_t *event = &e->sprite->spine.triggered_events[j];
@@ -891,8 +891,9 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 }
 
 static void scene_kill_cutscene(void) {
-	// TODO: scene_kill_cutscene
-	fprintf(stderr, "scene_kill_cutscene not implemented\n");
+	state->game.cutscene_id = 0;
+    state->game.cutscene_override_code = ng_null();
+    state->game.doing_override = 0;
 }
 
 static void scene_remove_all_screen_entities(void) {

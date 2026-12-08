@@ -380,7 +380,7 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 	for (uint32_t i = 0; i < ng_arr_count(actors_array); i++) {
 		ng_value_t actor_dict = actors_array->data[i];
 		ng_string_t actor_key = ng_dict_str(ng_dict(actor_dict), NG_STRING("key"));
-		entity_t *actor = obj_from_key(actor_key);
+		entity_t *actor = vm_find_actor_by_key(actor_key);
 		if (!actor) {
 			fprintf(stderr, "Unknown actor '%.*s' in save data.\n", (int)actor_key.size, actor_key.data);
 			return;

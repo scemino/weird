@@ -206,7 +206,6 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
 		return 0;
 
 	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
-	// TODO: put in cache the spritesheets already loaded
 	for (int n = 0; n < 9; n++) {
 		ng_string_t spritesheet_name = str_format(state->temp_arena, "%.*s%d-hd.json", (int)sheet.size, sheet.data, n);
 		// check in cache first
@@ -446,8 +445,11 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
 		if(obj_table.type) {
 			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_id"), ng_integer(obj->id));
 			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_key"), ng_string(arena, key.data, key.size));
-			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_type"), ng_integer((int)obj->type));
-			ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_room_id"), ng_integer(room->id));
+
+			if (obj->type != ENTITY_TYPE_SPOT) {
+				ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_type"), ng_integer((int)obj->type));
+				ng_dict_set(arena, ng_dict(obj_table), NG_STRING("_room_id"), ng_integer(room->id));
+			}
 
 			if (obj->type != ENTITY_TYPE_SPOT && obj->init_state.size && !ng_dict_has_key(ng_dict(obj_table), NG_STRING("init_state"))) {
 				ng_dict_set(arena, ng_dict(obj_table), NG_STRING("init_state"), ng_string(arena, obj->init_state.data, obj->init_state.size));
@@ -1538,7 +1540,7 @@ ng_value_t room_find_objects_around(ng_room *this, ng_point_t room_pos, ng_point
 static entity_t *room_find_object(ng_room *room, ng_string_t key_str) {
 	for (uint32_t i = 0; i < room->entities.count; i++) {
 		entity_t *e = room->entities.data[i];
-		if (str_equals(e->key, key_str)) {
+		if (e->type != ENTITY_TYPE_ACTOR && str_equals(e->key, key_str)) {
 			return e;
 		}
 	}

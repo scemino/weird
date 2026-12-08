@@ -40,8 +40,9 @@
 
 ## Known Bugs
 
-* [x] sometimes actor is walking too fast
 * [ ] framedPicture icon is not correct in inventory
+* [x] incorrect yardarm's position (prop)
+* [x] sometimes actor is walking too fast
 * [x] Bob is not at the correct position
 * [x] wally's door is initially damaged
 * [x] Carla is stuck near her bedroom
