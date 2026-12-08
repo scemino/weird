@@ -43,6 +43,8 @@
 * [ ] framedPicture icon is not correct in inventory
 * [ ] SecretAltar wheel doesn't work
 * [ ] Stan is in front of the table at the camp
+* [ ] Savegame images are not updated
+* [x] Bob texts don't disappear
 * [x] startYack(guybrush, this, "Scroo:open_door") crash
 * [x] we should have 2 parrots in museum
 * [x] we should have a bird in scorbut island
