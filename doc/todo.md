@@ -41,6 +41,9 @@
 ## Known Bugs
 
 * [ ] framedPicture icon is not correct in inventory
+* [ ] startYack(guybrush, this, "Scroo:open_door") crash
+* [x] we should have 2 parrots in museum
+* [x] we should have a bird in scorbut island
 * [x] incorrect yardarm's position (prop)
 * [x] sometimes actor is walking too fast
 * [x] Bob is not at the correct position

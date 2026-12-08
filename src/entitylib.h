@@ -579,6 +579,11 @@ static int32_t cmdPlayAnimation(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 5) {
 		end_frac = to_float(vm_get(thread, 4));
 	}
+
+	if (e->type <= 3) {
+		e->hidden = 0;
+	}
+
 	if (anim_value.type == NGString) {
 		ng_string_t anim = ng_str(anim_value);
 		obj_play_anim(e, anim, flags, start_frac, end_frac);
