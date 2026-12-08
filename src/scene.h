@@ -1538,3 +1538,34 @@ static void scene_camera_ship_motion(float time, ng_point_t origin, ng_point_t d
 	scene_camera_rotate_from_to(1|0x100, time, -1234567.0f, roll);
 	state->scene.ship_motion = 1;
 }
+
+static ng_game_image *image_node_new_with_images(ng_value_t images, ng_string_t sheet) {
+	ng_array_t *arr = ng_arr(images);
+	uint32_t n = ng_arr_count(arr);
+	NG_ASSERT(n <= MAX_ANIMATION_FRAMES);
+
+	ng_image *imgs[MAX_ANIMATION_FRAMES];
+	for (uint32_t i = 0; i < n; i++) {
+		ng_string_t name = ng_arr_str(arr, i);
+		ng_image *img = sheet.size ? room_get_image(state->arena, sheet, name)
+		                           : room_image(state->arena, name);
+		if (!img) return NULL;
+		imgs[i] = img;
+	}
+
+	ng_game_image *node = scene_image_new();
+	node->type = IMG_IMAGE;
+	node->image = NULL;
+	node->color = (color_t){1.f, 1.f, 1.f, 1.f};
+
+	for (uint32_t i = 0; i < n; i++) {
+		ng_game_image *child = scene_image_new();
+		child->type = IMG_IMAGE;
+		child->image = imgs[i];
+		child->color = (color_t){1.f, 1.f, 1.f, 1.f};
+		child->parent = node;
+		child->child_order = i + 1;
+		scene_add(child);
+	}
+	return node;
+}

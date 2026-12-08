@@ -67,22 +67,30 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 	} else if (num_params == 3) {
 		ng_string_t sheet = ng_str(vm_get(thread, 0));
 		ng_value_t names_v = vm_get(thread, 1);
-		if(names_v.type == NGArray) {
+		if (names_v.type == NGArray) {
 			ng_point_t pos = ng_pt(vm_get(thread, 2));
-			ng_array_t* arr = ng_arr(names_v);
-			ng_value_t first_value = ng_arr_v(arr, 0);
-			float fps = 0;
-			ng_value_t frames;
-			if(first_value.type != NGString) {
-				fps = to_float(first_value);
-				frames = ng_array(state->arena);	
-				for (uint32_t i = 1; i < ng_arr_count(arr); i++) {
-					ng_arr_append(state->arena, ng_arr(frames), ng_arr_v(arr, i));
-				}
-			} else {
-				frames = names_v;
+			ng_array_t *arr = ng_arr(names_v);
+			uint32_t n = ng_arr_count(arr);
+			if (n == 0) return 0;
+
+			int32_t fps = 0;
+			uint32_t start = 0;
+			ng_value_t first = ng_arr_v(arr, 0);
+			if (first.type == NGInteger || first.type == NGFloat) {
+				fps = (int32_t)to_float(first);
+				start = 1;
 			}
-			ng_game_image *game_image = anim_sprite_new_with_images(fps, frames, sheet);
+
+			ng_value_t frames = ng_array(state->arena);
+			for (uint32_t i = start; i < n; i++) {
+				ng_value_t v = ng_arr_v(arr, i);
+				if (v.type == NGNull) continue;
+				ng_arr_append(state->arena, ng_arr(frames), v);
+			}
+
+			ng_game_image *game_image = fps
+				? anim_sprite_new_with_images((float)fps, frames, sheet)
+				: image_node_new_with_images(frames, sheet);
 			game_image->pos = pos;
 			scene_add(game_image);
 			vm_push(thread, ng_pointer(game_image));
