@@ -122,7 +122,11 @@ static ng_value_t savegame_load_game_from_file_with_png(ng_string_t save_name, i
 			ng_string_t imageName = (ng_string_t){0, 0};
 			savegame_filename_for_slot(save_name, slot, &imageName);
 
-			// j_GGCache::invalidate(cache, imageName);
+			// invalidate cache
+			free(entry->image.data);
+			entry->dict = ng_null();
+			entry->image = os_load_data_from_file(imageName);
+			entry->valid = false;
 
 			ng_game_image *img = _savegame_image_with_data(entry->image, imageName);
 			if (img) {

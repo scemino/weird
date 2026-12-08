@@ -42,7 +42,7 @@
 
 * [ ] SecretAltar wheel doesn't work
 * [ ] Stan is in front of the table at the camp
-* [ ] Savegame images are not updated
+* [x] Savegame images are not updated
 * [x] framedPicture icon is not correct in inventory
 * [x] Bob texts don't disappear
 * [x] startYack(guybrush, this, "Scroo:open_door") crash
