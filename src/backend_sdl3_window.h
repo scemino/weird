@@ -239,3 +239,11 @@ static void backend_render_end(void) {
 static void backend_debug_init(void) {}
 static void backend_debug_menu(void) {}
 static void backend_debug_draw(void) {}
+
+static void backend_show_mouse(uint8_t show) {
+	if(show) {
+		SDL_ShowCursor();
+	} else {
+		SDL_HideCursor();
+	}
+}

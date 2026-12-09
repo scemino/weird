@@ -8,6 +8,7 @@
 #define backend_is_fullscreen sapp_is_fullscreen
 #define backend_toggle_fullscreen sapp_toggle_fullscreen
 #define backend_timer_setup stm_setup
+#define backend_show_mouse sapp_show_mouse
 
 static backend_texture_t backend_postprocess_texture;
 static sg_image backend_postprocess_color_image;

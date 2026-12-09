@@ -42,6 +42,8 @@
 
 * [ ] SecretAltar wheel doesn't work
 * [ ] Stan is in front of the table at the camp
+* [x] mouse cursor should not go outside the scene
+* [x] system cursor should be invisible
 * [x] Savegame images are not updated
 * [x] framedPicture icon is not correct in inventory
 * [x] Bob texts don't disappear
