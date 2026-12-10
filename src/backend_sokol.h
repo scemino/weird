@@ -384,3 +384,115 @@ static void backend_texture_bind(backend_texture_t texture) {
 	backend_sokol.view = texture.view;
 	sgl_texture(texture.view, backend_sampler);
 }
+
+#ifdef __APPLE__
+#include <CoreGraphics/CoreGraphics.h>
+#include <stdio.h>
+
+static int backend_max_display_resolution(int *out_w, int *out_h) {
+	CGDirectDisplayID display = CGMainDisplayID();
+    CFArrayRef modes = CGDisplayCopyAllDisplayModes(display, NULL);
+    if (!modes) return -1;
+
+    size_t max_w = 0, max_h = 0, max_area = 0;
+    CFIndex count = CFArrayGetCount(modes);
+
+    for (CFIndex i = 0; i < count; i++) {
+        CGDisplayModeRef mode = (CGDisplayModeRef)CFArrayGetValueAtIndex(modes, i);
+        size_t w = CGDisplayModeGetPixelWidth(mode);
+        size_t h = CGDisplayModeGetPixelHeight(mode);
+        size_t area = w * h;
+
+        if (area > max_area || (area == max_area && (w > max_w || h > max_h))) {
+            max_area = area;
+            max_w = w;
+            max_h = h;
+        }
+    }
+
+    CFRelease(modes);
+    *out_w = max_w;
+    *out_h = max_h;
+    return (max_area > 0) ? 0 : -1;
+}
+
+#elif defined(__linux__)
+#include <X11/Xlib.h>
+#include <X11/extensions/Xrandr.h>
+#include <stdio.h>
+
+static int backend_max_display_resolution(int *out_w, int *out_h) {
+    if (!out_w || !out_h) return -1;
+
+    Display *dpy = XOpenDisplay(NULL);
+    if (!dpy) return -1;
+
+    Window root = DefaultRootWindow(dpy);
+    XRRScreenResources *res = XRRGetScreenResources(dpy, root);
+    if (!res) {
+        XCloseDisplay(dpy);
+        return -1;
+    }
+
+    int max_w = 0, max_h = 0;
+    unsigned long long max_area = 0;
+
+    for (int i = 0; i < res->nmode; i++) {
+        XRRModeInfo m = res->modes[i];
+        int w = (int)m.width;
+        int h = (int)m.height;
+        unsigned long long area = (unsigned long long)w * (unsigned long long)h;
+
+        if (area > max_area || (area == max_area && (w > max_w || h > max_h))) {
+            max_area = area;
+            max_w = w;
+            max_h = h;
+        }
+    }
+
+    *out_w = max_w;
+    *out_h = max_h;
+
+    XRRFreeScreenResources(res);
+    XCloseDisplay(dpy);
+    return (max_area > 0) ? 0 : -1;
+}
+
+#elif defined(_WIN32)
+
+#include <windows.h>
+#include <stdio.h>
+
+static int backend_max_display_resolution(int *out_w, int *out_h) {
+	const char *device_name = NULL;
+    DEVMODE dm;
+    ZeroMemory(&dm, sizeof(dm));
+    dm.dmSize = sizeof(dm);
+
+    int max_w = 0, max_h = 0;
+    unsigned long long max_area = 0;
+    DWORD mode_num = 0;
+
+    while (EnumDisplaySettingsA(device_name, mode_num++, &dm) != 0) {
+        int w = (int)dm.dmPelsWidth;
+        int h = (int)dm.dmPelsHeight;
+        unsigned long long area = (unsigned long long)w * (unsigned long long)h;
+
+        if (area > max_area || (area == max_area && (w > max_w || h > max_h))) {
+            max_area = area;
+            max_w = w;
+            max_h = h;
+        }
+    }
+
+    *out_w = max_w;
+    *out_h = max_h;
+    return (max_area > 0) ? 0 : -1;
+}
+
+#endif
+
+static int backend_max_texture_size(void) {
+    sg_limits limits = sg_query_limits();
+    return limits.max_image_size_2d;
+}

@@ -15,18 +15,18 @@ static void _ng_spritesheet_read_image(ng_spritesheet_image *spritesheet, ng_dic
 	_ng_read_spritesheet_rect(j_frame, &spritesheet->frame);
 	ng_dictionary_t *j_spriteSourceSize = ng_dict_dict(j_spritesheet, NG_STRING("spriteSourceSize"));
 	_ng_read_spritesheet_rect(j_spriteSourceSize, &spritesheet->spriteSourceSize);
-	// TODO: this factor depends on the display settings
-	spritesheet->spriteSourceSize.x1 /= 1.5f;
-	spritesheet->spriteSourceSize.y1 /= 1.5f;
-	spritesheet->spriteSourceSize.x2 /= 1.5f;
-	spritesheet->spriteSourceSize.y2 /= 1.5f;
+	NG_ASSERT(spritesheet->scale > 0);
+	spritesheet->spriteSourceSize.x1 /= spritesheet->scale;
+	spritesheet->spriteSourceSize.y1 /= spritesheet->scale;
+	spritesheet->spriteSourceSize.x2 /= spritesheet->scale;
+	spritesheet->spriteSourceSize.y2 /= spritesheet->scale;
 	ng_dictionary_t *j_sourceSize = ng_dict_dict(j_spritesheet, NG_STRING("sourceSize"));
 	_ng_read_spritesheet_size(j_sourceSize, &spritesheet->sourceSize);
-	spritesheet->sourceSize.x /= 1.5f;
-	spritesheet->sourceSize.y /= 1.5f;
+	spritesheet->sourceSize.x /= spritesheet->scale;
+	spritesheet->sourceSize.y /= spritesheet->scale;
 }
 
-static ng_spritesheet *ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
+static ng_spritesheet *ng_read_spritesheet(ng_dictionary_t *j_spritesheet, float scale) {
 	NG_ASSERT(ng_spritesheets.count < MAX_SPRITESHEETS);
 	ng_spritesheet *spritesheet = &ng_spritesheets.data[ng_spritesheets.count++];
 	spritesheet->images.count = 0;
@@ -38,6 +38,7 @@ static ng_spritesheet *ng_read_spritesheet(ng_dictionary_t *j_spritesheet) {
 		NG_ASSERT(spritesheet->images.count < MAX_SPRITESHEET_IMAGES);
 		ng_spritesheet_image *image = &spritesheet->images.data[spritesheet->images.count++];
 		image->name = key;
+		image->scale = scale;
 		_ng_spritesheet_read_image(image, j_frame);
 	}
 	return spritesheet;

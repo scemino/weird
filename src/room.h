@@ -201,13 +201,67 @@ static ng_image *room_image(arena_t *arena, ng_string_t name) {
 	return image;
 }
 
+static ng_string_t best_scaled_filename(ng_string_t filename, float *return_scale) {
+	static const char* kGGPackfileScaleSuffixesAnyNames[] = {"4k", "hd", "sd"};
+	static const float kGGPackfileScaleSuffixesAnyScales[] = { 3.f, 1.5f, 1.f };
+	static const char* kGGPackfileScaleSuffixes720pNames[] = {0, "sd", "hd"};
+	static const float kGGPackfileScaleSuffixes720pScales[] = { 1.f, 1.f, 1.5f };
+	static const char* kGGPackfileScaleSuffixes1080pNames[] = {"hd", "sd", 0};
+	static const float kGGPackfileScaleSuffixes1080pScales[] = { 1.5f, 1.f, 1.f };
+
+	const char** names;
+	const float* scales;
+	switch(state->packfile_scale) {
+		case kNGPackfileScale720p: 
+			names = kGGPackfileScaleSuffixes720pNames;
+			scales = kGGPackfileScaleSuffixes720pScales;
+			break;
+		case kNGPackfileScale1080p:
+			names = kGGPackfileScaleSuffixes1080pNames;
+			scales = kGGPackfileScaleSuffixes1080pScales;
+			break;
+		default:
+			names = kGGPackfileScaleSuffixesAnyNames;
+			scales = kGGPackfileScaleSuffixesAnyScales;
+			break;
+	}
+
+	ng_string_t ext = get_filename_ext(filename);
+	for (int i = 0; i < NG_ARRAY_SIZE(kGGPackfileScaleSuffixesAnyNames); i++) {
+		if (str_find_str(filename, NG_STRING(kGGPackfileScaleSuffixesAnyNames[i])).found && ng_packs_has_entry(filename)) {
+			if (return_scale) {
+				*return_scale = kGGPackfileScaleSuffixesAnyScales[i];
+			}
+			return filename;
+		}
+
+		if(names[i]) {
+			ng_string_t scaled_filename = str_format(state->temp_arena, "%.*s-%s%.*s", (int)filename.size-ext.size, filename.data, names[i], (int)ext.size, ext.data);
+			if (str_find_str(scaled_filename, NG_STRING(names[i])).found && ng_packs_has_entry(scaled_filename)) {
+				if (return_scale) {
+					*return_scale = scales[i];
+				}
+				return scaled_filename;
+			}
+		}
+	}
+
+	if (return_scale) {
+		*return_scale = 1.f;
+	}
+	
+	return filename;
+}
+
 static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name) {
 	if (name.size == 0)
 		return 0;
 
 	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
 	for (int n = 0; n < 9; n++) {
-		ng_string_t spritesheet_name = str_format(state->temp_arena, "%.*s%d-hd.json", (int)sheet.size, sheet.data, n);
+		ng_string_t spritesheet_name = str_format(state->temp_arena, "%.*s%d.json", (int)sheet.size, sheet.data, n);
+		float scale = 1.f;
+		spritesheet_name = best_scaled_filename(spritesheet_name, &scale); 
 		// check in cache first
 		ng_spritesheet *spritesheet = ng_ptr(ng_dict_get(&state->cache.spritesheets, spritesheet_name));
 		if (!spritesheet) {
@@ -216,21 +270,20 @@ static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t n
 			if (j_spritesheet.type == NGNull)
 				continue;
 			ng_dictionary_t *j_spritesheet_obj = ng_dict(j_spritesheet);
-			spritesheet = ng_read_spritesheet(j_spritesheet_obj);
+			spritesheet = ng_read_spritesheet(j_spritesheet_obj, scale);
 			ng_dict_set(state->arena, &state->cache.spritesheets, str_copy(state->arena, spritesheet_name), ng_pointer(spritesheet));
 		}
 
-		// TODO: check settings to use the correct quality: sd, hd, 4k
-		ng_string_t ss_image_name = str_format(state->temp_arena, "%.*s%d-hd", (int)sheet.size, sheet.data, n);
+		ng_string_t ss_image_name = str_format(state->temp_arena, "%.*s%d", (int)sheet.size, sheet.data, n);
 		ng_image_entry *entry = ng_shgetp_null(state->cache.images, ss_image_name);
 		ng_string_t real_image_name = {0};
 		if (!entry) {
-			ng_string_t image_ktx = str_format(state->temp_arena, "%.*s.ktxbz", (int)ss_image_name.size, ss_image_name.data);
+			ng_string_t image_ktx = best_scaled_filename(str_format(state->temp_arena, "%.*s.ktxbz", (int)ss_image_name.size, ss_image_name.data), 0);
 			if (ng_packs_has_entry(image_ktx)) {
 				real_image_name = str_equals(spritesheet->image_name, image_ktx) ? spritesheet->image_name : str_copy(state->arena, image_ktx);
 				spritesheet->image_name = real_image_name;
 			} else {
-				ng_string_t image_png = str_format(state->temp_arena, "%.*s.png", (int)ss_image_name.size, ss_image_name.data);
+				ng_string_t image_png = best_scaled_filename(str_format(state->temp_arena, "%.*s.png", (int)ss_image_name.size, ss_image_name.data), 0);
 				if (ng_packs_has_entry(image_png)) {
 					real_image_name = str_equals(spritesheet->image_name, image_png) ? spritesheet->image_name : str_copy(state->arena, image_png);
 					spritesheet->image_name = real_image_name;

@@ -180,4 +180,12 @@ static void backend_texture_update_rgba(backend_texture_t texture, const uint8_t
 	SDL_ReleaseGPUTransferBuffer(backend_device, transfer);
 }
 
+static void backend_max_display_resolution(int *width, int *height) {
+	SDL_Rect bounds;
+	if (SDL_GetDisplayBounds(0, &bounds) != 0)
+		backend_sdl_fail("Failed to query desktop display mode", NULL);
+	*width = bounds.w;
+	*height = bounds.h;
+}
+
 #include "backend_sdl3_draw.h"

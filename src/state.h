@@ -66,6 +66,14 @@ struct ng_image;
 struct ng_spritesheet_image;
 struct dink_thread_t;
 
+typedef enum ng_packfile_scale_t : uint32_t {
+    kNGPackfileScale720p = 0x0,
+    kNGPackfileScale1080p = 0x1,
+    kNGPackfileScale4K = 0x2,
+    kNGPackfileScaleDefault = 0x1,
+    kNGPackfileScaleHD = 0x1
+} ng_packfile_scale_t;
+
 typedef enum ng_key_t {
 	kNGKeyUnknown = 0x0,
 	kNGKey0 = 0x30,
@@ -1285,6 +1293,7 @@ typedef struct ng_spritesheet_image {
 	struct ng_rect_t frame;
 	struct ng_rect_t spriteSourceSize;
 	struct ng_point_t sourceSize;
+	float scale;
 } ng_spritesheet_image;
 
 typedef struct ng_spritesheet_images {
@@ -1675,6 +1684,8 @@ typedef struct app_state_t {
 	ng_point_t touchbegan_pos;
 	uint32_t frame_count;
 	uint32_t max_update_intervals;
+	int32_t cached_render_quality;
+	ng_packfile_scale_t packfile_scale;
 
 	float wb_long_edge_length;
 	float wb_edge_sliding_limit;
@@ -1727,12 +1738,6 @@ typedef struct app_state_t {
 		ng_room *room;
 		ng_game_buttons buttons;
 		entity_t *actor;
-		float screen_left;
-		float screen_right;
-		float screen_top;
-		float screen_bottom;
-		float screen_width;
-		float screen_height;
 		float device_scale;
 		float effective_max_aspect;
 		ng_point_t virtual_screen_size;
@@ -1778,6 +1783,7 @@ typedef struct app_state_t {
 		int32_t set_camera;
 		entity_t *screen_entities[MAX_SCREEN_ENTITIES_COUNT];
 		uint32_t screen_entities_count;
+
 		struct {
 			uint8_t enabled;
 			float amount;

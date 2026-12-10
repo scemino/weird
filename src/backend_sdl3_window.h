@@ -247,3 +247,22 @@ static void backend_show_mouse(uint8_t show) {
 		SDL_HideCursor();
 	}
 }
+
+static int backend_max_texture_size(void) {
+	SDL_Renderer* renderer = SDL_GetRenderer(backend_window);
+	if (!renderer) {
+        return 0;
+    }
+
+	SDL_PropertiesID props = SDL_GetRendererProperties(renderer);
+    if (props == 0) {
+        return 0;
+    }
+
+	int max_size = SDL_GetNumberProperty(props, SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0);
+    if (max_size <= 0) {
+        return 0;
+    }
+
+    return max_size;
+}

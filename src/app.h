@@ -24,6 +24,8 @@
 #define BUTTON_MOUSE_RIGHT 0x00000002
 #define BUTTON_MOUSE_MIDDLE 0x00000004
 
+static void app_apply_asset_scale(void);
+
 static void app_state_init(void) {
 	arena_t *arena = arena_init(MB(700)); // it has to be at least the size of the main state (+ arena header);
 	state = ARENA_ALLOC(arena, app_state_t);
@@ -69,6 +71,8 @@ static void app_state_init(void) {
 	state->wb_edge_sliding_limit = 50.0f;
 	state->wb_edge_sliding_margin = 10.0f;
 	state->wb_edge_sliding_deadzone = 5.0f;
+
+	state->cached_render_quality = -1;
 
 	PHASE("app_state_init", {
 		state->first_dict = ng_dictionary(arena);
@@ -561,6 +565,7 @@ static void app_init(void) {
 	font_init(state->scene.device_scale);
 
 	backend_blend_init();
+	app_apply_asset_scale();
 
 	PHASE("dbg_init", dbg_init());
 	PHASE("gfx_init", gfx_init());
@@ -982,4 +987,55 @@ static void app_set_fullscreen(uint8_t fullscreen) {
 	if (fullscreen != app_is_fullscreen()) {
 		backend_toggle_fullscreen();
 	}
+}
+
+static int32_t app_render_quality(void) {
+	int32_t cached_render_quality = state->cached_render_quality;
+	if (cached_render_quality < 0 || cached_render_quality > 4) {
+		cached_render_quality = ng_dict_int_or(ng_dict(state->default_prefs.data), NG_STRING("renderQuality"), -1);
+		state->cached_render_quality = cached_render_quality;
+
+		if (cached_render_quality < 0 || cached_render_quality > 4) {
+			int res_x, res_y;
+			backend_max_display_resolution(&res_x, &res_y);
+			int32_t max_tex_size = backend_max_texture_size();
+			
+			int32_t value;
+			if (!(res_y < 2160.f) && max_tex_size >= 4096) {
+				value = 4;
+			} else if (res_y < 1440.f || max_tex_size < 4096) {
+				value = 2;
+				if (!(res_y >= 1080.f))
+					value = 1;
+			} else {
+				value = 3;
+			}
+			state->cached_render_quality = value;
+			ng_dict_set(state->arena, ng_dict(state->default_prefs.data), NG_STRING("renderQuality"), ng_integer(value));
+			return state->cached_render_quality;
+		}
+	}
+        
+	return (int32_t)cached_render_quality;
+}
+
+static void app_apply_asset_scale(void) {
+	int32_t max_tex_size = backend_max_texture_size();
+	int32_t render_quality = app_render_quality();
+	
+	if (!render_quality) {
+		state->packfile_scale = kNGPackfileScale720p;
+		return;
+	}
+	
+	ng_packfile_scale_t scale;
+	if (render_quality != 1 && render_quality != 2 && (render_quality == 3 || render_quality == 4) && max_tex_size >= 4096) {
+		scale = kNGPackfileScale4K;
+	}
+
+	if (render_quality == 1 || render_quality == 2 || (render_quality != 3 && render_quality != 4) || max_tex_size < 4096) {
+		scale = kNGPackfileScale1080p;
+	}
+
+	state->packfile_scale = scale;
 }
