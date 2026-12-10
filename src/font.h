@@ -1,5 +1,5 @@
 #define VT_COLOR_STACK_MAX 0x26
-#define VT_SPAN_MAX        32
+#define VT_SPAN_MAX        64
 #define VT_ICON_MAX        128
 #define VT_GLYPH_MAX       (FONS_VERTEX_COUNT / 6 + VT_ICON_MAX)
 

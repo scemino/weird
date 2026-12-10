@@ -538,9 +538,7 @@ static void app_init(void) {
 		state->default_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Prefs.json"));
 	});
 	settings_init_once();
-	// TODO: activate private prefs
-	// state->private_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Save.dat"));
-	state->private_prefs.data = ng_dictionary(state->arena);
+	state->private_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Save.dat"));
 	PHASE("set language", {
 		scene_set_language(ng_dict_str_or(ng_dict(state->default_prefs.data), NG_STRING("language"), NG_STRING("en")));
 	});

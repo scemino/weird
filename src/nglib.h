@@ -6,7 +6,7 @@
 #endif
 
 #define FONTSTASH_IMPLEMENTATION
-#define FONS_VERTEX_COUNT 			4000
+#define FONS_VERTEX_COUNT 			24000
 #if defined(_MSC_VER)
 #  pragma warning(disable : 4996) // strncpy use in fontstash.h
 #endif
