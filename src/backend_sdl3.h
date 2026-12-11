@@ -23,8 +23,8 @@ static void backend_sdl_fail(const char *operation, const char *label) {
 
 static void backend_texture_init(void) {
 	backend_sampler = SDL_CreateGPUSampler(backend_device, &(SDL_GPUSamplerCreateInfo){
-		.min_filter = SDL_GPU_FILTER_NEAREST,
-		.mag_filter = SDL_GPU_FILTER_NEAREST,
+		.min_filter = SDL_GPU_FILTER_LINEAR,
+		.mag_filter = SDL_GPU_FILTER_LINEAR,
 		.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
 		.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
 		.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,

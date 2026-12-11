@@ -328,8 +328,8 @@ static void backend_pop_blend(void) {
 
 static void backend_texture_init(void) {
 	backend_sampler = sg_make_sampler(&(sg_sampler_desc){
-		.min_filter = SG_FILTER_NEAREST,
-		.mag_filter = SG_FILTER_NEAREST,
+		.min_filter = SG_FILTER_LINEAR,
+		.mag_filter = SG_FILTER_LINEAR,
 	});
 }
 
