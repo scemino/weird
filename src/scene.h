@@ -414,6 +414,7 @@ static void scene_update_images(void) {
 }
 
 static void scene_update(float elapsed_s) {
+	achievements_flush();
 	ng_motor_update(&state->room_fade_color_motor, elapsed_s);
 	ng_motor_update(&state->scene.master_fade_color_motor, elapsed_s);
 	ng_motor_update(&state->scene.overlay_flash_color_motor, elapsed_s);

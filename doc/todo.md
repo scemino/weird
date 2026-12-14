@@ -3,12 +3,12 @@
 * [ ] clean code
 * [ ] shaders
 * [ ] improve savegame screenshot when filters will be applied
-* [ ] achievements
 * [ ] be more consistent in naming types, functions
 * [ ] inputs
   * [ ] gamepad
   * [ ] touch
   * [x] keyboards
+* [x] achievements
 * [x] font with outlining
 * [x] fix arena usage
 * [x] fix mem usage
@@ -276,10 +276,10 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] copyGame
 * [ ] lightingFilter
 * [ ] stanOverlayImage
-* [ ] markAchievement
-* [ ] defineAchievement
-* [ ] achievementProgress
 * [ ] isPreloading
+* [x] achievementProgress
+* [x] markAchievement
+* [x] defineAchievement
 * [x] distortionFilter
 * [x] spyglassFilter
 * [x] fontProps (spacing, baseLine, lineSpacing, indent)

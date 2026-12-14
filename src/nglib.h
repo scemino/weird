@@ -161,11 +161,14 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #else
 #include "backend_sokol_keyboard.h"
 #endif
+#include "rwdict.h"
+#include "prefs.h"
 #include "keys.h"
 #include "clipper_c.h"
 #include "ngpath.h"
 #include "ngpack.h"
 #include "audio.h"
+#include "achievements.h"
 #include "motor.h"
 #include "camera.h"
 #include "color.h"
@@ -197,7 +200,6 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #include "soundlib.h"
 #include "imagelib.h"
 #include "vmlib.h"
-#include "rwdict.h"
 #include "particle_sys.h"
 #include "lexer.h"
 #include "parser.h"

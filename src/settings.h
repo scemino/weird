@@ -1,6 +1,6 @@
 static void settings_init_once(void) {
 	ng_settings_t *this = &state->settings;
-	ng_dictionary_t *defaultPrefs = ng_dict(state->default_prefs.data);
+	ng_dictionary_t *defaultPrefs = ng_dict(state->default_prefs.dict);
 	this->TIME_SCALE = 1.0f;
 	this->PRELOADING = ng_dict_int_or(defaultPrefs, NG_STRING("preloading"), true);
 	this->INPUT_ON_DELAY = ng_dict_int_or(defaultPrefs, NG_STRING("debugInputOnDelay"), 2);

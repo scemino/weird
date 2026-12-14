@@ -184,7 +184,7 @@ static uint32_t spine_max_update_intervals(void) {
 			default_value = 1;
 		}
 
-		max_intervals = ng_dict_int_or(ng_dict(state->default_prefs.data), NG_STRING("spineUpdateIntervals"), default_value);
+		max_intervals = ng_dict_int_or(ng_dict(prefs_get(&state->default_prefs, NG_STRING("spineUpdateIntervals"))), NG_STRING("spineUpdateIntervals"), default_value);
 		if (max_intervals == 0) {
 			max_intervals = 1;
 		}

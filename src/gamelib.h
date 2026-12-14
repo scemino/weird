@@ -84,15 +84,28 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdDefineAchievement(dink_thread_t *thread, uint32_t num_params) {
-	fprintf(stderr, "TODO: defineAchievement\n");
-	// vm_dump_callstack(thread);
-	return 0;
+	ng_string_t name = ng_str(vm_get(thread, 0));
+	ng_dictionary_t *props = ng_dict(vm_get(thread, 1));
+	achievements_define(name, props);
+	vm_push(thread, ng_integer(1));
+	return 1;
 }
 
 static int32_t cmdMarkAchievement(dink_thread_t *thread, uint32_t num_params) {
-	fprintf(stderr, "TODO: markAchievement\n");
-	vm_dump_callstack(thread);
+	ng_string_t name = ng_str(vm_get(thread, 0));
+	ng_string_t collect = num_params == 2 ? ng_str(vm_get(thread, 1)) : NG_STR_EMPTY();
+	if(name.size) {
+		achievements_mark(name, collect);
+	}
 	return 0;
+}
+
+static int32_t cmdAchievementProgress(dink_thread_t* thread, uint32_t num_params) {
+	(void)num_params;
+	ng_string_t name = ng_str(vm_get(thread, 0));
+	float progress = achievements_get_progress(name);
+	vm_push(thread, ng_float(progress));
+	return 1;
 }
 
 static int32_t cmdCreateFont(dink_thread_t *thread, uint32_t num_params) {
@@ -500,6 +513,7 @@ static void gamelib_init(void) {
 	vm_add_native_func("startYack", 1, 3, cmdStartYack);
 	vm_add_native_func("defineAchievement", 2, 2, cmdDefineAchievement);
 	vm_add_native_func("markAchievement", 1, 2, cmdMarkAchievement);
+	vm_add_native_func("achievementProgress", 1, 1, cmdAchievementProgress);
 	vm_add_native_func("createFont", 1, 3, cmdCreateFont);
 	vm_add_native_func("fontProps", 2, 2, cmdFontProps);
 	vm_add_native_func("fontAddImage", 5, 5, cmdFontAddImage);

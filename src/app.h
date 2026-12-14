@@ -73,11 +73,14 @@ static void app_state_init(void) {
 	state->wb_edge_sliding_deadzone = 5.0f;
 
 	state->cached_render_quality = -1;
+	state->default_prefs.name = NG_STRING("Prefs.json");
+	state->private_prefs.name = NG_STRING("Save.dat");
 
 	PHASE("app_state_init", {
 		state->first_dict = ng_dictionary(arena);
 		state->temp_first_dict = ng_dictionary(arena);
 		state->vm.root_table = ng_dictionary(arena);
+		state->achievements.defines = ng_dictionary(state->arena);
 		state->dialog.is_done = 1;
 
 		os_mutex_init(&state->audio.callback_mutex);
@@ -535,14 +538,14 @@ static void app_init(void) {
 	});
 
 	PHASE("prefs load", {
-		state->default_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Prefs.json"));
+		prefs_read(&state->default_prefs);
 	});
 	settings_init_once();
-	state->private_prefs.data = rwd_read_from_file(state->arena, NG_STRING("Save.dat"));
+	prefs_read(&state->private_prefs);
 	PHASE("set language", {
-		scene_set_language(ng_dict_str_or(ng_dict(state->default_prefs.data), NG_STRING("language"), NG_STRING("en")));
+		scene_set_language(ng_dict_str_or(ng_dict(state->default_prefs.dict), NG_STRING("language"), NG_STRING("en")));
 	});
-	state->game.language_vo = ng_dict_str_or(ng_dict(state->default_prefs.data), NG_STRING("languageVO"), NG_STRING("en"));
+	state->game.language_vo = ng_dict_str_or(ng_dict(state->default_prefs.dict), NG_STRING("languageVO"), NG_STRING("en"));
 
 	backend_timer_setup();
 	stdlib_init();
@@ -570,7 +573,7 @@ static void app_init(void) {
 	PHASE("audio_init", audio_init());
 	PHASE("audio_load_banks", audio_load_banks());
 
-	ng_dictionary_t* default_prefs = ng_dict(state->default_prefs.data);
+	ng_dictionary_t* default_prefs = ng_dict(state->default_prefs.dict);
     audio_set_bus_volume(NG_STRING("voice"), ng_dict_float_or(default_prefs, NG_STRING("volume_voice"), 1.0f));
 	audio_set_bus_volume(NG_STRING("effects"), ng_dict_float_or(default_prefs, NG_STRING("volume_effects"), 1.0f));
 	audio_set_bus_volume(NG_STRING("music"), ng_dict_float_or(default_prefs, NG_STRING("volume_music"), 1.0f));
@@ -970,7 +973,8 @@ static void app_frame(void) {
 }
 
 static void app_cleanup(void) {
-	rwd_sync_prefs();
+	prefs_sync(&state->default_prefs, 2);
+	prefs_sync(&state->private_prefs, 2);
 }
 
 static void app_joystick_vibrate_pause(uint8_t state) {
@@ -990,7 +994,7 @@ static void app_set_fullscreen(uint8_t fullscreen) {
 static int32_t app_render_quality(void) {
 	int32_t cached_render_quality = state->cached_render_quality;
 	if (cached_render_quality < 0 || cached_render_quality > 4) {
-		cached_render_quality = ng_dict_int_or(ng_dict(state->default_prefs.data), NG_STRING("renderQuality"), -1);
+		cached_render_quality = ng_dict_int_or(ng_dict(state->default_prefs.dict), NG_STRING("renderQuality"), -1);
 		state->cached_render_quality = cached_render_quality;
 
 		if (cached_render_quality < 0 || cached_render_quality > 4) {
@@ -1009,7 +1013,7 @@ static int32_t app_render_quality(void) {
 				value = 3;
 			}
 			state->cached_render_quality = value;
-			ng_dict_set(state->arena, ng_dict(state->default_prefs.data), NG_STRING("renderQuality"), ng_integer(value));
+			prefs_set_int(&state->default_prefs, NG_STRING("renderQuality"), value);
 			return state->cached_render_quality;
 		}
 	}

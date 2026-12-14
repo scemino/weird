@@ -1,4 +1,3 @@
-static void rwd_sync_prefs(void);
 static ng_value_t _default_func = {0};
 
 static int32_t cmdIsString(dink_thread_t *thread, uint32_t num_params) {
@@ -258,14 +257,14 @@ static int32_t cmdGetUserPref(dink_thread_t *thread, uint32_t num_params) {
 	// ng_log("getuserpref(%.*s) -> ", (int)str.size, str.data);
 	if (num_params == 2) {
 		ng_value_t default_value = vm_get(thread, 1);
-		ng_value_t *v = ng_dict_get_ref(ng_dict(state->default_prefs.data), str);
+		ng_value_t *v = prefs_get_ref(&state->default_prefs, str);
 		if (v) {
 			vm_push(thread, *v);
 		} else {
 			vm_push(thread, default_value);
 		}
 	} else {
-		ng_value_t *v = ng_dict_get_ref(ng_dict(state->default_prefs.data), str);
+		ng_value_t *v = prefs_get_ref(&state->default_prefs, str);
 		if (v) {
 			vm_push(thread, *v);
 		} else {
@@ -279,7 +278,7 @@ static int32_t cmdSetUserPref(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 2) {
 		ng_string_t str = ng_str(vm_get(thread, 0));
 		ng_value_t value = vm_get(thread, 1);
-		ng_dict_set(state->arena, ng_dict(state->default_prefs.data), str, value);
+		prefs_set(&state->default_prefs, str, value);
 	} else {
 		NG_ASSERT(0 && "Expected key and value in setuserpref");
 	}
@@ -289,7 +288,7 @@ static int32_t cmdSetUserPref(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdHasUserPref(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 1) {
 		ng_string_t str = ng_str(vm_get(thread, 0));
-		ng_value_t *v = ng_dict_get_ref(ng_dict(state->default_prefs.data), str);
+		ng_value_t *v = prefs_get_ref(&state->default_prefs, str);
 		vm_push(thread, ng_integer(v ? 1 : 0));
 	} else {
 		NG_ASSERT(0 && "Expected key in hasuserpref");
@@ -390,14 +389,14 @@ static int32_t cmdGetPrivatePref(dink_thread_t *thread, uint32_t num_params) {
 	// ng_log("getprivatepref(%.*s) -> ", (int)str.size, str.data);
 	if (num_params == 2) {
 		ng_value_t default_value = vm_get(thread, 1);
-		ng_value_t *v = ng_dict_get_ref(ng_dict(state->private_prefs.data), str);
+		ng_value_t *v = prefs_get_ref(&state->private_prefs, str);
 		if (v) {
 			vm_push(thread, *v);
 		} else {
 			vm_push(thread, default_value);
 		}
 	} else {
-		ng_value_t *v = ng_dict_get_ref(ng_dict(state->private_prefs.data), str);
+		ng_value_t *v = prefs_get_ref(&state->private_prefs, str);
 		if (v) {
 			vm_push(thread, *v);
 		} else {
@@ -825,7 +824,7 @@ static int32_t cmdSetprivatepref(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 2) {
 		ng_string_t str = ng_str(vm_get(thread, 0));
 		ng_value_t value = vm_get(thread, 1);
-		ng_dict_set(state->arena, ng_dict(state->private_prefs.data), str, value);
+		prefs_set(&state->private_prefs, str, value);
 	} else {
 		NG_ASSERT(0 && "Expected key and value in setprivatepref");
 	}
@@ -906,7 +905,8 @@ static int32_t cmdStrHash(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdSyncPrefs(dink_thread_t *thread, uint32_t num_params) {
-	rwd_sync_prefs();
+	prefs_sync(&state->default_prefs, 0);
+	prefs_sync(&state->private_prefs, 0);
 	return 0;
 }
 

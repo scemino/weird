@@ -1658,6 +1658,17 @@ typedef struct ng_key_bindings_t {
 	int32_t DOWN;
 } ng_key_bindings_t;
 
+typedef struct ng_achievement_t {
+	ng_string_t name;
+	ng_string_t collect;
+} ng_achievement_t;
+
+typedef struct ng_user_prefs_t {
+	ng_string_t name;
+	ng_value_t dict;
+	uint8_t dirty;
+} ng_user_prefs_t;
+
 typedef struct app_state_t {
 	uint64_t last_time;
 	arena_t *arena;
@@ -1719,13 +1730,8 @@ typedef struct app_state_t {
 		struct ng_game_image *free_images; /// recycled images (linked by parent)
 	} gfx;
 
-	struct {
-		ng_value_t data;
-	} default_prefs;
-
-	struct {
-		ng_value_t data;
-	} private_prefs;
+	ng_user_prefs_t default_prefs;
+	ng_user_prefs_t private_prefs;
 
 	struct {
 		FONScontext *fons;
@@ -1926,6 +1932,11 @@ typedef struct app_state_t {
 		int32_t slot;
 		uint8_t pending;
 	} save;
+
+	struct {
+		ng_value_t defines;
+		ng_achievement_t *cache;
+	} achievements;
 
 } app_state_t;
 

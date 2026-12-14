@@ -659,7 +659,7 @@ static void _audio_set_mute(const char *name, uint8_t mute) {
 
 static void audio_set_mute(uint8_t mute) {
 	state->audio.volume_mute = mute;
-	ng_dict_set(state->arena, ng_dict(state->default_prefs.data), NG_STRING("volume_muted"), ng_integer(mute));
+	prefs_set_int(&state->default_prefs, NG_STRING("volume_muted"), mute);
 	_audio_set_mute("master", mute);
 	_audio_set_mute("paused", mute);
 }
@@ -694,7 +694,7 @@ static float audio_set_volume(ng_string_t name, float volume) {
 
 static void audio_set_bus_volume(ng_string_t bus, float volume) {
 	ng_string_t pref_key = str_format(state->arena, "volume_%.*s", (int)bus.size, bus.data);
-	ng_dict_set(state->arena, ng_dict(state->default_prefs.data), pref_key, ng_float(volume));
+	prefs_set_float(&state->default_prefs, pref_key, volume);
 	float bus_volume = volume;
 
 	if (bus.size == 0) {
