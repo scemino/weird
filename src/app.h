@@ -731,7 +731,7 @@ static void app_event(const backend_event_t *event) {
 		float y = NG_CLAMP(event->mouse_y, state->scene.screen_frame.y1, state->scene.screen_frame.y2);
 		state->cursor.pos = scene_translate_touch_location((ng_point_t){x, y});
 		uint8_t inside_frame = event->mouse_x >= 0 && event->mouse_x < backend_window_widthf() && event->mouse_y >= 0 && event->mouse_y < backend_window_heightf();
-		backend_show_mouse(!inside_frame);
+		backend_show_mouse(!inside_frame || state->debug.show_debug);
 
 		if (!(state->game.game_running_state & 0x11) && !state->scene.input_on_delay) {
 			ng_point_t ip = {(float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y};
