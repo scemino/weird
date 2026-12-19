@@ -306,6 +306,14 @@ typedef struct backend_sokol_capture_t {
 static backend_sokol_capture_t backend_light_capture;
 static lighting_params_t backend_sokol_lighting_params;
 
+static backend_layer_t backend_light_layers[BACKEND_LAYER_COUNT];
+static backend_batch_t *backend_light_batches;
+static int backend_light_batch_capacity;
+static float *backend_light_vertices;
+static size_t backend_light_vertex_capacity;
+static uint32_t *backend_light_indices;
+static size_t backend_light_index_capacity;
+
 static void backend_render_light_target_begin(void) {
 	if (!backend_postprocess_active)
 		return;
@@ -328,17 +336,19 @@ static void backend_render_light_target_begin(void) {
 	backend_light_capture.view = backend_sokol.view;
 
 	for (int i = 0; i < BACKEND_LAYER_COUNT; i++) {
+		backend_sokol.layers[i] = backend_light_layers[i];
 		backend_sokol.layers[i].count = 0;
 		backend_sokol.layers[i].has_viewport = false;
-		backend_sokol.layers[i].segments = NULL;
-		backend_sokol.layers[i].capacity = 0;
 	}
-	backend_sokol.batches = NULL;
-	backend_sokol.batch_count = backend_sokol.batch_capacity = 0;
-	backend_sokol.vertices = NULL;
-	backend_sokol.vertex_floats = backend_sokol.vertex_capacity = 0;
-	backend_sokol.indices = NULL;
-	backend_sokol.index_count = backend_sokol.index_capacity = 0;
+	backend_sokol.batches = backend_light_batches;
+	backend_sokol.batch_count = 0;
+	backend_sokol.batch_capacity = backend_light_batch_capacity;
+	backend_sokol.vertices = backend_light_vertices;
+	backend_sokol.vertex_floats = 0;
+	backend_sokol.vertex_capacity = backend_light_vertex_capacity;
+	backend_sokol.indices = backend_light_indices;
+	backend_sokol.index_count = 0;
+	backend_sokol.index_capacity = backend_light_index_capacity;
 	backend_sokol.blend = BACKEND_BLEND_NORMAL;
 	backend_sokol.blend_top = 0;
 	backend_sokol.current = 0;
@@ -374,11 +384,15 @@ static void backend_render_light_target_end(void) {
 	}
 	sg_end_pass();
 
-	for (int i = 0; i < BACKEND_LAYER_COUNT; i++)
-		free(backend_sokol.layers[i].segments);
-	free(backend_sokol.batches);
-	free(backend_sokol.vertices);
-	free(backend_sokol.indices);
+	for (int i = 0; i < BACKEND_LAYER_COUNT; i++) {
+		backend_light_layers[i] = backend_sokol.layers[i];
+	}
+	backend_light_batches = backend_sokol.batches;
+	backend_light_batch_capacity = backend_sokol.batch_capacity;
+	backend_light_vertices = backend_sokol.vertices;
+	backend_light_vertex_capacity = backend_sokol.vertex_capacity;
+	backend_light_indices = backend_sokol.indices;
+	backend_light_index_capacity = backend_sokol.index_capacity;
 
 	memcpy(backend_sokol.layers, backend_light_capture.layers, sizeof(backend_sokol.layers));
 	backend_sokol.next_sublayer = backend_light_capture.next_sublayer;

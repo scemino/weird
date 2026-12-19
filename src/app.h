@@ -917,6 +917,7 @@ static void app_gc(void) {
 
 static void app_frame(void) {
 	arena_reset(state->temp_arena);
+	state->cache.touch_frame++;
 	if (gc_wanted())
 		app_gc();
 	PHASE("audio_update", audio_update());

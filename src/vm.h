@@ -237,9 +237,8 @@ static ng_value_t _vm_peek(dink_thread_t *thread) {
 }
 
 static void _vm_pop_n(dink_thread_t *thread, int32_t count) {
-	for (int32_t i = 0; i < count; i++) {
-		vm_pop(thread);
-	}
+	NG_ASSERT(count >= 0 && thread->stack.count >= (uint32_t)count && "Stack underflow");
+	thread->stack.count -= (uint32_t)count;
 }
 
 static void vm_push(dink_thread_t *thread, ng_value_t value) {
@@ -379,7 +378,8 @@ static dink_func_closure_t *clone_closure(arena_t *arena, dink_func_closure_t *o
 	clone->table = original_func->table;
 	clone->enclosing_table = original_func->enclosing_table;
 	clone->locals.count = clone->func->local_count;
-	memset(clone->locals.data, 0, sizeof(clone->locals.data)); // NGNull is 0
+	NG_ASSERT(clone->locals.count <= MAX_LOCALS);
+	memset(clone->locals.data, 0, sizeof(ng_value_t) * clone->locals.count); // NGNull is 0
 	return clone;
 }
 
@@ -1129,9 +1129,13 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 			int count = ng_int(v);
 			ng_value_t value = ng_array(arena);
 			ng_array_t *arr = ng_arr(value);
-			for (int e = count - 1; e >= 0; e--) {
-				ng_value_t item = vm_pop(thread);
-				ng_arr_insert(arena, arr, 0, item);
+			if (count > 0) {
+				arr->data = ng_values_alloc((uint32_t)count);
+				arr->capacity = (uint32_t)count;
+				arr->size = (uint32_t)count;
+				for (int e = count - 1; e >= 0; e--) {
+					arr->data[e] = vm_pop(thread);
+				}
 			}
 			vm_push(thread, value);
 			break;
@@ -1425,7 +1429,7 @@ static int32_t vm_exec(dink_thread_t *thread, dink_func_closure_t *closure) {
 				if ((uint32_t)n < slots) {
 					ng_string_t key = ng_dict_get_key(table, n);
 					*index_v = ng_integer(n + 1);
-					ng_value_t val = ng_dict_get(table, key);
+					ng_value_t val = table->map[n].value;
 					vm_push(thread, val);
 					vm_push(thread, ng_string(arena, (const uint8_t *)key.data, (uint32_t)key.size));
 				} else {
@@ -1580,8 +1584,13 @@ static int32_t vm_resume(dink_thread_t *self, uint32_t exit_stack_top) {
 }
 
 static uint32_t _vm_thread_slot(void) {
+	uint32_t hint = state->vm.threads.thread_hint;
+	if (hint < state->vm.threads.count && state->vm.threads.data[hint].state == THREAD_DEAD) {
+		return hint;
+	}
 	for (uint32_t i = 0; i < state->vm.threads.count; i++) {
 		if (state->vm.threads.data[i].state == THREAD_DEAD) {
+			state->vm.threads.thread_hint = i;
 			return i;
 		}
 	}
@@ -1600,7 +1609,19 @@ static dink_thread_t *vm_new_thread(void) {
 	for (uint32_t i = 0; i < thread->callstack.count; i++) {
 		vm_frame_release(thread->callstack.data[i]);
 	}
-	memset(thread, 0, sizeof(dink_thread_t));
+
+	thread->stack.count = 0;
+	thread->callstack.count = 0;
+	thread->closure = 0;
+	thread->break_object = ng_null();
+	thread->break_object2 = ng_null();
+	thread->break_time = 0.0f;
+	thread->break_frames = 0;
+	thread->break_id = 0;
+	thread->break_kind = BK_NONE;
+	thread->paused = 0;
+	thread->dying = 0;
+	thread->global = 0;
 	thread->pauseable = 1;
 	thread->state = THREAD_RUNNING;
 	thread->id = state->thread_id.next_id;
@@ -1825,13 +1846,10 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
 		// double ns = timespec_diff_ns(t1, t0);
 		// printf("Exec code time: %d ms\n", (int)(ns / 1000000));
 	} else {
-		printf("cache hit\n");
-		fflush(stdout);
 		uid = cache_entry->value;
 	}
 
 	dink_func_t *f = dink_get_func(NG_STR_EMPTY(), NG_STR_EMPTY(), uid);
-	printf("uid=%.*s f=%p insts.count=%u\n", (int)uid.size, uid.data, (void *)f, f ? f->insts.count : 0);
 	NG_ASSERT(f);
 	dink_thread_t *thread = vm_new_thread();
 	thread->global = 1;
@@ -1876,13 +1894,10 @@ static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
 		// double ns = timespec_diff_ns(t1, t0);
 		// printf("Exec code time: %d ms\n", (int)(ns / 1000000));
 	} else {
-		printf("cache hit\n");
-		fflush(stdout);
 		uid = cache_entry->value;
 	}
 
 	dink_func_t *f = dink_get_func(NG_STR_EMPTY(), NG_STR_EMPTY(), uid);
-	printf("uid=%.*s f=%p insts.count=%u\n", (int)uid.size, uid.data, (void *)f, f ? f->insts.count : 0);
 	NG_ASSERT(f);
 	dink_thread_t *thread = vm_new_thread();
 	thread->state = THREAD_RUNNING;

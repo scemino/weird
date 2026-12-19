@@ -85,6 +85,8 @@ static ng_game_image_t *savegame_image_with_data(ng_pack_data_t imageData, ng_st
 	img->ss_img = NULL;
 	img->type = NG_IMAGE_TYPE_PNG;
 	img->image_name = imageName;
+	img->offset = (ng_point_t){0, 0};
+	img->cached_texture = (gfx_texture_cache_t){0};
 	backend_texture_t texture = gfx_load_png_data(imageData, imageName);
 	ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time};
 	gfx_image_cache_put(imageName, value);

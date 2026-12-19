@@ -192,7 +192,7 @@ static void ps_emitter_setup_arrays(particle_emitter_t *e) {
 	ng_point_t texture_size = (ng_point_t){0.0f, 0.0f};
 	ng_point_t coords = (ng_point_t){1.0f, 1.0f};
 	if (tmpl) {
-		backend_texture_t texture = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? gfx_load_ktx(tmpl->texture_name) : gfx_load_png(tmpl->texture_name);
+		backend_texture_t texture = gfx_load_texture_cached(tmpl->texture_name, tmpl->texture_type, &tmpl->cached_texture);
 		texture_size = (ng_point_t){(float)backend_texture_width(texture), (float)backend_texture_height(texture)};
 	}
 
@@ -983,7 +983,7 @@ static void ps_emitter_render_self(particle_emitter_t *self) {
 	if (self->particle_count == 0 || self->hidden || !tmpl) {
 		return;
 	}
-	backend_texture_t texture = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? gfx_load_ktx(tmpl->texture_name) : gfx_load_png(tmpl->texture_name);
+	backend_texture_t texture = gfx_load_texture_cached(tmpl->texture_name, tmpl->texture_type, &tmpl->cached_texture);
 	if (!backend_texture_valid(texture)) {
 		return;
 	}

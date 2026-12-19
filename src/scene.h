@@ -459,6 +459,7 @@ static void scene_update_images(void) {
 		float age = state->game.game_time - entry->value.access_time;
 		if (age > 6) {
 			backend_texture_destroy(entry->value.texture);
+			state->cache.texture_gen++;
 			ng_shdel(state->cache.images, name);
 			free(name.data);
 		}

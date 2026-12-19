@@ -585,6 +585,7 @@ static void gfx_image_cache_put(ng_string_t name, ng_image_entry_value_t value) 
 	ng_image_entry_t *existing = ng_shgetp_null(state->cache.images, name);
 	if (existing) {
 		backend_texture_destroy(existing->value.texture);
+		state->cache.texture_gen++;
 		existing->value = value;
 		return;
 	}
@@ -630,6 +631,16 @@ static backend_texture_t gfx_load_ktx(ng_string_t name) {
 	return texture;
 }
 
+static backend_texture_t gfx_load_texture_cached(ng_string_t name, ng_image_type_t type, gfx_texture_cache_t *cache) {
+	if (cache->gen == state->cache.texture_gen && cache->frame == state->cache.touch_frame &&
+		backend_texture_valid(cache->texture)) {
+		return cache->texture;
+	}
+	backend_texture_t texture = type == NG_IMAGE_TYPE_KTX ? gfx_load_ktx(name) : gfx_load_png(name);
+	*cache = (gfx_texture_cache_t){texture, state->cache.texture_gen, state->cache.touch_frame};
+	return texture;
+}
+
 static backend_texture_t gfx_load_image(ng_image_t *sprite) {
-	return sprite->type == NG_IMAGE_TYPE_KTX ? gfx_load_ktx(sprite->image_name) : gfx_load_png(sprite->image_name);
+	return gfx_load_texture_cached(sprite->image_name, sprite->type, &sprite->cached_texture);
 }

@@ -2692,10 +2692,6 @@ static void entity_update(entity_t *entity, float elapsed_s) {
 		}
 	}
 
-	if (entity->sprite && entity->sprite->type == IMG_ANIM_SPRITE && !entity->hidden) {
-		anim_sprite_update(&entity->sprite->anim_sprite, elapsed_s);
-	}
-
 	if (entity->sprite && entity->sprite->type == IMG_SPINE) {
 		spine_update(entity, &entity->sprite->spine, elapsed_s, entity->hidden);
 	}

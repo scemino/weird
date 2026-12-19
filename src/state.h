@@ -266,6 +266,12 @@ typedef struct ng_image_entry_t {
 	ng_image_entry_value_t value;
 } ng_image_entry_t;
 
+typedef struct gfx_texture_cache_t {
+	backend_texture_t texture;
+	uint32_t gen;
+	uint32_t frame;
+} gfx_texture_cache_t;
+
 typedef struct ng_point_t {
 	float x;
 	float y;
@@ -506,6 +512,7 @@ typedef struct emitter_template_t {
 	int32_t texture_frame_rate;
 	ng_point_t texture_frame_anchor;
 	int32_t texture_frame_anchor_type;
+	gfx_texture_cache_t cached_texture;
 	ng_line_t line_position;
 	ng_rect_t rect_position;
 	uint8_t absolute_angle;
@@ -949,6 +956,7 @@ typedef struct ng_image_t {
 	struct ng_image_t *next;
 	ng_point_t offset;
 	ng_image_type_t type;
+	gfx_texture_cache_t cached_texture;
 } ng_image_t;
 
 typedef struct ng_game_images_t {
@@ -1718,6 +1726,8 @@ typedef struct app_state_t {
 	struct {
 		ng_dictionary_t spritesheets;
 		ng_image_entry_t *images;
+		uint32_t texture_gen; /// bumped when a cached texture is evicted or replaced
+		uint32_t touch_frame; /// monotonic frame counter, refreshed every app_frame
 	} cache;
 
 	struct {
@@ -1859,10 +1869,11 @@ typedef struct app_state_t {
 			uint32_t count;
 		} nat_funcs;
 		struct {
+			uint32_t thread_hint;
 			dink_thread_t data[MAX_THREADS];
 			uint32_t count;
 		} threads;
-		struct dink_func_closure_t *free_frames; /// free list of call frames (linked by parent_closure)
+		struct dink_func_closure_t *free_frames;
 		FILE *log_file;
 		exec_code_cache_t *exec_code;
 		uint8_t booted;

@@ -1,5 +1,10 @@
-static backend_texture_t gfx_load_ktx(ng_string_t entry);
+static backend_texture_t gfx_load_texture_cached(ng_string_t name, ng_image_type_t type, gfx_texture_cache_t *cache);
 static uint8_t ps_rendering_light_pass(void);
+
+typedef struct spine_page_texture_t {
+	ng_string_t name;
+	gfx_texture_cache_t cache;
+} spine_page_texture_t;
 
 /* GGSpineDrawable classifies '#'-prefixed slot names: "#light" belongs to the Light render
  * group and is only drawn while that group is enabled (the lighting pass). */
@@ -26,7 +31,7 @@ void _spAtlasPage_createTexture(spAtlasPage *self, const char *path) {
 }
 
 void _spAtlasPage_disposeTexture(spAtlasPage *self) {
-	free(self->rendererObject); // the page only holds the name of a cached texture
+	free(self->rendererObject); // the page only holds the name and cache of a shared texture
 }
 
 char *_spUtil_readFile(const char *path, int *length) {
@@ -42,12 +47,13 @@ static spAtlas *spine_make_atlas(arena_t *arena, ng_pack_data_t atlas_data) {
 		if (str_ends_with(path, NG_STRING(".png"))) {
 			// one block: the entry followed by its characters, released with the page
 			uint32_t size = path.size + 2; // ".png" -> ".ktxbz"
-			ng_string_t *entry_ptr = (ng_string_t *)malloc(sizeof(ng_string_t) + size + 1);
-			uint8_t *chars = (uint8_t *)(entry_ptr + 1);
+			spine_page_texture_t *page_texture = (spine_page_texture_t *)malloc(sizeof(spine_page_texture_t) + size + 1);
+			uint8_t *chars = (uint8_t *)(page_texture + 1);
 			memcpy(chars, path.data, path.size - 4);
 			memcpy(chars + path.size - 4, ".ktxbz", 7); // with the terminator
-			*entry_ptr = (ng_string_t){chars, size};
-			page->rendererObject = entry_ptr;
+			page_texture->name = (ng_string_t){chars, size};
+			page_texture->cache = (gfx_texture_cache_t){0};
+			page->rendererObject = page_texture;
 		}
 	}
 	return sp_atlas;
@@ -342,9 +348,9 @@ static ng_string_t spine_get_track(ng_spine_t *instance, int track_index) {
 
 static backend_texture_t spine_load_texture(const spAtlasPage *sp_page) {
 	backend_texture_t texture = {0};
-	ng_string_t *entry_ptr = (ng_string_t *)sp_page->rendererObject;
-	if (entry_ptr) {
-		texture = gfx_load_ktx(*entry_ptr);
+	spine_page_texture_t *page_texture = (spine_page_texture_t *)sp_page->rendererObject;
+	if (page_texture) {
+		texture = gfx_load_texture_cached(page_texture->name, NG_IMAGE_TYPE_KTX, &page_texture->cache);
 	}
 	return texture;
 }

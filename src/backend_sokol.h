@@ -103,8 +103,10 @@ static backend_layer_t *backend_sokol_layer(int layer) {
 		index = BACKEND_LAYER_COUNT - 1;
 	backend_layer_t *result = &backend_sokol.layers[index];
 	if (!result->count) {
-		result->segments = malloc(16 * sizeof(*result->segments));
-		result->capacity = 16;
+		if (!result->segments) {
+			result->segments = malloc(16 * sizeof(*result->segments));
+			result->capacity = 16;
+		}
 		/* Light pass content must not append to the scene's sokol-gl layers. */
 		int sgl_layer_index = backend_light_pass_active ? backend_sokol.next_sublayer++ : layer;
 		result->segments[result->count++] = (backend_segment_t){.sgl_layer = sgl_layer_index, .batch = -1};
@@ -122,12 +124,10 @@ static void backend_sokol_push_segment(backend_layer_t *layer, backend_segment_t
 
 static void backend_defaults(void) {
 	sgl_defaults();
+
 	for (int i = 0; i < BACKEND_LAYER_COUNT; i++) {
 		backend_sokol.layers[i].count = 0;
 		backend_sokol.layers[i].has_viewport = false;
-		free(backend_sokol.layers[i].segments);
-		backend_sokol.layers[i].segments = NULL;
-		backend_sokol.layers[i].capacity = 0;
 	}
 	backend_sokol.current = 0;
 	backend_sokol.next_sublayer = BACKEND_SUBLAYER_FIRST;
