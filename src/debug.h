@@ -27,6 +27,7 @@ static struct {
 		char input_buf[256];
 	} console;
 	arena_t *dbg_arena;
+	arena_t *log_arena; // console lines outlive the per-frame dbg_arena reset
 	ImGuiID dockspace_id;
 } _dbg_state;
 
@@ -42,6 +43,7 @@ static void ng_log_force(const char *format, ...) {
 
 static void dbg_init(void) {
 	_dbg_state.dbg_arena = arena_init(MB(1));
+	_dbg_state.log_arena = arena_init(MB(4));
 	dbg_add_log("Debug console initialized.");
 	ImGuiTextFilter_Clear(&_dbg_state.console.filter);
 	ng_arrsetcap(_dbg_state.console.items, 1024 * 1024);
@@ -63,13 +65,14 @@ void dbg_add_logv(const char *fmt, va_list args) {
 	char buf[1024];
 	vsnprintf(buf, IM_ARRAYSIZE(buf), fmt, args);
 	buf[IM_ARRAYSIZE(buf) - 1] = 0;
-	char *buf_copy = ARENA_ALLOC_ARRAY(_dbg_state.dbg_arena, char, strlen(buf) + 1);
+	char *buf_copy = ARENA_ALLOC_ARRAY(_dbg_state.log_arena, char, strlen(buf) + 1);
 	memcpy(buf_copy, buf, strlen(buf) + 1);
 	ng_arrput(_dbg_state.console.items, buf_copy);
 }
 
 static void dbg_clear_log(void) {
 	ng_arrsetlen(_dbg_state.console.items, 0);
+	arena_reset(_dbg_state.log_arena);
 }
 
 int TextEditCallback(ImGuiInputTextCallbackData *data) {
@@ -373,7 +376,7 @@ static void dbg_room_objects(void) {
 						char obj_key[256];
 						snprintf(obj_key, sizeof(obj_key), "%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
 						uint32_t len = strlen(obj_key);
-						ng_string_t var_key = {ARENA_ALLOC_ARRAY(_dbg_state.dbg_arena, uint8_t, len), len};
+						ng_string_t var_key = {ARENA_ALLOC_ARRAY(_dbg_state.log_arena, uint8_t, len), len};
 						memcpy(var_key.data, obj_key, len);
 						_dbg_add_var(var_key, ent->table);
 					}
@@ -431,7 +434,7 @@ static void dbg_objects(void) {
 
 				if (igTreeNodePtr(ent, "Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id)) {
 					if (igSmallButton("Table...")) {
-						ng_string_t obj_key = str_format(_dbg_state.dbg_arena, "%.*s", (int)key.size, key.data);
+						ng_string_t obj_key = str_format(_dbg_state.log_arena, "%.*s", (int)key.size, key.data);
 						_dbg_add_var(obj_key, ent->table);
 					}
 					igText("Type: %s", _dbg_get_entity_type_str(ent->type));

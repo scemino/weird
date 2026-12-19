@@ -77,6 +77,25 @@ static rwd_token_t rwd_read_token(dict_reader_t *reader) {
 	return token;
 }
 
+static ng_value_t rwd_unescape_string(arena_t *arena, ng_string_t raw) {
+	uint32_t i = 0;
+	while (i < raw.size && raw.data[i] != '\\') {
+		i++;
+	}
+	if (i == raw.size) {
+		return ng_string(arena, raw.data, raw.size);
+	}
+	uint8_t *out = ARENA_ALLOC_ARRAY(arena, uint8_t, raw.size);
+	uint32_t n = 0;
+	for (i = 0; i < raw.size; i++) {
+		if (raw.data[i] == '\\' && i + 1 < raw.size) {
+			i++;
+		}
+		out[n++] = raw.data[i];
+	}
+	return ng_string(arena, out, n);
+}
+
 static ng_value_t rwd_read_value(arena_t *arena, dict_reader_t *reader) {
 	rwd_token_t token = rwd_read_token(reader);
 	switch (token.type) {
@@ -85,7 +104,7 @@ static ng_value_t rwd_read_value(arena_t *arena, dict_reader_t *reader) {
 		if (str_equals(s, NG_STRING("null"))) {
 			return ng_null();
 		}
-		return ng_string(arena, s.data, s.size);
+		return rwd_unescape_string(arena, s);
 	}
 	case RWD_TOKEN_NUMBER: {
 		ng_string_t num_str = {.data = reader->data.data + token.start, .size = token.len};
@@ -119,19 +138,18 @@ static ng_value_t rwd_read_value(arena_t *arena, dict_reader_t *reader) {
 	}
 	case RWD_TOKEN_LBRACKET: {
 		ng_value_t arr = ng_array(arena);
-		rwd_token_t next_token;
-		while ((next_token = rwd_read_token(reader)).type != RWD_TOKEN_RBRACKET) {
-			reader->pos -= next_token.len; // put back the token for the value reader
-			ng_value_t value = rwd_read_value(arena, reader);
-			ng_arr_append(arena, ng_arr(arr), value);
-			next_token = rwd_read_token(reader);
+		while (1) {
+			uint32_t saved = reader->pos;
+			rwd_token_t next_token = rwd_read_token(reader);
+			if (next_token.type == RWD_TOKEN_RBRACKET || next_token.type == RWD_TOKEN_EOF) {
+				break;
+			}
 			if (next_token.type == RWD_TOKEN_COMMA) {
 				continue;
-			} else if (next_token.type == RWD_TOKEN_RBRACKET) {
-				break;
-			} else {
-				reader->pos -= next_token.len; // put back the token for the value reader
 			}
+			reader->pos = saved; // put back the token for the value reader
+			ng_value_t value = rwd_read_value(arena, reader);
+			ng_arr_append(arena, ng_arr(arr), value);
 		}
 		return arr;
 	}
@@ -201,10 +219,19 @@ static void rwd_write_value(dict_writer_t *writer, ng_value_t value) {
 		rwd_print_indent(writer);
 		fprintf(writer->file, "null");
 		break;
-	case NGString:
+	case NGString: {
 		rwd_print_indent(writer);
-		fprintf(writer->file, "\"%.*s\"", (int)value.value.string->size, value.value.string->data);
+		fputc('"', writer->file);
+		ng_string_t s = *value.value.string;
+		for (uint32_t i = 0; i < s.size; i++) {
+			if (s.data[i] == '"' || s.data[i] == '\\') {
+				fputc('\\', writer->file);
+			}
+			fputc(s.data[i], writer->file);
+		}
+		fputc('"', writer->file);
 		break;
+	}
 	case NGInteger:
 		rwd_print_indent(writer);
 		fprintf(writer->file, "%d", value.value.integer);

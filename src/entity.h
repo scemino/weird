@@ -406,9 +406,18 @@ static uint8_t obj_is_in_current_room(entity_t *entity) {
 	return entity->room && entity->room == current_room;
 }
 
-static entity_t *obj_create(ng_string_t sheet_name, ng_string_t image_name) {
+static entity_t *entity_alloc(void) {
+	if (state->entities.free_count > 0) {
+		uint32_t index = state->entities.free_indices[--state->entities.free_count];
+		NG_ASSERT(index < state->entities.count);
+		return &state->entities.data[index];
+	}
 	NG_ASSERT(state->entities.count < MAX_ENTITIES);
-	entity_t *entity = &state->entities.data[state->entities.count++];
+	return &state->entities.data[state->entities.count++];
+}
+
+static entity_t *obj_create(ng_string_t sheet_name, ng_string_t image_name) {
+	entity_t *entity = entity_alloc();
 	memset(entity, 0, sizeof(entity_t));
 	entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
 	NG_ASSERT(state->object_id.next_id < state->object_id.end);
@@ -441,8 +450,7 @@ static entity_t *obj_create(ng_string_t sheet_name, ng_string_t image_name) {
 }
 
 static entity_t *obj_new_with_anim(ng_string_t key, ng_string_t filename, uint8_t spine) {
-	NG_ASSERT(state->entities.count < MAX_ENTITIES);
-	entity_t *entity = &state->entities.data[state->entities.count++];
+	entity_t *entity = entity_alloc();
 	memset(entity, 0, sizeof(entity_t));
 	entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
 	NG_ASSERT(state->actor_id.next_id < state->actor_id.end);
@@ -460,8 +468,7 @@ static entity_t *obj_new_with_anim(ng_string_t key, ng_string_t filename, uint8_
 }
 
 static entity_t *obj_new_with_text(arena_t *arena, ng_font *font, ng_string_t text, uint32_t flags) {
-	NG_ASSERT(state->entities.count < MAX_ENTITIES);
-	entity_t *entity = &state->entities.data[state->entities.count++];
+	entity_t *entity = entity_alloc();
 	memset(entity, 0, sizeof(entity_t));
 	entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
 	NG_ASSERT(state->object_id.next_id < state->object_id.end);
@@ -1728,6 +1735,8 @@ static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheet
 				costumeName = (ng_string_t){0, 0};
 			}
 		}
+		e->costume_name = costumeName;
+		e->costume_sheet = sheetname;
 
 		// Update names with reference counting (Retain/Release)
 		// GGRetainRelease(&this->costume_name, costumeName);
@@ -1844,10 +1853,11 @@ static void obj_set_skin(entity_t *e, ng_string_t skin) {
 static void gfx_skew(float skew_x, float skew_y) {
 	float m[16];
 	backend_get_matrix(m);
-	m[0] += skew_y * m[1];
-	m[1] += skew_x * m[0];
-	m[4] += skew_y * m[5];
-	m[5] += skew_x * m[4];
+	float m0 = m[0], m1 = m[1], m4 = m[4], m5 = m[5];
+	m[0] = m0 + skew_y * m1;
+	m[1] = m1 + skew_x * m0;
+	m[4] = m4 + skew_y * m5;
+	m[5] = m5 + skew_x * m4;
 	backend_load_matrix(m);
 }
 
@@ -2161,11 +2171,10 @@ static ng_point_t obj_use_pos_from(entity_t *e, ng_point_t for_talking, uint8_t 
 }
 
 static ng_point_t obj_use_pos2(entity_t *this) {
-	if (this->use_pos2.x == 0.0f && this->use_pos2.y == 0.0f) {
-		return this->use_pos2;
-	}
-
 	if (this->type != ENTITY_TYPE_ACTOR) {
+		if (this->use_pos2.x == 0.0f && this->use_pos2.y == 0.0f) {
+			return this->use_pos2;
+		}
 		return (ng_point_t){
 			.x = this->use_pos2.x + this->pos.x + this->offset.x,
 			.y = this->use_pos2.y + this->pos.y + this->offset.y};
@@ -2394,6 +2403,10 @@ static void obj_reset_animation_state(entity_t *e) {
 		return;
 
 	e->flags &= ~0x08; // Reinitialisation du bit
+
+	if (!e->sprite || e->sprite->type != IMG_SPINE) {
+		return;
+	}
 
 	float time_scale = e->sprite->spine.sp_anim_state ? e->sprite->spine.sp_anim_state->timeScale : 1.0f;
 
@@ -2689,7 +2702,25 @@ static void obj_update(entity_t *entity, float elapsed_s) {
 }
 
 static void obj_delete_all_attachments(entity_t *e) {
-	// TODO: obj_delete_all_attachments
+	if (!e) {
+		return;
+	}
+
+	for (int i = 0; i < MAX_ATTACHED_IMAGES; i++) {
+		ng_game_image *image = e->attached_images[i].image;
+		if (image) {
+			scene_delete_image(image);
+			e->attached_images[i].image = NULL;
+		}
+	}
+
+	for (int i = 0; i < MAX_ATTACHED_EMITTERS; i++) {
+		if (e->attached_emitters[i].emitter) {
+			attached_emitter_free(&e->attached_emitters[i]);
+		}
+	}
+
+	e->attachment_types = 0;
 }
 
 static void obj_put_at(entity_t *this, ng_point_t pos, int32_t dir) {
@@ -2737,6 +2768,46 @@ static void obj_release_images(entity_t *e) {
 		anim_sprite_destroy(e->sprite);
 	}
 	e->sprite = 0;
+}
+
+// Whether nothing still holds a raw pointer to this deleted entity.
+static uint8_t entity_can_be_recycled(entity_t *e) {
+	if (!e->deleted || !e->temporary) {
+		return 0;
+	}
+	if (state->scene.actor == e || state->scene.camera_following_actor == e || state->hover_entity == e) {
+		return 0;
+	}
+	for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
+		if (state->scene.screen_entities[i] == e) {
+			return 0;
+		}
+	}
+	if (state->scene.room) {
+		for (uint32_t i = 0; i < MAX_TRIGGERS; i++) {
+			if (state->scene.room->triggers[i].object == e) {
+				return 0;
+			}
+		}
+	}
+	for (uint32_t i = 0; i < MAX_SAY_LINES; i++) {
+		if (state->say_lines[i].actor == e) {
+			return 0;
+		}
+	}
+	if (state->dialog.e1 == e || state->dialog.e2 == e) {
+		return 0;
+	}
+	return 1;
+}
+
+// Frees the entity's resources and puts its slot back in the free list.
+static void entity_recycle(entity_t *e) {
+	uint32_t index = (uint32_t)(e - state->entities.data);
+	NG_ASSERT(index < state->entities.count);
+	NG_ASSERT(state->entities.free_count < MAX_ENTITIES);
+	obj_release_images(e);
+	state->entities.free_indices[state->entities.free_count++] = index;
 }
 
 static void obj_animation_set_time_scale(entity_t *e, float ts) {
@@ -3080,8 +3151,7 @@ static ng_point_t obj_scaled_walk_speed(entity_t *this) {
 
 // Entity::newWithDict
 static entity_t *obj_new_with_dict(ng_string_t key, ng_dictionary_t *d, ng_string_t default_sheet) {
-	NG_ASSERT(state->entities.count < MAX_ENTITIES);
-	entity_t *e = &state->entities.data[state->entities.count++];
+	entity_t *e = entity_alloc();
 	obj_init_defaults(e);
 	NG_ASSERT(state->object_id.next_id < state->object_id.end);
 	e->id = state->object_id.next_id++;

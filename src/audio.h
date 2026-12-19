@@ -99,45 +99,51 @@ static void show_sound_text(ng_string_t text, entity_t *obj) {
 	vm_call_root_func(NG_STRING("_soundText"), ng_string(state->arena, text.data, text.size), param_entity_table);
 }
 
-static void audio_load_bank(ng_string_t bank_name) {
-	NG_ASSERT(state->audio.bank_count < MAX_BANKS);
-	FMOD_STUDIO_BANK **bank = &state->audio.banks[state->audio.bank_count++];
+static FMOD_STUDIO_BANK *audio_load_bank_file(const char *path) {
+	if (state->audio.bank_count >= MAX_BANKS) {
+		fprintf(stderr, "Too many audio banks, can't load %s\n", path);
+		return NULL;
+	}
+	FMOD_STUDIO_BANK *bank = NULL;
+	FMOD_RESULT result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, path, FMOD_STUDIO_LOAD_BANK_NORMAL, &bank);
+	if (result != FMOD_OK) {
+		fprintf(stderr, "Can't load %s (%d)\n", path, result);
+		return NULL;
+	}
+	state->audio.banks[state->audio.bank_count++] = bank;
+	return bank;
+}
 
+static void audio_load_bank(ng_string_t bank_name) {
 	char buf[128];
 	snprintf(buf, sizeof(buf), "%.*s.bank", (int)bank_name.size, bank_name.data);
-	FMOD_RESULT result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
-	if (result != FMOD_OK) {
-		fprintf(stderr, "Can't load %s (%d)\n", buf, result);
+	if (!audio_load_bank_file(buf)) {
 		return;
 	}
 
 	snprintf(buf, sizeof(buf), "%.*s.strings.bank", (int)bank_name.size, bank_name.data);
 	bool has_strings = ng_packs_entry(NG_STRING(buf)).len != 0;
-	result = FMOD_OK;
+	bool strings_loaded = true;
 	if (has_strings) {
-		result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
-		if (result != FMOD_OK) {
-			fprintf(stderr, "Can't load %s (%d)\n", buf, result);
-		}
+		strings_loaded = audio_load_bank_file(buf) != NULL;
 	}
 
-	if (!has_strings || result == FMOD_OK) {
-		snprintf(buf, sizeof(buf), "%.*s.assets.bank", (int)bank_name.size, bank_name.data);
-		if (ng_packs_entry(NG_STRING(buf)).len != 0) {
-			result = FMOD_Studio_System_LoadBankFile(state->audio.studio_system, buf, FMOD_STUDIO_LOAD_BANK_NORMAL, bank);
-			if (result != FMOD_OK) {
-				fprintf(stderr, "Can't load %s (%d)\n", buf, result);
-			}
-		}
+	snprintf(buf, sizeof(buf), "%.*s.assets.bank", (int)bank_name.size, bank_name.data);
+	if ((!has_strings || strings_loaded) && ng_packs_entry(NG_STRING(buf)).len != 0) {
+		audio_load_bank_file(buf);
 	}
 }
 
 static void audio_load_lang_bank(void) {
-	if (state->audio.banks[state->audio.lang_bank]) {
-		FMOD_Studio_Bank_Unload(state->audio.banks[state->audio.lang_bank]);
-		state->audio.banks[state->audio.lang_bank] = 0;
-		state->audio.bank_count--;
+	// unload every bank loaded for the previous language (the talkie bank may span several slots)
+	for (uint8_t i = state->audio.lang_bank; i < state->audio.bank_count; i++) {
+		if (state->audio.banks[i]) {
+			FMOD_Studio_Bank_Unload(state->audio.banks[i]);
+			state->audio.banks[i] = 0;
+		}
 	}
+	state->audio.bank_count = state->audio.lang_bank;
+
 	ng_string_t bank_name = str_cequals(state->game.language_vo, "de") ? NG_STRING("Talkies_de") : NG_STRING("Talkies_en");
 	audio_load_bank(bank_name);
 }

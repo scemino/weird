@@ -50,6 +50,9 @@ static int32_t cmdEnterRoom(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdCameraFollow(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
+	if (!e) {
+		return 0;
+	}
 	int32_t initial_camera_version = state->scene.set_camera;
 
 	if (!state->scene.room || e->room_id != state->scene.room->id) {
@@ -240,6 +243,9 @@ static int32_t cmdCameraAt(dink_thread_t *thread, uint32_t num_params) {
 			pos = ng_pt(vm_get(thread, 0));
 		} else if (vm_get_type(thread, 0) == NGDictionary) {
 			entity_t *e = vm_get_entity(thread, 0);
+			if (!e) {
+				return 0;
+			}
 			if (e->type == ENTITY_TYPE_ACTOR) {
 				obj_room_position(e, &pos);
 				pos.x += e->camera_offset.x;
@@ -462,9 +468,9 @@ static int32_t cmdCameraRotateFromTo(dink_thread_t *th, uint32_t num_params) {
 	}
 
 	int32_t type = (num_params != 4) ? 1 : to_int(vm_get(th, 0));
-	float time = to_float(vm_get(th, 1));
-	float start = to_float(vm_get(th, 2));
-	float to_1 = to_float(vm_get(th, 3));
+	float time = to_float(vm_get(th, (num_params != 4) ? 0 : 1));
+	float start = to_float(vm_get(th, (num_params != 4) ? 1 : 2));
+	float to_1 = to_float(vm_get(th, (num_params != 4) ? 2 : 3));
 
 	scene_camera_rotate_from_to(type, time, start, to_1);
 	return 0;
@@ -499,12 +505,19 @@ static int32_t cmdAmbientLight(dink_thread_t *th, uint32_t num_params) {
 
 static int32_t cmdRoomSize(dink_thread_t *th, uint32_t num_params) {
 	ng_room *room = num_params == 1 ? vm_get_room(th, 0) : state->scene.room;
+	if (!room) {
+		vm_push(th, ng_point(0, 0));
+		return 1;
+	}
 	vm_push(th, ng_point(room->room_source_size.x, room->room_source_size.y));
 	return 1;
 }
 
 static int32_t cmdCameraBounds(dink_thread_t *th, uint32_t num_params) {
 	ng_room* room = vm_get_room(th, 0);
+	if (!room) {
+		return 0;
+	}
 	ng_value_t rect = vm_get(th, 1);
 	if(rect.type == NGNull) {
 		room->camera_bounds = room->camera_bounds_original;
@@ -522,6 +535,9 @@ static int32_t cmdCameraBounds(dink_thread_t *th, uint32_t num_params) {
 static int32_t cmdRoomLayer(dink_thread_t *th, uint32_t num_params) {
 	(void)num_params;
 	ng_room *room = vm_get_room(th, 0);
+	if (!room) {
+		return 0;
+	}
 	int32_t layer_id = to_int(vm_get(th, 1));
 	uint8_t hidden = !to_int(vm_get(th, 2));
 	room_layer_hidden(room, layer_id, hidden);

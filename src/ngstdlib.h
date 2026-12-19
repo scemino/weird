@@ -197,6 +197,10 @@ static int ng_arr_sort_func_ex(const void *v1, const void *v2) {
 	const ng_value_t *b = (const ng_value_t *)v2;
 	dink_thread_t *t = vm_new_thread();
 	dink_func_closure_t *closure = ng_func(_default_func);
+	if (!closure) {
+		vm_thread_release(t, THREAD_DEAD);
+		return 0;
+	}
 	closure->locals.data[0] = state->vm.root_table;
 	closure->locals.data[1] = *a;
 	vm_push(t, *a);
@@ -206,8 +210,9 @@ static int ng_arr_sort_func_ex(const void *v1, const void *v2) {
 	closure->locals.data[1] = *b;
 	t->state = THREAD_RUNNING;
 	vm_push(t, *b);
-	vm_call_closure(t, ng_null(), closure, 1, 1);
+	int32_t status = vm_call_closure(t, ng_null(), closure, 1, 1);
 	ng_value_t b_field = _vm_pop(t);
+	vm_thread_release(t, status);
 
 	return ng_lower(a_field, b_field);
 }
@@ -246,6 +251,9 @@ static int32_t cmdArrayResize(dink_thread_t *thread, uint32_t num_params) {
 	ng_log("cmdArrayResize called\n");
 	ng_value_t v_arr = vm_get(thread, 0);
 	int size = ng_int(vm_get(thread, 1));
+	if (size < 0) {
+		size = 0;
+	}
 	ng_value_t v = num_params == 3 ? vm_get(thread, 2) : ng_null();
 	ng_value_t v_new_arr = ng_arr_resize(state->arena, v_arr, size, v);
 	vm_push(thread, v_new_arr);
@@ -502,12 +510,20 @@ static int32_t cmdRandomFrom(dink_thread_t *thread, uint32_t num_params) {
 		switch (v.type) {
 		case NGArray: {
 			ng_array_t *arr = ng_arr(v);
+			if (ng_arr_count(arr) == 0) {
+				vm_push_null(thread);
+				return 1;
+			}
 			uint32_t index = rnd_random(ng_arr_count(arr) - 1);
 			vm_push(thread, ng_arr_v(arr, index));
 			return 1;
 		}
 		case NGDictionary: {
 			ng_dictionary_t *table = ng_dict(v);
+			if (ng_dict_count(table) == 0) {
+				vm_push_null(thread);
+				return 1;
+			}
 			uint32_t n = rnd_random(ng_dict_count(table) - 1), index = 0;
 			for (uint32_t i = 0; i < ng_dict_slots(table); i++) {
 				if (!ng_dict_slot_live(table, i))
@@ -627,7 +643,7 @@ static int32_t cmdMin(dink_thread_t *thread, uint32_t num_params) {
 	if (a.type == NGFloat || b.type == NGFloat) {
 		vm_push(thread, ng_float(NG_MIN(to_float(a), to_float(b))));
 	} else if (a.type == NGInteger && b.type == NGInteger) {
-		vm_push(thread, ng_float(NG_MIN(ng_int(a), ng_int(b))));
+		vm_push(thread, ng_integer(NG_MIN(ng_int(a), ng_int(b))));
 	} else {
 		NG_ASSERT(0 && "Invalid type for min");
 	}
@@ -941,7 +957,7 @@ static int32_t cmdArrayAdd(dink_thread_t *thread, uint32_t num_params) {
 
 	fprintf(stderr, "Adding to non-array.\n");
 	vm_dump_callstack(thread);
-	return THREAD_ERROR;
+	return -1;
 }
 
 static int32_t cmdArrayInsertBefore(dink_thread_t *thread, uint32_t num_params) {
@@ -952,13 +968,13 @@ static int32_t cmdArrayInsertBefore(dink_thread_t *thread, uint32_t num_params) 
 	if (array.type != NGArray) {
 		fprintf(stderr, "Inserting into non-array.\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	if (index.type != NGInteger) {
 		fprintf(stderr, "Using non-int as an array index..\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	int index_value = NG_CLAMP(ng_int(index), 0, ng_arr(array)->size - 1);
@@ -975,13 +991,13 @@ static int32_t cmdArrayInsertAfter(dink_thread_t *thread, uint32_t num_params) {
 	if (array.type != NGArray) {
 		fprintf(stderr, "Inserting into non-array.\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	if (index.type != NGInteger) {
 		fprintf(stderr, "Using non-int as an array index..\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	int index_value = NG_CLAMP(ng_int(index) + 1, 0, ng_arr(array)->size - 1);
@@ -995,7 +1011,7 @@ static int32_t cmdArrayLast(dink_thread_t *thread, uint32_t num_params) {
 	if (array.type != NGArray) {
 		fprintf(stderr, "arraylast on non-array.\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	uint32_t size = ng_arr(array)->size;
@@ -1079,12 +1095,12 @@ static int32_t cmdArrayFilter(dink_thread_t* thread, uint32_t num_params) {
     
     if (array.type != NGArray) {
         fprintf(stderr, "Using arrayfilter on non-array.\n");
-        return THREAD_ERROR;
+        return -1;
     }
     
     if (filter.type != NGClosure) {
         fprintf(stderr, "Using arrayfilter with a non-function.\n");
-        return THREAD_ERROR;
+        return -1;
     }
     
     dink_func_closure_t* filter_func = ng_func(filter);

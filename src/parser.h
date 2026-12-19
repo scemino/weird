@@ -1476,6 +1476,9 @@ dk_for_statement *parser_parse_for(dk_parser *parser) {
 		for_stmt->to = parser_parse_expression(parser);
 	} else if (tmp.id == DK_TOKEN_SEMICOLON) {
 		for_stmt->to = parser_parse_expression(parser);
+	} else {
+		NG_ASSERT(0 && "Invalid for loop syntax");
+		for_stmt->to = for_stmt->from;
 	}
 	if (parser_match(parser, DK_TOKEN_SEMICOLON, -1)) {
 		parser_expect_token(parser, DK_TOKEN_SEMICOLON);  // consume ';'
@@ -1689,13 +1692,13 @@ dk_func_def_statement *parser_parse_function(dk_parser *parser) {
 	dk_func_t *parent_func = cmp_current_func();
 	dk_func_t *func = ARENA_ALLOC(cmp_current_compiler()->arena, dk_func_t);
 	func->filename = def_func->script_name;
-	func->name = def_func->name;
 	func->guid = def_func->guid;
 	func->parent_func = parent_func;
 	def_func->func = func;
 
 	dk_token tmp;
 	def_func->name = parser_identifier(parser);      // function name
+	func->name = def_func->name;
 	parser_expect_token(parser, DK_TOKEN_LEFTPAREN); // consume '('
 	while (parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
 		ng_string_t name = parser_identifier(parser); // parameter name
@@ -1923,7 +1926,6 @@ dk_statement *parser_parse_statement(dk_parser *parser) {
 		dk_statement *statement = ARENA_ALLOC(parser->arena, dk_statement);
 		statement->type = DK_STATEMENT_LOCAL;
 		statement->local_statement = parser_parse_local(parser);
-		cmp_current_func()->locals[cmp_current_func()->local_count++].name = statement->local_statement->name;
 		return statement;
 	}
 	if (parser_match(parser, DK_TOKEN_IDENTIFIER, DK_TOKEN_SLOTASSIGN, -1)) {

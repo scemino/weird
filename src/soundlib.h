@@ -117,7 +117,7 @@ static int32_t cmdSoundListenerAt(dink_thread_t *thread, uint32_t num_params) {
 
 		if (!listener.data) {
 			fprintf(stderr, "Unknown listener: %s\n", listener.data);
-			return THREAD_ERROR;
+			return -1;
 		}
 
 		if (str_cequals(listener, "actor")) {
@@ -126,7 +126,7 @@ static int32_t cmdSoundListenerAt(dink_thread_t *thread, uint32_t num_params) {
 			state->scene.sound_listener = 0x20000000;
 		} else {
 			fprintf(stderr, "Unknown listener: %.*s\n", (int)listener.size, listener.data);
-			return THREAD_ERROR;
+			return -1;
 		}
 
 		return 0;
@@ -287,7 +287,6 @@ static void soundlib_init(void) {
 	vm_add_native_func("stopLocalSounds", 0, 0, cmdStopLocalSounds);
 	vm_add_native_func("pauseAllSounds", 1, 2, cmdPauseAllSounds);
 	vm_add_native_func("stopAllSounds", 0, 1, cmdStopAllSounds);
-	vm_add_native_func("flushLoadingSounds", 0, 0, cmdFlushLoadingSounds);
 	vm_add_native_func("soundVolume", 1, 2, cmdSoundVolume);
 	vm_add_native_func("soundMute", 0, 1, cmdSoundMute);
 	vm_add_native_func("playTalkie", 1, 3, cmdPlayTalkie);

@@ -177,7 +177,7 @@ static int32_t cmdActorWalkSpeed(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdActorMasterScale(dink_thread_t *thread, uint32_t num_params) {
 	entity_t *e = vm_get_entity(thread, 0);
 	if (num_params == 1) {
-		vm_push(thread, ng_point(e->walk_speed.x, e->walk_speed.y));
+		vm_push(thread, ng_point(e->master_scale.x, e->master_scale.y));
 		return 1;
 	} else if (num_params == 2) {
 		e->master_scale = to_point(vm_get(thread, 1));
@@ -770,7 +770,7 @@ static int32_t cmdEntityAttachEmitter(dink_thread_t *thread, uint32_t num_params
 	if (!e) {
 		fprintf(stderr, "Not an entity");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	ng_string_t name = ng_str(vm_get(thread, 1));
@@ -989,7 +989,7 @@ static int32_t cmdEntityUsePos2(dink_thread_t *thread, uint32_t num_params) {
 	if (!e) {
 		fprintf(stderr, "Error: entity is NULL\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	if (num_params == 1) {
@@ -1023,7 +1023,7 @@ static int32_t cmdEntityMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
 	if (!e) {
 		fprintf(stderr, "Error: entity is NULL\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	int32_t type = to_int(vm_get(thread, 1));
@@ -1054,7 +1054,7 @@ static int32_t cmdEntityCenterPos(dink_thread_t *thread, uint32_t num_params) {
 	if (!e) {
 		fprintf(stderr, "Error: entity is NULL\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	float center_x = (e->hotspot.p1.x + e->hotspot.p2.x + e->hotspot.p3.x + e->hotspot.p4.x) * 0.25f;
@@ -1073,7 +1073,7 @@ static int32_t cmdActorAnimationTimeScale(dink_thread_t *thread, uint32_t num_pa
 	if (!actor) {
 		fprintf(stderr, "Error: actor is NULL\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	float result_time_scale = 1.0f;
@@ -1094,7 +1094,7 @@ static int32_t cmdActorAnimationInterlaced(dink_thread_t *thread, uint32_t num_p
 	if (!actor) {
 		fprintf(stderr, "Error: actor is NULL\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	bool isInterlaced = false;
@@ -1115,7 +1115,7 @@ static int32_t cmdActorWalkForward(dink_thread_t *thread, uint32_t num_params) {
 	if (!actor) {
 		fprintf(stderr, "Error: actor is NULL\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	int32_t dist = to_int(vm_get(thread, 1));
@@ -1148,13 +1148,13 @@ static int32_t cmdActorPlayRandomLoop(dink_thread_t *thread, uint32_t num_params
 	if (!e) {
 		fprintf(stderr, "Error: actor is NULL\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	if (!e->sprite || !e->spine) {
 		fprintf(stderr, "Error: Object must be a spine sprite\n");
 		vm_dump_callstack(thread);
-		return THREAD_ERROR;
+		return -1;
 	}
 
 	ng_array_t *anims = ng_arr(vm_get(thread, 1));
@@ -1202,7 +1202,7 @@ static int32_t cmdObjectSkew(dink_thread_t* thread, uint32_t num_params) {
     if (!e) {
         fprintf(stderr, "Error: actor is NULL\n");
         vm_dump_callstack(thread);
-        return THREAD_ERROR;
+        return -1;
     }
 
     ng_point_t skew = to_point(vm_get(thread, 1));
@@ -1271,7 +1271,6 @@ static int32_t cmdEntityDetachEmitter(dink_thread_t* thread, uint32_t num_params
 static int32_t cmdEntityKillEmitter(dink_thread_t* thread, uint32_t num_params) {
 	(void)num_params;
 	entity_t* e = vm_get_entity(thread, 0);
-	vm_get(thread, 1);
 	ng_string_t name = ng_str(vm_get(thread, 1));
 	obj_kill_emitter(e, name);
 	return 0;
@@ -1323,7 +1322,7 @@ static int32_t cmdActorSpineAttachment(dink_thread_t *th, uint32_t num_params) {
 		fprintf(stderr, "Entity not found for actorSpineAttachment\n");
 	}
 
-    return THREAD_ERROR;
+    return -1;
 }
 
 static int32_t cmdPreloadActor(dink_thread_t* thread, uint32_t num_params) {

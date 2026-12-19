@@ -274,13 +274,13 @@ static void cmp_math_exp_emit(dk_math_expr *math_expr, dk_opcodes *opcodes) {
 			op = 0x1280a4;
 			break;
 		case DK_MATH_XOREQUALS:
-			op = 0x3e00a4;
+			op = 0x2f00a4;
 			break;
 		case DK_MATH_ANDEQUALS:
 			op = 0x1300a4;
 			break;
 		case DK_MATH_OREQUALS:
-			op = 0x1300a4;
+			op = 0x3e00a4;
 			break;
 		default:
 			NG_ASSERT(0 && "Invalid compound assignment operator");
@@ -326,6 +326,9 @@ static void cmp_math_exp_emit(dk_math_expr *math_expr, dk_opcodes *opcodes) {
 		break;
 	case DK_MATH_MOD:
 		cmp_add_opcode1(opcodes, math_expr->line_number, OP_MATH, 0x3e);
+		break;
+	case DK_MATH_XOR:
+		cmp_add_opcode1(opcodes, math_expr->line_number, OP_MATH, 0x48);
 		break;
 	case DK_MATH_EQUALS:
 		cmp_add_opcode1(opcodes, math_expr->line_number, OP_MATH, 0x3f);
@@ -1197,6 +1200,8 @@ static void cmp_compile(arena_t *arena, ng_string_t filename, ng_pack_data data)
 	cmp_state.compiler.continue_label_count = 0;
 	cmp_state.compiler.import_count = 0;
 	cmp_state.compiler.function_count = 0;
+	// Note: cmp_const_dict is intentionally kept across compiles: it is a global
+	// registry shared by the boot scripts and the runtime-compiled snippets.
 	dk_parser parser = parser_create(arena, data);
 	cmp_state.compiler.arena = arena;
 	cmp_state.compiler.filename = filename;

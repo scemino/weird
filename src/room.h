@@ -11,6 +11,7 @@ static void room_rebuild_walkbox_graph(ng_room *this, uint8_t force);
 static double ps_perlin_noise_ex(double x, double persistence);
 static void room_push_entity(ng_room *room, entity_t *e);
 static ng_string_t best_scaled_filename(ng_string_t filename, float *return_scale);
+static void room_purge_deleted(ng_room *room);
 
 static ng_room *ng_room_by_id(uint32_t id) {
 	for (uint32_t i = 0; i < state->rooms.count; i++) {
@@ -976,6 +977,9 @@ static void room_exit(arena_t *arena, ng_room *room) {
 			e->deleted = 1;
 		}
 	}
+
+	// drop the temporary entities and recycle their slots
+	room_purge_deleted(room);
 
 	// etc.
 }
@@ -2017,6 +2021,9 @@ static void room_purge_deleted(ng_room *room) {
 			room_detach_from_layer(room, e);
 			obj_delete_all_attachments(e);
 			ng_dict_rm(ng_dict(room->table), e->key);
+			if (entity_can_be_recycled(e)) {
+				entity_recycle(e);
+			}
 			continue;
 		}
 		room->entities.data[j++] = e;

@@ -504,6 +504,14 @@ static void vm_instance_release(dink_thread_t *thread, dink_func_closure_t *inst
 	vm_frame_release(instance);
 }
 
+// A synchronous call ran its thread to completion: make the slot reusable right away
+// (a paused or errored thread is kept alive for the debugger).
+static void vm_thread_release(dink_thread_t *thread, int32_t status) {
+	if (status == THREAD_DEAD || status == THREAD_EXIT) {
+		thread->state = THREAD_DEAD;
+	}
+}
+
 static dink_func_closure_t *vm_get_closure(dink_func_closure_t *closure, uint32_t index) {
 	for (size_t i = 0; i < index; i++) {
 		NG_ASSERT(closure && "Closure not found");
@@ -563,7 +571,13 @@ static void vm_math(dink_thread_t *thread, uint8_t opcode, ng_value_t a, ng_valu
 			float bf = to_float(b);
 			vm_push(thread, ng_float(af + bf));
 		} else if (a.type == NGPoint || b.type == NGPoint) {
-			ng_point_t pa = ng_pt(a);
+			ng_point_t pa;
+			if (a.type == NGPoint) {
+				pa = ng_pt(a);
+			} else {
+				float v = to_float(a);
+				pa = (ng_point_t){v, v};
+			}
 			ng_point_t pb;
 			if (b.type == NGPoint) {
 				pb = ng_pt(b);
@@ -757,6 +771,14 @@ static void vm_math(dink_thread_t *thread, uint8_t opcode, ng_value_t a, ng_valu
 
 		break;
 	}
+	case 0x48: { // xor
+		if (a.type == NGInteger && b.type == NGInteger) {
+			vm_push(thread, ng_integer(a.value.integer ^ b.value.integer));
+		} else {
+			NG_ASSERT(0 && "Invalid types for XOR");
+		}
+		break;
+	}
 	default:
 		ng_log("Math operation not implemented: 0x%X\n", opcode);
 		NG_ASSERT(0 && "Math operation not implemented");
@@ -824,6 +846,24 @@ static void vm_math_ref(dink_thread_t *thread, uint8_t opcode, ng_value_t *a, ng
 			NG_ASSERT(0 && "Invalid types for AND");
 		}
 		break;
+	case '^': // xor
+		if (a->type == NGInteger && b->type == NGInteger) {
+			vm_push(thread, ng_integer(a->value.integer ^= b->value.integer));
+		} else {
+			NG_ASSERT(0 && "Invalid types for XOR");
+		}
+		break;
+	case '%': // mod
+		if (a->type == NGInteger && b->type == NGInteger) {
+			if (b->value.integer == 0) {
+				vm_push(thread, ng_integer(0));
+			} else {
+				vm_push(thread, ng_integer(a->value.integer %= b->value.integer));
+			}
+		} else {
+			NG_ASSERT(0 && "Invalid types for MOD");
+		}
+		break;
 	case '*': // mul
 		if (a->type == NGInteger && b->type == NGInteger) {
 			vm_push(thread, ng_integer(a->value.integer *= b->value.integer));
@@ -861,7 +901,7 @@ static uint8_t is_true(ng_value_t exp) {
 	} else if (exp.type == NGNatPtr) {
 		return ng_ptr(exp) != 0;
 	} else if (exp.type == NGImage) {
-		return ng_ptr(exp) != 0;
+		return exp.value.nat_ptr != 0;
 	} else {
 		NG_ASSERT(0);
 	}
@@ -1848,6 +1888,9 @@ static uint32_t vm_exec_string_in_thread(ng_string_t code) {
 	dink_func_closure_t *closure_instance = vm_closure(state->arena, f, 0, state->vm.root_table);
 	int32_t status = vm_call_closure(thread, ng_null(), closure_instance, 0, 0);
 	vm_instance_release(thread, closure_instance, status);
+	if (status != THREAD_PAUSED && status != THREAD_ERROR) {
+		vm_thread_release(thread, status);
+	}
 
 	return (status == THREAD_PAUSED || status == THREAD_ERROR) ? thread->id : 0;
 }
@@ -1896,6 +1939,7 @@ static ng_value_t vm_exec_string(ng_string_t code, ng_string_t filename) {
 	NG_ASSERT(status == 0 || status == 0xc9);
 	ng_value_t result = _vm_pop(thread);
 	vm_instance_release(thread, closure_instance, status);
+	vm_thread_release(thread, status);
 	return result;
 }
 
@@ -2037,8 +2081,10 @@ static uint32_t vm_start_thread(dink_func_closure_t *closure) {
 	new_thread->pauseable = 0;
 	uint32_t tid = new_thread->id;
 
-	if (vm_call_closure(new_thread, ng_null(), closure, 0, 0) != THREAD_PAUSED) {
+	int32_t status = vm_call_closure(new_thread, ng_null(), closure, 0, 0);
+	if (status != THREAD_PAUSED) {
 		tid = 0;
+		vm_thread_release(new_thread, status);
 	}
 	return tid;
 }

@@ -98,11 +98,6 @@ static void scene_delete_image(ng_game_image *image) {
 			ng_string_t s = scene_image_name(state->scene.buttons.data[i]->img);
 			printf("Deleted button %p for image %.*s\n", state->scene.buttons.data[i], (int)s.size, s.data);
 		}
-		if (state->scene.buttons.data[i]->img == image) {
-			state->scene.buttons.data[i]->deleted = 1;
-			ng_string_t s = scene_image_name(state->scene.buttons.data[i]->img);
-			printf("Deleted button %p for image %.*s\n", state->scene.buttons.data[i], (int)s.size, s.data);
-		}
 	}
 	// then mark image as deleted as well as its children
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {

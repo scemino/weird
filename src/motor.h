@@ -227,7 +227,7 @@ static void ng_motor_update(ng_motor *motor, float elapsed) {
 			motor->enabled = 0;
 		}
 	}
-	float f = motor->elapsed / motor->duration;
+	float f = motor->duration > 0.0f ? motor->elapsed / motor->duration : 1.0f;
 	easing_func ef = to_easing(motor->easing);
 	switch (motor->type) {
 	case NG_MOTOR_TYPE_FLOAT:
@@ -242,7 +242,7 @@ static void ng_motor_update(ng_motor *motor, float elapsed) {
 		if (f >= 1) {
 			motor->point_value = (ng_point_t){0, 0};
 		} else {
-			float angle = motor->duration * M_PI * 2.0f;
+			float angle = motor->elapsed * M_PI * 2.0f;
 			float posX = sinf(angle) * (motor->to_point.x - motor->from_point.x) + motor->from_point.x;
 			float posY = sinf(angle * 2.0f) * (motor->to_point.y - motor->from_point.y) + motor->from_point.y;
 			motor->point_value = (ng_point_t){posX, posY};

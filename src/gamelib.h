@@ -197,8 +197,6 @@ static int32_t cmdFreezeGame(dink_thread_t *thread, uint32_t num_params) {
 
 	scene_freeze_game(to_int(vm_get(thread, 0)));
 	return 0;
-
-	return 0;
 }
 
 static int32_t cmdGameFullscreen(dink_thread_t *thread, uint32_t num_params) {

@@ -112,11 +112,13 @@ static void font_add_image(arena_t *arena, ng_font *font, ng_string_t code, ng_s
 	}
 
 	ng_image *img = room_image_from_id(arena, img_name);
-	if (img) { // the font map is malloc'd (not scanned by the GC): keep a copy in the arena
-		ng_image *copy = ARENA_ALLOC(arena, ng_image);
-		*copy = *img;
-		img = copy;
+	if (!img) {
+		return;
 	}
+	// the font map is malloc'd (not scanned by the GC): keep a copy in the arena
+	ng_image *copy = ARENA_ALLOC(arena, ng_image);
+	*copy = *img;
+	img = copy;
 	ng_font_image_t entry = (ng_font_image_t){img, offset, advance};
 	ng_hmput(font->images, codepoint, entry);
 }

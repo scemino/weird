@@ -103,12 +103,16 @@ static void app_quit_now(void) {
 
 static void app_button_event(ng_button *btn, int event, ng_point_t pos) {
 	dink_func_closure_t *closure = ng_func(btn->code);
+	if (!closure) {
+		return;
+	}
 	dink_thread_t *thread = vm_new_thread();
 	vm_push(thread, btn->id);
 	vm_push(thread, ng_integer(event));
 	vm_push(thread, ng_point(pos.x, pos.y));
 	vm_push(thread, ng_integer(0));
-	vm_call_closure(thread, ng_null(), closure, 4, 0);
+	int32_t status = vm_call_closure(thread, ng_null(), closure, 4, 0);
+	vm_thread_release(thread, status);
 }
 
 static int app_update_button_hover(void) {
@@ -703,7 +707,8 @@ static void button_callback(ng_value_t *code, ng_value_t *button_id, int event, 
 	vm_push(thread, ng_integer(event));
 	vm_push(thread, ng_point(pos.x, pos.y));
 	vm_push(thread, ng_integer(flags));
-	vm_call_closure(thread, ng_null(), ng_func(*code), 4, 0);
+	int32_t status = vm_call_closure(thread, ng_null(), ng_func(*code), 4, 0);
+	vm_thread_release(thread, status);
 }
 
 static uint8_t _update_button_drag(ng_point_t pos) {

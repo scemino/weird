@@ -10,7 +10,7 @@ static void ps_load_curve(particle_curve_t *curve, ng_dictionary_t *j_curve) {
 
 	ng_array_t *curve1 = ng_dict_arr(j_curve, NG_STRING("curve1"));
 	if (curve1) {
-		curve->count1 = ng_arr_count(curve1);
+		curve->count1 = NG_MIN(ng_arr_count(curve1), (uint32_t)MAX_CURVE_POINTS);
 		for (uint32_t i = 0; i < curve->count1 && i < MAX_CURVE_POINTS; i++) {
 			ng_value_t v = ng_arr_v(curve1, i);
 			if (v.type == NGPoint) {
@@ -21,7 +21,7 @@ static void ps_load_curve(particle_curve_t *curve, ng_dictionary_t *j_curve) {
 
 	ng_array_t *curve2 = ng_dict_arr(j_curve, NG_STRING("curve2"));
 	if (curve2) {
-		curve->count2 = ng_arr_count(curve2);
+		curve->count2 = NG_MIN(ng_arr_count(curve2), (uint32_t)MAX_CURVE_POINTS);
 		for (uint32_t i = 0; i < curve->count2 && i < MAX_CURVE_POINTS; i++) {
 			ng_value_t v = ng_arr_v(curve2, i);
 			if (v.type == NGPoint) {
@@ -119,7 +119,6 @@ static emitter_template_t *ps_new_emitter_template(arena_t *arena, ng_dictionary
 		}
 
 		if (ng_packs_entry(e->texture_name).len) {
-			e->texture_name = e->texture_name;
 			e->texture_type = NG_IMAGE_TYPE_PNG;
 		} else {
 			ng_string_t texture_name = str_substr(e->texture_name, 0, e->texture_name.size - 4);

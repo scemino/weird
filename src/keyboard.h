@@ -57,6 +57,7 @@ static const char* key_to_str(int32_t key) {
     uint32_t k = (uint32_t)key;
 
     static char g_key_buffer[256];
+    g_key_buffer[0] = '\0';
 
     if (k & kNGKeyModifierShift) {
         append_str(g_key_buffer, sizeof(g_key_buffer), "shift+");

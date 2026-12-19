@@ -136,7 +136,8 @@ static void _sayline_done(int32_t id) {
 
 	vm_call_root_func(NG_STRING("_doneSayline"), slot->actor->table);
 
-	uint32_t sid = slot->sid = 0;
+	uint32_t sid = slot->sid;
+	slot->sid = 0;
 
 	entity_t *actor = slot->actor;
 	slot->is_talking = 0;

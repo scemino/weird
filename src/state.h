@@ -1871,6 +1871,8 @@ typedef struct app_state_t {
 	struct {
 		entity_t data[MAX_ENTITIES];
 		uint32_t count;
+		uint32_t free_count; /// recycled slots of deleted entities
+		uint32_t free_indices[MAX_ENTITIES];
 	} entities;
 
 	sayline_slot_t say_lines[MAX_SAY_LINES];
