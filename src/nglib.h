@@ -1,7 +1,42 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(_WIN64)
+    #define PLATFORM_WIN 1
+#endif
+
+#if defined(__APPLE__)
+    #include <TargetConditionals.h>
+    #if TARGET_OS_IPHONE || TARGET_OS_SIMULATOR
+        #define PLATFORM_IOS 1
+    #elif TARGET_OS_MAC
+        #define PLATFORM_MAC 1
+    #endif
+#endif
+
+#if defined(__ANDROID__)
+    #define PLATFORM_ANDROID 1
+#elif defined(__linux__)
+    #define PLATFORM_LINUX 1
+#endif
+
+#if defined(__NX__)
+    #define PLATFORM_SWITCH 1
+#endif
+
+#if defined(__ORBIS__)
+    #define PLATFORM_PS4 1
+#endif
+
+#if defined(__PROSPERO__)
+    #define PLATFORM_PS5 1
+#endif
+
+#if defined(_GAMING_XBOX) || defined(_DURANGO)
+    #define PLATFORM_XBOX 1
+#endif
+
+#if defined(PLATFORM_WIN)
 #  include <windows.h>
 #endif
 
@@ -27,16 +62,16 @@
 #include "fmod_studio.h"
 
 #if !defined(WEIRD_BACKEND_SDL3)
-#if defined(_WIN32)
+#if defined(PLATFORM_WIN)
 #  define SOKOL_D3D11
-#elif defined(__APPLE__)
+#elif defined(PLATFORM_MAC) || defined(PLATFORM_IOS)
 #  define SOKOL_METAL
 #endif
 
 #define SOKOL_NO_ENTRY
 #define SOKOL_IMPL
 
-#if defined(_WIN32)
+#if defined(PLATFORM_WIN)
 #  define SOKOL_LOG(s) OutputDebugStringA(s)
 #endif
 
@@ -65,7 +100,7 @@
 #include "spine/spine.h"
 
 #define DIR_IMPLEMENTATION
-#ifdef WIN32
+#ifdef PLATFORM_WIN
 #  define DIR_WINDOWS
 #else
 #  define DIR_POSIX
@@ -95,7 +130,7 @@
 
 #include "../libs/onig/src/oniguruma.h"
 
-#ifdef WIN32
+#ifdef PLATFORM_WIN
 #  include "os_win.h"
 #else
 #  include "os_posix.h"
@@ -178,6 +213,7 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #include "spritesheet.h"
 #include "tsv.h"
 #include "deform.h"
+#include "stan.h"
 #include "spine.h"
 #include "anim.h"
 #include "entity.h"

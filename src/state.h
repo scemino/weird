@@ -1838,6 +1838,8 @@ typedef struct app_state_t {
 		float turbo_silent;
 		uint32_t sound_listener;
 		ng_motor overlay_flash_color_motor;
+		ng_image *stan_overlay_image;
+		ng_point_t stan_overlay_scale;
 		ng_motor motor;
 	} scene;
 

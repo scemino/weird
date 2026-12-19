@@ -385,40 +385,40 @@ static void scene_render_postprocess(void) {
 			float x1 = screen_size.x * (float)(column + 1) / (float)columns;
 			float px[4] = {x0, x1, x1, x0};
 			float py[4] = {y0, y0, y1, y1};
+			float u[4], v[4], tint[4][3];
 
-			backend_begin_quads();
 			for (int i = 0; i < 4; i++) {
-				float u = px[i] / screen_size.x;
-				float v = 1.0f - py[i] / screen_size.y;
-				float tint[3] = {1.0f, 1.0f, 1.0f};
+				u[i] = px[i] / screen_size.x;
+				v[i] = 1.0f - py[i] / screen_size.y;
+				tint[i][0] = tint[i][1] = tint[i][2] = 1.0f;
 
 				if (state->scene.distortion.enabled) {
 					// Same as the original shader: the sine wave is evaluated per vertex in clip space,
 					// and the resulting offset is scaled by `amount` pixels.
 					const float pi = 3.14159265359f;
-					float clip_x = 2.0f * u - 1.0f;
-					float clip_y = 2.0f * v - 1.0f;
+					float clip_x = 2.0f * u[i] - 1.0f;
+					float clip_y = 2.0f * v[i] - 1.0f;
 					float wave_x = state->scene.distortion.amplitude.x *
 								   sinf(pi * state->scene.distortion.frequency.x * clip_x + state->scene.distortion.time.x);
 					float wave_y = state->scene.distortion.amplitude.y *
 								   sinf(pi * state->scene.distortion.frequency.y * clip_y + state->scene.distortion.time.y);
-					u += state->scene.distortion.amount * wave_x / screen_size.x;
-					v += state->scene.distortion.amount * wave_y / screen_size.y;
+					u[i] += state->scene.distortion.amount * wave_x / screen_size.x;
+					v[i] += state->scene.distortion.amount * wave_y / screen_size.y;
 				}
 
 				if (state->scene.spyglass.enabled && iris_radius > 0.0f) {
-					float dx = (u - center_x) * screen_size.x;
-					float dy = (v - center_y) * screen_size.y;
+					float dx = (u[i] - center_x) * screen_size.x;
+					float dy = (v[i] - center_y) * screen_size.y;
 					float distance = sqrtf(dx * dx + dy * dy) / (radius * screen_size.y);
 					float lens = 1.0f - NG_CLAMP((distance - 0.55f) / 0.45f, 0.0f, 1.0f);
 					lens = lens * lens * (3.0f - 2.0f * lens);
 					float zoom = 1.0f - 0.35f * lens;
-					u = center_x + (u - center_x) * zoom;
-					v = center_y + (v - center_y) * zoom;
+					u[i] = center_x + (u[i] - center_x) * zoom;
+					v[i] = center_y + (v[i] - center_y) * zoom;
 
 					float ripple = sinf(distance * 28.0f) * state->scene.spyglass.distortion * 0.001f * lens;
-					u += ripple;
-					v -= ripple;
+					u[i] += ripple;
+					v[i] -= ripple;
 
 					float edge = NG_CLAMP((distance - 0.78f) / 0.22f, 0.0f, 1.0f);
 					edge = edge * edge * (3.0f - 2.0f * edge);
@@ -426,18 +426,22 @@ static void scene_render_postprocess(void) {
 					float iris = state->scene.spyglass.iris_color.a * (1.0f - edge);
 					for (int channel = 0; channel < 3; channel++) {
 						float overlay_color = channel == 0 ? state->scene.spyglass.overlay_color.r
-											 : channel == 1 ? state->scene.spyglass.overlay_color.g
-															: state->scene.spyglass.overlay_color.b;
+												 : channel == 1 ? state->scene.spyglass.overlay_color.g
+																: state->scene.spyglass.overlay_color.b;
 						float iris_color = channel == 0 ? state->scene.spyglass.iris_color.r
-											: channel == 1 ? state->scene.spyglass.iris_color.g
-														   : state->scene.spyglass.iris_color.b;
-						tint[channel] = (1.0f + (overlay_color - 1.0f) * overlay) * (1.0f + (iris_color - 1.0f) * iris);
+												: channel == 1 ? state->scene.spyglass.iris_color.g
+															   : state->scene.spyglass.iris_color.b;
+						tint[i][channel] = (1.0f + (overlay_color - 1.0f) * overlay) * (1.0f + (iris_color - 1.0f) * iris);
 					}
 				}
-
-				backend_vertex2f_uv2f_color4f(px[i], py[i], NG_CLAMP(u, 0.0f, 1.0f), NG_CLAMP(v, 0.0f, 1.0f),
-											  tint[0], tint[1], tint[2], 1.0f);
+				u[i] = NG_CLAMP(u[i], 0.0f, 1.0f);
+				v[i] = NG_CLAMP(v[i], 0.0f, 1.0f);
 			}
+
+			backend_begin_quads();
+			for (int i = 0; i < 4; i++)
+				backend_vertex2f_uv2f_color4f(px[i], py[i], u[i], v[i],
+											  tint[i][0], tint[i][1], tint[i][2], 1.0f);
 			backend_end();
 		}
 	}

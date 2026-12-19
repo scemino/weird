@@ -1,4 +1,5 @@
 #include "backend_sokol_deform.glsl.h"
+#include "backend_sokol_stan.glsl.h"
 
 typedef struct backend_texture_t {
 	sg_view view;
@@ -59,11 +60,13 @@ typedef struct backend_batch_t {
 	backend_deform_kind_t kind;
 	backend_blend_t blend;
 	sg_view view;
+	sg_view overlay_view;
 	float viewport[4];
 	bool has_viewport;
 	float uniforms[BACKEND_DEFORM_UNIFORM_FLOATS];
 	size_t first, count;
 	size_t first_index, index_count;
+	bool stan;
 } backend_batch_t;
 
 static struct {
@@ -82,9 +85,12 @@ static struct {
 	int blend_top;
 	sg_view view;
 	sg_pipeline pipelines[2][4];
+	sg_pipeline stan_pipelines[4];
 	sg_buffer buffer;
 	float cur[BACKEND_DEFORM_UNIFORM_FLOATS];
 	backend_deform_kind_t kind;
+	float stan_uniforms[sizeof(backend_stan_params_t) / sizeof(float)];
+	sg_view stan_overlay_view;
 } backend_sokol;
 
 static bool backend_light_pass_active;
@@ -226,6 +232,83 @@ static void backend_deform_end(void) {
 		sgl_viewportf(layer->viewport[0], layer->viewport[1], layer->viewport[2], layer->viewport[3], true);
 }
 
+/* NDC position of the current transform origin. The Stan pattern is anchored
+ * there so it stays on the costume instead of swimming when the camera moves. */
+static void backend_stan_anchor(float out[2]) {
+	float projection[16], model[16], mvp[16];
+	sgl_matrix_mode_projection();
+	sgl_get_matrix(projection);
+	sgl_matrix_mode_modelview();
+	sgl_get_matrix(model);
+	backend_matrix_multiply(mvp, projection, model);
+	float w = mvp[15];
+	out[0] = w != 0.0f ? mvp[12] / w : 0.0f;
+	out[1] = w != 0.0f ? mvp[13] / w : 0.0f;
+}
+
+/* Stan overlay shader. Sokol-gl cannot use custom shaders, so Stan quads are
+ * recorded as batches drawn with sokol-gfx between sokol-gl layers (same
+ * approach as the deform batches). */
+static void backend_stan_configure(backend_texture_t overlay, const backend_stan_params_t *params) {
+	backend_sokol.stan_overlay_view = overlay.view;
+	memcpy(backend_sokol.stan_uniforms, params, sizeof(backend_sokol.stan_uniforms));
+}
+
+static void backend_stan_begin(void) {
+	float projection[16], model[16];
+	sgl_matrix_mode_projection();
+	sgl_get_matrix(projection);
+	sgl_matrix_mode_modelview();
+	sgl_get_matrix(model);
+	float *u = backend_sokol.cur;
+	backend_matrix_multiply(u, projection, model);
+	memcpy(u + 16, backend_sokol.stan_uniforms + 16, sizeof(backend_sokol.stan_uniforms) - 16 * sizeof(float));
+	backend_sokol.batch_count++;
+	if (backend_sokol.batch_count > backend_sokol.batch_capacity) {
+		backend_sokol.batch_capacity = backend_sokol.batch_capacity ? backend_sokol.batch_capacity * 2 : 64;
+		backend_sokol.batches = realloc(backend_sokol.batches, backend_sokol.batch_capacity * sizeof(*backend_sokol.batches));
+	}
+	backend_batch_t *batch = &backend_sokol.batches[backend_sokol.batch_count - 1];
+	*batch = (backend_batch_t){.blend = backend_sokol.blend, .view = backend_sokol.view,
+							   .overlay_view = backend_sokol.stan_overlay_view,
+							   .first = backend_sokol.vertex_floats / BACKEND_DEFORM_VERTEX_FLOATS,
+							   .first_index = backend_sokol.index_count, .stan = true};
+	memcpy(batch->uniforms, u, sizeof(batch->uniforms));
+}
+
+static void backend_stan_vertex(float x, float y, float u, float v) {
+	if (backend_sokol.vertex_floats + BACKEND_DEFORM_VERTEX_FLOATS > backend_sokol.vertex_capacity) {
+		backend_sokol.vertex_capacity = backend_sokol.vertex_capacity ? backend_sokol.vertex_capacity * 2 : 65536;
+		backend_sokol.vertices = realloc(backend_sokol.vertices, backend_sokol.vertex_capacity * sizeof(float));
+	}
+	float *dst = backend_sokol.vertices + backend_sokol.vertex_floats;
+	dst[0] = x; dst[1] = y; dst[2] = u; dst[3] = v;
+	dst[4] = dst[5] = dst[6] = dst[7] = 0.0f;
+	/* Indices are relative to the batch: each batch uploads only its own
+	 * vertices and draws with its own vertex buffer offset. Deform callers
+	 * pass local indices too; using a global index here made every Stan
+	 * batch after the first fetch out-of-range vertices and vanish. */
+	uint32_t index = (uint32_t)(backend_sokol.vertex_floats / BACKEND_DEFORM_VERTEX_FLOATS) -
+					 (uint32_t)backend_sokol.batches[backend_sokol.batch_count - 1].first;
+	backend_sokol.vertex_floats += BACKEND_DEFORM_VERTEX_FLOATS;
+	backend_deform_index(index);
+}
+
+static void backend_stan_end(void) {
+	backend_batch_t *batch = &backend_sokol.batches[backend_sokol.batch_count - 1];
+	batch->count = backend_sokol.vertex_floats / BACKEND_DEFORM_VERTEX_FLOATS - batch->first;
+	batch->index_count = backend_sokol.index_count - batch->first_index;
+	backend_layer_t *layer = backend_sokol_layer(backend_sokol.current);
+	batch->has_viewport = layer->has_viewport;
+	memcpy(batch->viewport, layer->viewport, sizeof(batch->viewport));
+	backend_sokol_push_segment(layer, (backend_segment_t){.sgl_layer = -1, .batch = (int)(backend_sokol.batch_count - 1)});
+	int sublayer = backend_sokol.next_sublayer++;
+	backend_sokol_push_segment(layer, (backend_segment_t){.sgl_layer = sublayer, .batch = -1});
+	sgl_layer(sublayer);
+	if (layer->has_viewport)
+		sgl_viewportf(layer->viewport[0], layer->viewport[1], layer->viewport[2], layer->viewport[3], true);
+}
+
 static void backend_sokol_draw_batch(const backend_batch_t *batch) {
 	if (!batch->count || !batch->index_count || !backend_sokol.buffer.id)
 		return;
@@ -243,13 +326,19 @@ static void backend_sokol_draw_batch(const backend_batch_t *batch) {
 	int index_offset = sg_append_buffer(backend_sokol.index_buffer, &indices);
 	if (sg_query_buffer_overflow(backend_sokol.buffer) || sg_query_buffer_overflow(backend_sokol.index_buffer))
 		return;
-	sg_apply_pipeline(backend_sokol.pipelines[batch->kind][batch->blend]);
+	sg_apply_pipeline(batch->stan ? backend_sokol.stan_pipelines[batch->blend]
+								  : backend_sokol.pipelines[batch->kind][batch->blend]);
 	sg_bindings bindings = {.vertex_buffers[0] = backend_sokol.buffer, .vertex_buffer_offsets[0] = offset,
 						   .index_buffer = backend_sokol.index_buffer, .index_buffer_offset = index_offset};
-	bindings.views[VIEW_tex] = batch->view;
+	bindings.views[batch->stan ? VIEW_colorMap : VIEW_tex] = batch->view;
 	bindings.samplers[SMP_smp] = backend_sampler;
+	if (batch->stan) {
+		bindings.views[VIEW_overlayMap] = batch->overlay_view;
+		bindings.samplers[SMP_overlaySmp] = backend_sampler;
+	}
 	sg_apply_bindings(&bindings);
-	sg_apply_uniforms(UB_foliage_params, &(sg_range){batch->uniforms, sizeof(foliage_params_t)});
+	sg_apply_uniforms(batch->stan ? UB_stan_params : UB_foliage_params,
+					  &(sg_range){batch->uniforms, batch->stan ? sizeof(stan_params_t) : sizeof(foliage_params_t)});
 	sg_draw(0, (int)batch->index_count, 1);
 }
 
@@ -285,6 +374,24 @@ static void backend_sokol_deform_init(void) {
 			backend_sokol.pipelines[kind][blend] = sg_make_pipeline(&desc);
 		}
 	}
+	/* Stan shader: same vertex layout (pos.xy + uv), two textures + uniform block. */
+	sg_shader stan_shader = sg_make_shader(stan_shader_desc(sg_query_backend()));
+	for (int blend = 0; blend < 4; blend++) {
+		sg_pipeline_desc desc = {
+			.shader = stan_shader,
+			.index_type = SG_INDEXTYPE_UINT32,
+			.layout.buffers[0].stride = BACKEND_DEFORM_VERTEX_FLOATS * sizeof(float),
+			.layout.attrs[ATTR_stan_position] = {.format = SG_VERTEXFORMAT_FLOAT2, .offset = 0},
+			.layout.attrs[ATTR_stan_texcoord] = {.format = SG_VERTEXFORMAT_FLOAT2, .offset = 8},
+			.label = "stan",
+		};
+		desc.colors[0].blend = (sg_blend_state){
+			.enabled = true,
+			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
+			.dst_factor_rgb = blend == BACKEND_BLEND_ADD ? SG_BLENDFACTOR_ONE : SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA};
+		backend_sokol.stan_pipelines[blend] = sg_make_pipeline(&desc);
+	}
+
 	backend_sokol.buffer = sg_make_buffer(&(sg_buffer_desc){
 		.size = BACKEND_DEFORM_BUFFER_SIZE,
 		.usage = {.vertex_buffer = true, .stream_update = true},

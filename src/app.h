@@ -592,12 +592,24 @@ static void app_init(void) {
 
 	// init constants
 	ng_point_t screen = scene_aspect_size(backend_window_widthf(), backend_window_heightf(), SCREEN_WIDTH, SCREEN_HEIGHT, MIN_ASPECT_RATIO, state->scene.effective_max_aspect);
-#ifdef _WIN32
-	const int platform = WINDOWS;
-#elif __APPLE__
+#ifdef PLATFORM_MAC
 	const int platform = MAC;
-#else
+#elif defined(PLATFORM_WIN)
+	const int platform = WIN;
+#elif defined(PLATFORM_LINUX)
 	const int platform = LINUX;
+#elif defined(PLATFORM_XBOX)
+	const int platform = XBOX;
+#elif defined(PLATFORM_IOS)
+	const int platform = IOS;
+#elif defined(PLATFORM_ANDROID)
+	const int platform = ANDROID;
+#elif defined(PLATFORM_SWITCH)
+	const int platform = SWITCH;
+#elif defined(PLATFORM_PS4)
+	const int platform = PS4;
+#elif defined(PLATFORM_PS5)
+	const int platform = PS5;
 #endif
 	ng_dict_set(state->arena, ng_dict(state->vm.root_table), NG_STRING("PLATFORM"), ng_integer(platform));
 	ng_dict_set(state->arena, ng_dict(state->vm.root_table), NG_STRING("TEST_BRANCH"), ng_integer(0));

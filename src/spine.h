@@ -8,6 +8,17 @@ static bool spine_slot_is_light_source(const spSlot *slot) {
 		   strcmp(slot->data->name + 1, "light") == 0;
 }
 
+/* '#'-suffixed slot names select a custom shader: "SIDE_COAT_L#Stan" is drawn with the
+ * Stan pattern overlay shader. Only marked slots (costume pieces) get the stripes; the
+ * face, hands, feet, etc. keep their normal shader. */
+static bool spine_slot_uses_stan_shader(const spSlot *slot) {
+	const char *name = slot && slot->data ? slot->data->name : NULL;
+	if (!name)
+		return false;
+	const char *marker = strrchr(name, '#');
+	return marker && strcmp(marker + 1, "Stan") == 0;
+}
+
 void _spAtlasPage_createTexture(spAtlasPage *self, const char *path) {
 	// nothing to do here
 	(void)self;
@@ -471,7 +482,15 @@ static void spine_draw_layer(ng_spine_t *instance) {
 		backend_enable_texture();
 		backend_texture_bind(texture);
 		backend_mark_light_source(light_pass);
-		if (deform_active) {
+		if (gfx_stan_active && spine_slot_uses_stan_shader(slot)) {
+			color_t tint = {r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f};
+			stan_begin(tint);
+			for (int j = 0; j < indices_count; j++) {
+				int vi = indices[j] * 2;
+				stan_vertex(vertices->items[vi], vertices->items[vi + 1], uvs[vi], uvs[vi + 1]);
+			}
+			stan_end();
+		} else if (deform_active) {
 			deform_begin(gfx_deform, deform_bounds);
 			for (int j = 0; j < (int)vertices_count; j++)
 				deform_vertex(vertices->items[j * 2], vertices->items[j * 2 + 1], uvs[j * 2], uvs[j * 2 + 1]);

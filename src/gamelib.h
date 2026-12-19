@@ -1,5 +1,6 @@
 static uint8_t app_is_fullscreen(void);
 static void app_set_fullscreen(uint8_t fullscreen);
+static ng_string_t best_scaled_filename(ng_string_t filename, float *return_scale);
 
 static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
 	vm_push(thread, ng_integer(state->game.cutscene_id != 0));
@@ -441,8 +442,25 @@ static int32_t cmdEmitterProp(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdStanOverlayImage(dink_thread_t *thread, uint32_t num_params) {
-	fprintf(stderr, "TODO: stanOverlayImage\n");
-	vm_dump_callstack(thread);
+	(void)thread;
+	if (num_params != 1 && num_params != 2) {
+		// erreur / aide comme dans l'original: stanOverlayImage(imageName [, scale])
+		return -1;
+	}
+	ng_string_t name = num_params >= 1 ? str_trim_start(ng_str(vm_get(thread, 0))) : (ng_string_t){0, 0};
+	if (name.size == 0) {
+		state->scene.stan_overlay_image = NULL;
+		return 0;
+	}
+
+	state->scene.stan_overlay_image = room_image(state->arena, name);
+
+	if (num_params >= 2) {
+		float s = to_float(vm_get(thread, 1));
+		state->scene.stan_overlay_scale = (ng_point_t){s, s};
+	} else if (state->scene.stan_overlay_scale.x == 0.0f && state->scene.stan_overlay_scale.y == 0.0f) {
+		state->scene.stan_overlay_scale = (ng_point_t){1.0f, 1.0f};
+	}
 	return 0;
 }
 

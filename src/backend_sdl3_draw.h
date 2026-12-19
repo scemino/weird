@@ -39,6 +39,9 @@ typedef struct backend_draw_command_t {
 	bool light_source;
 	int deform;
 	float deform_uniforms[BACKEND_DEFORM_UNIFORM_FLOATS];
+	bool stan;
+	SDL_GPUTexture *stan_overlay;
+	float stan_uniforms[sizeof(backend_stan_params_t) / sizeof(float)];
 } backend_draw_command_t;
 
 typedef struct backend_layer_viewport_t {
@@ -91,6 +94,10 @@ static struct {
 	backend_lighting_uniforms_t lighting_uniforms;
 	int deform;
 	float deform_uniforms[BACKEND_DEFORM_UNIFORM_FLOATS];
+	bool stan;
+	SDL_GPUTexture *stan_overlay;
+	float stan_uniforms[sizeof(backend_stan_params_t) / sizeof(float)];
+	SDL_GPUGraphicsPipeline *stan_pipelines[4];
 	SDL_GPUTexture *white;
 } backend_draw;
 static SDL_GPUTextureFormat backend_render_format;
@@ -148,6 +155,7 @@ static void backend_draw_reset_commands(void) {
 	backend_draw.index_count = backend_draw.pending_index_count = 0;
 	backend_draw.in_begin = false;
 	backend_draw.deform = 0;
+	backend_draw.stan = false;
 }
 
 static void backend_defaults(void) {
@@ -264,6 +272,12 @@ static void backend_ortho(float left, float right, float bottom, float top, floa
 
 static void backend_set_blend(backend_blend_t blend) { backend_draw.blend = blend; }
 
+/* Stan overlay shader: 2 textures (colorMap + overlayMap), 1 vertex uniform block. */
+static void backend_stan_configure(backend_texture_t overlay, const backend_stan_params_t *params) {
+	backend_draw.stan_overlay = overlay.texture;
+	memcpy(backend_draw.stan_uniforms, params, sizeof(backend_draw.stan_uniforms));
+}
+
 /* Tags the current draw as light-buffer content (drawn last, accumulated). */
 static void backend_mark_light_source(bool enabled) { backend_draw.light_source_draw = enabled; }
 static void backend_push_blend(void) {
@@ -332,6 +346,16 @@ static void backend_vertex2f_uv2f_color4f(float x, float y, float u, float v, fl
 }
 static void backend_vertex2f_uv2f_color4b(float x, float y, float u, float v, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
 	backend_vertex2f_uv2f_color4f(x, y, u, v, r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f);
+}
+static void backend_stan_vertex(float x, float y, float u, float v) { backend_vertex2f_uv2f(x, y, u, v); }
+
+/* The CPU already transforms positions into clip space, so the shader's
+ * modelViewProj stays identity (set up by stan_begin). */
+static void backend_stan_begin(void) {
+	backend_begin(BACKEND_TRIANGLES);
+	backend_draw.pending_index_count = 0;
+	backend_draw.deform = 0;
+	backend_draw.stan = true;
 }
 
 static void backend_end(void) {
@@ -409,11 +433,13 @@ static void backend_end(void) {
 		exit(1);
 	}
 	bool lines = backend_draw.primitive == BACKEND_LINE_STRIP;
-	if (backend_draw.command_count && !backend_draw.deform) {
+	if (backend_draw.command_count && !backend_draw.deform && !backend_draw.stan) {
 		backend_draw_command_t *previous = &backend_draw.commands[backend_draw.command_count - 1];
 		if (previous->layer == backend_draw.layer && previous->first + previous->count == first &&
 			previous->texture == texture && previous->sampler == sampler &&
 			previous->blend == backend_draw.blend && previous->lines == lines && !previous->deform &&
+			previous->stan == backend_draw.stan &&
+			(!backend_draw.stan || previous->stan_overlay == backend_draw.stan_overlay) &&
 			previous->light_source == backend_draw.light_source_draw &&
 			previous->viewport.x == viewport.x && previous->viewport.y == viewport.y &&
 			previous->viewport.w == viewport.w && previous->viewport.h == viewport.h) {
@@ -428,11 +454,20 @@ static void backend_end(void) {
 		.index_first = (Uint32)index_first, .indexed = indexed,
 		.viewport = viewport, .texture = texture, .sampler = sampler,
 		.blend = backend_draw.blend, .lines = lines, .light_source = backend_draw.light_source_draw,
-		.deform = backend_draw.deform,
+		.deform = backend_draw.deform, .stan = backend_draw.stan,
+		.stan_overlay = backend_draw.stan_overlay,
 	};
 	if (backend_draw.deform)
 		memcpy(backend_draw.commands[backend_draw.command_count - 1].deform_uniforms,
 			   backend_draw.deform_uniforms, sizeof(backend_draw.deform_uniforms));
+	if (backend_draw.stan)
+		memcpy(backend_draw.commands[backend_draw.command_count - 1].stan_uniforms,
+			   backend_draw.stan_uniforms, sizeof(backend_draw.stan_uniforms));
+}
+
+static void backend_stan_end(void) {
+	backend_end();
+	backend_draw.stan = false;
 }
 
 static void backend_matrix_multiply(float *out, const float *left, const float *right) {
@@ -442,6 +477,20 @@ static void backend_matrix_multiply(float *out, const float *left, const float *
 			for (int k = 0; k < 4; k++)
 				out[col * 4 + row] += left[k * 4 + row] * right[col * 4 + k];
 		}
+}
+
+/* NDC position of the current transform origin. The Stan pattern is anchored
+ * there so it stays on the costume instead of swimming when the camera moves.
+ * Vertices are already in clip space on this backend, but the anchor must use
+ * the real model/projection matrices, matching the sokol backend. */
+static void backend_stan_anchor(float out[2]) {
+	const float *model = backend_draw.matrices[0][backend_draw.matrix_top[0]];
+	const float *projection = backend_draw.matrices[1][backend_draw.matrix_top[1]];
+	float mvp[16];
+	backend_matrix_multiply(mvp, projection, model);
+	float w = mvp[15];
+	out[0] = w != 0.0f ? mvp[12] / w : 0.0f;
+	out[1] = w != 0.0f ? mvp[13] / w : 0.0f;
 }
 
 // Deformed geometry keeps its model-space positions: the vertex shader applies the matrices.
@@ -488,6 +537,8 @@ static SDL_GPUShader *backend_sdl3_make_shader_code(bool vertex, int kind) {
 	 kind_ == 2 ? (code = backend_writhing_vert_##suffix.data, size = sizeof(backend_writhing_vert_##suffix.data)) : \
 	 kind_ == 3 ? (code = backend_lighting_vert_##suffix.data, size = sizeof(backend_lighting_vert_##suffix.data)) : \
 	 kind_ == 4 ? (code = backend_lighting_frag_##suffix.data, size = sizeof(backend_lighting_frag_##suffix.data)) : \
+	 kind_ == 5 ? (code = backend_stan_vert_##suffix.data, size = sizeof(backend_stan_vert_##suffix.data)) : \
+	 kind_ == 6 ? (code = backend_stan_frag_##suffix.data, size = sizeof(backend_stan_frag_##suffix.data)) : \
 	 vertex ? (code = backend_vert_##suffix.data, size = sizeof(backend_vert_##suffix.data)) : \
 			  (code = backend_frag_##suffix.data, size = sizeof(backend_frag_##suffix.data)))
 	if (supported & SDL_GPU_SHADERFORMAT_MSL) {
@@ -508,8 +559,8 @@ static SDL_GPUShader *backend_sdl3_make_shader_code(bool vertex, int kind) {
 	SDL_GPUShader *shader = SDL_CreateGPUShader(backend_device, &(SDL_GPUShaderCreateInfo){
 		.code = code, .code_size = size, .entrypoint = entrypoint, .format = format,
 		.stage = vertex ? SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPU_SHADERSTAGE_FRAGMENT,
-		.num_samplers = (kind == 4) ? 2 : (vertex ? 0 : 1),
-		.num_uniform_buffers = (kind == 3 || kind == 4 || kind == 1 || kind == 2) ? 1 : 0,
+		.num_samplers = (kind == 4 || kind == 6) ? 2 : (vertex ? 0 : 1),
+		.num_uniform_buffers = (kind == 3 || kind == 4 || kind == 1 || kind == 2 || kind == 5) ? 1 : 0,
 	});
 	if (!shader)
 		backend_sdl_fail("Failed to create SDL GPU shader", NULL);
@@ -593,6 +644,24 @@ static void backend_blend_init(void) {
 			if (!backend_draw.deform_pipelines[deform][blend])
 				backend_sdl_fail("Failed to create SDL GPU deform pipeline", NULL);
 		}
+
+		/* Stan shader: two fragment samplers (colorMap + overlayMap), vertex uniform block. */
+		SDL_GPUShader *stan_vertex = backend_sdl3_make_shader_code(true, 5);
+		SDL_GPUShader *stan_fragment = backend_sdl3_make_shader_code(false, 6);
+		backend_draw.stan_pipelines[blend] = SDL_CreateGPUGraphicsPipeline(backend_device, &(SDL_GPUGraphicsPipelineCreateInfo){
+			.vertex_shader = stan_vertex, .fragment_shader = stan_fragment,
+			.vertex_input_state = {.vertex_buffer_descriptions = &buffer, .num_vertex_buffers = 1,
+								   .vertex_attributes = attributes, .num_vertex_attributes = 3},
+			.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+			.rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL, .cull_mode = SDL_GPU_CULLMODE_NONE,
+								 .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE, .enable_depth_clip = true},
+			.multisample_state = {.sample_count = backend_sample_count},
+			.target_info = {.color_target_descriptions = &target, .num_color_targets = 1},
+		});
+		SDL_ReleaseGPUShader(backend_device, stan_vertex);
+		SDL_ReleaseGPUShader(backend_device, stan_fragment);
+		if (!backend_draw.stan_pipelines[blend])
+			backend_sdl_fail("Failed to create SDL GPU Stan pipeline", NULL);
 	}
 
 	if (backend_light_format_supported) {
@@ -785,21 +854,32 @@ static void backend_sdl3_draw_layer(SDL_GPUCommandBuffer *commands, SDL_GPURende
 		SDL_SetGPUViewport(pass, &command->viewport);
 		/* Light sources accumulate additively over the room light content. */
 		backend_blend_t blend = (light_pass && command->light_source) ? BACKEND_BLEND_ADD : command->blend;
-		if (command->deform) {
+		if (command->stan && backend_draw.stan_pipelines[blend]) {
+			SDL_BindGPUGraphicsPipeline(pass, backend_draw.stan_pipelines[blend]);
+			SDL_PushGPUVertexUniformData(commands, 0, command->stan_uniforms, sizeof(command->stan_uniforms));
+			SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[]){
+				{.texture = command->texture, .sampler = command->sampler},
+				{.texture = command->stan_overlay ? command->stan_overlay : backend_draw.white,
+				 .sampler = backend_sampler},
+			}, 2);
+		} else if (command->deform) {
 			SDL_GPUGraphicsPipeline *pipeline = light_pass
 				? backend_draw.light_deform_pipelines[command->deform - 1][blend]
 				: backend_draw.deform_pipelines[command->deform - 1][blend];
 			SDL_BindGPUGraphicsPipeline(pass, pipeline);
 			SDL_PushGPUVertexUniformData(commands, 0, command->deform_uniforms, sizeof(command->deform_uniforms));
+			SDL_BindGPUFragmentSamplers(pass, 0, &(SDL_GPUTextureSamplerBinding){
+				.texture = command->texture, .sampler = command->sampler,
+			}, 1);
 		} else {
 			SDL_GPUGraphicsPipeline *pipeline = light_pass
 				? backend_draw.light_pipelines[blend][command->lines ? 1 : 0]
 				: backend_draw.pipelines[blend][command->lines ? 1 : 0];
 			SDL_BindGPUGraphicsPipeline(pass, pipeline);
+			SDL_BindGPUFragmentSamplers(pass, 0, &(SDL_GPUTextureSamplerBinding){
+				.texture = command->texture, .sampler = command->sampler,
+			}, 1);
 		}
-		SDL_BindGPUFragmentSamplers(pass, 0, &(SDL_GPUTextureSamplerBinding){
-			.texture = command->texture, .sampler = command->sampler,
-		}, 1);
 		if (command->indexed) {
 			SDL_BindGPUIndexBuffer(pass, &(SDL_GPUBufferBinding){.buffer = backend_draw.index_buffer}, SDL_GPU_INDEXELEMENTSIZE_32BIT);
 			SDL_DrawGPUIndexedPrimitives(pass, command->count, 1, command->index_first, (Sint32)command->first, 0);
@@ -856,6 +936,8 @@ static void backend_sdl3_draw_shutdown(void) {
 		for (int deform = 0; deform < 2; deform++)
 			if (backend_draw.light_deform_pipelines[deform][blend])
 				SDL_ReleaseGPUGraphicsPipeline(backend_device, backend_draw.light_deform_pipelines[deform][blend]);
+		if (backend_draw.stan_pipelines[blend])
+			SDL_ReleaseGPUGraphicsPipeline(backend_device, backend_draw.stan_pipelines[blend]);
 	}
 	if (backend_draw.white) SDL_ReleaseGPUTexture(backend_device, backend_draw.white);
 	if (backend_draw.vertex_buffer) SDL_ReleaseGPUBuffer(backend_device, backend_draw.vertex_buffer);

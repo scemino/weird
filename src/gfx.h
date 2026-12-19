@@ -122,6 +122,15 @@ static void gfx_draw_sprite(ng_image *sprite, color_t color) {
 	}
 
 	backend_color4f(color.r, color.g, color.b, color.a);
+	if (gfx_stan_active) {
+		stan_begin(color);
+		stan_vertex(px0, py0, tx0, ty1);
+		stan_vertex(px1, py0, tx1, ty1);
+		stan_vertex(px1, py1, tx1, ty0);
+		stan_vertex(px0, py1, tx0, ty0);
+		stan_end();
+		return;
+	}
 	if (gfx_deform && gfx_deform->kind != DEFORM_NONE) {
 		// split the quad so that the vertex shader has inner vertices to move
 		const float bounds[4] = {px0, py0, px1 - px0, py1 - py0};

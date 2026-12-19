@@ -1888,7 +1888,11 @@ static void obj_render(entity_t *entity, color_t room_color) {
         if (!entity->deform_resolved)
             deform_resolve(entity);
         gfx_deform = entity->deform.kind != DEFORM_NONE ? &entity->deform : NULL;
+        gfx_stan_active = !gfx_deform && state->scene.stan_overlay_image != NULL &&
+                          entity->type == ENTITY_TYPE_ACTOR && str_cequals(entity->key, "stan") &&
+                          !ps_rendering_light_pass();
         gfx_draw_image(entity->sprite, (ng_point_t){0, 0}, entity->entity_flipped_x, room_color);
+        gfx_stan_active = false;
         gfx_deform = NULL;
     }
 

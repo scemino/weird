@@ -10,6 +10,7 @@ static void room_lazy_init(ng_room *this);
 static void room_rebuild_walkbox_graph(ng_room *this, uint8_t force);
 static double ps_perlin_noise_ex(double x, double persistence);
 static void room_push_entity(ng_room *room, entity_t *e);
+static ng_string_t best_scaled_filename(ng_string_t filename, float *return_scale);
 
 static ng_room *ng_room_by_id(uint32_t id) {
 	for (uint32_t i = 0; i < state->rooms.count; i++) {
@@ -181,8 +182,26 @@ static ng_point_t _ng_read_parallax(ng_dictionary_t *j_layer) {
 }
 
 static ng_image *room_image(arena_t *arena, ng_string_t name) {
-	ng_string_t ss_image_name = str_format(arena, "%.*s-hd.ktxbz", (int)name.size, name.data);
-	backend_texture_t texture = ng_load_ktx(ss_image_name);
+	ng_string_t ss_image_name;
+	backend_texture_t texture;
+	uint8_t has_entry = 0;
+
+	if(str_ends_with(name, NG_STRING(".png"))) {
+		ss_image_name = name;
+		if(ng_packs_has_entry(name)) {
+			has_entry = 1;
+			texture = ng_load_png(name);
+		} else {
+			name = str_slice(name, 0, -4);
+		}
+	}
+
+	if(!has_entry) {
+		ss_image_name = str_format(arena, "%.*s.ktxbz", (int)name.size, name.data);
+		ss_image_name = str_copy(state->arena, best_scaled_filename(ss_image_name, NULL));
+		texture = ng_load_ktx(ss_image_name);	
+	}
+
 	int width = backend_texture_width(texture);
 	int height = backend_texture_height(texture);
 

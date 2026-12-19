@@ -274,8 +274,8 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] refreshUI
 * [ ] quickMessage
 * [ ] copyGame
-* [ ] stanOverlayImage
 * [ ] isPreloading
+* [x] stanOverlayImage
 * [x] lightingFilter
 * [x] achievementProgress
 * [x] markAchievement

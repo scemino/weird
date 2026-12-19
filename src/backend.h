@@ -22,6 +22,19 @@ typedef enum backend_deform_kind_t {
 	BACKEND_DEFORM_WRITHING,
 } backend_deform_kind_t;
 
+/* Port of the original StanVertex/StanFragment shader constants.
+ * 224 bytes: modelViewProj(64) + textureMatrix(64) + overlayMatrix(64) +
+ * color(16) + screenPitch(8) + padding(8). Column-major (Metal/matrix
+ * convention), matching the original VertexConstants layout. */
+typedef struct backend_stan_params_t {
+	float model_view_proj[16];
+	float texture_matrix[16];
+	float overlay_matrix[16];
+	float color[4];
+	float screen_pitch[2];
+	float pad[2]; /* std140 rounds the block up to 224 bytes */
+} backend_stan_params_t;
+
 /* Post-process lighting parameters (PostProcessLighting uniforms). */
 typedef struct backend_lighting_params_t {
 	float ambient[4];
