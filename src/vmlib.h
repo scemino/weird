@@ -315,7 +315,11 @@ static int32_t cmdThreadPauseGlobal(dink_thread_t *thread, uint32_t num_params) 
 		dink_thread_t *t = &state->vm.threads.data[i];
 		if (t->state != THREAD_DEAD && t->global && t->pauseable) {
 			count++;
-			t->paused += pause;
+			if (pause > 0) {
+				t->paused += 1;
+			} else if (t->paused > 0) {
+				t->paused -= 1;
+			}
 		}
 	}
 	vm_push(thread, ng_integer(count));
@@ -330,7 +334,11 @@ static int32_t cmdThreadPauseLocal(dink_thread_t *thread, uint32_t num_params) {
 		dink_thread_t *t = &state->vm.threads.data[i];
 		if (t->state != THREAD_DEAD && !t->global && t->pauseable) {
 			count++;
-			t->paused += pause;
+			if (pause > 0) {
+				t->paused += 1;
+			} else if (t->paused > 0) {
+				t->paused -= 1;
+			}
 		}
 	}
 	vm_push(thread, ng_integer(count));
@@ -343,14 +351,22 @@ static int32_t cmdThreadPause(dink_thread_t *thread, uint32_t num_params) {
 	if (tid != 0xffffffff) {
 		dink_thread_t *t = vm_get_thread(tid);
 		if (t && t->pauseable) {
-			t->paused += pause;
+			if (pause > 0) {
+				t->paused += 1;
+			} else if (t->paused > 0) {
+				t->paused -= 1;
+			}
 		}
 	} else {
 		// TODO: filter running thread
 		for (uint32_t i = 0; i < state->vm.threads.count; i++) {
 			dink_thread_t *t = &state->vm.threads.data[i];
 			if (t->state != THREAD_DEAD && t->pauseable) {
-				t->paused += pause;
+				if (pause > 0) {
+					t->paused += 1;
+				} else if (t->paused > 0) {
+					t->paused -= 1;
+				}
 			}
 		}
 	}

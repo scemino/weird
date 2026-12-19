@@ -44,21 +44,24 @@ static void yack_parse(ng_pack_data data, yack_t *yack) {
 		uint8_t num_conditions = read_uint8(&s);
 		NG_ASSERT(yack->num_statements < YACK_MAX_STATEMENTS);
 		yack_statement_t *statement = &yack->statements[yack->num_statements];
+		uint8_t stored_conditions = (uint8_t)NG_MIN((uint32_t)num_conditions, (uint32_t)NG_ARRAY_SIZE(statement->conditions));
 		*statement = (yack_statement_t){.opcode = opcode,
 										.line = line,
 										.flags = flags,
-										.num_conditions = num_conditions};
+										.num_conditions = stored_conditions};
 		for (int i = 0; i < num_conditions; i++) {
-			uint32_t str_index = read_int32(&s);
-			NG_ASSERT(str_index < (int32_t)yack->num_strings);
-			statement->conditions[i] = str_index != -1 ? NG_STRING(yack->strings[str_index]) : (ng_string_t){0};
+			int32_t str_index = read_int32(&s);
+			NG_ASSERT(str_index >= -1 && str_index < (int32_t)yack->num_strings);
+			if (i < (int)stored_conditions) {
+				statement->conditions[i] = str_index >= 0 ? NG_STRING(yack->strings[str_index]) : (ng_string_t){0};
+			}
 		}
 		int32_t str_index = read_int32(&s);
-		NG_ASSERT(str_index < (int32_t)yack->num_strings);
-		statement->param1 = str_index != -1 ? NG_STRING(yack->strings[str_index]) : (ng_string_t){0};
+		NG_ASSERT(str_index >= -1 && str_index < (int32_t)yack->num_strings);
+		statement->param1 = str_index >= 0 ? NG_STRING(yack->strings[str_index]) : (ng_string_t){0};
 		str_index = read_int32(&s);
-		NG_ASSERT(str_index < (int32_t)yack->num_strings);
-		statement->param2 = str_index != -1 ? NG_STRING(yack->strings[str_index]) : (ng_string_t){0};
+		NG_ASSERT(str_index >= -1 && str_index < (int32_t)yack->num_strings);
+		statement->param2 = str_index >= 0 ? NG_STRING(yack->strings[str_index]) : (ng_string_t){0};
 		yack->num_statements++;
 	}
 }

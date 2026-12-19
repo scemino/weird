@@ -546,6 +546,7 @@ dk_func_call_expr *parser_parse_func_call(dk_parser *parser) {
 		state = lex_save_state(&parser->lexer);
 		parser_read_token(parser, &tmp); // consume ',' or ')'
 		NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
+		NG_ASSERT(func_call->arg_count < NG_ARRAY_SIZE(func_call->args));
 		func_call->args[func_call->arg_count++] = arg;
 	} while (tmp.id != DK_TOKEN_RIGHTPAREN);
 
@@ -640,6 +641,7 @@ dk_table_expr *parser_table(dk_parser *parser) {
 		if (tmp.id != DK_TOKEN_COMMA && tmp.id != DK_TOKEN_RIGHTCURLY) {
 			lex_restore_state(&parser->lexer, state); // unconsume token
 		}
+		NG_ASSERT(table->element_count < MAX_TABLE_VALUES && "Too many entries in table");
 		table->keys[table->element_count] = key;
 		table->values[table->element_count] = value;
 		table->element_count++;
@@ -994,6 +996,7 @@ dk_expr *parser_parse_prefixed_expr(dk_parser *parser) {
 				dk_expr *arg = parser_parse_expression(parser);
 				parser_read_token(parser, &tmp); // consume ',' or ')'
 				NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
+				NG_ASSERT(func_call->arg_count < NG_ARRAY_SIZE(func_call->args));
 				func_call->args[func_call->arg_count++] = arg;
 			} while (tmp.id != DK_TOKEN_RIGHTPAREN);
 
@@ -1698,6 +1701,7 @@ dk_func_def_statement *parser_parse_function(dk_parser *parser) {
 		ng_string_t name = parser_identifier(parser); // parameter name
 		dk_param_def *param_def = ARENA_ALLOC(parser->arena, dk_param_def);
 		param_def->name = name;
+		NG_ASSERT(def_func->arg_count < NG_ARRAY_SIZE(def_func->args));
 		def_func->args[def_func->arg_count++] = param_def;
 		dk_lexer_state state = lex_save_state(&parser->lexer);
 		parser_read_token(parser, &tmp);
@@ -1706,6 +1710,7 @@ dk_func_def_statement *parser_parse_function(dk_parser *parser) {
 			state = lex_save_state(&parser->lexer);
 			parser_read_token(parser, &tmp); // consume ',' or ')'
 			param_def->const_index = cmp_func_add_const(func, param_def->default_value->const_expr);
+			NG_ASSERT(func->param_defaults.count < MAX_PARAM_DEFAULTS);
 			func->param_defaults.data[func->param_defaults.count++] = param_def->const_index;
 		}
 		NG_ASSERT(tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
@@ -1752,6 +1757,7 @@ dk_def_func_expr *parser_parse_function_expr(dk_parser *parser) {
 	if (tmp.id == DK_TOKEN_LEFTPAREN) { // consume '('
 		while (parser_match(parser, DK_TOKEN_IDENTIFIER, -1)) {
 			ng_string_t arg = parser_identifier(parser); // parameter name
+			NG_ASSERT(def_func->arg_count < NG_ARRAY_SIZE(def_func->args));
 			def_func->args[def_func->arg_count++] = arg;
 			parser_read_token(parser, &tmp); // consume ',' or ')'
 			NG_ASSERT(tmp.id == DK_TOKEN_ASSIGN || tmp.id == DK_TOKEN_COMMA || tmp.id == DK_TOKEN_RIGHTPAREN);
@@ -1761,6 +1767,7 @@ dk_def_func_expr *parser_parse_function_expr(dk_parser *parser) {
 			} else if (tmp.id == DK_TOKEN_ASSIGN) {
 				dk_expr *default_value = parser_parse_expression(parser);
 				uint32_t const_index = cmp_func_add_const(func, default_value->const_expr);
+				NG_ASSERT(func->param_defaults.count < MAX_PARAM_DEFAULTS);
 				func->param_defaults.data[func->param_defaults.count++] = const_index;
 			}
 		}

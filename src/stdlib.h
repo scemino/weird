@@ -574,17 +574,29 @@ static int32_t cmdStrUpper(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdStrSlice(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t str = ng_str(vm_get(thread, 0));
 	int start = ng_int(vm_get(thread, 1));
+	if (start < 0) {
+		start = 0;
+	}
+	if (start > (int)str.size) {
+		start = (int)str.size;
+	}
 	if (num_params == 2) {
-		vm_push(thread, ng_string(state->arena, str.data + start, str.size - start));
+		vm_push(thread, ng_string(state->arena, str.data + start, str.size - (uint32_t)start));
 	} else if (num_params == 3) {
 		int end = ng_int(vm_get(thread, 2));
-		uint32_t size;
+		int64_t size;
 		if (end <= 0) {
-			size = str.size - start + end;
+			size = (int64_t)str.size - start + end;
 		} else {
-			size = end - start + 1;
+			size = (int64_t)end - start + 1;
 		}
-		vm_push(thread, ng_string(state->arena, str.data + start, size));
+		if (size < 0) {
+			size = 0;
+		}
+		if ((int64_t)start + size > (int64_t)str.size) {
+			size = (int64_t)str.size - start;
+		}
+		vm_push(thread, ng_string(state->arena, str.data + start, (uint32_t)size));
 	}
 	return 1;
 }
@@ -681,8 +693,9 @@ static int32_t cmdPow(dink_thread_t *thread, uint32_t num_params) {
 static int32_t cmdFormat(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t fmt = ng_str(vm_get(thread, 0));
 	char c_fmt[256];
-	memcpy(c_fmt, fmt.data, fmt.size);
-	c_fmt[fmt.size] = '\0';
+	uint32_t fmt_len = NG_MIN(fmt.size, (uint32_t)sizeof(c_fmt) - 1);
+	memcpy(c_fmt, fmt.data, fmt_len);
+	c_fmt[fmt_len] = '\0';
 	char buf[256];
 	ng_value_t* args = &thread->stack.data[thread->stack.count + 1];
 	stbsp_snprintf(buf, sizeof(buf), c_fmt, num_params - 1, args);
@@ -1010,12 +1023,12 @@ static int32_t cmdStringFindi(dink_thread_t *thread, uint32_t num_params) {
 	}
 
 	int32_t match_index = 0;
-	while (haystack.data[match_index] != '\0') {
-		int32_t needle_len = 0;
+	while (match_index + (int32_t)needle.size <= (int32_t)haystack.size) {
+		uint32_t needle_len = 0;
 
-		while (needle.data[needle_len] != '\0') {
-			char hay_char = toupper((char)haystack.data[match_index + needle_len]);
-			char needle_char = toupper((char)needle.data[needle_len]);
+		while (needle_len < needle.size) {
+			unsigned char hay_char = (unsigned char)toupper((unsigned char)haystack.data[match_index + needle_len]);
+			unsigned char needle_char = (unsigned char)toupper((unsigned char)needle.data[needle_len]);
 
 			if (hay_char != needle_char) {
 				break;

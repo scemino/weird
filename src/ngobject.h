@@ -692,8 +692,8 @@ static int ng_lower(ng_value_t a, ng_value_t b) {
 	case NGFloat:
 		return a.value.fvalue < b.value.fvalue ? 1 : 0;
 	case NGString: {
-		int32_t diff = (int32_t)a.value.string->size-(int32_t)a.value.string->size;
-		if(diff != 0) {
+		int32_t diff = (int32_t)a.value.string->size - (int32_t)b.value.string->size;
+		if (diff != 0) {
 			return diff;
 		}
 		return memcmp(a.value.string->data, b.value.string->data, a.value.string->size);

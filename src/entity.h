@@ -203,8 +203,10 @@ static uint8_t obj_set_mouth_frames(entity_t *this, ng_string_t mouth) {
 		return false;
 	}
 
-	strncpy(this->mouth_prefix, (char *)mouth.data, mouth.size);
-	this->mouth_prefix_offset = mouth.size - 1;
+	uint32_t n = NG_MIN(mouth.size, (uint32_t)sizeof(this->mouth_prefix) - 1);
+	memcpy(this->mouth_prefix, mouth.data, n);
+	this->mouth_prefix[n] = '\0';
+	this->mouth_prefix_offset = n - 1;
 
 	if (spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "FRONT_MOUTH", this->mouth_prefix)) {
 		this->flags |= 0x100; // Bit 8: Front mouth attachment exists
@@ -1936,11 +1938,13 @@ static void obj_set_blend(entity_t *this, ng_string_t anim_in, ng_string_t anim_
 	ng_dict_set(state->arena, ng_dict(sub_dict), anim_out, ng_float(duration));
 
 	char spine_from[128];
-	strncpy(spine_from, (char *)anim_in.data, anim_in.size);
-	spine_from[anim_in.size] = '\0';
+	uint32_t from_len = NG_MIN(anim_in.size, (uint32_t)sizeof(spine_from) - 1);
+	memcpy(spine_from, anim_in.data, from_len);
+	spine_from[from_len] = '\0';
 	char spine_to[128];
-	strncpy(spine_to, (char *)anim_out.data, anim_out.size);
-	spine_to[anim_out.size] = '\0';
+	uint32_t to_len = NG_MIN(anim_out.size, (uint32_t)sizeof(spine_to) - 1);
+	memcpy(spine_to, anim_out.data, to_len);
+	spine_to[to_len] = '\0';
 
 	spAnimation *from_anim = spSkeletonData_findAnimation(this->sprite->spine.sp_skel_data, spine_from);
 	NG_ASSERT(from_anim != NULL);

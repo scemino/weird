@@ -636,7 +636,11 @@ static void vm_math(dink_thread_t *thread, uint8_t opcode, ng_value_t a, ng_valu
 	}
 	case 0x3B: { // DIV
 		if (a.type == NGInteger && b.type == NGInteger) {
-			vm_push(thread, ng_integer(a.value.integer / b.value.integer));
+			if (b.value.integer == 0) {
+				vm_push(thread, ng_integer(0));
+			} else {
+				vm_push(thread, ng_integer(a.value.integer / b.value.integer));
+			}
 		} else if (a.type == NGFloat || b.type == NGFloat) {
 			float af = (a.type == NGFloat) ? a.value.fvalue : (float)a.value.integer;
 			float bf = (b.type == NGFloat) ? b.value.fvalue : (float)b.value.integer;
@@ -669,7 +673,8 @@ static void vm_math(dink_thread_t *thread, uint8_t opcode, ng_value_t a, ng_valu
 	case 0x3E: { // mod
 		NG_ASSERT(a.type == NGInteger || a.type == NGFloat);
 		NG_ASSERT(b.type == NGInteger || b.type == NGFloat);
-		vm_push(thread, ng_integer(to_int(a) % to_int(b)));
+		int divisor = to_int(b);
+		vm_push(thread, ng_integer(divisor == 0 ? 0 : to_int(a) % divisor));
 		break;
 	}
 	case 0x3F: { // equals
@@ -741,7 +746,7 @@ static void vm_math(dink_thread_t *thread, uint8_t opcode, ng_value_t a, ng_valu
 			ng_string_t str_value = ng_str(b);
 			NG_ASSERT(a.type == NGString && "IN operation with string only supports string keys");
 			ng_string_t str_key = ng_str(a);
-			if (strstr((const char *)str_value.data, (const char *)str_key.data)) {
+			if (str_find_str(str_value, str_key).found) {
 				vm_push(thread, ng_integer(1));
 			} else {
 				vm_push(thread, ng_integer(0));

@@ -543,6 +543,10 @@ static void app_init(void) {
 		dink = dink_parse(state->arena, data);
 		state->vm.dink = dink;
 	});
+	if (!dink) {
+		fprintf(stderr, "Failed to parse Weird.dink\n");
+		exit(1);
+	}
 
 	PHASE("prefs load", {
 		prefs_read(&state->default_prefs);
@@ -663,12 +667,16 @@ static void app_init(void) {
 
 	// start _main with args given by the command line arguments
 	dink_func_t *f_main = dink_get_func(NG_STR_EMPTY(), NG_STRING("_main"), NG_STR_EMPTY());
-	struct dink_func_closure_t *closure = vm_closure(state->arena, f_main, 0, state->vm.root_table);
-	ng_value_t args = ng_array(state->arena);
-	for (int i = 2; i < state->argc; i++) {
-		ng_arr_append(state->arena, ng_arr(args), NG_STR(state->arena, state->argv[i]));
+	if (f_main) {
+		struct dink_func_closure_t *closure = vm_closure(state->arena, f_main, 0, state->vm.root_table);
+		ng_value_t args = ng_array(state->arena);
+		for (int i = 2; i < state->argc; i++) {
+			ng_arr_append(state->arena, ng_arr(args), NG_STR(state->arena, state->argv[i]));
+		}
+		vm_call_root_closure(closure, 0, args);
+	} else {
+		fprintf(stderr, "Can't find _main function\n");
 	}
-	vm_call_root_closure(closure, 0, args);
 
 	scene_set_layout((ng_point_t){backend_window_widthf(), backend_window_heightf()}, state->scene.window_margins, state->scene.reference_screen_size);
 	arena_restore(state->temp_arena, temp_arena_pos);

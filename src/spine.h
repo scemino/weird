@@ -542,12 +542,14 @@ static void spine_set_attachment(entity_t *e, ng_string_t slot, ng_string_t name
     e->flags &= ~0x4;
 
 	char slot_c[256];
-	memcpy(slot_c, slot.data, slot.size);
-	slot_c[slot.size] = '\0';
+	uint32_t slot_len = NG_MIN(slot.size, (uint32_t)sizeof(slot_c) - 1);
+	memcpy(slot_c, slot.data, slot_len);
+	slot_c[slot_len] = '\0';
 
 	char name_c[256];
-	memcpy(name_c, name.data, name.size);
-	name_c[name.size] = '\0';
+	uint32_t name_len = NG_MIN(name.size, (uint32_t)sizeof(name_c) - 1);
+	memcpy(name_c, name.data, name_len);
+	name_c[name_len] = '\0';
 	
     bool missing = false;
     if (name.size) {

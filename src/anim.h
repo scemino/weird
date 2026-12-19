@@ -243,6 +243,9 @@ static void anim_sprite_show_layer(ng_anim_sprite *this, ng_string_t layer_name,
 				ng_dict_set(state->arena, ng_dict(this->hide_layer_name_dict), layer_name, ng_integer(1));
 		} else {
 			ng_animation_t *cur = this->current_animation;
+			if (!cur) {
+				return;
+			}
 			for (uint32_t i = 0; i < cur->layer_count; i++) {
 				if (layer_state)
 					this->hide_layer_name_dict = ng_null();

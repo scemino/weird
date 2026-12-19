@@ -49,25 +49,52 @@ static backend_texture_t ng_load_ktx_data(ng_pack_data data, ng_string_t label) 
 	int size = 0;
 	char *ptr = (char *)(data.data);
 	char *decoded_ptr = NULL; /* only the zlib decoder allocates; pack data lives in an arena */
-	if (memcmp(ktx1Identifier, ptr, 12)) {
-		ptr = stbi_zlib_decode_noheader_malloc(ptr + 2, (int)(data.size), &size);
+	if (!ptr) {
+		fprintf(stderr, "Missing KTX image data: %.*s\n", (int)label.size, label.data);
+		exit(1);
+	}
+	if (data.size < sizeof(ktx1Identifier) || memcmp(ktx1Identifier, ptr, sizeof(ktx1Identifier))) {
+		if (data.size < 2) {
+			fprintf(stderr, "Invalid KTX image data: %.*s\n", (int)label.size, label.data);
+			exit(1);
+		}
+		ptr = stbi_zlib_decode_noheader_malloc(ptr + 2, (int)(data.size - 2), &size);
 		decoded_ptr = ptr;
+		if (!ptr) {
+			fprintf(stderr, "Failed to decompress KTX image: %.*s\n", (int)label.size, label.data);
+			exit(1);
+		}
 	} else {
 		size = (int)data.size;
 	}
+	if (size < (int)sizeof(KTXTextureHeader)) {
+		free(decoded_ptr);
+		fprintf(stderr, "Truncated KTX image: %.*s\n", (int)label.size, label.data);
+		exit(1);
+	}
+	uint8_t *end = (uint8_t *)ptr + size;
 	KTXTextureHeader *header = (KTXTextureHeader *)ptr;
 	ptr = (char *)ptr + sizeof(KTXTextureHeader);
-	bool isKTX1 = memcmp(ktx1Identifier, header->identifier, 12) == 0;
+	bool isKTX1 = memcmp(ktx1Identifier, header->identifier, sizeof(ktx1Identifier)) == 0;
 	if (isKTX1) {
-		assert(header->glInternalFormat == 0x8E8C);
+		NG_ASSERT(header->glInternalFormat == 0x8E8C);
 		size_t kvBytesRead = 0;
 		while (kvBytesRead < header->bytesOfKeyValueData) {
+			if ((uint8_t *)ptr + 4 > end) {
+				break;
+			}
 			uint32_t kvCount = *(uint32_t *)ptr;
 			ptr += 4;
+			if ((uint8_t *)ptr + kvCount > end) {
+				break;
+			}
 			ptr += kvCount;
 			kvBytesRead += 4 + kvCount;
 			// Align to 4 bytes boundary.
 			uint32_t pad = (uint32_t)((4 - (kvCount & 3)) & 3);
+			if ((uint8_t *)ptr + pad > end) {
+				break;
+			}
 			ptr += pad;
 			kvBytesRead += pad;
 		}
@@ -80,10 +107,20 @@ static backend_texture_t ng_load_ktx_data(ng_pack_data data, ng_string_t label) 
 		for (uint32_t mip_index = 0; mip_index < header->numberOfMipmapLevels; mip_index++) {
 			// The first four bytes of each mipmap level holds the size of the level
 			// image data.
+			if ((uint8_t *)ptr + 4 > end) {
+				free(decoded_ptr);
+				fprintf(stderr, "Truncated KTX mip data: %.*s\n", (int)label.size, label.data);
+				exit(1);
+			}
 			uint32_t levelSizeInBytes = *(uint32_t *)ptr;
 			ptr += 4;
 			// But this size must also align to a four byte boundary.
 			uint32_t alignedSizeInBytes = (levelSizeInBytes + 3u) & ~3u;
+			if ((uint8_t *)ptr + alignedSizeInBytes > end) {
+				free(decoded_ptr);
+				fprintf(stderr, "Truncated KTX mip data: %.*s\n", (int)label.size, label.data);
+				exit(1);
+			}
 
 			mips[mip_index] = (backend_mip_t){.data = ptr, .size = (size_t)(levelSizeInBytes)};
 			ptr += alignedSizeInBytes;
@@ -98,6 +135,7 @@ static backend_texture_t ng_load_ktx_data(ng_pack_data data, ng_string_t label) 
 			free(decoded_ptr);
 		return texture;
 	}
+	free(decoded_ptr);
 	fprintf(stderr, "Invalid KTX image: %.*s\n", (int)label.size, label.data);
 	exit(1);
 }
@@ -424,6 +462,10 @@ static void room_create_images(arena_t *arena, ng_room *room, uint8_t just_backg
 	}
 
 	ng_image *img = room->layer_images[5];
+	if (!img) {
+		fprintf(stderr, "Room '%.*s': missing background image '%.*s'\n", (int)room->key.size, room->key.data, (int)room->background1.size, room->background1.data);
+		return;
+	}
 	room->room_source_size = img->ss_img->sourceSize;
 
 	if (img->next) {
@@ -1093,8 +1135,9 @@ static color_t room_actor_lighting(ng_room* this, entity_t* actor) {
             continue;
 
         float t = 0.0f;
-        if (dist > l->inner_radius)
-            t = (dist - l->inner_radius) / (l->outer_radius - l->inner_radius);
+        float radius_range = l->outer_radius - l->inner_radius;
+        if (dist > l->inner_radius && radius_range > 0.0f)
+            t = (dist - l->inner_radius) / radius_range;
         float w = 1.0f - t;
 
         color_t c;
@@ -1421,7 +1464,10 @@ static float room_scale_at_pos(ng_room *room, ng_point_t pos) {
 		return 1.0f;
 	}
 
-	int y_index = NG_CLAMP(0, (int)pos.y, (int)(room->room_source_size.y) - 1);
+	int y_index = NG_CLAMP((int)pos.y, 0, (int)(room->room_source_size.y) - 1);
+	if (y_index >= (int)scale_table->count) {
+		y_index = (int)scale_table->count - 1;
+	}
 	NG_ASSERT(y_index >= 0 && y_index < (int)scale_table->count);
 	return scale_table->data[y_index];
 }
@@ -1938,15 +1984,19 @@ static void room_magnet_enabled(ng_room *this, int32_t magnet_id, uint8_t magnet
 }
 
 static void room_layer_hidden(ng_room *this, int32_t layer_id, uint8_t hidden) {
-	if ((layer_id + 5) <= MAX_LAYERS) {
+	if (layer_id >= -5 && layer_id < (MAX_LAYERS - 5)) {
 		this->layer_hidden[5 + layer_id] = hidden;
 	}
 }
 
 static void room_attach_to_layer(ng_room *room, entity_t *e, int32_t layer) {
+	if (!e) {
+		return;
+	}
+
 	room_detach_from_layer(room, e);
 
-	if (!e || layer == -999) {
+	if (layer == -999) {
 		return;
 	}
 

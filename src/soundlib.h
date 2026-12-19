@@ -168,11 +168,13 @@ static int32_t cmdStopAllSounds(dink_thread_t *thread, uint32_t num_params) {
 
 static int32_t cmdPauseAllSounds(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t group_name = NG_STRING("master");
+	uint8_t pause_state = 0;
 	if (num_params == 2) {
 		group_name = ng_str(vm_get(thread, 0));
+		pause_state = to_int(vm_get(thread, 1));
+	} else {
+		pause_state = to_int(vm_get(thread, 0));
 	}
-
-	uint8_t pause_state = to_int(vm_get(thread, 1));
 	audio_pause_all_sounds(group_name, pause_state);
 	return 0;
 }

@@ -410,7 +410,7 @@ static uint8_t _dlg_exec(void) {
 				if (_dlg_check_conditions(cmd, 0)) {
 					int64_t slot = (int64_t)opcode - 100;
 
-					if (!this->choices[slot]) {
+					if (slot >= 0 && slot < NG_ARRAY_SIZE(this->choices) && !this->choices[slot]) {
 						this->choices[slot] = cmd;
 						this->choice_redirect[this->choice_count] = slot;
 

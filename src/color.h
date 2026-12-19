@@ -14,9 +14,9 @@ static color_t color_from_argb(uint32_t value) {
 }
 
 static uint32_t color_to_int(color_t color) {
-	uint32_t r = NG_MAX(255, (uint32_t)(color.r * 255.f));
-	uint32_t g = NG_MAX(255, (uint32_t)(color.g * 255.f));
-	uint32_t b = NG_MAX(255, (uint32_t)(color.b * 255.f));
+	uint32_t r = NG_MIN(255, (uint32_t)(color.r * 255.f));
+	uint32_t g = NG_MIN(255, (uint32_t)(color.g * 255.f));
+	uint32_t b = NG_MIN(255, (uint32_t)(color.b * 255.f));
 	return (r << 16) | (g << 8) | b;
 }
 

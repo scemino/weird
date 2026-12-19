@@ -671,7 +671,10 @@ static void scene_skip_cutscene(void) {
 	NG_ASSERT(state->game.cutscene_id && !state->game.doing_override && state->game.cutscene_override_code.type != NGNull);
 	state->game.doing_override = 1;
 	vm_call_root_func(NG_STRING("_overrideCutscene"), ng_integer(1));
-	vm_get_thread(state->game.cutscene_id)->dying = 1;
+	dink_thread_t *cutscene_thread = vm_get_thread(state->game.cutscene_id);
+	if (cutscene_thread) {
+		cutscene_thread->dying = 1;
+	}
 
 	uint32_t tid = vm_start_thread(ng_func(state->game.cutscene_override_code));
 	if (!tid) {
@@ -801,6 +804,10 @@ static void scene_add_entity(entity_t *e) {
 
 	obj_create_sprite(e);
 	_scene_remove_entity(e);
+	if (state->scene.screen_entities_count >= MAX_SCREEN_ENTITIES_COUNT) {
+		fprintf(stderr, "Too many screen entities\n");
+		return;
+	}
 	state->scene.screen_entities[state->scene.screen_entities_count++] = e;
 	e->screen_space = 1;
 }

@@ -37,11 +37,14 @@ static str_parse_i32_result_t str_parse_i32(ng_string_t s) {
 	int32_t sign = 1;
 	uint32_t pos = 0;
 	str_parse_i32_result_t result = {0};
+	if (s.size == 0) {
+		return result;
+	}
 	if (s.data[pos] == '-') {
 		sign = -1;
 		pos++;
 	}
-	while (s.data[pos] >= '0' && s.data[pos] <= '9') {
+	while (pos < s.size && s.data[pos] >= '0' && s.data[pos] <= '9') {
 		v = v * 10 + (s.data[pos] - '0');
 		pos++;
 	}
@@ -57,7 +60,7 @@ static str_parse_u32_result_t str_parse_u32(ng_string_t s) {
 	uint32_t v = 0;
 	uint32_t pos = 0;
 	str_parse_u32_result_t result = {0};
-	while (s.data[pos] >= '0' && s.data[pos] <= '9') {
+	while (pos < s.size && s.data[pos] >= '0' && s.data[pos] <= '9') {
 		v = v * 10 + (s.data[pos] - '0');
 		pos++;
 	}
@@ -97,17 +100,18 @@ static str_find_result_t str_findr(ng_string_t s, char c) {
 
 static str_find_result_t str_find_str(ng_string_t s, ng_string_t sub) {
 	str_find_result_t result = {0};
-	int j = 0;
-	for (uint32_t i = 0; i < s.size; i++) {
-		if (s.data[i] == sub.data[j]) {
+	// An empty needle is treated as "not found": callers like str_replace_all rely on it.
+	if (sub.size == 0 || sub.size > s.size)
+		return result;
+	for (uint32_t i = 0; i + sub.size <= s.size; i++) {
+		uint32_t j = 0;
+		while (j < sub.size && s.data[i + j] == sub.data[j]) {
 			j++;
-			if (j == sub.size) {
-				result.found = 1;
-				result.index = i - j + 1;
-				break;
-			}
-		} else {
-			j = 0;
+		}
+		if (j == sub.size) {
+			result.found = 1;
+			result.index = i;
+			break;
 		}
 	}
 	return result;
@@ -135,21 +139,21 @@ static str_parse_f32_result_t str_parse_f32(ng_string_t s) {
 	}
 
 	// sign
-	if (s.data[pos] == '-') {
+	if (pos < s.size && s.data[pos] == '-') {
 		sign = -1;
 		pos++;
 	}
-	if (s.data[pos] == '+') {
+	if (pos < s.size && s.data[pos] == '+') {
 		sign = 1;
 		pos++;
 	}
-	while ((s.data[pos] >= '0' && s.data[pos] <= '9') || s.data[pos] == '.') {
+	while (pos < s.size && ((s.data[pos] >= '0' && s.data[pos] <= '9') || s.data[pos] == '.')) {
 		if (s.data[pos] == '.') {
 			decimal = 1;
 			pos++;
 		} else if (decimal) {
 			float d = 0.1f;
-			while (s.data[pos] >= '0' && s.data[pos] <= '9') {
+			while (pos < s.size && s.data[pos] >= '0' && s.data[pos] <= '9') {
 				v += (s.data[pos] - '0') * d;
 				d *= 0.1f;
 				pos++;
@@ -164,17 +168,17 @@ static str_parse_f32_result_t str_parse_f32(ng_string_t s) {
 		return result;
 	}
 	// exponent
-	if (s.data[pos] == 'e' || s.data[pos] == 'E') {
+	if (pos < s.size && (s.data[pos] == 'e' || s.data[pos] == 'E')) {
 		pos++;
 		int exp_sign = 1;
-		if (s.data[pos] == '-') {
+		if (pos < s.size && s.data[pos] == '-') {
 			exp_sign = -1;
 			pos++;
-		} else if (s.data[pos] == '+') {
+		} else if (pos < s.size && s.data[pos] == '+') {
 			pos++;
 		}
 		uint32_t exp = 0;
-		while (s.data[pos] >= '0' && s.data[pos] <= '9') {
+		while (pos < s.size && s.data[pos] >= '0' && s.data[pos] <= '9') {
 			exp = exp * 10 + (s.data[pos] - '0');
 			pos++;
 		}
@@ -323,11 +327,14 @@ static ng_quad_t str_parse_quad(ng_string_t str) {
 static color_t str_parse_color(ng_string_t str) {
 	if (!str.size)
 		return (color_t){0, 0, 0, 0};
-	float r, g, b, a;
+	float r = 0, g = 0, b = 0, a = 1;
 	char buf[256];
 	snprintf(buf, sizeof(buf), "%.*s", (int)str.size, str.data);
-	sscanf(buf, "{%f,%f,%f,%f}", &r, &g, &b, &a);
-	return (color_t){.r = r, .g = g, .b = b, .a = a};
+	int parsed = sscanf(buf, "{%f,%f,%f,%f}", &r, &g, &b, &a);
+	if (parsed < 3) {
+		return (color_t){0, 0, 0, 0};
+	}
+	return (color_t){.r = r, .g = g, .b = b, .a = parsed >= 4 ? a : 1.0f};
 }
 
 static ng_string_t str_format(arena_t *arena, const char *format, ...) {
@@ -337,9 +344,11 @@ static ng_string_t str_format(arena_t *arena, const char *format, ...) {
 	int len = vsnprintf(buffer, sizeof(buffer), format, args);
 	va_end(args);
 	NG_ASSERT(len >= 0 && "String formatting error");
-	char *str_data = ARENA_ALLOC_ARRAY(arena, char, len);
-	memcpy(str_data, buffer, len);
-	return (ng_string_t){.data = (uint8_t *)str_data, .size = (uint32_t)len};
+	// vsnprintf returns the untruncated length: never copy more than the buffer holds.
+	uint32_t size = (uint32_t)NG_MIN(len, (int)sizeof(buffer) - 1);
+	char *str_data = ARENA_ALLOC_ARRAY(arena, char, size);
+	memcpy(str_data, buffer, size);
+	return (ng_string_t){.data = (uint8_t *)str_data, .size = size};
 }
 
 static int str_cequals(ng_string_t a, const char *b) {
@@ -463,11 +472,24 @@ static ng_string_t str_to_lower(arena_t* arena, ng_string_t s) {
 }
 
 static ng_string_t str_slice(ng_string_t str, uint32_t start, int32_t end) {
+	if (start >= str.size) {
+		return (ng_string_t){0, 0};
+	}
 	uint32_t size;
 	if (end <= 0) {
-		size = str.size - start + end;
+		int64_t end_abs = (int64_t)str.size + end;
+		if (end_abs <= (int64_t)start) {
+			return (ng_string_t){0, 0};
+		}
+		size = (uint32_t)(end_abs - (int64_t)start);
 	} else {
-		size = end - start;
+		if ((uint32_t)end <= start) {
+			return (ng_string_t){0, 0};
+		}
+		size = (uint32_t)end - start;
+	}
+	if (start + size > str.size) {
+		size = str.size - start;
 	}
 	return (ng_string_t){.data = str.data + start, .size = size};
 }

@@ -80,12 +80,21 @@ static ng_value_t load_tsv_array_dict(arena_t *arena, ng_pack_data data) {
 		switch (c) {
 		case '\t': {
 			ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
-			fields[num_fields++] = s;
+			if (num_fields < NG_ARRAY_SIZE(fields)) {
+				fields[num_fields] = s;
+			}
+			num_fields++;
 			last_pos = pos;
 		} break;
 		case '\n': {
 			ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
-			fields[num_fields++] = s;
+			if (s.size && s.data[s.size - 1] == '\r') {
+				s.size--;
+			}
+			if (num_fields < NG_ARRAY_SIZE(fields)) {
+				fields[num_fields] = s;
+			}
+			num_fields++;
 			last_pos = pos;
 			end_field = true;
 		} break;
@@ -103,14 +112,21 @@ static ng_value_t load_tsv_array_dict(arena_t *arena, ng_pack_data data) {
 			ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
 			last_pos = pos;
 			ng_value_t value = _parse_cell(arena, s);
-			ng_dict_set(arena, dict, fields[field_index], value);
+			if (field_index < num_fields && field_index < NG_ARRAY_SIZE(fields)) {
+				ng_dict_set(arena, dict, fields[field_index], value);
+			}
 			field_index++;
 		} break;
 		case '\n': {
 			ng_string_t s = {data.data + last_pos, (uint32_t)(pos - last_pos - 1)};
+			if (s.size && s.data[s.size - 1] == '\r') {
+				s.size--;
+			}
 			last_pos = pos;
 			ng_value_t value = _parse_cell(arena, s);
-			ng_dict_set(arena, dict, fields[field_index], value);
+			if (field_index < num_fields && field_index < NG_ARRAY_SIZE(fields)) {
+				ng_dict_set(arena, dict, fields[field_index], value);
+			}
 			ng_arr_append(arena, arr, dict_value);
 			dict_value = ng_dictionary(arena);
 			dict = ng_dict(dict_value);

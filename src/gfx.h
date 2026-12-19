@@ -86,7 +86,7 @@ static void gfx_init(void) {
 }
 
 static void gfx_draw_sprite(ng_image *sprite, color_t color) {
-	if (!sprite->image_name.size)
+	if (!sprite || !sprite->image_name.size)
 		return;
 	backend_enable_texture();
 	backend_texture_t texture = ng_load_image(sprite);
@@ -257,6 +257,9 @@ static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, co
 		ng_point_t p2 = img->line.p2;
 		ng_point_t d = (ng_point_t){p2.x - p1.x, p2.y - p1.y}; // distance
 		float len = sqrt(d.x * d.x + d.y * d.y);
+		if (len <= 0.0f) {
+			len = 1.0f;
+		}
 		ng_point_t n = (ng_point_t){-d.y / len * (line_width * 0.5f), d.x / len * (line_width * 0.5f)}; // normal vector
 		backend_color4f(color.r, color.g, color.b, color.a);
 		backend_disable_texture();
