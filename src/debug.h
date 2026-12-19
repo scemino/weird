@@ -816,6 +816,19 @@ static void dbg_room(void) {
 		igCheckbox("Ignore walkbox set", &state->debug.ignore_walkbox_set);
 		igColorEdit4("Fade color", &state->room_fade_color_motor.color_value.r, 0);
 		igColorEdit4("Scene Fade color", &state->scene.master_fade_color_motor.color_value.r, 0);
+		{
+			static color_t lightning_color = {0.82f, 1.0f, 1.0f, 1.0f};
+			static float lightning_intensity = 4.0f;
+			static float lightning_flicker = 50.0f;
+			static float lightning_time = 0.5f;
+			igColorEdit4("Lightning color", &lightning_color.r, 0);
+			igDragFloatEx("Lightning intensity", &lightning_intensity, 0.1f, 0.0f, 10.0f, "%.2f", 0);
+			igDragFloatEx("Lightning flicker", &lightning_flicker, 0.1f, 0.0f, 100.0f, "%.2f", 0);
+			igDragFloatEx("Lightning time", &lightning_time, 0.01f, 0.0f, 5.0f, "%.2f", 0);
+			if (igSmallButton("Flash lightning")) {
+				scene_overlay_lightning(lightning_color, lightning_intensity, lightning_flicker, lightning_time);
+			}
+		}
 		if (state->scene.room) {
 			igColorEdit4("Room overlay color", &state->scene.room_overlay_color.r, 0);
 			igText("Room bounds: %d,%d x %d,%d", (int)state->scene.room->room_bounds.x1, (int)state->scene.room->room_bounds.y1, (int)rect_width(state->scene.room->room_bounds), (int)rect_height(state->scene.room->room_bounds));

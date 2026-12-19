@@ -156,6 +156,8 @@ static void ps_render_group_enable(uint32_t group, int enabled);
 static void ps_render_group_enable_only(uint32_t group);
 static void ps_render_group_restore_default(void);
 static uint8_t ps_rendering_light_pass(void);
+static void scene_update_lightning(float elapsed_s);
+static void scene_render_lightning(void);
 
 static uint8_t scene_entity_light_render_enabled(entity_t *entity) {
 	(void)entity;
@@ -473,6 +475,7 @@ static void scene_update(float elapsed_s) {
 	ng_motor_update(&state->room_fade_color_motor, elapsed_s);
 	ng_motor_update(&state->scene.master_fade_color_motor, elapsed_s);
 	ng_motor_update(&state->scene.overlay_flash_color_motor, elapsed_s);
+	scene_update_lightning(elapsed_s);
 	ng_motor_update(&state->scene.motor, elapsed_s);
 	deform_update_time(elapsed_s);
 	state->scene.distortion.time.x += state->scene.distortion.speed.x * elapsed_s;
@@ -710,6 +713,8 @@ static void scene_render_overlays(void) {
 	if (state->room_fade_color_motor.color_value.a != 0.0f) {
 		gfx_draw_fill_rect(fullscreen.x1, fullscreen.y1, rect_width(fullscreen), rect_height(fullscreen), state->room_fade_color_motor.color_value);
 	}
+
+	scene_render_lightning();
 }
 
 static void scene_event_triggered(entity_t *actor, ng_string_t event_name) {
@@ -1583,6 +1588,104 @@ static void scene_overlay_flash_color(color_t color, float time) {
     end.a = 0.0f;
 
 	ng_motor_from_to_color(&state->scene.overlay_flash_color_motor, color, end, time, 1);
+}
+
+/* Envelope of a lightning flash: fast ramp up over the first 20% of the
+ * duration, then a linear fade out (GameScene::overlayLightning). */
+static float scene_lightning_envelope(float t) {
+	return NG_CLAMP(t < 0.2f ? 5.0f * t : 1.0f - 1.25f * (t - 0.2f), 0.0f, 1.0f);
+}
+
+static double scene_lightning_noise_hash(int32_t x, const int32_t seeds[3]) {
+	uint32_t h = ((uint32_t)x << 13) ^ (uint32_t)x;
+	uint32_t v = h * h * (uint32_t)seeds[0] + (uint32_t)seeds[1];
+	v = v * h + (uint32_t)seeds[2];
+	return (double)(v & 0x7fffffffu) * 9.313225746154785e-10; /* 2^-30 */
+}
+
+/* Port of the engine's fractal value noise, used to make the flash flicker. */
+static double scene_lightning_noise(double x) {
+	static const int32_t seeds[6][3] = {
+		{15731, 789221, 1376312589},
+		{15877, 789589, 1376375047},
+		{16007, 791111, 1376357573},
+		{16253, 794089, 1376310119},
+		{16487, 794137, 1376375443},
+		{16901, 794831, 1376377889},
+	};
+	double result = 0.0;
+	double frequency = 1.0;
+	double amplitude = 1.0;
+	for (int octave = 0; octave < 6; octave++) {
+		const int32_t *s = seeds[octave];
+		double scaled = frequency * x;
+		int32_t i = (int32_t)scaled;
+		double fraction = scaled - (double)i;
+		double v0 = 1.0 - scene_lightning_noise_hash(i - 1, s);
+		double v1 = 1.0 - scene_lightning_noise_hash(i, s);
+		double v2 = 1.0 - scene_lightning_noise_hash(i + 1, s);
+		double v3 = 1.0 - scene_lightning_noise_hash(i + 2, s);
+		double g = 0.25 * v0 + 0.5 * v1 + 0.25 * v2;
+		double h = 0.25 * v1 + 0.5 * v2 + 0.25 * v3;
+		double weight = 0.5 - 0.5 * sin(fraction * M_PI);
+		result += (g + (h - g) * weight) * amplitude;
+		frequency *= 2.0;
+		amplitude *= 0.5;
+	}
+	return result;
+}
+
+static float scene_lightning_flicker(void) {
+	double n = scene_lightning_noise((double)(state->scene.lightning.flicker * state->game.game_time));
+	return (float)(n * 0.5 + 0.5);
+}
+
+static void scene_overlay_lightning(color_t color, float intensity, float flicker, float time) {
+	state->scene.overlay_lightning_motor.enabled = 0;
+	state->scene.lightning.enabled = 0;
+
+	if (time == 0.0f) {
+		return;
+	}
+
+	state->scene.lightning.color = color;
+	state->scene.lightning.intensity = intensity;
+	state->scene.lightning.flicker = flicker;
+	state->scene.lightning.enabled = 1;
+	ng_motor_from_to_float(&state->scene.overlay_lightning_motor, 0.0f, 1.0f, time, NG_MOTOR_EASING_LINEAR);
+}
+
+static void scene_update_lightning(float elapsed_s) {
+	ng_motor_update(&state->scene.overlay_lightning_motor, elapsed_s);
+	if (!state->scene.overlay_lightning_motor.enabled) {
+		state->scene.lightning.enabled = 0;
+	}
+}
+
+static void scene_render_lightning(void) {
+	if (!state->scene.lightning.enabled) {
+		return;
+	}
+
+	float envelope = scene_lightning_envelope(state->scene.overlay_lightning_motor.float_value);
+	if (envelope <= 0.0f) {
+		return;
+	}
+
+	/* The original reuses the lighting post-process shader for the lightning
+	 * pass, with ambient=(1,1,1,1), dynamic=(0,0,0,1), shadow=0,
+	 * midtone=(1,1,1,1), highlightColor=color*envelope, highlightPower=2 and a
+	 * black light map, which reduces to:
+	 *   added = pow(mix(luma, color, hc.a) * hc.rgb, 2) * intensity
+	 * Approximated with an average scene color (0.5) for the flat overlay. */
+	color_t color = state->scene.lightning.color;
+	float intensity = state->scene.lightning.intensity * (0.75f + 0.5f * scene_lightning_flicker()) * envelope;
+	float k = 0.25f * intensity; /* (average mix value 0.5)^2 */
+
+	backend_set_blend(BACKEND_BLEND_ADD);
+	gfx_draw_fill_rect(0, 0, state->scene.virtual_screen_size.x, state->scene.virtual_screen_size.y,
+					   (color_t){color.r * color.r * k, color.g * color.g * k, color.b * color.b * k, 1.0f});
+	backend_set_blend(BACKEND_BLEND_NORMAL);
 }
 
 static void scene_camera_ship_motion(float time, ng_point_t origin, ng_point_t distance, float roll) {

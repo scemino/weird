@@ -545,8 +545,12 @@ static int32_t cmdKeyToString(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmdOverlayLightning(dink_thread_t *thread, uint32_t num_params) {
-	fprintf(stderr, "TODO: overlayLightning\n");
-	vm_dump_callstack(thread);
+	(void)num_params;
+	color_t color = color_from_argb((uint32_t)to_int(vm_get(thread, 0)));
+	float intensity = to_float(vm_get(thread, 1));
+	float flicker = to_float(vm_get(thread, 2));
+	float time = to_float(vm_get(thread, 3));
+	scene_overlay_lightning(color, intensity, flicker, time);
 	return 0;
 }
 

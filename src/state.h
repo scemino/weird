@@ -1820,6 +1820,13 @@ typedef struct app_state_t {
 			float highlight_intensity;
 			float highlight_power;
 		} lighting;
+		/* Lightning flash driven by overlayLightning(color,intensity,flicker,time). */
+		struct {
+			uint8_t enabled;
+			color_t color;
+			float intensity;
+			float flicker;
+		} lightning;
 		uint8_t skip_render;
 		uint8_t entered_room;
 		ng_motor master_fade_color_motor;
@@ -1838,6 +1845,7 @@ typedef struct app_state_t {
 		float turbo_silent;
 		uint32_t sound_listener;
 		ng_motor overlay_flash_color_motor;
+		ng_motor overlay_lightning_motor;
 		ng_image *stan_overlay_image;
 		ng_point_t stan_overlay_scale;
 		ng_motor motor;

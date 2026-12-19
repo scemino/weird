@@ -269,7 +269,6 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] joystickPosition
 * [ ] joystickVibrate
 * [ ] send_key
-* [ ] overlayLightning
 * [ ] fontProp
 * [ ] refreshUI
 * [ ] quickMessage
@@ -285,6 +284,7 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [x] fontProps (spacing, baseLine, lineSpacing, indent)
 * [x] keyToString
 * [x] overlayFlashColor
+* [x] overlayLightning
 * [x] iskeydown
 * [x] emitterProp
 * [x] pauseYack
