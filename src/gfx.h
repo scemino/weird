@@ -596,7 +596,8 @@ static backend_texture_t gfx_load_png(ng_string_t name) {
 		ng_pack_data_t data = ng_packs_read(state->temp_arena, name);
 		texture = gfx_load_png_data(data, name);
 		arena_restore(state->temp_arena, temp_arena_pos);
-		ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time};
+		uint64_t bytes = (uint64_t)backend_texture_width(texture) * backend_texture_height(texture) * 4; // RGBA8
+		ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time, bytes};
 		gfx_image_cache_put(name, value);
 	} else {
 		texture = entry->value.texture;
@@ -614,7 +615,8 @@ static backend_texture_t gfx_load_ktx(ng_string_t name) {
 
 		texture = gfx_load_ktx_data(data, name);
 		arena_restore(state->temp_arena, temp_arena_pos);
-		ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time};
+		uint64_t bytes = (uint64_t)backend_texture_width(texture) * backend_texture_height(texture); // BC7: one byte per pixel
+		ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time, bytes};
 		gfx_image_cache_put(name, value);
 	} else {
 		texture = entry->value.texture;

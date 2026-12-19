@@ -40,6 +40,18 @@ static void arena_os_release(void *p, uint64_t n) {
 #endif
 }
 
+/// @brief Tell the OS that [p, p+n) will not be read again: its pages can be dropped
+/// without unmapping them (they read back as zero and are faulted in on next use).
+static void arena_os_discard(void *p, uint64_t n) {
+#if defined(_WIN32)
+	VirtualAlloc(p, (SIZE_T)n, MEM_RESET, PAGE_READWRITE);
+#elif defined(__APPLE__)
+	madvise(p, (size_t)n, MADV_FREE_REUSABLE);
+#else
+	madvise(p, (size_t)n, MADV_DONTNEED);
+#endif
+}
+
 /// @brief Initialize a memory arena.
 /// @param size Size of the memory arena in bytes.
 /// @return Pointer to the initialized arena.

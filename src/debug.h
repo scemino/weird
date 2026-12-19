@@ -1065,8 +1065,39 @@ static uint64_t _dbg_total_arena_used(arena_t *arena) {
 	return arena_pos(arena);
 }
 
+static void _dbg_memory_line(const char *label, uint64_t used, uint64_t total) {
+	ng_string_t str_used = _format_size(used);
+	ng_string_t str_total = _format_size(total);
+	if (total) {
+		igText("%s: %.*s / %.*s (%.0f%%)", label,
+			   (int)str_used.size, str_used.data,
+			   (int)str_total.size, str_total.data,
+			   100.0 * (double)used / (double)total);
+	} else {
+		igText("%s: %.*s", label, (int)str_used.size, str_used.data);
+	}
+}
+
+static void _dbg_memory_line_peak(const char *label, uint64_t used, uint64_t peak) {
+	ng_string_t str_used = _format_size(used);
+	ng_string_t str_peak = _format_size(peak);
+	igText("%s: %.*s (peak %.*s)", label, (int)str_used.size, str_used.data, (int)str_peak.size, str_peak.data);
+}
+
 static void dbg_stats(void) {
 	static bool stats_open = true;
+	static uint64_t peak_process_memory;
+	static uint64_t peak_gc_live;
+	static uint64_t peak_arena_used;
+
+	uint64_t process_memory = os_memory_usage();
+	uint64_t gc_carved = (uint64_t)gc.pages << GC_PAGE_SHIFT;
+	uint64_t gc_reserved = (uint64_t)GC_MAX_PAGES << GC_PAGE_SHIFT;
+	uint64_t arena_used = _dbg_total_arena_used(state->arena) + _dbg_total_arena_used(state->temp_arena) +
+						  _dbg_total_arena_used(state->audio.arena) + _dbg_total_arena_used(_dbg_state.dbg_arena);
+	peak_process_memory = NG_MAX(peak_process_memory, process_memory);
+	peak_gc_live = NG_MAX(peak_gc_live, gc.live);
+	peak_arena_used = NG_MAX(peak_arena_used, arena_used);
 
 	igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
 	igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
@@ -1078,20 +1109,48 @@ static void dbg_stats(void) {
 		igText("Instructions: %u/%u", state->vm.dink->inst_count, MAX_INSTS);
 		igText("Constants: %u/%u", state->vm.dink->const_count, MAX_CONSTS);
 		igText("Animations: %u/%u", state->animation_count, MAX_ANIMATIONS);
+		igText("Images: %u/%u", state->gfx.images.count, 1024);
+		igText("Buttons: %u", state->scene.buttons.count);
+		igText("Fonts: %u/%u", state->fonts.count, MAX_FONTS);
 		igSeparator();
 
-		ng_string_t str_used_arena = _format_size(_dbg_total_arena_used(state->arena));
-		ng_string_t str_size_arena = _format_size(_dbg_total_arena_size(state->arena));
-		igText("Arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
-		str_used_arena = _format_size(_dbg_total_arena_used(state->temp_arena));
-		str_size_arena = _format_size(_dbg_total_arena_size(state->temp_arena));
-		igText("Temp arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
-		str_used_arena = _format_size(state->audio.arena->offset + state->audio.arena->base_offset);
-		str_size_arena = _format_size(state->audio.arena->size);
-		igText("Audio arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
-		str_used_arena = _format_size(_dbg_state.dbg_arena->offset + _dbg_state.dbg_arena->base_offset);
-		str_size_arena = _format_size(_dbg_state.dbg_arena->size);
-		igText("Debug arena used: %.*s/%.*s", (int)str_used_arena.size, str_used_arena.data, (int)str_size_arena.size, str_size_arena.data);
+		_dbg_memory_line_peak("Process memory (RSS)", process_memory, peak_process_memory);
+
+		// rolling history, one sample per second, to spot leaks at a glance
+		static float mem_history[60];
+		static int mem_history_offset;
+		static float mem_history_last_time;
+		if (state->game.game_time - mem_history_last_time >= 1.0f) {
+			mem_history_last_time = state->game.game_time;
+			mem_history[mem_history_offset] = (float)(process_memory / (1024.0 * 1024.0));
+			mem_history_offset = (mem_history_offset + 1) % (int)NG_ARRAY_SIZE(mem_history);
+		}
+		igPlotLinesEx("Process memory (RSS, MB)", mem_history, (int)NG_ARRAY_SIZE(mem_history), mem_history_offset,
+					  NULL, FLT_MAX, FLT_MAX, (ImVec2){0, 50}, sizeof(float));
+		igSeparator();
+
+		_dbg_memory_line("GC heap carved", gc_carved, gc_reserved);
+		_dbg_memory_line("GC live", gc.live, gc_carved);
+		_dbg_memory_line("GC allocated since collection", gc.allocated, gc.threshold);
+		_dbg_memory_line_peak("GC live peak", gc.live, peak_gc_live);
+		igText("GC collections: %llu", (unsigned long long)gc.collections);
+		igSeparator();
+
+		_dbg_memory_line("Main arena", _dbg_total_arena_used(state->arena), _dbg_total_arena_size(state->arena));
+		_dbg_memory_line("Temp arena", _dbg_total_arena_used(state->temp_arena), _dbg_total_arena_size(state->temp_arena));
+		_dbg_memory_line("Audio arena", _dbg_total_arena_used(state->audio.arena), _dbg_total_arena_size(state->audio.arena));
+		_dbg_memory_line("Debug arena", _dbg_total_arena_used(_dbg_state.dbg_arena), _dbg_total_arena_size(_dbg_state.dbg_arena));
+		_dbg_memory_line_peak("Arena used (total)", arena_used, peak_arena_used);
+		igSeparator();
+
+		uint32_t texture_count = ng_shlenu(state->cache.images);
+		uint64_t texture_bytes = 0;
+		for (uint32_t i = 0; i < texture_count; i++) {
+			texture_bytes += state->cache.images[i].value.bytes;
+		}
+		ng_string_t str_textures = _format_size(texture_bytes);
+		igText("Cached textures: %u (%.*s)", texture_count, (int)str_textures.size, str_textures.data);
+		igText("Cached spritesheets: %u", ng_dict_count(&state->cache.spritesheets));
 		igSeparator();
 
 		ng_string_t str_state = _format_size(sizeof(*state));
@@ -1108,6 +1167,12 @@ static void dbg_stats(void) {
 		igText("sizeof(ng_spine_t): %.*s", (int)str_spine.size, str_spine.data);
 		ng_string_t str_thread = _format_size(sizeof(dink_thread_t));
 		igText("sizeof(dink_thread_t): %.*s", (int)str_thread.size, str_thread.data);
+
+		if (igButton("Reset peaks")) {
+			peak_process_memory = 0;
+			peak_gc_live = 0;
+			peak_arena_used = 0;
+		}
 	}
 	igEnd();
 }

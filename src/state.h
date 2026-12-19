@@ -259,6 +259,7 @@ typedef struct ng_string_t {
 typedef struct ng_image_entry_value_t {
 	backend_texture_t texture;
 	float access_time;
+	uint64_t bytes; /// GPU memory of the texture (base mip level)
 } ng_image_entry_value_t;
 
 typedef struct ng_image_entry_t {

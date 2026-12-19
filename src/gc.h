@@ -45,6 +45,8 @@ typedef struct gc_t {
 	uint32_t top;
 	uint8_t overflow;
 	uint64_t allocated; // bytes allocated since the last collection
+	uint64_t live;      // bytes reachable after the last collection
+	uint64_t collections;
 	uint64_t threshold;
 } gc_t;
 
@@ -280,6 +282,11 @@ static uint64_t gc_sweep(void) {
 		}
 
 		if (is_free) {
+			// The span holds no live data and no free-list links (those live in
+			// partially used pages): let the OS drop its pages instead of keeping
+			// the high-water mark resident. Small spans are kept for cheap reuse.
+			if (((uint64_t)n << GC_PAGE_SHIFT) >= MB(1))
+				arena_os_discard(gc.base + ((uint64_t)p << GC_PAGE_SHIFT), (uint64_t)n << GC_PAGE_SHIFT);
 			if (!run_len)
 				run = p;
 			run_len += n;
@@ -307,6 +314,8 @@ static void gc_finish(void) {
 		gc_rescan();
 	}
 	uint64_t live = gc_sweep();
+	gc.live = live;
+	gc.collections++;
 	gc.allocated = 0;
 	gc.threshold = NG_MAX((uint64_t)GC_MIN_THRESHOLD, live);
 }

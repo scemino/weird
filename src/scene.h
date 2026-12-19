@@ -473,7 +473,7 @@ static void scene_img_push_pop_frozen(int32_t delta) {
 }
 
 static void scene_update_images(void) {
-	for (uint32_t i = 0; i < ng_shlenu(state->cache.images); i++) {
+	for (uint32_t i = 0; i < ng_shlenu(state->cache.images);) {
 		ng_image_entry_t *entry = &state->cache.images[i];
 		ng_string_t name = entry->key;
 		float age = state->game.game_time - entry->value.access_time;
@@ -482,7 +482,9 @@ static void scene_update_images(void) {
 			state->cache.texture_gen++;
 			ng_shdel(state->cache.images, name);
 			free(name.data);
+			continue;
 		}
+		i++;
 	}
 }
 
