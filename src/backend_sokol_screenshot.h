@@ -1,4 +1,4 @@
-static ng_pack_data backend_take_screenshot(void) {
+static ng_pack_data_t backend_take_screenshot(void) {
 	int src_width = backend_window_width();
 	int src_height = backend_window_height();
 	int out_width = 320;
@@ -11,7 +11,7 @@ static ng_pack_data backend_take_screenshot(void) {
 		fprintf(stderr, "Failed to allocate screenshot buffer\n");
 		free(src_pixels);
 		free(out_pixels);
-		return (ng_pack_data){0};
+		return (ng_pack_data_t){0};
 	}
 
 	#if defined(__APPLE__)
@@ -23,7 +23,7 @@ static ng_pack_data backend_take_screenshot(void) {
 			fprintf(stderr, "Failed to get current drawable\n");
 			free(src_pixels);
 			free(out_pixels);
-			return (ng_pack_data){0};
+			return (ng_pack_data_t){0};
 		}
 
 		id drawable_obj = (__bridge id)drawable_ptr;
@@ -33,7 +33,7 @@ static ng_pack_data backend_take_screenshot(void) {
 			fprintf(stderr, "Failed to get drawable texture\n");
 			free(src_pixels);
 			free(out_pixels);
-			return (ng_pack_data){0};
+			return (ng_pack_data_t){0};
 		}
 
 		MTLTextureDescriptor *textureDescriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
@@ -115,7 +115,7 @@ static ng_pack_data backend_take_screenshot(void) {
 			fprintf(stderr, "Failed to get D3D11 objects\n");
 			free(src_pixels);
 			free(out_pixels);
-			return (ng_pack_data){0};
+			return (ng_pack_data_t){0};
 		}
 
 		ID3D11Resource *resource = NULL;
@@ -175,7 +175,7 @@ static ng_pack_data backend_take_screenshot(void) {
 		fprintf(stderr, "Screenshot not supported on this platform\n");
 		free(src_pixels);
 		free(out_pixels);
-		return (ng_pack_data){0};
+		return (ng_pack_data_t){0};
 	}
 	#endif
 
@@ -200,5 +200,5 @@ static ng_pack_data backend_take_screenshot(void) {
 	free(src_pixels);
 	free(out_pixels);
 	STBIW_FREE(png_data_src);
-	return (ng_pack_data){.data = png_data, .size = out_len};
+	return (ng_pack_data_t){.data = png_data, .size = out_len};
 }

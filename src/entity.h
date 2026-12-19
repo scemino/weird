@@ -1,19 +1,19 @@
 static ng_value_t savegame_load_value(ng_value_t obj);
 static void remove_saveable_vars(ng_dictionary_t *dict);
-static ng_room *room_by_key(ng_string_t name);
-static void room_add_actor(ng_room *this, entity_t *actor);
-static void room_remove_actor(ng_room *this, entity_t *actor);
-static void scene_delete_image(ng_game_image *image);
-static void room_find_walk_path(ng_polygon_t *result, ng_room *this, int32_t set, ng_point_t start, ng_point_t end, uint32_t options);
-static void obj_walk_to(entity_t *this, ng_point_t target_pos, int32_t dest_dir);
+static ng_room_t *room_by_key(ng_string_t name);
+static void room_add_actor(ng_room_t *this, entity_t *actor);
+static void room_remove_actor(ng_room_t *this, entity_t *actor);
+static void scene_delete_image(ng_game_image_t *image);
+static void room_find_walk_path(ng_polygon_t *result, ng_room_t *this, int32_t set, ng_point_t start, ng_point_t end, uint32_t options);
+static void entity_walk_to(entity_t *this, ng_point_t target_pos, int32_t dest_dir);
 static void _obj_walk_to(entity_t *e, ng_point_t dest_pos, int32_t final_dir);
 static void ps_particle_system_fast_forward(particle_system_t *self, float seconds);
-static ng_point_t room_find_walk_point(ng_room *r, int set, ng_point_t pos);
+static ng_point_t room_find_walk_point(ng_room_t *r, int set, ng_point_t pos);
 
 #define FLAG_CLAMP_SAYLINE_MARGIN (0x100000)
 #define DEG_TO_RAD (0.0174532924f)
 
-enum Direction {
+enum direction_t {
 	DIR_NONE = 0,
 	DIR_RIGHT = 1,
 	DIR_LEFT = 2,
@@ -22,36 +22,36 @@ enum Direction {
 	DIR_FLIP = 0x10,
 };
 
-static void img_update(ng_game_image *img, float elapsed_s);
-static void obj_clear_animation(entity_t *e, uint8_t track_index, float mix_duration);
-static ng_string_t obj_get_animation_real_name(entity_t *e, ng_string_t anim_name);
-static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
-static void gfx_draw_image(ng_game_image* img, ng_point_t ro, uint8_t flip_x, color_t parent_color);
-static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
-static backend_texture_t ng_load_ktx(ng_string_t entry);
-static ng_point_t img_size(ng_game_image *img);
-static void scene_detach_image(ng_game_image *image);
-static void obj_load_spine(arena_t *arena, ng_string_t spine_file, entity_t *entity);
+static void img_update(ng_game_image_t *img, float elapsed_s);
+static void entity_clear_animation(entity_t *e, uint8_t track_index, float mix_duration);
+static ng_string_t entity_get_animation_real_name(entity_t *e, ng_string_t anim_name);
+static void entity_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine);
+static void gfx_draw_image(ng_game_image_t* img, ng_point_t ro, uint8_t flip_x, color_t parent_color);
+static ng_image_t *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
+static backend_texture_t gfx_load_ktx(ng_string_t entry);
+static ng_point_t img_size(ng_game_image_t *img);
+static void scene_detach_image(ng_game_image_t *image);
+static void entity_load_spine(arena_t *arena, ng_string_t spine_file, entity_t *entity);
 static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const ng_value_t *args, int n);
-static uint8_t obj_play_anim(entity_t *e, ng_string_t anim_name, int flags, float start_frac, float end_frac);
-static void obj_play_stand(entity_t *e, uint8_t dir);
+static uint8_t entity_play_anim(entity_t *e, ng_string_t anim_name, int flags, float start_frac, float end_frac);
+static void entity_play_stand(entity_t *e, uint8_t dir);
 static void dump(ng_value_t value, int type);
 static void qd_normalize(ng_quad_t *quad);
 static ng_point_t *room_parallax_offset(const entity_t *entity, ng_point_t *out_offset);
-static uint8_t obj_has_animation(entity_t *entity, ng_string_t anim);
+static uint8_t entity_has_animation(entity_t *entity, ng_string_t anim);
 static void spine_set_animation_ex(ng_spine_t *instance, int anim_index, int track_index, bool loop, float start_time, float end_time, float mix_duration);
-static float room_scale_at_pos(ng_room *room, ng_point_t pos);
-static void stop_talking(entity_t *actor);
-static void obj_spine_sprite_set_skin(entity_t *e, ng_string_t skin);
+static float room_scale_at_pos(ng_room_t *room, ng_point_t pos);
+static void sayline_stop_talking(entity_t *actor);
+static void entity_spine_sprite_set_skin(entity_t *e, ng_string_t skin);
 static uint8_t quad_contains_point(ng_quad_t *quad, ng_point_t point, float tolerance);
 static particle_system_t *ps_new_with_name(ng_string_t name, uint8_t no_cache);
 static void ps_render_group(particle_system_t *self, uint32_t render_group);
 static void ps_particle_system_color(particle_system_t *self, color_t color);
-static void particle_emitter_setup_arrays(particle_emitter_t *e);
+static void ps_emitter_setup_arrays(particle_emitter_t *e);
 static void ps_particle_system_render(particle_system_t *self, ng_point_t pos);
 static uint8_t ps_rendering_light_pass(void);
 static int32_t ps_emitter_type(particle_system_t *self, int32_t type);
-static float room_wind_rotation(const ng_room *self, const ng_point_t *factor);
+static float room_wind_rotation(const ng_room_t *self, const ng_point_t *factor);
 static void ps_particle_system_position(particle_system_t *self, ng_point_t pos, ng_point_t scale, float angle);
 static void ps_particle_system_wind(particle_system_t *self, ng_point_t wind);
 static uint8_t ps_particle_system_is_stopped(particle_system_t *self);
@@ -61,11 +61,11 @@ static void ps_particle_system_update(particle_system_t *self, float delta);
 static void ps_particle_system_restart(particle_system_t *self);
 static void ps_particle_system_fast_forward(particle_system_t *self, float seconds);
 static void ps_particle_system_stop(particle_system_t *self);
-static uint8_t obj_play_spine_anim_with_track(entity_t *e, int track_index, ng_string_t anim_name, float start_frac, float end_frac, int flags, float mix_duration);
-static void obj_update_zsort(entity_t *e);
-static void obj_check_triggers(entity_t *self, uint8_t do_callback);
+static uint8_t entity_play_spine_anim_with_track(entity_t *e, int track_index, ng_string_t anim_name, float start_frac, float end_frac, int flags, float mix_duration);
+static void entity_update_zsort(entity_t *e);
+static void entity_check_triggers(entity_t *self, uint8_t do_callback);
 
-static void obj_init_defaults(entity_t *e) {
+static void entity_init_defaults(entity_t *e) {
 	memset(e, 0, sizeof(*e));
 	e->room_scale = (ng_point_t){1.0f, 1.0f};
 	e->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
@@ -75,7 +75,7 @@ static void obj_init_defaults(entity_t *e) {
 	e->use_walkbox_set = true;
 }
 
-static void obj_create_sprite(entity_t *this) {
+static void entity_create_sprite(entity_t *this) {
 	// Synchronize entity transition count with current room state
 	// TODO: this->transition_count = Room::_room_transition_count;
 
@@ -92,39 +92,39 @@ static void obj_create_sprite(entity_t *this) {
 			}
 			this->sprite->anim_sprite.user_object = this;
 			// TODO: shader (GGShaderLibrary::get(shaders, 2))
-			obj_play_stand(this, 0);
+			entity_play_stand(this, 0);
 		}
 	} else {
 		if (!this->sprite && this->costume_name.size) {
-			obj_load_spine(state->arena, this->costume_name, this);
+			entity_load_spine(state->arena, this->costume_name, this);
 
 			if (this->spine_skin.size) {
-				obj_spine_sprite_set_skin(this, this->spine_skin);
+				entity_spine_sprite_set_skin(this, this->spine_skin);
 			}
 			this->flags &= 0xfffeffff;
 
 			ng_string_t emptyAnimName = NG_STRING("empty");
-			this->has_empty_anim = obj_has_animation(this, emptyAnimName);
+			this->has_empty_anim = entity_has_animation(this, emptyAnimName);
 			if (this->has_empty_anim) {
-				obj_play_spine_anim_with_track(this, 1, emptyAnimName, 0.0f, 1.0f, 0, 0.4f);
+				entity_play_spine_anim_with_track(this, 1, emptyAnimName, 0.0f, 1.0f, 0, 0.4f);
 			}
 
 			vm_call_table_func_a(this->table, NG_STRING("receiveCreatedSpine"), 0, 0);
 
-			obj_play_stand(this, 0);
+			entity_play_stand(this, 0);
 		}
 	}
 }
 
-static void obj_start_talking_animation(entity_t *self, uint8_t force) {
+static void entity_start_talking_animation(entity_t *self, uint8_t force) {
 	if (!force && self->talking_flag == 1)
 		return;
 
 	if (!self->no_talk_anim && self->spine) {
-		ng_string_t name = obj_get_animation_real_name(self, NG_STRING("talk"));
+		ng_string_t name = entity_get_animation_real_name(self, NG_STRING("talk"));
 
 		if (name.size) {
-			obj_play_spine_anim_with_track(self, 1, name, 0.0f, 1.0f, 0x100, 0.2f);
+			entity_play_spine_anim_with_track(self, 1, name, 0.0f, 1.0f, 0x100, 0.2f);
 		}
 	}
 
@@ -133,9 +133,9 @@ static void obj_start_talking_animation(entity_t *self, uint8_t force) {
 	self->talk_frame = 0xFFFFFFFF; /* -1 / Unset */
 }
 
-static void obj_show_layer(entity_t *this, ng_string_t layerName, bool state, bool persistent) {
-	// TODO: obj_show_layer
-	fprintf(stderr, "TODO: obj_show_layer\n");
+static void entity_show_layer(entity_t *this, ng_string_t layerName, bool state, bool persistent) {
+	// TODO: entity_show_layer
+	fprintf(stderr, "TODO: entity_show_layer\n");
 	// // Aseprite sprites do not support layer visibility toggling
 	// if (this->isAseprite)
 	//     return;
@@ -177,7 +177,7 @@ static void obj_show_layer(entity_t *this, ng_string_t layerName, bool state, bo
 	// }
 }
 
-static void obj_set_attachment(entity_t *this, const char *slot, const char *name) {
+static void entity_set_attachment(entity_t *this, const char *slot, const char *name) {
 	// Clear bit 2 (0x4) flag
 	this->flags &= ~0x4;
 
@@ -198,7 +198,7 @@ static void obj_set_attachment(entity_t *this, const char *slot, const char *nam
 	spSkeleton_setAttachment(this->sprite->spine.sp_skel, slotName, attachmentName);
 }
 
-static uint8_t obj_set_mouth_frames(entity_t *this, ng_string_t mouth) {
+static uint8_t entity_set_mouth_frames(entity_t *this, ng_string_t mouth) {
 	if (!mouth.size) {
 		return false;
 	}
@@ -223,7 +223,7 @@ static uint8_t obj_set_mouth_frames(entity_t *this, ng_string_t mouth) {
 	return true; // Success (s = 0)
 }
 
-static void obj_set_mouth(entity_t *this, int32_t frame) {
+static void entity_set_mouth(entity_t *this, int32_t frame) {
 	// Bitmask 0x700 checks if any mouth slot is enabled (Front: 0x100, Back: 0x200, Side: 0x400)
 	uint32_t MOUTH_SLOT_MASK = 0x700;
 	if ((this->flags & MOUTH_SLOT_MASK) == 0)
@@ -239,22 +239,22 @@ static void obj_set_mouth(entity_t *this, int32_t frame) {
 
 	// Bit 8 (0x100): Front-facing mouth slot
 	if (NG_TEST_BIT(flags, 8)) {
-		obj_set_attachment(this, "FRONT_MOUTH", this->mouth_prefix);
+		entity_set_attachment(this, "FRONT_MOUTH", this->mouth_prefix);
 	}
 
 	// Bit 10 (0x400): Side-facing mouth slot
 	if (NG_TEST_BIT(flags, 10)) {
-		obj_set_attachment(this, "SIDE_MOUTH", this->mouth_prefix);
+		entity_set_attachment(this, "SIDE_MOUTH", this->mouth_prefix);
 	}
 
 	// Bit 9 (0x200): Back-facing mouth slot
 	if (NG_TEST_BIT(flags, 9)) {
-		obj_set_attachment(this, "BACK_MOUTH", this->mouth_prefix);
+		entity_set_attachment(this, "BACK_MOUTH", this->mouth_prefix);
 	}
 }
 
-static void obj_show_layer1(entity_t *this, int32_t layerFlag, bool state) {
-	// TODO: obj_show_layer
+static void entity_show_layer1(entity_t *this, int32_t layerFlag, bool state) {
+	// TODO: entity_show_layer
 	// Early exit if no active animation is assigned
 	// if (!this->current_animation)
 	//     return;
@@ -268,7 +268,7 @@ static void obj_show_layer1(entity_t *this, int32_t layerFlag, bool state) {
 	// }
 }
 
-static void obj_set_talk_frame(entity_t *this, int32_t frame) {
+static void entity_set_talk_frame(entity_t *this, int32_t frame) {
 	int32_t talkFrame = frame;
 
 	if (!this->sprite)
@@ -282,22 +282,22 @@ static void obj_set_talk_frame(entity_t *this, int32_t frame) {
 			// check flag 0x800 (bit 11): Use explicit named animation tracks for mouths
 			if (NG_TEST_BIT(this->flags, 11)) {
 				ng_string_t mouthAnimName = str_format(state->temp_arena, "mouths/%d", talkFrame);
-				ng_string_t realAnimName = obj_get_animation_real_name(this, mouthAnimName);
+				ng_string_t realAnimName = entity_get_animation_real_name(this, mouthAnimName);
 
 				// Play mouth animation on track 2 (no loop, 1.0x speed, 0 delay, 0.0s mix)
-				obj_play_spine_anim_with_track(this, 2, realAnimName, 0.0f, 1.0f, 0, 0.0f);
+				entity_play_spine_anim_with_track(this, 2, realAnimName, 0.0f, 1.0f, 0, 0.0f);
 				return;
 			}
 
 			// standard Spine mouth slot update
-			obj_set_mouth(this, talkFrame);
+			entity_set_mouth(this, talkFrame);
 		}
 		return;
 	}
 
 	// entity uses classic 2D frame-based GGAnimatedSprite
 	int32_t targetFrame = 1;
-	obj_show_layer1(this, 1, false);
+	entity_show_layer1(this, 1, false);
 
 	// if frame is 0, reuse previous talk frame
 	if (talkFrame == 0) {
@@ -306,24 +306,24 @@ static void obj_set_talk_frame(entity_t *this, int32_t frame) {
 
 	// frames 1 through 6 map to specific head/mouth layers (GGSTR_head1 .. GGSTR_head6)
 	if (talkFrame >= 1 && talkFrame <= 6) {
-		obj_show_layer(this, NG_STRING("head"), true, false);
+		entity_show_layer(this, NG_STRING("head"), true, false);
 		targetFrame = talkFrame;
 
 		const char *const HEAD_LAYERS[] = {
 			"head1", "head2", "head3",
 			"head4", "head5", "head6"};
 
-		obj_show_layer(this, NG_STRING(HEAD_LAYERS[talkFrame - 1]), true, false);
+		entity_show_layer(this, NG_STRING(HEAD_LAYERS[talkFrame - 1]), true, false);
 	} else {
 		// default / Out-of-bounds fallback frame
-		obj_show_layer(this, NG_STRING("head"), true, false);
-		obj_show_layer(this, NG_STRING("head1"), true, false);
+		entity_show_layer(this, NG_STRING("head"), true, false);
+		entity_show_layer(this, NG_STRING("head1"), true, false);
 	}
 
 	this->talk_frame = targetFrame;
 }
 
-static void obj_stop_talking_animation(entity_t *this) {
+static void entity_stop_talking_animation(entity_t *this) {
 	// Early exit if the entity is not currently talking
 	if (this->talking_flag != 1)
 		return;
@@ -335,7 +335,7 @@ static void obj_stop_talking_animation(entity_t *this) {
 
 	// Reset talk frame to default resting position unless special animation suppressed it
 	if (!this->no_talk_anim) {
-		obj_set_talk_frame(this, 1);
+		entity_set_talk_frame(this, 1);
 	}
 	this->no_talk_anim = 0;
 
@@ -345,23 +345,23 @@ static void obj_stop_talking_animation(entity_t *this) {
 
 	// If entity relies on explicit "empty" animation pose, blend into track 1
 	if (this->has_empty_anim) {
-		obj_play_spine_anim_with_track(this, 1, NG_STRING("empty"), 0.0f, 1.0f, 0, 0.5f);
+		entity_play_spine_anim_with_track(this, 1, NG_STRING("empty"), 0.0f, 1.0f, 0, 0.5f);
 		return;
 	}
 
 	// Otherwise, clear tracks 1 and 2 with a 0.2s fade out
-	obj_clear_animation(this, 1, 0.2f);
-	obj_clear_animation(this, 2, 0.2f);
+	entity_clear_animation(this, 1, 0.2f);
+	entity_clear_animation(this, 2, 0.2f);
 }
 
-static void obj_fast_walk(entity_t *e, uint8_t fast) {
+static void entity_fast_walk(entity_t *e, uint8_t fast) {
 	e->fast_walk_stop_timer = 0.0f;
 
 	if (fast == 0) {
 		e->fast_walk = 0;
 
 		if (e->sprite && e->spine) {
-			obj_clear_animation(e, 3, 0);
+			entity_clear_animation(e, 3, 0);
 		}
 		return;
 	}
@@ -371,24 +371,24 @@ static void obj_fast_walk(entity_t *e, uint8_t fast) {
 		return;
 	}
 
-	ng_string_t anim_name = obj_get_animation_real_name(e, NG_STRING("walk_lean"));
-	if (obj_has_animation(e, anim_name)) {
-		obj_play_spine_anim_with_track(e, 3, anim_name, 0.0f, 1.0f, 0x100, 0.f);
+	ng_string_t anim_name = entity_get_animation_real_name(e, NG_STRING("walk_lean"));
+	if (entity_has_animation(e, anim_name)) {
+		entity_play_spine_anim_with_track(e, 3, anim_name, 0.0f, 1.0f, 0x100, 0.f);
 	}
 }
 
-static void obj_play_stand(entity_t *e, uint8_t dir) {
+static void entity_play_stand(entity_t *e, uint8_t dir) {
 	if (!dir)
 		dir = e->facing_dir;
 
 	e->facing_dir = dir;
-	obj_fast_walk(e, 0);
-	if (!obj_play_anim(e, NG_STRING("stand"), 0x100, 0.f, 1.f) && e->talking_flag) {
-		obj_start_talking_animation(e, 1);
+	entity_fast_walk(e, 0);
+	if (!entity_play_anim(e, NG_STRING("stand"), 0x100, 0.f, 1.f) && e->talking_flag) {
+		entity_start_talking_animation(e, 1);
 	}
 }
 
-static void obj_play_walk(entity_t *e, uint8_t dir) {
+static void entity_play_walk(entity_t *e, uint8_t dir) {
 	if (e->walking_flag && e->facing_dir == dir)
 		return;
 
@@ -396,13 +396,13 @@ static void obj_play_walk(entity_t *e, uint8_t dir) {
 		dir = e->facing_dir;
 
 	e->facing_dir = dir;
-	if (!obj_play_anim(e, NG_STRING("walk"), 0x100, 0.f, 1.f) && e->talking_flag) {
-		obj_start_talking_animation(e, 1);
+	if (!entity_play_anim(e, NG_STRING("walk"), 0x100, 0.f, 1.f) && e->talking_flag) {
+		entity_start_talking_animation(e, 1);
 	}
 }
 
-static uint8_t obj_is_in_current_room(entity_t *entity) {
-	ng_room *current_room = state->scene.room;
+static uint8_t entity_is_in_current_room(entity_t *entity) {
+	ng_room_t *current_room = state->scene.room;
 	return entity->room && entity->room == current_room;
 }
 
@@ -416,7 +416,7 @@ static entity_t *entity_alloc(void) {
 	return &state->entities.data[state->entities.count++];
 }
 
-static entity_t *obj_create(ng_string_t sheet_name, ng_string_t image_name) {
+static entity_t *entity_create(ng_string_t sheet_name, ng_string_t image_name) {
 	entity_t *entity = entity_alloc();
 	memset(entity, 0, sizeof(entity_t));
 	entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
@@ -434,9 +434,9 @@ static entity_t *obj_create(ng_string_t sheet_name, ng_string_t image_name) {
 	entity->hidden = 0;
 	entity->untouchable = 1;
 	if(sheet_name.size) {
-		ng_image *img = room_get_image(state->arena, sheet_name, image_name);
+		ng_image_t *img = room_get_image(state->arena, sheet_name, image_name);
 		NG_ASSERT(img);
-		ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+		ng_game_image_t *game_image = ARENA_ALLOC(state->arena, ng_game_image_t);
 		game_image->type = IMG_IMAGE;
 		game_image->image = img;
 		game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
@@ -449,7 +449,7 @@ static entity_t *obj_create(ng_string_t sheet_name, ng_string_t image_name) {
 	return entity;
 }
 
-static entity_t *obj_new_with_anim(ng_string_t key, ng_string_t filename, uint8_t spine) {
+static entity_t *entity_new_with_anim(ng_string_t key, ng_string_t filename, uint8_t spine) {
 	entity_t *entity = entity_alloc();
 	memset(entity, 0, sizeof(entity_t));
 	entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
@@ -462,12 +462,12 @@ static entity_t *obj_new_with_anim(ng_string_t key, ng_string_t filename, uint8_
 	entity->master_scale = (ng_point_t){1.0f, 1.0f};
 	entity->walk_speed = (ng_point_t){30.0f, 15.0f};
 	state->actor_id.next_id++;
-	obj_set_costume(entity, filename, (ng_string_t){0, 0}, spine);
-	obj_play_stand(entity, 0);
+	entity_set_costume(entity, filename, (ng_string_t){0, 0}, spine);
+	entity_play_stand(entity, 0);
 	return entity;
 }
 
-static entity_t *obj_new_with_text(arena_t *arena, ng_font *font, ng_string_t text, uint32_t flags) {
+static entity_t *entity_new_with_text(arena_t *arena, ng_font_t *font, ng_string_t text, uint32_t flags) {
 	entity_t *entity = entity_alloc();
 	memset(entity, 0, sizeof(entity_t));
 	entity->color = (color_t){1.0f, 1.0f, 1.0f, 1.0f};
@@ -476,7 +476,7 @@ static entity_t *obj_new_with_text(arena_t *arena, ng_font *font, ng_string_t te
 	uint8_t *buf = ARENA_ALLOC_ARRAY(arena, uint8_t, 64);
 	snprintf((char *)buf, 64, "text-%u", entity->id);
 	entity->key = NG_STRING((char *)buf);
-	ng_game_image *game_image = ARENA_ALLOC(arena, ng_game_image);
+	ng_game_image_t *game_image = ARENA_ALLOC(arena, ng_game_image_t);
 	game_image->type = IMG_TEXT;
 	game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
 	game_image->text = font_text(arena, font, translate_text(arena, text), flags);
@@ -491,7 +491,7 @@ static entity_t *obj_new_with_text(arena_t *arena, ng_font *font, ng_string_t te
 	return entity;
 }
 
-static void obj_set_room(entity_t *entity, ng_room *room) {
+static void entity_set_room(entity_t *entity, ng_room_t *room) {
 	if (entity->room == room)
 		return;
 	if (room) {
@@ -503,7 +503,7 @@ static void obj_set_room(entity_t *entity, ng_room *room) {
 	}
 }
 
-static entity_t *obj_from_id(uint32_t id) {
+static entity_t *entity_from_id(uint32_t id) {
 	if ((id >= state->object_id.start && id < state->object_id.next_id) || (id >= state->actor_id.start && id < state->actor_id.next_id)) {
 		for (uint32_t i = 0; i < state->entities.count; i++) {
 			if (state->entities.data[i].id == id) {
@@ -514,7 +514,7 @@ static entity_t *obj_from_id(uint32_t id) {
 	return 0;
 }
 
-static entity_t *obj_from_key(ng_string_t key) {
+static entity_t *entity_from_key(ng_string_t key) {
 	for (uint32_t i = 0; i < state->entities.count; i++) {
 		entity_t *e = &state->entities.data[i];
 		if (str_equals(e->key, key)) {
@@ -525,7 +525,7 @@ static entity_t *obj_from_key(ng_string_t key) {
 }
 
 // j_GGSpineSprite::newWithName
-static void obj_load_spine(arena_t *arena, ng_string_t spine_file, entity_t *entity) {
+static void entity_load_spine(arena_t *arena, ng_string_t spine_file, entity_t *entity) {
 	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
 	entity->spine = 1;
 	str_find_result_t res = str_find(spine_file, ':');
@@ -535,7 +535,7 @@ static void obj_load_spine(arena_t *arena, ng_string_t spine_file, entity_t *ent
 		spine_file = (ng_string_t){spine_file.data, res.index};
 	}
 	ng_string_t atlas = str_format(state->temp_arena, "%.*s-hd.atlas", (int)spine_file.size, spine_file.data);
-	ng_pack_data atlas_data = ng_packs_read(state->temp_arena, atlas);
+	ng_pack_data_t atlas_data = ng_packs_read(state->temp_arena, atlas);
 
 	// create atlas from file data
 	entity->sprite = game_image_alloc();
@@ -549,9 +549,9 @@ static void obj_load_spine(arena_t *arena, ng_string_t spine_file, entity_t *ent
 	spine_make_instance(&entity->sprite->spine);
 	entity->sprite->spine.sp_skel->x = 0.0f;
 	entity->sprite->spine.sp_skel->y = 0.0f;
-	obj_spine_sprite_set_skin(entity, res.found ? skin_name : spine_file);
+	entity_spine_sprite_set_skin(entity, res.found ? skin_name : spine_file);
 	// TODO: ng_string_t filename = str_format(arena, "%.*s.blend", (int)spine_file.size, spine_file.data);
-	// obj_spine_sprite_set_blend_array(entity, entity->sprite->spine.blend);
+	// entity_spine_sprite_set_blend_array(entity, entity->sprite->spine.blend);
 	arena_restore(state->temp_arena, temp_arena_pos);
 }
 
@@ -595,7 +595,7 @@ static void set_anim(arena_t *arena, entity_t *entity, ng_string_t anim) {
 	}
 }
 
-static ng_quad_t *obj_hotspot(const entity_t *e, ng_quad_t *out_quad) {
+static ng_quad_t *entity_hotspot(const entity_t *e, ng_quad_t *out_quad) {
 	if (!e || !out_quad)
 		return NULL;
 
@@ -633,13 +633,13 @@ static ng_quad_t *obj_hotspot(const entity_t *e, ng_quad_t *out_quad) {
 	return out_quad;
 }
 
-static ng_point_t *obj_target_pos(entity_t *e, ng_point_t *out_point) {
+static ng_point_t *entity_target_pos(entity_t *e, ng_point_t *out_point) {
 	if (!e || !out_point)
 		return NULL;
 
 	if (e->type == ENTITY_TYPE_ACTOR) {
 		ng_quad_t quad;
-		obj_hotspot(e, &quad);
+		entity_hotspot(e, &quad);
 
 		out_point->x = (quad.p1.x + quad.p2.x + quad.p3.x + quad.p4.x) * 0.25f;
 		out_point->y = (quad.p1.y + quad.p2.y + quad.p3.y + quad.p4.y) * 0.25f;
@@ -660,7 +660,7 @@ static ng_point_t *obj_target_pos(entity_t *e, ng_point_t *out_point) {
 	return out_point;
 }
 
-static void obj_attach_image(entity_t *entity, ng_game_image *image, uint32_t flags, ng_point_t offset) {
+static void entity_attach_image(entity_t *entity, ng_game_image_t *image, uint32_t flags, ng_point_t offset) {
 	for (int i = 0; i < MAX_ATTACHED_IMAGES; i++) {
 		if (!entity->attached_images[i].image) {
 			entity->attached_images[i].image = image;
@@ -676,7 +676,7 @@ static void obj_attach_image(entity_t *entity, ng_game_image *image, uint32_t fl
 	fprintf(stderr, "No free slot for attached image\n");
 }
 
-static uint32_t obj_find_attachment_types(entity_t *e) {
+static uint32_t entity_find_attachment_types(entity_t *e) {
 	int32_t flags = 0;
 
 	// Aggregate flags from active attached images
@@ -703,18 +703,18 @@ static uint32_t obj_find_attachment_types(entity_t *e) {
 	return flags;
 }
 
-static void obj_detach_image(entity_t *entity, ng_game_image *image) {
+static void entity_detach_image(entity_t *entity, ng_game_image_t *image) {
 	for (int i = 0; i < MAX_ATTACHED_IMAGES; i++) {
 		if (entity->attached_images[i].image == image) {
 			scene_delete_image(image);
 			entity->attached_images[i].image = NULL;
-			entity->attachment_types = obj_find_attachment_types(entity);
+			entity->attachment_types = entity_find_attachment_types(entity);
 			return;
 		}
 	}
 }
 
-static uint8_t obj_has_animation(entity_t *entity, ng_string_t anim) {
+static uint8_t entity_has_animation(entity_t *entity, ng_string_t anim) {
 	if (entity->sprite == 0)
 		return 0;
 
@@ -740,7 +740,7 @@ static uint8_t obj_has_animation(entity_t *entity, ng_string_t anim) {
 	return 0;
 }
 
-static ng_string_t obj_anim_name_at_index(entity_t *entity, uint32_t index) {
+static ng_string_t entity_anim_name_at_index(entity_t *entity, uint32_t index) {
 	if (entity->sprite == 0)
 		return NG_STR_EMPTY();
 
@@ -761,7 +761,7 @@ static ng_string_t obj_anim_name_at_index(entity_t *entity, uint32_t index) {
 	return name;
 }
 
-static uint8_t obj_is_animation_playing_spine(entity_t *e, ng_string_t anim, int track_index) {
+static uint8_t entity_is_animation_playing_spine(entity_t *e, ng_string_t anim, int track_index) {
 	if (!e->sprite || e->sprite->type != IMG_SPINE)
 		return 0;
 	ng_string_t current_name = spine_get_track(&e->sprite->spine, track_index);
@@ -772,13 +772,13 @@ static uint8_t obj_is_animation_playing_spine(entity_t *e, ng_string_t anim, int
 	return !spine_track_is_complete(&e->sprite->spine, track_index);
 }
 
-static uint8_t obj_animation_playing(entity_t *entity, ng_string_t anim) {
+static uint8_t entity_animation_playing(entity_t *entity, ng_string_t anim) {
 	if (!entity)
 		return 0;
 	if (!entity->sprite)
 		return 0;
 	if (entity->sprite->type == IMG_SPINE) {
-		return obj_is_animation_playing_spine(entity, anim, 0);
+		return entity_is_animation_playing_spine(entity, anim, 0);
 	}
 	if (entity->j_dict.type != NGDictionary)
 		return 0;
@@ -803,7 +803,7 @@ static uint8_t clamp_facing_dir(entity_t *e, uint8_t dir) {
 	return 4;
 }
 
-static ng_string_t obj_get_animation_real_name(entity_t *e, ng_string_t anim_name) {
+static ng_string_t entity_get_animation_real_name(entity_t *e, ng_string_t anim_name) {
 	ng_string_t result = anim_name;
 
 	if ((!e->sprite) || (!e->is_animated_sprite && !e->spine) || anim_name.size == 0) {
@@ -817,7 +817,7 @@ static ng_string_t obj_get_animation_real_name(entity_t *e, ng_string_t anim_nam
 		}
 	}
 
-	uint8_t has_anim = obj_has_animation(e, result);
+	uint8_t has_anim = entity_has_animation(e, result);
 
 	if (e->type == ENTITY_TYPE_ACTOR && !has_anim) {
 		uint8_t direction = clamp_facing_dir(e, e->facing_dir);
@@ -894,8 +894,8 @@ static void spine_anim_times(float duration, int flags, float start, float end, 
 	}
 }
 
-static uint8_t obj_play_spine_anim_with_track(entity_t *e, int track_index, ng_string_t name, float start_frac, float end_frac, int flags, float mix_duration) {
-	ng_game_image *img = e->sprite;
+static uint8_t entity_play_spine_anim_with_track(entity_t *e, int track_index, ng_string_t name, float start_frac, float end_frac, int flags, float mix_duration) {
+	ng_game_image_t *img = e->sprite;
 	int anim_index = spine_anim_by_name(&img->spine, name);
 	if (anim_index == -1) {
 		fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", name.size, name.data, e->key.size, e->key.data);
@@ -907,7 +907,7 @@ static uint8_t obj_play_spine_anim_with_track(entity_t *e, int track_index, ng_s
 		return 0;
 	}
 
-	if (obj_is_animation_playing_spine(e, name, track_index)) {
+	if (entity_is_animation_playing_spine(e, name, track_index)) {
 		return 0;
 	}
 
@@ -922,60 +922,60 @@ static uint8_t obj_play_spine_anim_with_track(entity_t *e, int track_index, ng_s
 	return 1;
 }
 
-static uint8_t obj_play_spine_anim(entity_t *e, ng_string_t name, float start, float end, int flags, float mix) {
+static uint8_t entity_play_spine_anim(entity_t *e, ng_string_t name, float start, float end, int flags, float mix) {
 	int32_t track = flags & 0xf;
 	if (!(flags & 0x200000)) {
 		track = 0;
 	}
-	return obj_play_spine_anim_with_track(e, track, name, start, end, flags, mix);
+	return entity_play_spine_anim_with_track(e, track, name, start, end, flags, mix);
 }
 
-static uint8_t obj_play_anim(entity_t *e, ng_string_t anim_name, int flags, float start_frac, float end_frac) {
-	if (obj_is_in_current_room(e))
-		obj_create_sprite(e);
+static uint8_t entity_play_anim(entity_t *e, ng_string_t anim_name, int flags, float start_frac, float end_frac) {
+	if (entity_is_in_current_room(e))
+		entity_create_sprite(e);
 
 	if (!e->sprite)
 		return 0;
 
 	uint8_t result = 0;
-	ng_game_image *img = e->sprite;
+	ng_game_image_t *img = e->sprite;
 	if (img->type == IMG_ANIM_SPRITE) {
-		ng_string_t real_name = obj_get_animation_real_name(e, anim_name);
-		if (real_name.size && obj_has_animation(e, real_name)) {
+		ng_string_t real_name = entity_get_animation_real_name(e, anim_name);
+		if (real_name.size && entity_has_animation(e, real_name)) {
 			anim_sprite_play_animation(&img->anim_sprite, real_name, (flags >> 8) & 1);
 			result = 1;
 		}
 	} else if (img->type == IMG_IMAGE) {
 		img->image = room_get_image(state->arena, e->sheet, anim_name);
 	} else if (img->type == IMG_SPINE) {
-		ng_string_t real_name = obj_get_animation_real_name(e, anim_name);
-		if (!obj_has_animation(e, real_name)) {
+		ng_string_t real_name = entity_get_animation_real_name(e, anim_name);
+		if (!entity_has_animation(e, real_name)) {
 			return 0;
 		}
 		vm_call_root_func(NG_STRING("_receiveStartedAnimation"), e->table, ng_string(state->arena, real_name.data, real_name.size));
-		result = obj_play_spine_anim(e, real_name, start_frac, end_frac, flags, 0.0f);
+		result = entity_play_spine_anim(e, real_name, start_frac, end_frac, flags, 0.0f);
 		spine_update_state(&img->spine);
 		e->last_anim = anim_name;
 	}
 	return result;
 }
 
-static void obj_play_anims(entity_t *e, ng_array_t *anim_names, int flags, float start_frac, float end_frac, float mix_duration) {
-	if (obj_is_in_current_room(e))
-		obj_create_sprite(e);
+static void entity_play_anims(entity_t *e, ng_array_t *anim_names, int flags, float start_frac, float end_frac, float mix_duration) {
+	if (entity_is_in_current_room(e))
+		entity_create_sprite(e);
 
 	if (!e->sprite) {
 		fprintf(stderr, "Animation %.*s not a Spine sprite\n", e->key.size, e->key.data);
 		return;
 	}
-	ng_game_image *img = e->sprite;
+	ng_game_image_t *img = e->sprite;
 	if (img->type == IMG_SPINE) {
 		uint32_t count = ng_arr_count(anim_names);
 		if (count == 0)
 			return;
 
 		ng_string_t first_anim_name = ng_str(anim_names->data[0]);
-		ng_string_t real_first_anim_name = obj_get_animation_real_name(e, first_anim_name);
+		ng_string_t real_first_anim_name = entity_get_animation_real_name(e, first_anim_name);
 		int first_anim = spine_anim_by_name(&img->spine, real_first_anim_name);
 		if (first_anim == -1)
 			return;
@@ -989,7 +989,7 @@ static void obj_play_anims(entity_t *e, ng_array_t *anim_names, int flags, float
 
 		for (uint32_t i = 1; i < count; i++) {
 			ng_string_t anim_name = ng_str(anim_names->data[i]);
-			ng_string_t real_anim_name = obj_get_animation_real_name(e, anim_name);
+			ng_string_t real_anim_name = entity_get_animation_real_name(e, anim_name);
 			int anim_index = spine_anim_by_name(&img->spine, real_anim_name);
 			if (anim_index == -1) {
 				fprintf(stderr, "Animation %.*s not found in Spine sprite %.*s\n", real_anim_name.size, real_anim_name.data, e->key.size, e->key.data);
@@ -1001,7 +1001,7 @@ static void obj_play_anims(entity_t *e, ng_array_t *anim_names, int flags, float
 	}
 }
 
-static void obj_remap_animation_name(entity_t *e, ng_value_t remap_table, uint8_t no_stand) {
+static void entity_remap_animation_name(entity_t *e, ng_value_t remap_table, uint8_t no_stand) {
 	if (!e->spine)
 		return;
 	if (remap_table.type != NGDictionary) {
@@ -1029,13 +1029,13 @@ static void obj_remap_animation_name(entity_t *e, ng_value_t remap_table, uint8_
 	}
 
 	if (e->walking_flag) {
-		obj_play_walk(e, 0);
+		entity_play_walk(e, 0);
 	} else {
-		obj_play_stand(e, 0);
+		entity_play_stand(e, 0);
 	}
 }
 
-static void obj_stop_walking(entity_t *self) {
+static void entity_stop_walking(entity_t *self) {
 	self->walking_flag = 0;
 	self->walk_path.count = 0;
 	self->full_walk_path.count = 0;
@@ -1045,13 +1045,13 @@ static void obj_stop_walking(entity_t *self) {
 	self->turn_timer = 0.0f;
 
 	if (self->type == ENTITY_TYPE_ACTOR) {
-		obj_play_stand(self, 0);
+		entity_play_stand(self, 0);
 	}
 
-	obj_fast_walk(self, 0);
+	entity_fast_walk(self, 0);
 }
 
-static void obj_clear_animation(entity_t *e, uint8_t track_index, float mix_duration) {
+static void entity_clear_animation(entity_t *e, uint8_t track_index, float mix_duration) {
 	e->flags = e->flags & 0xfffffffb;
 
 	if (e->sprite && e->sprite->type == IMG_SPINE && e->sprite->spine.sp_anim_state) {
@@ -1059,7 +1059,7 @@ static void obj_clear_animation(entity_t *e, uint8_t track_index, float mix_dura
 	}
 }
 
-static void obj_turn_update(entity_t *self) {
+static void entity_turn_update(entity_t *self) {
 	uint8_t facing = self->facing_dir;
 	uint8_t turn_to = self->turn_to_dir;
 
@@ -1074,14 +1074,14 @@ static void obj_turn_update(entity_t *self) {
 
 	if ((facing == DIR_FRONT && turn_to == DIR_BACK) || (facing == DIR_BACK && turn_to == DIR_FRONT)) {
 		uint8_t intermediate_dir = rnd_choose(DIR_RIGHT, DIR_LEFT);
-		obj_play_stand(self, intermediate_dir);
+		entity_play_stand(self, intermediate_dir);
 	} else if ((facing == DIR_LEFT && turn_to == DIR_RIGHT) || (facing == DIR_RIGHT && turn_to == DIR_LEFT)) {
-		obj_play_stand(self, DIR_FRONT);
+		entity_play_stand(self, DIR_FRONT);
 	} else {
 		if (!self->walking_flag)
-			obj_play_stand(self, turn_to);
+			entity_play_stand(self, turn_to);
 		else
-			obj_play_walk(self, turn_to);
+			entity_play_walk(self, turn_to);
 	}
 
 	self->turn_timer = self->turn_time;
@@ -1091,11 +1091,11 @@ static void obj_turn_update(entity_t *self) {
 	}
 }
 
-static void obj_face_dir(entity_t *e, uint8_t dir, uint8_t do_turn) {
+static void entity_face_dir(entity_t *e, uint8_t dir, uint8_t do_turn) {
 	int32_t target_dir = dir;
 
 	if (dir == DIR_NONE) {
-		obj_stop_walking(e);
+		entity_stop_walking(e);
 		return;
 	}
 
@@ -1119,33 +1119,33 @@ static void obj_face_dir(entity_t *e, uint8_t dir, uint8_t do_turn) {
 	}
 
 	if (e->spine) {
-		obj_clear_animation(e, 1, 0);
-		obj_clear_animation(e, 2, 0);
+		entity_clear_animation(e, 1, 0);
+		entity_clear_animation(e, 2, 0);
 	}
 
 	if (do_turn == 2 && e->turn_time > 0.0f) {
 		e->turn_to_dir = target_dir;
-		obj_turn_update(e);
+		entity_turn_update(e);
 	} else {
 		e->facing_dir = target_dir;
 		e->turn_to_dir = DIR_NONE;
 		e->turn_timer = 0.0f;
 
 		if (!e->walking_flag) {
-			obj_play_stand(e, target_dir);
+			entity_play_stand(e, target_dir);
 		} else {
-			obj_play_walk(e, target_dir);
+			entity_play_walk(e, target_dir);
 		}
 	}
 
 	if (!e->talking_flag) {
-		obj_stop_talking_animation(e);
+		entity_stop_talking_animation(e);
 	} else {
-		obj_start_talking_animation(e, 0);
+		entity_start_talking_animation(e, 0);
 	}
 }
 
-static float *obj_attach_matrix(entity_t *self, float *outMatrix) {
+static float *entity_attach_matrix(entity_t *self, float *outMatrix) {
 	// Compute absolute translation position in world space
 	float posX = (self->render_offset.x + self->offset.x) + self->pos.x;
 	float posY = (self->offset.y + self->render_offset.y) * self->scale.y + self->pos.y;
@@ -1196,7 +1196,7 @@ static float *obj_attach_matrix(entity_t *self, float *outMatrix) {
 	return outMatrix;
 }
 
-static uint8_t obj_sprite_spine_sprite_attach_position(ng_spine_t *self, ng_string_t name, ng_point_t *outPos) {
+static uint8_t entity_sprite_spine_sprite_attach_position(ng_spine_t *self, ng_string_t name, ng_point_t *outPos) {
 	// TODO:
 	if (!name.size) {
 		outPos->x = 0.0f;
@@ -1301,7 +1301,7 @@ static void attached_emitter_wind(attached_emitter_t *this, ng_point_t wind) {
 		ps_particle_system_wind(emitter, wind);
 }
 
-static ng_point_t *obj_attach_position(entity_t *self, ng_point_t *outPos, ng_string_t attachPoint, const float *matrix, uint8_t *attachPointActive) {
+static ng_point_t *entity_attach_position(entity_t *self, ng_point_t *outPos, ng_string_t attachPoint, const float *matrix, uint8_t *attachPointActive) {
 	outPos->x = self->pos.x;
 	outPos->y = self->pos.y;
 
@@ -1310,7 +1310,7 @@ static ng_point_t *obj_attach_position(entity_t *self, ng_point_t *outPos, ng_st
 	if (self->sprite && self->spine && attachPoint.size) {
 		ng_point_t localPos = (ng_point_t){0.0f, 0.0f};
 
-		isActive = obj_sprite_spine_sprite_attach_position(&self->sprite->spine, attachPoint, &localPos);
+		isActive = entity_sprite_spine_sprite_attach_position(&self->sprite->spine, attachPoint, &localPos);
 
 		if (isActive) {
 			outPos->x = (localPos.x * matrix[0]) + (localPos.y * matrix[4]) + matrix[12];
@@ -1340,7 +1340,7 @@ static void attached_emitter_update(attached_emitter_t *self, float delta, uint8
 	ps_particle_system_update(self->emitter, delta);
 }
 
-static void obj_update_emitter_with_matrix(entity_t *self, int32_t slot, float delta, const float *matrix, ng_point_t wind) {
+static void entity_update_emitter_with_matrix(entity_t *self, int32_t slot, float delta, const float *matrix, ng_point_t wind) {
 	attached_emitter_t *attachedEmitter = &self->attached_emitters[slot];
 
 	if (!attachedEmitter->emitter)
@@ -1348,7 +1348,7 @@ static void obj_update_emitter_with_matrix(entity_t *self, int32_t slot, float d
 
 	ng_point_t attachPos;
 	uint8_t isVisible;
-	obj_attach_position(self, &attachPos, attachedEmitter->attach_point, matrix, &isVisible);
+	entity_attach_position(self, &attachPos, attachedEmitter->attach_point, matrix, &isVisible);
 
 	ng_point_t combinedScale;
 	combinedScale.x = self->room_scale.x * self->scale.x;
@@ -1360,13 +1360,13 @@ static void obj_update_emitter_with_matrix(entity_t *self, int32_t slot, float d
 	attached_emitter_update(attachedEmitter, delta, isVisible);
 }
 
-static void obj_update_emitter(entity_t *self, int32_t slot, float delta) {
+static void entity_update_emitter(entity_t *self, int32_t slot, float delta) {
 	if (!self->attached_emitters[slot].emitter) {
 		return;
 	}
 
 	float transformMatrix[16];
-	obj_attach_matrix(self, transformMatrix);
+	entity_attach_matrix(self, transformMatrix);
 
 	ng_point_t wind = (ng_point_t){0.0f, 0.0f};
 
@@ -1378,10 +1378,10 @@ static void obj_update_emitter(entity_t *self, int32_t slot, float delta) {
 		wind.y = sinf(windAngleRad) * windSpeed * self->room_windfactor.y;
 	}
 
-	obj_update_emitter_with_matrix(self, slot, delta, transformMatrix, wind);
+	entity_update_emitter_with_matrix(self, slot, delta, transformMatrix, wind);
 }
 
-static void obj_create_emitter(entity_t *e, uint32_t slot) {
+static void entity_create_emitter(entity_t *e, uint32_t slot) {
 	if (e->attached_emitters[slot].emitter) {
 		return;
 	}
@@ -1404,7 +1404,7 @@ static void obj_create_emitter(entity_t *e, uint32_t slot) {
 		emitter->line_position.p2 = e->hotspot.p2;
 
 		emitter->max_particles = (float)(emitter->max_particles) * e->emitter_data.count_factor;
-		particle_emitter_setup_arrays(emitter); // the arrays must fit the scaled max_particles
+		ps_emitter_setup_arrays(emitter); // the arrays must fit the scaled max_particles
 
 		emitter->particle_lifespan.x *= e->emitter_data.lifetime_factor;
 		emitter->particle_lifespan.y *= e->emitter_data.lifetime_factor;
@@ -1413,10 +1413,10 @@ static void obj_create_emitter(entity_t *e, uint32_t slot) {
 	e->attached_emitters[slot].flags = 0x1000;
 	e->attached_emitters[slot].size = 1.0f;
 	e->attachment_types |= 0x1000;
-	obj_update_emitter(e, slot, 0);
+	entity_update_emitter(e, slot, 0);
 }
 
-static void obj_start_emitter(entity_t *e) {
+static void entity_start_emitter(entity_t *e) {
 	if (e->type != ENTITY_TYPE_EMITTER) {
 		return;
 	}
@@ -1424,7 +1424,7 @@ static void obj_start_emitter(entity_t *e) {
 	for (uint32_t slot = 0; slot < MAX_ATTACHED_EMITTERS; ++slot) {
 		attached_emitter_t *attached = &e->attached_emitters[slot];
 		if (!attached->emitter) {
-			obj_create_emitter(e, slot);
+			entity_create_emitter(e, slot);
 			if (attached->emitter) {
 				attached->flags = 0x1000;
 				ps_particle_system_restart(attached->emitter);
@@ -1435,7 +1435,7 @@ static void obj_start_emitter(entity_t *e) {
 	}
 }
 
-static void obj_start_emitter_slot(entity_t* self, int32_t slot) {
+static void entity_start_emitter_slot(entity_t* self, int32_t slot) {
     if (!self) {
         return;
     }
@@ -1445,10 +1445,10 @@ static void obj_start_emitter_slot(entity_t* self, int32_t slot) {
         particle_system_t* ps = emitter->emitter;
         if (ps) {
             float matrix[16];
-            obj_attach_matrix(self, matrix);
+            entity_attach_matrix(self, matrix);
 
             ng_point_t pos = (ng_point_t){0.0f, 0.0f};
-            obj_attach_position(self, &pos, emitter->name, matrix, NULL);
+            entity_attach_position(self, &pos, emitter->name, matrix, NULL);
 
             ng_point_t scale;
             scale.x = self->room_scale.x * self->scale.x;
@@ -1460,7 +1460,7 @@ static void obj_start_emitter_slot(entity_t* self, int32_t slot) {
     }
 }
 
-static void obj_kill_emitter(entity_t* self, ng_string_t name) {
+static void entity_kill_emitter(entity_t* self, ng_string_t name) {
     if (!self) {
         return;
     }
@@ -1475,7 +1475,7 @@ static void obj_kill_emitter(entity_t* self, ng_string_t name) {
     }
 }
 
-static void obj_set_room_position(entity_t *this, ng_point_t new_pos, uint8_t skip_scale_and_triggers) {
+static void entity_set_room_position(entity_t *this, ng_point_t new_pos, uint8_t skip_scale_and_triggers) {
 	this->pos = new_pos;
 
 	if (skip_scale_and_triggers) {
@@ -1496,19 +1496,19 @@ static void obj_set_room_position(entity_t *this, ng_point_t new_pos, uint8_t sk
 		this->scale.x = current_scale;
 		this->scale.y = current_scale;
 
-		obj_check_triggers(this, true);
+		entity_check_triggers(this, true);
 	}
 
-	obj_update_zsort(this);
+	entity_update_zsort(this);
 }
 
-static ng_point_t *obj_room_position(const entity_t *e, ng_point_t *out_point) {
+static ng_point_t *entity_room_position(const entity_t *e, ng_point_t *out_point) {
 	if (!e || !out_point)
 		return NULL;
 
 	if (e->type == ENTITY_TYPE_TRIGGER) {
 		ng_quad_t quad;
-		obj_hotspot(e, &quad);
+		entity_hotspot(e, &quad);
 
 		out_point->x = (quad.p1.x + quad.p2.x + quad.p3.x + quad.p4.x) * 0.25f;
 		out_point->y = (quad.p1.y + quad.p2.y + quad.p3.y + quad.p4.y) * 0.25f;
@@ -1519,13 +1519,13 @@ static ng_point_t *obj_room_position(const entity_t *e, ng_point_t *out_point) {
 	return out_point;
 }
 
-static ng_point_t obj_camera_offset(entity_t *e) {
+static ng_point_t entity_camera_offset(entity_t *e) {
 	return (ng_point_t){
 		e->camera_offset.x * e->scale.x,
 		e->camera_offset.y * e->scale.y};
 }
 
-static void obj_create_images(arena_t *arena, entity_t *entity) {
+static void entity_create_images(arena_t *arena, entity_t *entity) {
 	// type: 3: prop, 4: spot, trigger: 5, emitter: 7
 	int is_spine = ng_dict_int(ng_dict(entity->j_dict), NG_STRING("spine"));
 	int is_emitter = ng_dict_int(ng_dict(entity->j_dict), NG_STRING("emitter"));
@@ -1543,7 +1543,7 @@ static void obj_create_images(arena_t *arena, entity_t *entity) {
 		if (!spine_file.size) {
 			return;
 		}
-		obj_load_spine(arena, spine_file, entity);
+		entity_load_spine(arena, spine_file, entity);
 
 		float spine_scale = ng_dict_float(ng_dict(entity->j_dict), NG_STRING("spinescale"));
 		if (spine_scale > 0.f) {
@@ -1574,7 +1574,7 @@ static void obj_create_images(arena_t *arena, entity_t *entity) {
 	}
 }
 
-static void obj_render_attachments(entity_t *e, uint32_t type, color_t room_color) {
+static void entity_render_attachments(entity_t *e, uint32_t type, color_t room_color) {
 	if (e->hidden || !(e->attachment_types & type))
 		return;
 
@@ -1691,7 +1691,7 @@ static void obj_render_attachments(entity_t *e, uint32_t type, color_t room_colo
 	backend_pop_matrix();
 }
 
-static void obj_stop_all_motors(entity_t *e) {
+static void entity_stop_all_motors(entity_t *e) {
 	e->alpha_motor.enabled = 0;
 	e->rotate_motor.enabled = 0;
 	e->rotate_motor.float_value = 0.0f;
@@ -1700,7 +1700,7 @@ static void obj_stop_all_motors(entity_t *e) {
 	e->pos_motor.enabled = 0;
 }
 
-static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine) {
+static void entity_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheetname, uint8_t spine) {
 	if (!filename.size) {
 		// GGRelease(this->costume_sheet);
 		// GGRelease(this->costume_name);
@@ -1711,13 +1711,13 @@ static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheet
 		e->sprite = 0;
 		e->spine_skin = (ng_string_t){0, 0};
 
-		obj_stop_all_motors(e);
-		obj_play_stand(e, 0);
+		entity_stop_all_motors(e);
+		entity_play_stand(e, 0);
 		return;
 	}
 
 	// CASE 2: Apply a new costume
-	obj_stop_all_motors(e);
+	entity_stop_all_motors(e);
 	e->offset.x = 0.0f;
 	e->offset.y = 0.0f;
 
@@ -1767,25 +1767,25 @@ static void obj_set_costume(entity_t *e, ng_string_t filename, ng_string_t sheet
 	e->sprite = 0;
 
 	// Recreate sprite visually if entity is active in the current room
-	if (obj_is_in_current_room(e) || e->screen_space) {
-		obj_create_sprite(e);
+	if (entity_is_in_current_room(e) || e->screen_space) {
+		entity_create_sprite(e);
 	}
 }
 
-static void obj_find_mouth(entity_t *this) {
+static void entity_find_mouth(entity_t *this) {
 	// Clear mouth-related bitflags (bits 8-11: 0xFFFFF0FF)
 	this->flags &= 0xFFFFF0FF;
 
-	if (obj_has_animation(this, NG_STRING("front/mouths/1")) ||
-		obj_has_animation(this, NG_STRING("back/mouths/1")) ||
-		obj_has_animation(this, NG_STRING("right/mouths/1"))) {
+	if (entity_has_animation(this, NG_STRING("front/mouths/1")) ||
+		entity_has_animation(this, NG_STRING("back/mouths/1")) ||
+		entity_has_animation(this, NG_STRING("right/mouths/1"))) {
 		this->flags |= 0x800; // Flag bit 11: Uses animated mouth clips
 		return;
 	}
 
 	bool hasMissingAttachment = false;
 
-	obj_set_mouth_frames(this, NG_STRING("MOUTH1"));
+	entity_set_mouth_frames(this, NG_STRING("MOUTH1"));
 
 	// Check if FRONT_MOUTH attachments 1 through 6 exist
 	bool hasFrontMouth1 = (spSkeleton_getAttachmentForSlotName(this->sprite->spine.sp_skel, "FRONT_MOUTH", "MOUTH1") != NULL);
@@ -1818,7 +1818,7 @@ static void obj_find_mouth(entity_t *this) {
 	}
 }
 
-static void obj_spine_sprite_set_skin(entity_t *e, ng_string_t skin) {
+static void entity_spine_sprite_set_skin(entity_t *e, ng_string_t skin) {
 	e->flags &= 0xfffffffb;
 	if (!e->sprite || e->sprite->type != IMG_SPINE)
 		return;
@@ -1833,7 +1833,7 @@ static void obj_spine_sprite_set_skin(entity_t *e, ng_string_t skin) {
 
 	e->sprite->spine.skin_name = skin;
 
-	obj_find_mouth(e);
+	entity_find_mouth(e);
 	// TODO: this->_init_drawables();
 
 	// TODO: Look up specific transform constraint for head pivot adjustments
@@ -1842,11 +1842,11 @@ static void obj_spine_sprite_set_skin(entity_t *e, ng_string_t skin) {
 }
 
 // GGSpineSprite::_setSkinName
-static void obj_set_skin(entity_t *e, ng_string_t skin) {
+static void entity_set_skin(entity_t *e, ng_string_t skin) {
 	e->spine_skin = skin;
 
 	if (e->spine && e->sprite) {
-		obj_spine_sprite_set_skin(e, skin);
+		entity_spine_sprite_set_skin(e, skin);
 	}
 }
 
@@ -1861,7 +1861,7 @@ static void gfx_skew(float skew_x, float skew_y) {
 	backend_load_matrix(m);
 }
 
-static void obj_render(entity_t *entity, color_t room_color) {
+static void entity_render(entity_t *entity, color_t room_color) {
 	backend_layer(entity->layer + 5);
 	float sx = (entity->scale.x ? entity->scale.x : 1.0f) * (entity->entity_flipped_x ? -1.f : 1.f);
 	float sy = entity->scale.y ? entity->scale.y : 1.0f;
@@ -1882,8 +1882,8 @@ static void obj_render(entity_t *entity, color_t room_color) {
 	backend_rotate(backend_radians(entity->rotate_motor.float_value + entity->room_rotation), 0, 0, 1);
 	gfx_skew(entity->skew.x, entity->skew.y);
 
-	uint32_t _rgid = entity->render_group & kGGRenderGroupID;
-	uint8_t _is_light_entity = (_rgid == kGGRenderGroupLight);
+	uint32_t _rgid = entity->render_group & kNGRenderGroupID;
+	uint8_t _is_light_entity = (_rgid == kNGRenderGroupLight);
 	if (ps_rendering_light_pass() || _is_light_entity) {
 		/* Light sprites use authored entity color; do not modulate by room/actor ambient tint. */
 		room_color = entity->color;
@@ -1924,13 +1924,13 @@ static void obj_render(entity_t *entity, color_t room_color) {
 	backend_pop_matrix();
 }
 
-static void obj_set_blend(entity_t *this, ng_string_t anim_in, ng_string_t anim_out, float duration) {
-	if (!obj_has_animation(this, anim_in)) {
+static void entity_set_blend(entity_t *this, ng_string_t anim_in, ng_string_t anim_out, float duration) {
+	if (!entity_has_animation(this, anim_in)) {
 		fprintf(stderr, "Blend animation %.*s not found.\n", (int)anim_in.size, anim_in.data);
 		return;
 	}
 
-	if (!obj_has_animation(this, anim_out)) {
+	if (!entity_has_animation(this, anim_out)) {
 		fprintf(stderr, "Blend animation %.*s not found.\n", (int)anim_out.size, anim_out.data);
 		return;
 	}
@@ -2036,7 +2036,7 @@ static int32_t dir_from_angle2(int32_t angle, int32_t current_dir, int32_t side_
 	return DIR_BACK;
 }
 
-static void obj_lock_facing(entity_t *self, uint8_t dir) {
+static void entity_lock_facing(entity_t *self, uint8_t dir) {
 	if (self->lock_facing_dir == dir)
 		return;
 
@@ -2057,7 +2057,7 @@ static void obj_lock_facing(entity_t *self, uint8_t dir) {
 	}
 
 	if (!self->walking_flag) {
-		obj_play_stand(self, 0);
+		entity_play_stand(self, 0);
 		return;
 	}
 
@@ -2070,14 +2070,14 @@ static void obj_lock_facing(entity_t *self, uint8_t dir) {
 	}
 
 	self->facing_dir = dir_from_angle((int32_t)angle);
-	obj_play_walk(self, 0);
+	entity_play_walk(self, 0);
 }
 
-static void obj_face_angle(entity_t *e, int32_t angle, int32_t do_turn) {
-	obj_face_dir(e, dir_from_angle(angle), do_turn);
+static void entity_face_angle(entity_t *e, int32_t angle, int32_t do_turn) {
+	entity_face_dir(e, dir_from_angle(angle), do_turn);
 }
 
-static void obj_face_position(entity_t *e, ng_point_t pos, int32_t flag) {
+static void entity_face_position(entity_t *e, ng_point_t pos, int32_t flag) {
 	float dx = pos.x - e->pos.x;
 	float dy = pos.y - e->pos.y;
 
@@ -2093,10 +2093,10 @@ static void obj_face_position(entity_t *e, ng_point_t pos, int32_t flag) {
 		angle += 360.0f;
 	}
 
-	obj_face_angle(e, (int32_t)angle, flag);
+	entity_face_angle(e, (int32_t)angle, flag);
 }
 
-static ng_point_t obj_use_pos(entity_t *e) {
+static ng_point_t entity_use_pos(entity_t *e) {
 	if (e->type != ENTITY_TYPE_ACTOR) {
 		return (ng_point_t){
 			e->pos.x + e->use_pos.x + e->offset.x,
@@ -2112,7 +2112,7 @@ static ng_point_t obj_use_pos(entity_t *e) {
 	return e->use_pos;
 }
 
-static ng_point_t obj_use_pos_from(entity_t *e, ng_point_t for_talking, uint8_t offset_mode, int32_t *out_facing_dir) {
+static ng_point_t entity_use_pos_from(entity_t *e, ng_point_t for_talking, uint8_t offset_mode, int32_t *out_facing_dir) {
 	float dx = for_talking.x - e->pos.x;
 	float dy = for_talking.y - e->pos.y;
 
@@ -2170,7 +2170,7 @@ static ng_point_t obj_use_pos_from(entity_t *e, ng_point_t for_talking, uint8_t 
 	return result;
 }
 
-static ng_point_t obj_use_pos2(entity_t *this) {
+static ng_point_t entity_use_pos2(entity_t *this) {
 	if (this->type != ENTITY_TYPE_ACTOR) {
 		if (this->use_pos2.x == 0.0f && this->use_pos2.y == 0.0f) {
 			return this->use_pos2;
@@ -2189,7 +2189,7 @@ static ng_point_t obj_use_pos2(entity_t *this) {
 	return this->use_pos2;
 }
 
-static void obj_set_use_pos(entity_t *this, ng_point_t pos, int32_t dir) {
+static void entity_set_use_pos(entity_t *this, ng_point_t pos, int32_t dir) {
 	this->use_pos.x = pos.x;
 	this->use_pos.y = pos.y;
 
@@ -2197,7 +2197,7 @@ static void obj_set_use_pos(entity_t *this, ng_point_t pos, int32_t dir) {
 		this->use_dir = dir;
 }
 
-static void obj_set_use_pos2(entity_t *this, ng_point_t pos, int32_t dir) {
+static void entity_set_use_pos2(entity_t *this, ng_point_t pos, int32_t dir) {
 	this->use_pos2.x = pos.x;
 	this->use_pos2.y = pos.y;
 
@@ -2227,11 +2227,11 @@ static void _obj_arrived(entity_t *this) {
 		this->full_walk_path.count = 0;
 
 		if (this->walk_dest_dir) {
-			obj_face_dir(this, this->walk_dest_dir, 1);
+			entity_face_dir(this, this->walk_dest_dir, 1);
 			this->turn_to_dir = 0;
 		}
 
-		obj_stop_walking(this);
+		entity_stop_walking(this);
 		return;
 	}
 
@@ -2271,11 +2271,11 @@ static void _obj_walk_to(entity_t *e, ng_point_t dest_pos, int32_t final_dir) {
 		return;
 	}
 
-	obj_face_dir(e, move_dir, 2);
+	entity_face_dir(e, move_dir, 2);
 	e->walking_flag = 1;
 
 	if (e->turn_timer == 0.0f) {
-		obj_play_walk(e, 0);
+		entity_play_walk(e, 0);
 	}
 }
 
@@ -2286,7 +2286,7 @@ static void path_copy(ng_polygon_t *dest, ng_polygon_t *src) {
 	}
 }
 
-static void obj_walk_to(entity_t *this, ng_point_t target_pos, int32_t dest_dir) {
+static void entity_walk_to(entity_t *this, ng_point_t target_pos, int32_t dest_dir) {
 	if (!this->room) {
 		return;
 	}
@@ -2321,9 +2321,9 @@ static void obj_walk_to(entity_t *this, ng_point_t target_pos, int32_t dest_dir)
 	}
 }
 
-static ng_point_t obj_center_hotspot(entity_t *e) {
+static ng_point_t entity_center_hotspot(entity_t *e) {
 	ng_quad_t hotspot;
-	obj_hotspot(e, &hotspot);
+	entity_hotspot(e, &hotspot);
 
 	ng_point_t point;
 	point.x = (hotspot.p1.x + hotspot.p2.x + hotspot.p3.x + hotspot.p4.x) * 0.25f;
@@ -2331,7 +2331,7 @@ static ng_point_t obj_center_hotspot(entity_t *e) {
 	return point;
 }
 
-static void obj_lip_sync_data(entity_t *e, ng_value_t data) {
+static void entity_lip_sync_data(entity_t *e, ng_value_t data) {
 	if (e->lip_sync_data) {
 		ng_arrfree(e->lip_sync_data);
 	}
@@ -2376,12 +2376,12 @@ static void obj_lip_sync_data(entity_t *e, ng_value_t data) {
 	}
 }
 
-static void obj_exit_room(entity_t *e) {
+static void entity_exit_room(entity_t *e) {
 	e->last_triggers_mask = 0;
-	obj_stop_all_motors(e);
-	obj_stop_walking(e);
-	stop_talking(e);
-	// TODO: obj_delete_all_attachments(e);
+	entity_stop_all_motors(e);
+	entity_stop_walking(e);
+	sayline_stop_talking(e);
+	// TODO: entity_delete_all_attachments(e);
 
 	ng_value_t entity_table = e->table;
 	if (entity_table.type == NGNull) {
@@ -2392,7 +2392,7 @@ static void obj_exit_room(entity_t *e) {
 	vm_call_root_func(event_name, entity_table);
 }
 
-static void obj_reset_animation_state(entity_t *e) {
+static void entity_reset_animation_state(entity_t *e) {
 	// TODO:
 	// GGGraphics::SharedObject()->_device->waitForTasks(_taskGroup);
 	// _taskGroup = 0;
@@ -2436,35 +2436,35 @@ static void obj_reset_animation_state(entity_t *e) {
 	e->sprite->spine.sp_skel->y = 0.0f;
 
 	e->sprite->spine.sp_anim_state = spAnimationState_create(e->sprite->spine.sp_anim_data);
-	e->sprite->spine.sp_anim_state->listener = _spine_event_listener;
+	e->sprite->spine.sp_anim_state->listener = spine_event_listener;
 	e->sprite->spine.sp_anim_state->userData = (void *)(uintptr_t)&e->sprite->spine;
 	e->sprite->spine.sp_anim_state->timeScale = time_scale;
 
-	obj_spine_sprite_set_skin(e, e->sprite->spine.skin_name.size ? e->sprite->spine.skin_name : e->key);
-	// TODO: obj_apply_blends(e);
+	entity_spine_sprite_set_skin(e, e->sprite->spine.skin_name.size ? e->sprite->spine.skin_name : e->key);
+	// TODO: entity_apply_blends(e);
 }
 
-static void obj_reset_animation(entity_t *e) {
+static void entity_reset_animation(entity_t *e) {
 	if (!e->spine || !e->sprite)
 		return;
 
-	obj_reset_animation_state(e);
+	entity_reset_animation_state(e);
 
 	if (e->type != ENTITY_TYPE_ACTOR)
 		return;
 
 	if (!e->walking_flag) {
-		obj_play_stand(e, 0);
+		entity_play_stand(e, 0);
 	} else {
-		obj_play_walk(e, 0);
+		entity_play_walk(e, 0);
 	}
 
 	if (e->has_empty_anim) {
-		obj_play_spine_anim_with_track(e, 1, NG_STRING("empty"), 0.0f, 1.0f, 0, 0.4f);
+		entity_play_spine_anim_with_track(e, 1, NG_STRING("empty"), 0.0f, 1.0f, 0, 0.4f);
 	}
 }
 
-static void obj_update_talking(entity_t *e, float elapsed_s) {
+static void entity_update_talking(entity_t *e, float elapsed_s) {
 	if ((!e->spine && !e->sprite)) // TODO: || (e->sprite && !e->isAnimatedSprite))
 		return;
 
@@ -2479,7 +2479,7 @@ static void obj_update_talking(entity_t *e, float elapsed_s) {
 		state->rand_seed = state->rand_seed * 0x343fd + 0x269ec3;
 		int32_t randomFrame = ((state->rand_seed >> 16) % 5) + 1;
 
-		obj_set_talk_frame(e, randomFrame);
+		entity_set_talk_frame(e, randomFrame);
 		return;
 	}
 
@@ -2515,7 +2515,7 @@ static void obj_update_talking(entity_t *e, float elapsed_s) {
 			}
 
 			e->talk_counter = 0.0f;
-			obj_set_talk_frame(e, frame);
+			entity_set_talk_frame(e, frame);
 			return;
 		}
 
@@ -2523,28 +2523,28 @@ static void obj_update_talking(entity_t *e, float elapsed_s) {
 		entry++;
 	}
 
-	obj_set_talk_frame(e, 1);
+	entity_set_talk_frame(e, 1);
 }
 
-static void room_update_render_entity(ng_room *room, entity_t *e) {
+static void room_update_render_entity(ng_room_t *room, entity_t *e) {
 	if (e->layer)
 		return;
 	// TODO: put the entity back into the room's render list
 }
 
-static void obj_update_zsort(entity_t *e) {
+static void entity_update_zsort(entity_t *e) {
 	if (!e->zsort_fixed) {
 		e->zsort = (int)e->pos.y;
 	}
 
-	if (!obj_is_in_current_room(e)) {
+	if (!entity_is_in_current_room(e)) {
 		return;
 	}
 
 	room_update_render_entity(state->scene.room, e);
 }
 
-static uint8_t room_is_in_trigger(ng_room *room, int32_t trigger_slot, ng_point_t pos, uint32_t check_exec) {
+static uint8_t room_is_in_trigger(ng_room_t *room, int32_t trigger_slot, ng_point_t pos, uint32_t check_exec) {
 	if (!room || trigger_slot < 0 || trigger_slot >= MAX_TRIGGERS)
 		return 0;
 
@@ -2560,16 +2560,16 @@ static uint8_t room_is_in_trigger(ng_room *room, int32_t trigger_slot, ng_point_
 	return 0;
 }
 
-static void obj_check_triggers(entity_t *self, uint8_t do_callback) {
-	ng_room *initial_room = state->scene.room;
+static void entity_check_triggers(entity_t *self, uint8_t do_callback) {
+	ng_room_t *initial_room = state->scene.room;
 
-	if (!obj_is_in_current_room(self) || state->scene.room_running_enter_code || state->scene.room_running_exit_code || self->type != ENTITY_TYPE_ACTOR) {
+	if (!entity_is_in_current_room(self) || state->scene.room_running_enter_code || state->scene.room_running_exit_code || self->type != ENTITY_TYPE_ACTOR) {
 		self->last_triggers_mask = 0;
 		return;
 	}
 
 	for (int32_t slot = 0; slot < 64; slot++) {
-		ng_room *current_room = state->scene.room;
+		ng_room_t *current_room = state->scene.room;
 		ng_trigger_t *trigger = &current_room->triggers[slot];
 
 		if (trigger != NULL && trigger->id != 0) {
@@ -2599,7 +2599,7 @@ static void obj_check_triggers(entity_t *self, uint8_t do_callback) {
 	}
 }
 
-static void obj_update(entity_t *entity, float elapsed_s) {
+static void entity_update(entity_t *entity, float elapsed_s) {
 	if (entity->sprite && !entity->deleted) {
 		img_update(entity->sprite, elapsed_s);
 	}
@@ -2624,20 +2624,20 @@ static void obj_update(entity_t *entity, float elapsed_s) {
 	}
 	if (entity->attachment_types) {
 		for (int32_t slot = 0; slot < MAX_ATTACHED_EMITTERS; ++slot) {
-			obj_update_emitter(entity, slot, elapsed_s);
+			entity_update_emitter(entity, slot, elapsed_s);
 		}
 	}
 	if (entity->talking_flag == 1) {
 		if (entity->talkie_sid) {
 			audio_update_position(entity->talkie_sid, entity->pos.x, entity->pos.y, 0.0f);
 		}
-		obj_update_talking(entity, elapsed_s);
+		entity_update_talking(entity, elapsed_s);
 	}
 
 	if (entity->fast_walk_stop_timer != 0.0f) {
 		entity->fast_walk_stop_timer -= elapsed_s;
 		if (entity->fast_walk_stop_timer <= 0.0f) {
-			obj_fast_walk(entity, false);
+			entity_fast_walk(entity, false);
 		}
 	}
 
@@ -2679,8 +2679,8 @@ static void obj_update(entity_t *entity, float elapsed_s) {
 			entity->scale.x = currentScale;
 			entity->scale.y = currentScale;
 
-			obj_update_zsort(entity);
-			obj_check_triggers(entity, true);
+			entity_update_zsort(entity);
+			entity_check_triggers(entity, true);
 		}
 	}
 
@@ -2688,7 +2688,7 @@ static void obj_update(entity_t *entity, float elapsed_s) {
 		entity->turn_timer -= elapsed_s;
 		if (entity->turn_timer <= 0.0f) {
 			entity->turn_timer = 0.0f;
-			obj_turn_update(entity);
+			entity_turn_update(entity);
 		}
 	}
 
@@ -2701,13 +2701,13 @@ static void obj_update(entity_t *entity, float elapsed_s) {
 	}
 }
 
-static void obj_delete_all_attachments(entity_t *e) {
+static void entity_delete_all_attachments(entity_t *e) {
 	if (!e) {
 		return;
 	}
 
 	for (int i = 0; i < MAX_ATTACHED_IMAGES; i++) {
-		ng_game_image *image = e->attached_images[i].image;
+		ng_game_image_t *image = e->attached_images[i].image;
 		if (image) {
 			scene_delete_image(image);
 			e->attached_images[i].image = NULL;
@@ -2723,10 +2723,10 @@ static void obj_delete_all_attachments(entity_t *e) {
 	e->attachment_types = 0;
 }
 
-static void obj_put_at(entity_t *this, ng_point_t pos, int32_t dir) {
+static void entity_put_at(entity_t *this, ng_point_t pos, int32_t dir) {
 	if (this->screen_space) {
 		this->pos = pos;
-		obj_face_dir(this, dir, true);
+		entity_face_dir(this, dir, true);
 		return;
 	}
 
@@ -2736,13 +2736,13 @@ static void obj_put_at(entity_t *this, ng_point_t pos, int32_t dir) {
 		final_pos = room_find_walk_point(this->room, this->use_walkbox_set, snapped);
 	}
 
-	obj_stop_walking(this);
-	obj_set_room_position(this, final_pos, 0);
-	obj_face_dir(this, dir, true);
+	entity_stop_walking(this);
+	entity_set_room_position(this, final_pos, 0);
+	entity_face_dir(this, dir, true);
 	this->turn_to_dir = 0;
 }
 
-static void obj_enter_room(entity_t *e) {
+static void entity_enter_room(entity_t *e) {
 	e->last_triggers_mask = 0;
 	if (e->type == ENTITY_TYPE_SPOT)
 		return;
@@ -2760,7 +2760,7 @@ static void obj_enter_room(entity_t *e) {
 	}
 }
 
-static void obj_release_images(entity_t *e) {
+static void entity_release_images(entity_t *e) {
 	if (e->sprite && e->sprite->type == IMG_SPINE) {
 		spine_destroy(&e->sprite->spine);
 		game_image_release(e->sprite);
@@ -2806,11 +2806,11 @@ static void entity_recycle(entity_t *e) {
 	uint32_t index = (uint32_t)(e - state->entities.data);
 	NG_ASSERT(index < state->entities.count);
 	NG_ASSERT(state->entities.free_count < MAX_ENTITIES);
-	obj_release_images(e);
+	entity_release_images(e);
 	state->entities.free_indices[state->entities.free_count++] = index;
 }
 
-static void obj_animation_set_time_scale(entity_t *e, float ts) {
+static void entity_animation_set_time_scale(entity_t *e, float ts) {
 	if (!e->sprite || e->sprite->type != IMG_SPINE)
 		return;
 
@@ -2818,7 +2818,7 @@ static void obj_animation_set_time_scale(entity_t *e, float ts) {
 	e->sprite->spine.sp_anim_state->timeScale = ts;
 }
 
-static float obj_animation_time_scale(entity_t *e) {
+static float entity_animation_time_scale(entity_t *e) {
 	if (!e->sprite || e->sprite->type != IMG_SPINE)
 		return 1.0f;
 
@@ -2826,14 +2826,14 @@ static float obj_animation_time_scale(entity_t *e) {
 	return e->sprite->spine.sp_anim_state->timeScale;
 }
 
-static uint8_t obj_animation_interlaced(entity_t *e) {
+static uint8_t entity_animation_interlaced(entity_t *e) {
 	if (e->spine && e->sprite && e->sprite->type == IMG_SPINE) {
 		return (uint8_t)(e->flags >> 1) & 1;
 	}
 	return 0;
 }
 
-static void obj_animation_set_interlaced(entity_t *e, uint8_t interlaced) {
+static void entity_animation_set_interlaced(entity_t *e, uint8_t interlaced) {
 	if (e->spine && e->sprite && e->sprite->type == IMG_SPINE) {
 		if (interlaced) {
 			e->flags |= 2;
@@ -2843,8 +2843,8 @@ static void obj_animation_set_interlaced(entity_t *e, uint8_t interlaced) {
 	}
 }
 
-static void obj_load_dict(entity_t *self, ng_value_t dict) {
-	obj_stop_all_motors(self);
+static void entity_load_dict(entity_t *self, ng_value_t dict) {
+	entity_stop_all_motors(self);
 
 	if (self->type == ENTITY_TYPE_ACTOR) {
 		if (self->room) {
@@ -2901,7 +2901,7 @@ static void obj_load_dict(entity_t *self, ng_value_t dict) {
 	if (self->type == ENTITY_TYPE_ACTOR) {
 		if (ng_dict_has_key(ng_dict(dict), NG_STRING("room"))) {
 			ng_string_t room_key = ng_dict_str(ng_dict(dict), NG_STRING("room"));
-			ng_room *target_room = room_by_key(room_key);
+			ng_room_t *target_room = room_by_key(room_key);
 
 			if (!target_room) {
 				fprintf(stderr, "Unknown room '%.*s' in save data.", (int)room_key.size, room_key.data);
@@ -2915,10 +2915,10 @@ static void obj_load_dict(entity_t *self, ng_value_t dict) {
 		ng_string_t costume_sheet = ng_dict_str(ng_dict(dict), NG_STRING("costumeSheet"));
 		ng_string_t costume_name = ng_dict_str(ng_dict(dict), NG_STRING("costumeName"));
 
-		obj_set_costume(self, costume_name, costume_sheet, self->spine);
+		entity_set_costume(self, costume_name, costume_sheet, self->spine);
 
 		if (skin.size) {
-			obj_set_skin(self, skin);
+			entity_set_skin(self, skin);
 		}
 	}
 
@@ -2928,8 +2928,8 @@ static void obj_load_dict(entity_t *self, ng_value_t dict) {
 	ng_point_t render_offset = ng_dict_point_or(ng_dict(dict), NG_STRING("renderOffset"), zero_pt);
 	self->render_offset = render_offset;
 
-	ng_point_t obj_offset = ng_dict_point_or(ng_dict(dict), NG_STRING("objectOffset"), zero_pt);
-	self->offset = obj_offset;
+	ng_point_t entity_offset = ng_dict_point_or(ng_dict(dict), NG_STRING("objectOffset"), zero_pt);
+	self->offset = entity_offset;
 
 	if (ng_dict_has_key(ng_dict(dict), NG_STRING("usePos"))) {
 		ng_point_t use_pos = ng_dict_point_or(ng_dict(dict), NG_STRING("usePos"), zero_pt);
@@ -2964,7 +2964,7 @@ static void obj_load_dict(entity_t *self, ng_value_t dict) {
 
 	if (self->type == ENTITY_TYPE_ACTOR) {
 		ng_point_t room_pos = ng_dict_point_or(ng_dict(dict), NG_STRING("roomsPosition"), self->pos);
-		obj_set_room_position(self, room_pos, 1);
+		entity_set_room_position(self, room_pos, 1);
 	}
 
 	self->facing_dir = ng_dict_int_or(ng_dict(dict), NG_STRING("facing"), 4);
@@ -2974,10 +2974,10 @@ static void obj_load_dict(entity_t *self, ng_value_t dict) {
 	// GGRelease(self->anim_name_remap);
 	self->anim_name_remap = ng_dict_get(ng_dict(dict), NG_STRING("animRemap"));
 
-	obj_play_stand(self, 0);
+	entity_play_stand(self, 0);
 }
 
-static void obj_walk_forward(entity_t *this, int32_t dist) {
+static void entity_walk_forward(entity_t *this, int32_t dist) {
 	float dx = 0.0f;
 	float dy = 0.0f;
 
@@ -3002,14 +3002,14 @@ static void obj_walk_forward(entity_t *this, int32_t dist) {
 	pos.x = this->pos.x + dx;
 	pos.y = this->pos.y + dy;
 
-	obj_walk_to(this, pos, 0);
+	entity_walk_to(this, pos, 0);
 }
 
-static void obj_emitter_command(entity_t *this, ng_string_t command) {
+static void entity_emitter_command(entity_t *this, ng_string_t command) {
 	if (this->type != ENTITY_TYPE_EMITTER)
 		return;
 
-	obj_create_emitter(this, 0);
+	entity_create_emitter(this, 0);
 	this->attached_emitters[0].flags = 0x1000;
 
 	if (command.size) {
@@ -3032,7 +3032,7 @@ static void obj_emitter_command(entity_t *this, ng_string_t command) {
 	fprintf(stderr, "Unknown emitter command: %.*s\n", (int)command.size, command.data);
 }
 
-static void obj_rebuilt_walkboxes(entity_t *this) {
+static void entity_rebuilt_walkboxes(entity_t *this) {
 	if (!this->walking_flag)
 		return;
 
@@ -3059,7 +3059,7 @@ static void obj_rebuilt_walkboxes(entity_t *this) {
 	_obj_walk_to(this, dest_dir, walk_dest_dir);
 }
 
-static int32_t obj_attach_emitter(entity_t *this, ng_string_t name, ng_string_t attach_point, ng_point_t offset, float size, float angle, float time, int32_t flags) {
+static int32_t entity_attach_emitter(entity_t *this, ng_string_t name, ng_string_t attach_point, ng_point_t offset, float size, float angle, float time, int32_t flags) {
 	int32_t slot = 0;
 	while (slot < MAX_ATTACHED_EMITTERS) {
 		if (this->attached_emitters[slot].emitter == NULL) {
@@ -3093,12 +3093,12 @@ static int32_t obj_attach_emitter(entity_t *this, ng_string_t name, ng_string_t 
 	this->attached_emitters[slot].flags = flags;
 	this->attachment_types |= flags;
 
-	obj_update_emitter(this, slot, 0);
+	entity_update_emitter(this, slot, 0);
 
 	return slot + 1;
 }
 
-static void obj_detach_emitter(entity_t *this, int32_t slot) {
+static void entity_detach_emitter(entity_t *this, int32_t slot) {
 	if (slot < 0 || slot >= MAX_ATTACHED_EMITTERS) {
 		return;
 	}
@@ -3106,7 +3106,7 @@ static void obj_detach_emitter(entity_t *this, int32_t slot) {
 	this->attached_emitters[slot].emitter = NULL;
 }
 
-static int32_t obj_emitter_by_name(entity_t *this, ng_string_t name) {
+static int32_t entity_emitter_by_name(entity_t *this, ng_string_t name) {
 	for (int32_t i = 0; i < MAX_ATTACHED_EMITTERS; i++) {
 		if (this->attached_emitters[i].emitter && str_equals(this->attached_emitters[i].name, name)) {
 			return i;
@@ -3115,11 +3115,11 @@ static int32_t obj_emitter_by_name(entity_t *this, ng_string_t name) {
 	return -1;
 }
 
-static void obj_sprite_spine_set_random_loops(ng_spine_t *self, ng_value_t loops) {
+static void entity_sprite_spine_set_random_loops(ng_spine_t *self, ng_value_t loops) {
 	self->random_loops = loops;
 }
 
-static uint8_t obj_is_in_trigger(entity_t *this, int32_t trigger_id, uint32_t in_exec_ok) {
+static uint8_t entity_is_in_trigger(entity_t *this, int32_t trigger_id, uint32_t in_exec_ok) {
 	for (uint32_t i = 0; i < MAX_TRIGGERS; i++) {
 		ng_trigger_t* trigger = &state->scene.room->triggers[i];
 		if(trigger->enabled && trigger->id == trigger_id) {
@@ -3129,17 +3129,17 @@ static uint8_t obj_is_in_trigger(entity_t *this, int32_t trigger_id, uint32_t in
 	return 0;
 }
 
-static float obj_room_scale(entity_t *this) {
+static float entity_room_scale(entity_t *this) {
 	float room_scale = 1.0f;
-	ng_room* room =  this->room;
+	ng_room_t* room =  this->room;
 	if (room) {
 		room_scale = room_scale_at_pos(room, this->pos) * room->room_scale;
 	}
 	return room_scale;
 }
 
-static ng_point_t obj_scaled_walk_speed(entity_t *this) {
-	float room_scale = obj_room_scale(this);
+static ng_point_t entity_scaled_walk_speed(entity_t *this) {
+	float room_scale = entity_room_scale(this);
 	if (this->fast_walk)
 		room_scale *= state->settings.FAST_WALK_SPEED;
 
@@ -3150,9 +3150,9 @@ static ng_point_t obj_scaled_walk_speed(entity_t *this) {
 }
 
 // Entity::newWithDict
-static entity_t *obj_new_with_dict(ng_string_t key, ng_dictionary_t *d, ng_string_t default_sheet) {
+static entity_t *entity_new_with_dict(ng_string_t key, ng_dictionary_t *d, ng_string_t default_sheet) {
 	entity_t *e = entity_alloc();
-	obj_init_defaults(e);
+	entity_init_defaults(e);
 	NG_ASSERT(state->object_id.next_id < state->object_id.end);
 	e->id = state->object_id.next_id++;
 	e->key = key;

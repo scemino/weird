@@ -24,8 +24,8 @@ typedef struct {
 	uint32_t stack[VT_COLOR_STACK_MAX];
 } vt_color_t;
 
-static void gfx_draw_sprite(ng_image *sprite, color_t color);
-static ng_image *room_image_from_id(arena_t *arena, ng_string_t id);
+static void gfx_draw_sprite(ng_image_t *sprite, color_t color);
+static ng_image_t *room_image_from_id(arena_t *arena, ng_string_t id);
 static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str);
 
 // round to next power of 2 (see bit-twiddling-hacks)
@@ -69,7 +69,7 @@ static void font_validate_outline(float width) {
 			  pixels <= (SHRT_MAX - 5) / 10.0f && pixels <= (NG_MIN(w, h) - 4) / 2.0f);
 }
 
-static ng_font *font_create(ng_string_t name, float size, float outline_width) {
+static ng_font_t *font_create(ng_string_t name, float size, float outline_width) {
 	font_validate_outline(outline_width);
 	NG_ASSERT(name.size < 64);
 	char name_buf[64];
@@ -78,18 +78,18 @@ static ng_font *font_create(ng_string_t name, float size, float outline_width) {
 	// one FONSfont per TTF (each one owns its own glyph cache in the atlas)
 	int font_normal = fonsGetFontByName(state->font.fons, name_buf);
 	if (font_normal == FONS_INVALID) {
-		ng_pack_data font_data = ng_packs_read(state->arena, name);
+		ng_pack_data_t font_data = ng_packs_read(state->arena, name);
 		font_normal = fonsAddFontMem(state->font.fons, name_buf, (void *)font_data.data, (int)font_data.size, 0);
 	}
-	// one ng_font per (font, size, outline width)
+	// one ng_font_t per (font, size, outline width)
 	for (int i = 0; i < state->fonts.count; i++) {
-		ng_font *f = &state->fonts.data[i];
+		ng_font_t *f = &state->fonts.data[i];
 		if (f->font == font_normal && f->size == size && f->outline_width == outline_width && f->outline_color == 0xFF000000) {
 			return f;
 		}
 	}
 	NG_ASSERT(state->fonts.count < MAX_FONTS);
-	ng_font *font = &state->fonts.data[state->fonts.count++];
+	ng_font_t *font = &state->fonts.data[state->fonts.count++];
 	font->font = font_normal;
 	font->size = size;
 	font->outline_width = outline_width;
@@ -104,19 +104,19 @@ static ng_font *font_create(ng_string_t name, float size, float outline_width) {
 	return font;
 }
 
-static void font_add_image(arena_t *arena, ng_font *font, ng_string_t code, ng_string_t img_name, ng_point_t offset, int advance) {
+static void font_add_image(arena_t *arena, ng_font_t *font, ng_string_t code, ng_string_t img_name, ng_point_t offset, int advance) {
 	uint32_t codepoint = 0;
 	uint32_t utf8state = 0;
 	for (uint8_t i = 0; i < code.size; i++) {
 		fons__decutf8(&utf8state, &codepoint, code.data[i]);
 	}
 
-	ng_image *img = room_image_from_id(arena, img_name);
+	ng_image_t *img = room_image_from_id(arena, img_name);
 	if (!img) {
 		return;
 	}
 	// the font map is malloc'd (not scanned by the GC): keep a copy in the arena
-	ng_image *copy = ARENA_ALLOC(arena, ng_image);
+	ng_image_t *copy = ARENA_ALLOC(arena, ng_image_t);
 	*copy = *img;
 	img = copy;
 	ng_font_image_t entry = (ng_font_image_t){img, offset, advance};
@@ -188,7 +188,7 @@ static void font_render_text(ng_text_t *render_text, color_t color) {
 			}
 			backend_begin_triangles();
 			for (int i = 0; i < render_text->char_count * 6; i++) {
-				color_t c = color_mix(color, to_color(render_text->colors[i / 6]));
+				color_t c = color_mix(color, color_from_rgb(render_text->colors[i / 6]));
 				backend_vertex2f_uv2f_color4f(
 					render_text->verts[2 * i + 0],
 					render_text->verts[2 * i + 1],
@@ -205,8 +205,8 @@ static void font_render_text(ng_text_t *render_text, color_t color) {
 			backend_push_matrix();
 			backend_translate(icon->pos.x, icon->pos.y, 0);
 			backend_scale(1, 1, 1);
-			ng_image *img = icon->image;
-			color_t c = icon->force ? to_color(icon->color) : color_mix(color, to_color(icon->color));
+			ng_image_t *img = icon->image;
+			color_t c = icon->force ? color_from_rgb(icon->color) : color_mix(color, color_from_rgb(icon->color));
 			gfx_draw_sprite(img, c);
 			backend_pop_matrix();
 		}
@@ -629,7 +629,7 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 	fprintf(stderr, "Font atlas is too small to lay out text\n");
 }
 
-static ng_text_t *font_text(arena_t *arena, ng_font *font, ng_string_t str, uint32_t flags) {
+static ng_text_t *font_text(arena_t *arena, ng_font_t *font, ng_string_t str, uint32_t flags) {
 	ng_text_t *result = (ng_text_t *)gc_alloc(GC_SCAN, sizeof(ng_text_t));
 	result->arena = arena;
 	// own the string: it is needed again to re-layout after an atlas reset

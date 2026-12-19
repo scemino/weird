@@ -1,4 +1,4 @@
-static uint8_t os_file_exists(ng_string_t path) {
+static uint8_t savegame_file_exists(ng_string_t path) {
 	char c_path[256];
 	snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
 #ifdef WIN32
@@ -8,13 +8,13 @@ static uint8_t os_file_exists(ng_string_t path) {
 #endif
 }
 
-static ng_pack_data os_load_data_from_file(ng_string_t path) {
+static ng_pack_data_t savegame_load_file_data(ng_string_t path) {
 	char c_path[256];
 	snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
 	FILE *file = fopen(c_path, "rb");
 	if (!file) {
 		fprintf(stderr, "Failed to open file: %.*s\n", (int)path.size, path.data);
-		return (ng_pack_data){0};
+		return (ng_pack_data_t){0};
 	}
 	fseek(file, 0, SEEK_END);
 	size_t size = ftell(file);
@@ -22,7 +22,7 @@ static ng_pack_data os_load_data_from_file(ng_string_t path) {
 	uint8_t *data = malloc(size);
 	fread(data, 1, size, file);
 	fclose(file);
-	return (ng_pack_data){.data = data, .size = size};
+	return (ng_pack_data_t){.data = data, .size = size};
 }
 
 static ng_string_t savegame_filename_for_slot(ng_string_t save_name, int32_t slot, ng_string_t *png_filename) {
@@ -50,21 +50,21 @@ static ng_string_t savegame_filename_for_slot(ng_string_t save_name, int32_t slo
 
 static uint8_t savegame_does_load_game_exist(ng_string_t save_name, int32_t slot) {
 	// TODO: GGSaveGameWaitUntilIdle(&__return);
-	return os_file_exists(savegame_filename_for_slot(save_name, slot, NULL));
+	return savegame_file_exists(savegame_filename_for_slot(save_name, slot, NULL));
 }
 
-static ng_value_t _savegame_load_game_from_file_with_png(ng_string_t save_name, int32_t slot, ng_pack_data *imageData) {
+static ng_value_t _savegame_load_game_from_file_with_png(ng_string_t save_name, int32_t slot, ng_pack_data_t *imageData) {
 	ng_string_t png_filepath = (ng_string_t){0};
 	// j_GGSaveGameWaitUntilIdle(&png_filepath);
 
 	png_filepath = (ng_string_t){0};
 	ng_string_t save_filepath = savegame_filename_for_slot(save_name, slot, &png_filepath);
 
-	if (!os_file_exists(save_filepath)) {
+	if (!savegame_file_exists(save_filepath)) {
 		return ng_null();
 	}
 
-	ng_pack_data save_data = os_load_data_from_file(save_filepath);
+	ng_pack_data_t save_data = savegame_load_file_data(save_filepath);
 	ng_decrypt_savefile_data(save_data.data, save_data.size);
 	ng_value_t save_dict = ng_pack_read_dict_from_data(save_data);
 
@@ -72,24 +72,24 @@ static ng_value_t _savegame_load_game_from_file_with_png(ng_string_t save_name, 
 		return ng_null();
 	}
 
-	if (imageData && png_filepath.size && os_file_exists(png_filepath)) {
-		*imageData = os_load_data_from_file(png_filepath);
+	if (imageData && png_filepath.size && savegame_file_exists(png_filepath)) {
+		*imageData = savegame_load_file_data(png_filepath);
 	}
 
 	return save_dict;
 }
 
-static ng_game_image *_savegame_image_with_data(ng_pack_data imageData, ng_string_t imageName) {
-	ng_image *img = ARENA_ALLOC(state->arena, ng_image);
+static ng_game_image_t *savegame_image_with_data(ng_pack_data_t imageData, ng_string_t imageName) {
+	ng_image_t *img = ARENA_ALLOC(state->arena, ng_image_t);
 	img->next = NULL;
 	img->ss_img = NULL;
 	img->type = NG_IMAGE_TYPE_PNG;
 	img->image_name = imageName;
-	backend_texture_t texture = ng_load_png_data(imageData, imageName);
-	ng_image_entry_value value = (ng_image_entry_value){texture, state->game.game_time};
-	ng_image_cache_put(imageName, value);
+	backend_texture_t texture = gfx_load_png_data(imageData, imageName);
+	ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time};
+	gfx_image_cache_put(imageName, value);
 
-	ng_game_image *game_image = ARENA_ALLOC(state->arena, ng_game_image);
+	ng_game_image_t *game_image = ARENA_ALLOC(state->arena, ng_game_image_t);
 	game_image->type = IMG_IMAGE;
 	game_image->image = img;
 	game_image->origin = (ng_point_t){0, 0};
@@ -97,7 +97,7 @@ static ng_game_image *_savegame_image_with_data(ng_pack_data imageData, ng_strin
 	return game_image;
 }
 
-static ng_value_t savegame_load_game_from_file_with_png(ng_string_t save_name, int32_t slot, ng_game_image **image) {
+static ng_value_t savegame_load_game_from_file_with_png(ng_string_t save_name, int32_t slot, ng_game_image_t **image) {
 	if (slot < 0 || slot > 9) {
 		fprintf(stderr, "SaveLoad: Slot %d is outside range 0-%d", slot, 10);
 		return ng_null();
@@ -107,7 +107,7 @@ static ng_value_t savegame_load_game_from_file_with_png(ng_string_t save_name, i
 
 	if (!entry->valid) {
 		entry->dict = ng_null();
-		entry->image = (ng_pack_data){0};
+		entry->image = (ng_pack_data_t){0};
 
 		entry->dict = _savegame_load_game_from_file_with_png(save_name, slot, &entry->image);
 		entry->valid = true;
@@ -125,10 +125,10 @@ static ng_value_t savegame_load_game_from_file_with_png(ng_string_t save_name, i
 			// invalidate cache
 			free(entry->image.data);
 			entry->dict = ng_null();
-			entry->image = os_load_data_from_file(imageName);
+			entry->image = savegame_load_file_data(imageName);
 			entry->valid = false;
 
-			ng_game_image *img = _savegame_image_with_data(entry->image, imageName);
+			ng_game_image_t *img = savegame_image_with_data(entry->image, imageName);
 			if (img) {
 				*image = img;
 			}
@@ -143,7 +143,7 @@ static ng_value_t savegame_get_savegame_info(int32_t slot, bool just_check) {
 		return ng_null();
 	}
 
-	ng_game_image *image = NULL;
+	ng_game_image_t *image = NULL;
 	ng_string_t save_filename = NG_STRING("Savegame");
 	ng_value_t save_data = savegame_load_game_from_file_with_png(save_filename, slot, &image);
 
@@ -198,7 +198,7 @@ static ng_value_t savegame_load_value(ng_value_t obj) {
 
 		if (str_starts_with(str, NG_STRING("!#actor#!"))) {
 			ng_string_t actorKey = str_substr(str, 9, str.size - 9);
-			entity_t *actor = obj_from_key(actorKey);
+			entity_t *actor = entity_from_key(actorKey);
 
 			if (!actor) {
 				fprintf(stderr, "Can't find saved actor %.*s", (int)actorKey.size, actorKey.data);
@@ -210,7 +210,7 @@ static ng_value_t savegame_load_value(ng_value_t obj) {
 
 		if (str_starts_with(str, NG_STRING("!#room#!"))) {
 			ng_string_t roomKey = str_substr(str, 8, str.size - 8);
-			ng_room *room = room_from_key(roomKey);
+			ng_room_t *room = room_from_key(roomKey);
 
 			if (!room) {
 				fprintf(stderr, "Can't find saved room %.*s", (int)roomKey.size, roomKey.data);
@@ -225,7 +225,7 @@ static ng_value_t savegame_load_value(ng_value_t obj) {
 			str_string_result_t parts = str_split_by_character(objectPath, '.');
 
 			if (parts.success) {
-				ng_room *room = room_from_key(parts.value);
+				ng_room_t *room = room_from_key(parts.value);
 				if (room) {
 					entity_t *object = room_find_object(room, parts.remainder);
 					if (object) {
@@ -317,20 +317,20 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 	scene_preload();
 
 	for (uint32_t i = 0; i < state->rooms.count; i++) {
-		ng_room *room = &state->rooms.data[i];
+		ng_room_t *room = &state->rooms.data[i];
 		vm_call_table_func_a(room->table, NG_STRING("receivePreLoadGame"), 0, 0);
 	}
 
 	for (uint32_t room_i = 0; room_i < state->rooms.count; room_i++) {
-		ng_room *room = &state->rooms.data[room_i];
+		ng_room_t *room = &state->rooms.data[room_i];
 		for (uint32_t i = 0; i < room->entities.count; i++) {
 			entity_t *entity = room->entities.data[i];
 			if (entity->type == ENTITY_TYPE_ACTOR) {
-				stop_talking(entity);
-				obj_stop_walking(entity);
+				sayline_stop_talking(entity);
+				entity_stop_walking(entity);
 				vm_call_table_func_a(entity->table, NG_STRING("receivePreLoadGame"), 0, 0);
 			}
-			obj_stop_all_motors(entity);
+			entity_stop_all_motors(entity);
 		}
 	}
 
@@ -351,8 +351,8 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 		ng_dict_iter_t global_iter = ng_dict_iter(globals_dict);
 		ng_string_t key = {0};
 		while (ng_dict_next(&global_iter, &key)) {
-			ng_value_t obj_value = ng_dict_get(globals_dict, key);
-			ng_value_t dinky_val = savegame_load_value(obj_value);
+			ng_value_t entity_value = ng_dict_get(globals_dict, key);
+			ng_value_t dinky_val = savegame_load_value(entity_value);
 			ng_dict_set(state->arena, ng_dict(root_table), key, dinky_val);
 		}
 	}
@@ -366,7 +366,7 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 	for (uint32_t i = 0; i < ng_arr_count(rooms_array); i++) {
 		ng_value_t room_dict = rooms_array->data[i];
 		ng_string_t room_key = ng_dict_str(ng_dict(room_dict), NG_STRING("key"));
-		ng_room *room = room_by_key(room_key);
+		ng_room_t *room = room_by_key(room_key);
 		if (!room) {
 			fprintf(stderr, "Unknown room '%.*s' in save data.\n", (int)room_key.size, room_key.data);
 			return;
@@ -390,14 +390,14 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 			return;
 		}
 
-		obj_load_dict(actor, actor_dict);
+		entity_load_dict(actor, actor_dict);
 	}
 
 	ng_dictionary_t *yack_dict = ng_dict_dict(ng_dict(dict), NG_STRING("yack"));
 	state->first_dict = ng_dict_get(yack_dict, NG_STRING("once"));
 	state->temp_first_dict = ng_dict_get(yack_dict, NG_STRING("temponce"));
 
-	ng_value_t *inv_result = find_raw_value(root_table, NG_STRING("Inventory"));
+	ng_value_t *inv_result = vm_find_raw_value(root_table, NG_STRING("Inventory"));
 	if (!inv_result || inv_result->type != NGDictionary) {
 		fprintf(stderr, "Inventory is not a table\n");
 		return;
@@ -410,7 +410,7 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 		ng_string_t key = {0};
 		while (ng_dict_next(&inventory_iter, &key)) {
 			ng_dictionary_t *item_dict = ng_dict_dict(inventory_dict, key);
-			ng_value_t *item_raw_val = find_raw_value(inv_table, key);
+			ng_value_t *item_raw_val = vm_find_raw_value(inv_table, key);
 
 			if (item_raw_val && item_raw_val->type == NGDictionary) {
 				ng_dictionary_t *item_table = ng_dict(*item_raw_val);
@@ -438,7 +438,7 @@ static void savegame_load_game_from_dictionary(ng_value_t dict) {
 	}
 
 	for (uint32_t i = 0; i < state->rooms.count; i++) {
-		ng_room *room = &state->rooms.data[i];
+		ng_room_t *room = &state->rooms.data[i];
 		vm_call_table_func_a(room->table, NG_STRING("receivePostLoadGame"), 0, 0);
 	}
 
@@ -561,7 +561,7 @@ static savegame_value_t savegame_save_value_impl(ng_string_t value_key, ng_value
 					return (savegame_value_t){ .value = ng_null(), .valid = 0 };
 
 				int room_id = ng_dict_int(dict, NG_STRING("_room_id"));
-				ng_room* room = ng_room_by_id(room_id);
+				ng_room_t* room = room_by_id(room_id);
 				if(!room) {
 					// object not attached to any known room: cannot be referenced
 					return (savegame_value_t){ .value = ng_null(), .valid = 0 };
@@ -603,7 +603,7 @@ static savegame_value_t savegame_save_value_impl(ng_string_t value_key, ng_value
 	return (savegame_value_t){ .value = ng_null(), .valid = 0 };
 }
 
-static ng_value_t obj_to_dict(entity_t *entity) {
+static ng_value_t savegame_entity_to_dict(entity_t *entity) {
 	ng_value_t result = ng_dictionary(state->arena);
 	ng_dictionary_t *dict = ng_dict(result);
 
@@ -689,7 +689,7 @@ static ng_value_t obj_to_dict(entity_t *entity) {
 	return result;
 }
 
-static ng_value_t room_to_dict(ng_room *room) {
+static ng_value_t savegame_room_to_dict(ng_room_t *room) {
 	ng_value_t result = ng_dictionary(state->arena);
 	ng_dictionary_t *dict = ng_dict(result);
 
@@ -714,7 +714,7 @@ static ng_value_t room_to_dict(ng_room *room) {
 	for (uint32_t i = 0; i < room->entities.count; i++) {
 		entity_t *entity = room->entities.data[i];
 		if (!entity->temporary && (entity->type == ENTITY_TYPE_OBJECT || entity->type == ENTITY_TYPE_PROP)) {
-			ng_arr_append(state->arena, ng_arr(objects_array), obj_to_dict(entity));
+			ng_arr_append(state->arena, ng_arr(objects_array), savegame_entity_to_dict(entity));
 		}
 	}
 	ng_dict_set(state->arena, dict, NG_STRING("objects"), objects_array);
@@ -725,7 +725,7 @@ static ng_value_t room_to_dict(ng_room *room) {
 static ng_value_t savegame_create_save_dictionary(void) {
 	vm_call_root_func_a(NG_STRING("_receivePreSaveGame"), 0, 0, 0);
 	for (uint32_t i = 0; i < state->rooms.count; i++) {
-		ng_room *room = &state->rooms.data[i];
+		ng_room_t *room = &state->rooms.data[i];
 		vm_call_table_func_a(room->table, NG_STRING("receivePreSaveGame"), 0, 0);
 	}
 
@@ -784,8 +784,8 @@ static ng_value_t savegame_create_save_dictionary(void) {
 	// save rooms
 	ng_value_t rooms_array = ng_array(state->arena);
 	for (uint32_t i = 0; i < state->rooms.count; i++) {
-		ng_room *room = &state->rooms.data[i];
-		ng_arr_append(state->arena, ng_arr(rooms_array), room_to_dict(room));
+		ng_room_t *room = &state->rooms.data[i];
+		ng_arr_append(state->arena, ng_arr(rooms_array), savegame_room_to_dict(room));
 	}
 	ng_dict_set(state->arena, dict, NG_STRING("rooms"), rooms_array);
 
@@ -794,7 +794,7 @@ static ng_value_t savegame_create_save_dictionary(void) {
 	for (uint32_t i = 0; i < state->entities.count; i++) {
 		entity_t *entity = &state->entities.data[i];
 		if (entity->type == ENTITY_TYPE_ACTOR) {
-			ng_arr_append(state->arena, ng_arr(actors_array), obj_to_dict(entity));
+			ng_arr_append(state->arena, ng_arr(actors_array), savegame_entity_to_dict(entity));
 		}
 	}
 	ng_dict_set(state->arena, dict, NG_STRING("actors"), actors_array);
@@ -807,7 +807,7 @@ static ng_value_t savegame_create_save_dictionary(void) {
 
 	// save inventory
 	ng_value_t inventory_dict = ng_dictionary(state->arena);
-	ng_value_t *inv_result = find_raw_value(root_table, NG_STRING("Inventory"));
+	ng_value_t *inv_result = vm_find_raw_value(root_table, NG_STRING("Inventory"));
 	if (inv_result && inv_result->type == NGDictionary) {
 		ng_dictionary_t *inv_table = ng_dict(*inv_result);
 		ng_dict_iter_t inv_iter = ng_dict_iter(inv_table);
@@ -850,9 +850,9 @@ static void savegame_save_to_slot(int32_t slot) {
 		// save savegame data to buffer and encrypt it
 		uint8_t *buffer = ARENA_ALLOC_ARRAY(state->temp_arena, uint8_t, MB(2));
 		ng_mem_stream_t mem_ctx;
-		ng_stream_writer stream = ng_mem_stream(&mem_ctx, buffer, MB(2));
+		ng_stream_writer_t stream = ng_mem_stream(&mem_ctx, buffer, MB(2));
 
-		ng_pack_writer writer = {0};
+		ng_pack_writer_t writer = {0};
 		writer.arena = state->temp_arena;
 		writer.string_dict = NULL;
 		ng_pack_write_dict(&writer, &stream, state->save.save_dict);

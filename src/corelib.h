@@ -1,4 +1,4 @@
-static int32_t cmdDump(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_dump(dink_thread_t *thread, uint32_t num_params) {
 	ng_value_t p = vm_get(thread, 0);
 	dump(p, 0);
 	ng_log("(");
@@ -13,12 +13,12 @@ static int32_t cmdDump(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdRootTable(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_root_table(dink_thread_t *thread, uint32_t num_params) {
 	vm_push(thread, state->vm.root_table);
 	return 1;
 }
 
-static int32_t cmdSizeof(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_sizeof(dink_thread_t *thread, uint32_t num_params) {
 	ng_value_t p = vm_get(thread, 0);
 	int result;
 	switch (p.type) {
@@ -44,7 +44,7 @@ static int32_t cmdSizeof(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdPoint(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_point(dink_thread_t *thread, uint32_t num_params) {
 	ng_value_t x = vm_get(thread, 0);
 	ng_value_t y = vm_get(thread, 1);
 	float fx = to_float(x);
@@ -53,21 +53,21 @@ static int32_t cmdPoint(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdPointx(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_pointx(dink_thread_t *thread, uint32_t num_params) {
 	ng_value_t p = vm_get(thread, 0);
 	float x = ng_pt(p).x;
 	vm_push(thread, ng_integer(x));
 	return 1;
 }
 
-static int32_t cmdPointy(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_pointy(dink_thread_t *thread, uint32_t num_params) {
 	ng_value_t p = vm_get(thread, 0);
 	float y = ng_pt(p).y;
 	vm_push(thread, ng_integer(y));
 	return 1;
 }
 
-static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_print(dink_thread_t *thread, uint32_t num_params) {
 	for (uint32_t i = 0; i < num_params; i++) {
 		dumpf(stdout, vm_get(thread, i), 0);
 	}
@@ -75,7 +75,7 @@ static int32_t cmdPrint(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdError(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_error(dink_thread_t *thread, uint32_t num_params) {
 	printf("*** ERROR:\n");
 	for (uint32_t i = 0; i < num_params; i++) {
 		dump(vm_get(thread, i), 0);
@@ -85,14 +85,14 @@ static int32_t cmdError(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdSetDelegate(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_set_delegate(dink_thread_t *thread, uint32_t num_params) {
 	ng_dictionary_t *table1 = ng_dict(vm_get(thread, 0));
 	ng_value_t table2 = vm_get(thread, 1);
 	table1->delegate_table = table2;
 	return 0;
 }
 
-static int32_t cmdArray(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_array(dink_thread_t *thread, uint32_t num_params) {
 	int size = num_params == 0 ? 0 : ng_int(vm_get(thread, 0));
 	ng_value_t v = num_params == 2 ? vm_get(thread, 1) : ng_null();
 	ng_value_t array = ng_array_with_size(state->arena, size, v);
@@ -100,21 +100,21 @@ static int32_t cmdArray(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdDumpStack(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_dump_stack(dink_thread_t *thread, uint32_t num_params) {
 	vm_dump_callstack(thread);
 	return 0;
 }
 
 static void corelib_init(void) {
-	vm_add_native_func("dumpvar", 1, 1, cmdDump);
-	vm_add_native_func("roottable", 0, 0, cmdRootTable);
-	vm_add_native_func("point", 2, 2, cmdPoint);
-	vm_add_native_func("pointx", 1, 1, cmdPointx);
-	vm_add_native_func("pointy", 1, 1, cmdPointy);
-	vm_add_native_func("sizeof", 1, 1, cmdSizeof);
-	vm_add_native_func("error", 1, 0x63, cmdError);
-	vm_add_native_func("print", 1, 0x63, cmdPrint);
-	vm_add_native_func("setdelegate", 2, 2, cmdSetDelegate);
-	vm_add_native_func("array", 1, 2, cmdArray);
-	vm_add_native_func("dumpstack", 0, 0, cmdDumpStack);
+	vm_add_native_func("dumpvar", 1, 1, cmd_dump);
+	vm_add_native_func("roottable", 0, 0, cmd_root_table);
+	vm_add_native_func("point", 2, 2, cmd_point);
+	vm_add_native_func("pointx", 1, 1, cmd_pointx);
+	vm_add_native_func("pointy", 1, 1, cmd_pointy);
+	vm_add_native_func("sizeof", 1, 1, cmd_sizeof);
+	vm_add_native_func("error", 1, 0x63, cmd_error);
+	vm_add_native_func("print", 1, 0x63, cmd_print);
+	vm_add_native_func("setdelegate", 2, 2, cmd_set_delegate);
+	vm_add_native_func("array", 1, 2, cmd_array);
+	vm_add_native_func("dumpstack", 0, 0, cmd_dump_stack);
 }

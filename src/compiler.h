@@ -1,53 +1,53 @@
 #define MAX_CONST_DICT 1024
 
 static struct {
-	dk_compiler compiler;
+	dk_compiler_t compiler;
 } cmp_state;
 
-typedef struct dk_const_entry {
+typedef struct dk_const_entry_t {
 	ng_string_t name;
-	dk_const_expr expr;
-} dk_const_entry;
+	dk_const_expr_t expr;
+} dk_const_entry_t;
 
-static dk_const_entry cmp_const_dict[MAX_CONST_DICT];
+static dk_const_entry_t cmp_const_dict[MAX_CONST_DICT];
 static uint32_t cmp_const_dict_count;
 
-static void cmp_compile(arena_t *arena, ng_string_t filename, ng_pack_data data);
+static void cmp_compile(arena_t *arena, ng_string_t filename, ng_pack_data_t data);
 #if 0
 static void dump_func(dk_func_t * func);
 #endif
 
-static void cmp_add_opcode(dk_opcodes *opcodes, uint32_t line_number, uint32_t op);
-static void cmp_add_opcode1(dk_opcodes *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1);
-static void cmp_add_opcode2(dk_opcodes *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1, uint32_t operand2);
-static void cmp_add_opcode3(dk_opcodes *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1, uint32_t operand2, ng_string_t comment);
-static uint32_t cmp_func_add_const(dk_func_t *func, dk_const_expr *const_expr);
+static void cmp_add_opcode(dk_opcodes_t *opcodes, uint32_t line_number, uint32_t op);
+static void cmp_add_opcode1(dk_opcodes_t *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1);
+static void cmp_add_opcode2(dk_opcodes_t *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1, uint32_t operand2);
+static void cmp_add_opcode3(dk_opcodes_t *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1, uint32_t operand2, ng_string_t comment);
+static uint32_t cmp_func_add_const(dk_func_t *func, dk_const_expr_t *const_expr);
 static uint32_t cmp_func_add_const_int(dk_func_t *func, int32_t value);
 static uint32_t cmp_func_add_const_string(dk_func_t *func, ng_string_t value);
 static uint32_t cmp_func_add_const_float(dk_func_t *func, float value);
-static dk_local_variable *cmp_func_add_local(dk_func_t *func, ng_string_t var_name);
-static dk_local_variable *cmp_get_local_var(dk_func_t *func, ng_string_t name);
-static int32_t cmp_get_local_upvar(dk_func_t *func, ng_string_t name, dk_local_variable **var, uint32_t *upvar_depth);
-static dk_const_expr *cmp_const_dict_find(ng_string_t name);
-static void cmp_const_dict_add(ng_string_t name, dk_const_expr expr);
-uint32_t cmp_opcode_data(dk_opcode *opcode);
+static dk_local_variable_t *cmp_func_add_local(dk_func_t *func, ng_string_t var_name);
+static dk_local_variable_t *cmp_get_local_var(dk_func_t *func, ng_string_t name);
+static int32_t cmp_get_local_upvar(dk_func_t *func, ng_string_t name, dk_local_variable_t **var, uint32_t *upvar_depth);
+static dk_const_expr_t *cmp_const_dict_find(ng_string_t name);
+static void cmp_const_dict_add(ng_string_t name, dk_const_expr_t expr);
+uint32_t cmp_opcode_data(dk_opcode_t *opcode);
 
-static void cmp_const_exp_emit(dk_const_expr *const_expr, dk_opcodes *opcodes);
-static void cmp_symbol_exp_emit(dk_symbol_expr *symbol_expr, dk_opcodes *opcodes);
-static void cmp_func_call_exp_emit(dk_func_call_expr *func_call_expr, dk_opcodes *opcodes);
-static void cmp_math_exp_emit(dk_math_expr *math_expr, dk_opcodes *opcodes);
-static void cmp_ternary_emit(dk_ternary_expr *ternary_expr, dk_opcodes *opcodes);
-static void cmp_array_emit(dk_array_expr *array_expr, dk_opcodes *opcodes);
-static void cmp_table_emit(dk_table_expr *table_expr, dk_opcodes *opcodes);
-static void cmp_exp_emit(dk_expr *expr, dk_opcodes *opcodes);
+static void cmp_const_exp_emit(dk_const_expr_t *const_expr, dk_opcodes_t *opcodes);
+static void cmp_symbol_exp_emit(dk_symbol_expr_t *symbol_expr, dk_opcodes_t *opcodes);
+static void cmp_func_call_exp_emit(dk_func_call_expr_t *func_call_expr, dk_opcodes_t *opcodes);
+static void cmp_math_exp_emit(dk_math_expr_t *math_expr, dk_opcodes_t *opcodes);
+static void cmp_ternary_emit(dk_ternary_expr_t *ternary_expr, dk_opcodes_t *opcodes);
+static void cmp_array_emit(dk_array_expr_t *array_expr, dk_opcodes_t *opcodes);
+static void cmp_table_emit(dk_table_expr_t *table_expr, dk_opcodes_t *opcodes);
+static void cmp_exp_emit(dk_expr_t *expr, dk_opcodes_t *opcodes);
 
-static void cmp_if_statement_emit(dk_if_statement *if_stmt, dk_opcodes *opcodes);
-static void cmp_local_statement_emit(dk_local_statement *local, dk_opcodes *opcodes);
-static void cmp_return_statement_emit(dk_return_statement *return_statement, dk_opcodes *opcodes);
-static void cmp_statements_emit(dk_statements *statements, dk_opcodes *opcodes);
-static void cmp_add_return(dk_statements *statements);
+static void cmp_if_statement_emit(dk_if_statement_t *if_stmt, dk_opcodes_t *opcodes);
+static void cmp_local_statement_emit(dk_local_statement_t *local, dk_opcodes_t *opcodes);
+static void cmp_return_statement_emit(dk_return_statement_t *return_statement, dk_opcodes_t *opcodes);
+static void cmp_statements_emit(dk_statements_t *statements, dk_opcodes_t *opcodes);
+static void cmp_add_return(dk_statements_t *statements);
 
-static dk_const_expr *cmp_const_dict_find(ng_string_t name) {
+static dk_const_expr_t *cmp_const_dict_find(ng_string_t name) {
 	for (uint32_t i = 0; i < cmp_const_dict_count; i++) {
 		if (str_equals(cmp_const_dict[i].name, name)) {
 			return &cmp_const_dict[i].expr;
@@ -56,20 +56,20 @@ static dk_const_expr *cmp_const_dict_find(ng_string_t name) {
 	return 0;
 }
 
-static void cmp_const_dict_add(ng_string_t name, dk_const_expr expr) {
+static void cmp_const_dict_add(ng_string_t name, dk_const_expr_t expr) {
 	if (cmp_const_dict_find(name)) {
 		fprintf(stderr, "const %.*s already defined.\n", (int)name.size, name.data);
 		NG_ASSERT(0 && "const already defined.");
 	}
 	NG_ASSERT(cmp_const_dict_count < MAX_CONST_DICT && "Too many constants");
-	dk_const_entry *entry = &cmp_const_dict[cmp_const_dict_count++];
+	dk_const_entry_t *entry = &cmp_const_dict[cmp_const_dict_count++];
 	entry->name = name;
 	entry->expr = expr;
 	entry->expr.line_number = 0xffffffff;
 }
 
 // static void cmp_const_dict_add_bool(ng_string_t name, int32_t value) {
-// 	cmp_const_dict_add(name, (dk_const_expr){.type = DK_CONST_INT, .int_value = value});
+// 	cmp_const_dict_add(name, (dk_const_expr_t){.type = DK_CONST_INT, .int_value = value});
 // }
 
 static dk_func_t *cmp_current_func(void) {
@@ -81,27 +81,27 @@ static void cmp_set_current_func(dk_func_t *func) {
 	cmp_state.compiler.current_func = func;
 }
 
-static void cmp_add_opcode(dk_opcodes *opcodes, uint32_t line_number, uint32_t op) {
+static void cmp_add_opcode(dk_opcodes_t *opcodes, uint32_t line_number, uint32_t op) {
 	NG_ASSERT(opcodes->count < MAX_OPCODES);
-	opcodes->opcodes[opcodes->count++] = (dk_opcode){.op = op, .operand1 = 0, .operand2 = 0, .line_number = line_number};
+	opcodes->opcodes[opcodes->count++] = (dk_opcode_t){.op = op, .operand1 = 0, .operand2 = 0, .line_number = line_number};
 }
 
-static void cmp_add_opcode1(dk_opcodes *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1) {
+static void cmp_add_opcode1(dk_opcodes_t *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1) {
 	NG_ASSERT(opcodes->count < MAX_OPCODES);
-	opcodes->opcodes[opcodes->count++] = (dk_opcode){.op = op, .operand1 = operand1, .operand2 = 0, .line_number = line_number};
+	opcodes->opcodes[opcodes->count++] = (dk_opcode_t){.op = op, .operand1 = operand1, .operand2 = 0, .line_number = line_number};
 }
 
-static void cmp_add_opcode2(dk_opcodes *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1, uint32_t operand2) {
+static void cmp_add_opcode2(dk_opcodes_t *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1, uint32_t operand2) {
 	NG_ASSERT(opcodes->count < MAX_OPCODES);
-	opcodes->opcodes[opcodes->count++] = (dk_opcode){.op = op, .operand1 = operand1, .operand2 = operand2, .line_number = line_number};
+	opcodes->opcodes[opcodes->count++] = (dk_opcode_t){.op = op, .operand1 = operand1, .operand2 = operand2, .line_number = line_number};
 }
 
-static void cmp_add_opcode3(dk_opcodes *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1, uint32_t operand2, ng_string_t comment) {
+static void cmp_add_opcode3(dk_opcodes_t *opcodes, uint32_t line_number, uint32_t op, uint32_t operand1, uint32_t operand2, ng_string_t comment) {
 	NG_ASSERT(opcodes->count < MAX_OPCODES);
-	opcodes->opcodes[opcodes->count++] = (dk_opcode){.op = op, .operand1 = operand1, .operand2 = operand2, .line_number = line_number, .comment = comment};
+	opcodes->opcodes[opcodes->count++] = (dk_opcode_t){.op = op, .operand1 = operand1, .operand2 = operand2, .line_number = line_number, .comment = comment};
 }
 
-static void cmp_const_exp_emit(dk_const_expr *const_expr, dk_opcodes *opcodes) {
+static void cmp_const_exp_emit(dk_const_expr_t *const_expr, dk_opcodes_t *opcodes) {
 	if (const_expr->type == DK_CONST_NULL) {
 		cmp_add_opcode(opcodes, const_expr->line_number, OP_PUSH_NULL);
 		return;
@@ -111,7 +111,7 @@ static void cmp_const_exp_emit(dk_const_expr *const_expr, dk_opcodes *opcodes) {
 }
 
 static void cmp_add_break_continue_labels(ng_string_t break_label, ng_string_t continue_label) {
-	dk_compiler *compiler = cmp_current_compiler();
+	dk_compiler_t *compiler = cmp_current_compiler();
 	NG_ASSERT(compiler->break_label_count < MAX_BREAKS);
 	NG_ASSERT(compiler->continue_label_count < MAX_CONTINUES);
 	if (break_label.size) {
@@ -123,7 +123,7 @@ static void cmp_add_break_continue_labels(ng_string_t break_label, ng_string_t c
 }
 
 static void cmp_pop_break_continue_labels(void) {
-	dk_compiler *compiler = cmp_current_compiler();
+	dk_compiler_t *compiler = cmp_current_compiler();
 	if (compiler->break_label_count > 0) {
 		compiler->break_label_count--;
 	}
@@ -132,7 +132,7 @@ static void cmp_pop_break_continue_labels(void) {
 	}
 }
 
-static void cmp_symbol_exp_emit(dk_symbol_expr *symbol_expr, dk_opcodes *opcodes) {
+static void cmp_symbol_exp_emit(dk_symbol_expr_t *symbol_expr, dk_opcodes_t *opcodes) {
 	dk_func_t *func = cmp_current_func();
 	uint32_t line = symbol_expr->line_number;
 	uint32_t const_idx = cmp_func_add_const_string(func, symbol_expr->name);
@@ -149,7 +149,7 @@ static void cmp_symbol_exp_emit(dk_symbol_expr *symbol_expr, dk_opcodes *opcodes
 		return;
 	}
 	// not resolved at parse time: resolve now
-	dk_local_variable *var = cmp_get_local_var(func, symbol_expr->name);
+	dk_local_variable_t *var = cmp_get_local_var(func, symbol_expr->name);
 	if (var) {
 		cmp_add_opcode3(opcodes, line, OP_PUSH_LOCAL, var->slot, 0, symbol_expr->name);
 		return;
@@ -162,7 +162,7 @@ static void cmp_symbol_exp_emit(dk_symbol_expr *symbol_expr, dk_opcodes *opcodes
 	cmp_add_opcode3(opcodes, line, OP_PUSH_VAR, const_idx, 0, symbol_expr->name);
 }
 
-static void cmp_func_call_exp_emit(dk_func_call_expr *func_call_expr, dk_opcodes *opcodes) {
+static void cmp_func_call_exp_emit(dk_func_call_expr_t *func_call_expr, dk_opcodes_t *opcodes) {
 	for (uint32_t i = 0; i < func_call_expr->arg_count; i++) {
 		NG_ASSERT(i < sizeof(func_call_expr->args));
 		cmp_exp_emit(func_call_expr->args[i], opcodes);
@@ -174,7 +174,7 @@ static void cmp_func_call_exp_emit(dk_func_call_expr *func_call_expr, dk_opcodes
 	cmp_add_opcode1(opcodes, func_call_expr->line_number, OP_FCALL, func_call_expr->arg_count);
 }
 
-static dk_local_variable *cmp_get_local_var(dk_func_t *func, ng_string_t name) {
+static dk_local_variable_t *cmp_get_local_var(dk_func_t *func, ng_string_t name) {
 	for (uint32_t i = 0; i < func->local_count; i++) {
 		if (func->locals[i].name.size == name.size && memcmp(func->locals[i].name.data, name.data, name.size) == 0) {
 			return &func->locals[i];
@@ -183,11 +183,11 @@ static dk_local_variable *cmp_get_local_var(dk_func_t *func, ng_string_t name) {
 	return 0;
 }
 
-static int32_t cmp_get_local_upvar(dk_func_t *func, ng_string_t name, dk_local_variable **var, uint32_t *upvar_depth) {
+static int32_t cmp_get_local_upvar(dk_func_t *func, ng_string_t name, dk_local_variable_t **var, uint32_t *upvar_depth) {
 	uint32_t depth = 0;
 	for (dk_func_t *parent = func->parent_func; parent; parent = parent->parent_func) {
 		depth++;
-		dk_local_variable *v = cmp_get_local_var(parent, name);
+		dk_local_variable_t *v = cmp_get_local_var(parent, name);
 		if (v) {
 			*var = v;
 			*upvar_depth = depth;
@@ -197,7 +197,7 @@ static int32_t cmp_get_local_upvar(dk_func_t *func, ng_string_t name, dk_local_v
 	return -1;
 }
 
-static void cmp_emit_push_var_ref(dk_expr *expr, dk_opcodes *opcodes) {
+static void cmp_emit_push_var_ref(dk_expr_t *expr, dk_opcodes_t *opcodes) {
 	if (expr->type != DK_EXPR_SYMBOL) {
 		cmp_exp_emit(expr, opcodes); // push variable value
 		if (opcodes->opcodes[opcodes->count - 1].op == OP_INDEX) {
@@ -221,7 +221,7 @@ static void cmp_emit_push_var_ref(dk_expr *expr, dk_opcodes *opcodes) {
 		return;
 	}
 
-	dk_local_variable *local_var = cmp_get_local_var(cmp_current_func(), expr->symbol->name);
+	dk_local_variable_t *local_var = cmp_get_local_var(cmp_current_func(), expr->symbol->name);
 	if (!local_var) {
 		cmp_add_opcode3(opcodes, expr->symbol->line_number, OP_PUSH_VARREF, cmp_func_add_const_string(cmp_current_func(), expr->symbol->name), 0, expr->symbol->name);
 		return;
@@ -235,7 +235,7 @@ static void cmp_emit_push_var_ref(dk_expr *expr, dk_opcodes *opcodes) {
 	cmp_add_opcode3(opcodes, expr->symbol->line_number, OP_PUSH_UPVARREF, expr->symbol->local, expr->symbol->upvar_depth, local_var->name);
 }
 
-static void cmp_math_exp_emit(dk_math_expr *math_expr, dk_opcodes *opcodes) {
+static void cmp_math_exp_emit(dk_math_expr_t *math_expr, dk_opcodes_t *opcodes) {
 	if (math_expr->op == DK_MATH_PLUSPLUS || math_expr->op == DK_MATH_MINUSMINUS) {
 		cmp_exp_emit(math_expr->left, opcodes);
 		cmp_emit_push_var_ref(math_expr->left, opcodes);
@@ -365,7 +365,7 @@ static void cmp_math_exp_emit(dk_math_expr *math_expr, dk_opcodes *opcodes) {
 	}
 }
 
-static void cmp_ternary_emit(dk_ternary_expr *ternary_expr, dk_opcodes *opcodes) {
+static void cmp_ternary_emit(dk_ternary_expr_t *ternary_expr, dk_opcodes_t *opcodes) {
 	uint32_t line = ternary_expr->line_number;
 
 	// a ?: b
@@ -405,7 +405,7 @@ static void cmp_ternary_emit(dk_ternary_expr *ternary_expr, dk_opcodes *opcodes)
 	cmp_add_opcode3(opcodes, line, _OP_COMMENT_, 0, 0, ternary_expr->label_exit);
 }
 
-static void cmp_array_emit(dk_array_expr *array_expr, dk_opcodes *opcodes) {
+static void cmp_array_emit(dk_array_expr_t *array_expr, dk_opcodes_t *opcodes) {
 	for (uint32_t i = 0; i < array_expr->element_count; i++) {
 		cmp_exp_emit(array_expr->elements[i], opcodes);
 	}
@@ -414,7 +414,7 @@ static void cmp_array_emit(dk_array_expr *array_expr, dk_opcodes *opcodes) {
 	cmp_add_opcode1(opcodes, array_expr->line_number, OP_NEW_ARRAY, operand1);
 }
 
-static void cmp_table_emit(dk_table_expr *table_expr, dk_opcodes *opcodes) {
+static void cmp_table_emit(dk_table_expr_t *table_expr, dk_opcodes_t *opcodes) {
 	cmp_add_opcode(opcodes, table_expr->line_number, OP_NEW_TABLE);
 	for (uint32_t i = 0; i < table_expr->element_count; i++) {
 		cmp_add_opcode(opcodes, table_expr->line_number, OP_DUP_TOP);
@@ -425,7 +425,7 @@ static void cmp_table_emit(dk_table_expr *table_expr, dk_opcodes *opcodes) {
 	cmp_add_opcode1(opcodes, table_expr->line_number, OP_NEW_TABLE, 1);
 }
 
-static void cmp_func_def_func_exp_emit(dk_def_func_expr *func_def_expr, dk_opcodes *opcodes) {
+static void cmp_func_def_func_exp_emit(dk_def_func_expr_t *func_def_expr, dk_opcodes_t *opcodes) {
 	uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), func_def_expr->guid);
 	cmp_add_opcode3(opcodes, func_def_expr->line_number, OP_PUSH_FUNCTION, operand1, 0, func_def_expr->guid);
 	operand1 = cmp_func_add_const_string(cmp_current_func(), func_def_expr->guid);
@@ -438,7 +438,7 @@ static void cmp_func_def_func_exp_emit(dk_def_func_expr *func_def_expr, dk_opcod
 	cmp_set_current_func(current_func);
 }
 
-static void cmp_exp_emit(dk_expr *expr, dk_opcodes *opcodes) {
+static void cmp_exp_emit(dk_expr_t *expr, dk_opcodes_t *opcodes) {
 	switch (expr->type) {
 	case DK_EXPR_CONST:
 		cmp_const_exp_emit(expr->const_expr, opcodes);
@@ -469,7 +469,7 @@ static void cmp_exp_emit(dk_expr *expr, dk_opcodes *opcodes) {
 	}
 }
 
-static void cmp_func_def_emit(dk_func_def_statement *func_def, dk_opcodes *opcodes) {
+static void cmp_func_def_emit(dk_func_def_statement_t *func_def, dk_opcodes_t *opcodes) {
 	uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), func_def->guid);
 	cmp_add_opcode3(opcodes, func_def->line_number, OP_PUSH_FUNCTION, operand1, 0, func_def->guid);
 
@@ -488,7 +488,7 @@ static void cmp_func_def_emit(dk_func_def_statement *func_def, dk_opcodes *opcod
 	cmp_set_current_func(current_func);
 }
 
-static void cmp_if_statement_emit(dk_if_statement *if_stmt, dk_opcodes *opcodes) {
+static void cmp_if_statement_emit(dk_if_statement_t *if_stmt, dk_opcodes_t *opcodes) {
 	ng_string_t comment = if_stmt->else_branch ? if_stmt->else_label : if_stmt->end_label;
 	cmp_exp_emit(if_stmt->condition, opcodes);
 	cmp_add_opcode3(opcodes, if_stmt->line_number, OP_JUMP_FALSE, 0, 0, comment);
@@ -501,7 +501,7 @@ static void cmp_if_statement_emit(dk_if_statement *if_stmt, dk_opcodes *opcodes)
 	cmp_add_opcode3(opcodes, if_stmt->line_number, _OP_COMMENT_, 0, 0, if_stmt->end_label);
 }
 
-static void cmp_for_init_emit(dk_for_statement *for_stmt, dk_opcodes *opcodes) {
+static void cmp_for_init_emit(dk_for_statement_t *for_stmt, dk_opcodes_t *opcodes) {
 	if (for_stmt->var->type != DK_EXPR_SYMBOL) {
 		cmp_exp_emit(for_stmt->from, opcodes);
 		cmp_exp_emit(for_stmt->var, opcodes);
@@ -511,12 +511,12 @@ static void cmp_for_init_emit(dk_for_statement *for_stmt, dk_opcodes *opcodes) {
 		return;
 	}
 
-	dk_symbol_expr *sym = for_stmt->var->symbol;
+	dk_symbol_expr_t *sym = for_stmt->var->symbol;
 	cmp_exp_emit(for_stmt->from, opcodes);
 	if (!sym->global) {
 		uint32_t operand2 = sym->local;
 		if (!((operand2 + 1) & 0xfffffeff)) {
-			dk_local_variable *local = cmp_get_local_var(cmp_current_func(), sym->name);
+			dk_local_variable_t *local = cmp_get_local_var(cmp_current_func(), sym->name);
 			if (!local) {
 				uint32_t operand1 = cmp_func_add_const_string(cmp_current_func(), sym->name);
 				cmp_add_opcode3(opcodes, for_stmt->line_number, OP_STORE_VAR, operand1, 0, sym->name);
@@ -537,7 +537,7 @@ static void cmp_for_init_emit(dk_for_statement *for_stmt, dk_opcodes *opcodes) {
 	}
 }
 
-static void cmp_simple_for_statement_emit(dk_for_statement *for_stmt, dk_opcodes *opcodes) {
+static void cmp_simple_for_statement_emit(dk_for_statement_t *for_stmt, dk_opcodes_t *opcodes) {
 	cmp_for_init_emit(for_stmt, opcodes);
 
 	int32_t step_value;
@@ -568,7 +568,7 @@ static void cmp_simple_for_statement_emit(dk_for_statement *for_stmt, dk_opcodes
 	cmp_add_opcode3(opcodes, for_stmt->line_number, _OP_COMMENT_, 0, 0, for_stmt->label_exit);
 }
 
-static void cmp_for_statement_emit(dk_for_statement *for_stmt, dk_opcodes *opcodes) {
+static void cmp_for_statement_emit(dk_for_statement_t *for_stmt, dk_opcodes_t *opcodes) {
 	if (!for_stmt->step) {
 		cmp_simple_for_statement_emit(for_stmt, opcodes);
 		return;
@@ -589,18 +589,18 @@ static void cmp_for_statement_emit(dk_for_statement *for_stmt, dk_opcodes *opcod
 	cmp_add_opcode3(opcodes, for_stmt->line_number, _OP_COMMENT_, 0, 0, for_stmt->label_exit);
 }
 
-static void cmp_foreach_statement_emit(dk_foreach_statement *foreach_stmt, dk_opcodes *opcodes) {
-	dk_compiler *compiler = cmp_current_compiler();
+static void cmp_foreach_statement_emit(dk_foreach_statement_t *foreach_stmt, dk_opcodes_t *opcodes) {
+	dk_compiler_t *compiler = cmp_current_compiler();
 	dk_func_t *func = cmp_current_func();
 
 	compiler->label_index++;
-	dk_local_variable *index_var = cmp_func_add_local(func, str_format(compiler->arena, "@index_var%d@", compiler->label_index));
+	dk_local_variable_t *index_var = cmp_func_add_local(func, str_format(compiler->arena, "@index_var%d@", compiler->label_index));
 	foreach_stmt->index_var = index_var;
 	uint32_t operand1 = cmp_func_add_const_int(func, 0);
 	cmp_add_opcode2(opcodes, foreach_stmt->line_number, OP_SET_LOCAL, operand1, index_var->slot);
 
 	compiler->label_index++;
-	dk_local_variable *container_var = cmp_func_add_local(func, str_format(compiler->arena, "@container_var%d@", compiler->label_index));
+	dk_local_variable_t *container_var = cmp_func_add_local(func, str_format(compiler->arena, "@container_var%d@", compiler->label_index));
 	foreach_stmt->container_var = container_var;
 	cmp_exp_emit(foreach_stmt->container_expr, opcodes);
 	cmp_add_opcode3(opcodes, foreach_stmt->line_number, OP_STORE_LOCAL, container_var->slot, 0, container_var->name);
@@ -621,7 +621,7 @@ static void cmp_foreach_statement_emit(dk_foreach_statement *foreach_stmt, dk_op
 			uint32_t operand1_2 = foreach_stmt->key_var->symbol->local;
 			// TODO: check this
 			if (!operand1_2) {
-				dk_local_variable *local_var = cmp_get_local_var(func, foreach_stmt->key_var->symbol->name);
+				dk_local_variable_t *local_var = cmp_get_local_var(func, foreach_stmt->key_var->symbol->name);
 				if (!local_var) {
 					uint32_t operand1_2 = cmp_func_add_const_string(func, foreach_stmt->key_var->symbol->name);
 					cmp_add_opcode3(opcodes, foreach_stmt->line_number, OP_STORE_VAR, operand1_2, 0, foreach_stmt->key_var->symbol->name);
@@ -652,7 +652,7 @@ static void cmp_foreach_statement_emit(dk_foreach_statement *foreach_stmt, dk_op
 		uint32_t operand1_2 = foreach_stmt->value_var->symbol->local;
 		// TODO: check this
 		if (!operand1_2) {
-			dk_local_variable *local_var = cmp_get_local_var(func, foreach_stmt->value_var->symbol->name);
+			dk_local_variable_t *local_var = cmp_get_local_var(func, foreach_stmt->value_var->symbol->name);
 			if (!local_var) {
 				uint32_t operand1_2 = cmp_func_add_const_string(func, foreach_stmt->value_var->symbol->name);
 				cmp_add_opcode3(opcodes, foreach_stmt->line_number, OP_STORE_VAR, operand1_2, 0, foreach_stmt->value_var->symbol->name);
@@ -680,7 +680,7 @@ static void cmp_foreach_statement_emit(dk_foreach_statement *foreach_stmt, dk_op
 	cmp_add_opcode1(opcodes, foreach_stmt->line_number, OP_NULL_LOCAL, foreach_stmt->container_var->slot);
 }
 
-static void cmp_while_statement_emit(dk_while_statement *while_stmt, dk_opcodes *opcodes) {
+static void cmp_while_statement_emit(dk_while_statement_t *while_stmt, dk_opcodes_t *opcodes) {
 	cmp_add_opcode3(opcodes, while_stmt->line_number, _OP_COMMENT_, 0, 0, while_stmt->label_top);
 	cmp_exp_emit(while_stmt->condition, opcodes);
 	cmp_add_opcode3(opcodes, while_stmt->line_number, OP_JUMP_FALSE, 0, 0, while_stmt->label_exit);
@@ -691,7 +691,7 @@ static void cmp_while_statement_emit(dk_while_statement *while_stmt, dk_opcodes 
 	cmp_add_opcode3(opcodes, while_stmt->line_number, _OP_COMMENT_, 0, 0, while_stmt->label_exit);
 }
 
-static void cmp_do_while_statement_emit(dk_do_statement *do_stmt, dk_opcodes *opcodes) {
+static void cmp_do_while_statement_emit(dk_do_statement_t *do_stmt, dk_opcodes_t *opcodes) {
 	cmp_add_opcode3(opcodes, do_stmt->line_number, _OP_COMMENT_, 0, 0, do_stmt->label_top);
 	cmp_add_break_continue_labels(do_stmt->label_exit, do_stmt->label_next);
 	cmp_statements_emit(do_stmt->body, opcodes);
@@ -708,26 +708,26 @@ static void cmp_do_while_statement_emit(dk_do_statement *do_stmt, dk_opcodes *op
 	cmp_add_opcode3(opcodes, do_stmt->line_number, _OP_COMMENT_, 0, 0, do_stmt->label_exit);
 }
 
-static void cmp_break_statement_emit(dk_opcodes *opcodes, uint32_t line_number) {
-	dk_compiler *compiler = cmp_current_compiler();
+static void cmp_break_statement_emit(dk_opcodes_t *opcodes, uint32_t line_number) {
+	dk_compiler_t *compiler = cmp_current_compiler();
 	NG_ASSERT(compiler->break_label_count > 0 && "Break statement not within a loop or switch");
 	ng_string_t label = compiler->break_labels[compiler->break_label_count - 1];
 	cmp_add_opcode3(opcodes, line_number, OP_JUMP, 0, 0, label);
 }
 
-static void cmp_continue_statement_emit(dk_opcodes *opcodes, uint32_t line_number) {
-	dk_compiler *compiler = cmp_current_compiler();
+static void cmp_continue_statement_emit(dk_opcodes_t *opcodes, uint32_t line_number) {
+	dk_compiler_t *compiler = cmp_current_compiler();
 	NG_ASSERT(compiler->continue_label_count > 0 && "Continue statement not within a loop");
 	ng_string_t label = compiler->continue_labels[compiler->continue_label_count - 1];
 	cmp_add_opcode3(opcodes, line_number, OP_JUMP, 0, 0, label);
 }
 
-static void cmp_local_statement_emit(dk_local_statement *local, dk_opcodes *opcodes) {
+static void cmp_local_statement_emit(dk_local_statement_t *local, dk_opcodes_t *opcodes) {
 	cmp_exp_emit(local->expr, opcodes);
 	cmp_add_opcode3(opcodes, local->line_number, OP_STORE_LOCAL, local->local->slot, 0, str_format(cmp_state.compiler.arena, "Store local variable %.*s", (int)local->name.size, local->name.data));
 }
 
-static void cmp_return_statement_emit(dk_return_statement *return_stmt, dk_opcodes *opcodes) {
+static void cmp_return_statement_emit(dk_return_statement_t *return_stmt, dk_opcodes_t *opcodes) {
 	uint32_t operand1 = 0;
 	if (return_stmt->expr) {
 		operand1 = 1;
@@ -736,7 +736,7 @@ static void cmp_return_statement_emit(dk_return_statement *return_stmt, dk_opcod
 	cmp_add_opcode1(opcodes, return_stmt->line_number, OP_RETURN, operand1);
 }
 
-static void cmp_newslot_statement_emit(dk_newslot_statement *newslot_stmt, dk_opcodes *opcodes) {
+static void cmp_newslot_statement_emit(dk_newslot_statement_t *newslot_stmt, dk_opcodes_t *opcodes) {
 	if (newslot_stmt->var->type != DK_EXPR_SYMBOL) {
 		if (newslot_stmt->expr) {
 			cmp_exp_emit(newslot_stmt->expr, opcodes);
@@ -756,7 +756,7 @@ static void cmp_newslot_statement_emit(dk_newslot_statement *newslot_stmt, dk_op
 	//     NG_ASSERT(0 && "Can't use <- with local variable");
 	//     exit(1);
 	// }
-	dk_local_variable *local_var = cmp_get_local_var(cmp_current_func(), newslot_stmt->var->symbol->name);
+	dk_local_variable_t *local_var = cmp_get_local_var(cmp_current_func(), newslot_stmt->var->symbol->name);
 	if (local_var) {
 		NG_ASSERT(0 && "Can't use <- with local variable");
 		exit(1);
@@ -772,7 +772,7 @@ static void cmp_newslot_statement_emit(dk_newslot_statement *newslot_stmt, dk_op
 	}
 }
 
-static void cmp_assignment_statement_emit(dk_assign_statement *assignment_stmt, dk_opcodes *opcodes) {
+static void cmp_assignment_statement_emit(dk_assign_statement_t *assignment_stmt, dk_opcodes_t *opcodes) {
 	if (assignment_stmt->var->type != DK_EXPR_SYMBOL) {
 		cmp_exp_emit(assignment_stmt->expr, opcodes);
 		cmp_exp_emit(assignment_stmt->var, opcodes);
@@ -791,7 +791,7 @@ static void cmp_assignment_statement_emit(dk_assign_statement *assignment_stmt, 
 		slot = assignment_stmt->var->symbol->local;
 		comment = assignment_stmt->var->symbol->name;
 		if (!((slot + 1) & 0xfffffeff)) {
-			dk_local_variable *local = cmp_get_local_var(cmp_current_func(), assignment_stmt->var->symbol->name);
+			dk_local_variable_t *local = cmp_get_local_var(cmp_current_func(), assignment_stmt->var->symbol->name);
 			if (!local) {
 				slot = cmp_func_add_const_string(cmp_current_func(), assignment_stmt->var->symbol->name);
 				op = OP_STORE_VAR;
@@ -814,9 +814,9 @@ static void cmp_assignment_statement_emit(dk_assign_statement *assignment_stmt, 
 	cmp_add_opcode3(opcodes, assignment_stmt->line_number, op, slot, 0, comment);
 }
 
-static void cmp_global_statement_emit(dk_global_statement *global_stmt, dk_opcodes *opcodes) {
+static void cmp_global_statement_emit(dk_global_statement_t *global_stmt, dk_opcodes_t *opcodes) {
 	cmp_exp_emit(global_stmt->expr, opcodes);
-	dk_local_variable *local_var = cmp_get_local_var(cmp_current_func(), global_stmt->var);
+	dk_local_variable_t *local_var = cmp_get_local_var(cmp_current_func(), global_stmt->var);
 	if (local_var) {
 		NG_ASSERT(0 && "Can't use global statement with local variable");
 		exit(1);
@@ -826,11 +826,11 @@ static void cmp_global_statement_emit(dk_global_statement *global_stmt, dk_opcod
 	cmp_add_opcode1(opcodes, global_stmt->line_number, OP_NEW_THIS_SLOT, 1);
 }
 
-static void cmp_switch_statement_emit(dk_switch_statement *sw, dk_opcodes *opcodes) {
+static void cmp_switch_statement_emit(dk_switch_statement_t *sw, dk_opcodes_t *opcodes) {
 	if (!sw->case_count) {
 		return;
 	}
-	dk_compiler *compiler = cmp_current_compiler();
+	dk_compiler_t *compiler = cmp_current_compiler();
 	uint32_t line = sw->line_number;
 	compiler->label_index++;
 	ng_string_t exit_label = str_format(compiler->arena, "$switch_exit%06d:", compiler->label_index);
@@ -838,7 +838,7 @@ static void cmp_switch_statement_emit(dk_switch_statement *sw, dk_opcodes *opcod
 	cmp_exp_emit(sw->expr, opcodes);
 
 	for (uint32_t c = 0; c < sw->case_count; c++) {
-		dk_switch_case *sc = sw->cases[c];
+		dk_switch_case_t *sc = sw->cases[c];
 		if (!sc->case_count) {
 			continue;
 		}
@@ -866,7 +866,7 @@ static void cmp_switch_statement_emit(dk_switch_statement *sw, dk_opcodes *opcod
 
 	uint32_t has_default = 0;
 	for (uint32_t c = 0; c < sw->case_count; c++) {
-		dk_switch_case *sc = sw->cases[c];
+		dk_switch_case_t *sc = sw->cases[c];
 		if (!sc->case_count) {
 			NG_ASSERT(!has_default && "Multiple 'defaults' in a switch statement.");
 			has_default = 1;
@@ -877,9 +877,9 @@ static void cmp_switch_statement_emit(dk_switch_statement *sw, dk_opcodes *opcod
 	cmp_add_opcode1(opcodes, line, OP_POP, 1);
 }
 
-static void cmp_statements_emit(dk_statements *statements, dk_opcodes *opcodes) {
+static void cmp_statements_emit(dk_statements_t *statements, dk_opcodes_t *opcodes) {
 	for (uint32_t i = 0; i < statements->count; i++) {
-		dk_statement *stmt = statements->statements[i];
+		dk_statement_t *stmt = statements->statements[i];
 		switch (stmt->type) {
 		case DK_STATEMENT_IF:
 			cmp_if_statement_emit(stmt->if_statement, opcodes);
@@ -939,14 +939,14 @@ static void cmp_statements_emit(dk_statements *statements, dk_opcodes *opcodes) 
 	}
 }
 
-static dk_local_variable *cmp_func_add_local(dk_func_t *func, ng_string_t var_name) {
+static dk_local_variable_t *cmp_func_add_local(dk_func_t *func, ng_string_t var_name) {
 	uint32_t slot_index = func->local_count;
-	func->locals[slot_index] = (dk_local_variable){.name = var_name, .depth = 0, .slot = slot_index};
+	func->locals[slot_index] = (dk_local_variable_t){.name = var_name, .depth = 0, .slot = slot_index};
 	func->local_count++;
 	return &func->locals[slot_index];
 }
 
-static uint32_t cmp_func_add_const(dk_func_t *func, dk_const_expr *const_expr) {
+static uint32_t cmp_func_add_const(dk_func_t *func, dk_const_expr_t *const_expr) {
 	switch (const_expr->type) {
 	case DK_CONST_NULL:
 		return 0xFFFFFFFF;
@@ -964,49 +964,49 @@ static uint32_t cmp_func_add_const(dk_func_t *func, dk_const_expr *const_expr) {
 
 static uint32_t cmp_func_add_const_int(dk_func_t *func, int32_t value) {
 	for (uint32_t i = 0; i < func->const_count; i++) {
-		dk_const_expr *const_expr = &func->consts[i];
+		dk_const_expr_t *const_expr = &func->consts[i];
 		if (const_expr->type == DK_CONST_INT && const_expr->int_value == value) {
 			return i;
 		}
 	}
 
-	dk_const_expr *const_expr = ARENA_ALLOC(cmp_state.compiler.arena, dk_const_expr);
-	*const_expr = (dk_const_expr){.type = DK_CONST_INT, .int_value = value};
+	dk_const_expr_t *const_expr = ARENA_ALLOC(cmp_state.compiler.arena, dk_const_expr_t);
+	*const_expr = (dk_const_expr_t){.type = DK_CONST_INT, .int_value = value};
 	func->consts[func->const_count++] = *const_expr;
 	return func->const_count - 1;
 }
 
 static uint32_t cmp_func_add_const_float(dk_func_t *func, float value) {
 	for (uint32_t i = 0; i < func->const_count; i++) {
-		dk_const_expr *const_expr = &func->consts[i];
+		dk_const_expr_t *const_expr = &func->consts[i];
 		if (const_expr->type == DK_CONST_FLOAT && const_expr->float_value == value) {
 			return i;
 		}
 	}
 
-	dk_const_expr *const_expr = ARENA_ALLOC(cmp_state.compiler.arena, dk_const_expr);
-	*const_expr = (dk_const_expr){.type = DK_CONST_FLOAT, .float_value = value};
+	dk_const_expr_t *const_expr = ARENA_ALLOC(cmp_state.compiler.arena, dk_const_expr_t);
+	*const_expr = (dk_const_expr_t){.type = DK_CONST_FLOAT, .float_value = value};
 	func->consts[func->const_count++] = *const_expr;
 	return func->const_count - 1;
 }
 
 static uint32_t cmp_func_add_const_string(dk_func_t *func, ng_string_t value) {
 	for (uint32_t i = 0; i < func->const_count; i++) {
-		dk_const_expr *const_expr = &func->consts[i];
+		dk_const_expr_t *const_expr = &func->consts[i];
 		if (const_expr->type == DK_CONST_STRING && str_equals(const_expr->string, value)) {
 			return i;
 		}
 	}
 
-	dk_const_expr *const_expr = ARENA_ALLOC(cmp_state.compiler.arena, dk_const_expr);
-	*const_expr = (dk_const_expr){.type = DK_CONST_STRING, .string = value};
+	dk_const_expr_t *const_expr = ARENA_ALLOC(cmp_state.compiler.arena, dk_const_expr_t);
+	*const_expr = (dk_const_expr_t){.type = DK_CONST_STRING, .string = value};
 	func->consts[func->const_count++] = *const_expr;
 	return func->const_count - 1;
 }
 
 #if 0
 
-static void cmp_dump_opcode(uint32_t index, dk_opcode* opcode) {
+static void cmp_dump_opcode(uint32_t index, dk_opcode_t* opcode) {
     if(opcode->op == _OP_COMMENT_) {
         printf("[%04u:%04u]   %.*s\n", index, opcode->line_number, opcode->comment.size, opcode->comment.data);
         return;
@@ -1022,7 +1022,7 @@ static void cmp_dump_opcode(uint32_t index, dk_opcode* opcode) {
     }
 }
 
-static void cmp_dump_opcodes(dk_opcodes* opcodes) {
+static void cmp_dump_opcodes(dk_opcodes_t* opcodes) {
     for (uint32_t i = 0; i < opcodes->count; i++) {
         cmp_dump_opcode(i, &opcodes->opcodes[i]);
     }
@@ -1032,7 +1032,7 @@ static void dump_func(dk_func_t * func) {
     printf("Compiled function '%.*s' (%.*s) with %u opcodes, %u constants and %u locals:\n", func->name.size, func->name.data, func->guid.size, func->guid.data, func->opcodes.count, func->const_count, func->local_count);
     printf("Constants:\n");
     for (uint32_t i = 0; i < func->const_count; i++) {
-        dk_const_expr* const_expr = &func->consts[i];
+        dk_const_expr_t* const_expr = &func->consts[i];
         switch (const_expr->type) {
         case DK_CONST_STRING:
             printf("%04u: STRING '%.*s'\n", i, const_expr->string.size, const_expr->string.data);
@@ -1055,10 +1055,10 @@ static void dump_func(dk_func_t * func) {
 }
 #endif
 
-static dk_opcode *cmp_find_opcode(dk_opcodes *opcodes, ng_string_t comment) {
+static dk_opcode_t *cmp_find_opcode(dk_opcodes_t *opcodes, ng_string_t comment) {
 	dk_func_t *func = cmp_current_func();
 	for (uint32_t i = 0; i < func->opcodes.count; i++) {
-		dk_opcode *opcode = &func->opcodes.opcodes[i];
+		dk_opcode_t *opcode = &func->opcodes.opcodes[i];
 		if (opcode->op == _OP_COMMENT_ && str_equals(opcode->comment, comment)) {
 			return opcode;
 		}
@@ -1067,11 +1067,11 @@ static dk_opcode *cmp_find_opcode(dk_opcodes *opcodes, ng_string_t comment) {
 	return 0;
 }
 
-static void cmp_fixup(dk_opcodes *opcodes) {
+static void cmp_fixup(dk_opcodes_t *opcodes) {
 	// PC assignment
 	uint32_t pc = 0;
 	for (uint32_t i = 0; i < opcodes->count; i++) {
-		dk_opcode *opcode = &opcodes->opcodes[i];
+		dk_opcode_t *opcode = &opcodes->opcodes[i];
 		if (opcode->op != _OP_COMMENT_ && opcode->op != OP_REMOVED) {
 			pc++;
 		}
@@ -1083,7 +1083,7 @@ static void cmp_fixup(dk_opcodes *opcodes) {
 
 	// Fix up jump offsets
 	for (uint32_t i = 0; i < opcodes->count; i++) {
-		dk_opcode *opcode = &opcodes->opcodes[i];
+		dk_opcode_t *opcode = &opcodes->opcodes[i];
 		uint32_t op = opcode->op;
 		switch (op) {
 		case OP_ITERATE:
@@ -1093,7 +1093,7 @@ static void cmp_fixup(dk_opcodes *opcodes) {
 		case OP_JUMP_FALSE:
 		case OP_JUMP_TOPTRUE:
 		case OP_JUMP_TOPFALSE: {
-			dk_opcode *target_opcode = cmp_find_opcode(opcodes, opcode->comment); // look up the target label by name
+			dk_opcode_t *target_opcode = cmp_find_opcode(opcodes, opcode->comment); // look up the target label by name
 			NG_ASSERT(target_opcode && "Failed to find target opcode for jump");
 			// Encode relative offset into the upper bits of _op:
 			opcode->op |= ((((int32_t)(target_opcode->pc - opcode->pc) + 0x7fff) << 7) & 0x7fff80);
@@ -1109,7 +1109,7 @@ static void cmp_fixup(dk_opcodes *opcodes) {
 
 	// remove comment opcodes
 	for (uint32_t i = 0; i < opcodes->count; i++) {
-		dk_opcode *opcode = &opcodes->opcodes[i];
+		dk_opcode_t *opcode = &opcodes->opcodes[i];
 		uint8_t op = opcode->op & 0xff;
 		if (op == _OP_COMMENT_ || op == OP_REMOVED) {
 			// remove comment opcodes
@@ -1122,15 +1122,15 @@ static void cmp_fixup(dk_opcodes *opcodes) {
 	}
 }
 
-static void cmp_optimize(dk_opcodes *opcodes) {
+static void cmp_optimize(dk_opcodes_t *opcodes) {
 	for (uint32_t i = 0; i < opcodes->count; i++) {
-		dk_opcode *opcode = &opcodes->opcodes[i];
+		dk_opcode_t *opcode = &opcodes->opcodes[i];
 		uint8_t op = opcode->op & 0x3f;
 		if (op >= OP_JUMP && op <= OP_JUMP_TOPFALSE) {
-			dk_opcode *target_opcode = cmp_find_opcode(opcodes, opcode->comment);
+			dk_opcode_t *target_opcode = cmp_find_opcode(opcodes, opcode->comment);
 			if (target_opcode->op == OP_JUMP) {
 				// jump threading optimization: if the target is an unconditional jump, we can jump directly to the final destination
-				dk_opcode *final_target_opcode = cmp_find_opcode(opcodes, target_opcode->comment);
+				dk_opcode_t *final_target_opcode = cmp_find_opcode(opcodes, target_opcode->comment);
 				opcode->comment = final_target_opcode->comment;
 			}
 		}
@@ -1139,7 +1139,7 @@ static void cmp_optimize(dk_opcodes *opcodes) {
 	// PC assignment
 	uint32_t pc = 0;
 	for (uint32_t i = 0; i < opcodes->count; i++) {
-		dk_opcode *opcode = &opcodes->opcodes[i];
+		dk_opcode_t *opcode = &opcodes->opcodes[i];
 		if (opcode->op != _OP_COMMENT_ && opcode->op != OP_REMOVED) {
 			opcode->pc = pc++;
 		}
@@ -1147,9 +1147,9 @@ static void cmp_optimize(dk_opcodes *opcodes) {
 
 	// remove jumps to the next instruction
 	for (uint32_t i = 0; i < opcodes->count; i++) {
-		dk_opcode *opcode = &opcodes->opcodes[i];
+		dk_opcode_t *opcode = &opcodes->opcodes[i];
 		if (opcode->op == OP_JUMP) {
-			dk_opcode *target_opcode = cmp_find_opcode(opcodes, opcode->comment);
+			dk_opcode_t *target_opcode = cmp_find_opcode(opcodes, opcode->comment);
 			if (opcode->pc == target_opcode->pc) {
 				// remove jumps to the next instruction
 				opcode->op = OP_REMOVED;
@@ -1159,7 +1159,7 @@ static void cmp_optimize(dk_opcodes *opcodes) {
 
 	// remove comment opcodes
 	for (uint32_t i = 0; i < opcodes->count; i++) {
-		dk_opcode *opcode = &opcodes->opcodes[i];
+		dk_opcode_t *opcode = &opcodes->opcodes[i];
 		uint8_t op = opcode->op & 0xff;
 		if (op == OP_REMOVED) {
 			// remove comment opcodes
@@ -1173,7 +1173,7 @@ static void cmp_optimize(dk_opcodes *opcodes) {
 }
 
 static void cmp_optimize_all(void) {
-	dk_compiler *compiler = cmp_current_compiler();
+	dk_compiler_t *compiler = cmp_current_compiler();
 	for (uint32_t i = 0; i < compiler->function_count; i++) {
 		dk_func_t *func = compiler->functions[i];
 		cmp_set_current_func(func);
@@ -1186,23 +1186,23 @@ static void cmp_optimize_all(void) {
 	}
 }
 
-static void cmp_add_return(dk_statements *statements) {
-	dk_return_statement *return_stmt = ARENA_ALLOC(cmp_state.compiler.arena, dk_return_statement);
+static void cmp_add_return(dk_statements_t *statements) {
+	dk_return_statement_t *return_stmt = ARENA_ALLOC(cmp_state.compiler.arena, dk_return_statement_t);
 	return_stmt->expr = 0;
-	dk_statement *return_statement = ARENA_ALLOC(cmp_state.compiler.arena, dk_statement);
+	dk_statement_t *return_statement = ARENA_ALLOC(cmp_state.compiler.arena, dk_statement_t);
 	return_statement->type = DK_STATEMENT_RETURN;
 	return_statement->return_statement = return_stmt;
 	statements->statements[statements->count++] = return_statement;
 }
 
-static void cmp_compile(arena_t *arena, ng_string_t filename, ng_pack_data data) {
+static void cmp_compile(arena_t *arena, ng_string_t filename, ng_pack_data_t data) {
 	cmp_state.compiler.break_label_count = 0;
 	cmp_state.compiler.continue_label_count = 0;
 	cmp_state.compiler.import_count = 0;
 	cmp_state.compiler.function_count = 0;
 	// Note: cmp_const_dict is intentionally kept across compiles: it is a global
 	// registry shared by the boot scripts and the runtime-compiled snippets.
-	dk_parser parser = parser_create(arena, data);
+	dk_parser_t parser = parser_create(arena, data);
 	cmp_state.compiler.arena = arena;
 	cmp_state.compiler.filename = filename;
 	dk_func_t *func = ARENA_ZALLOC(arena, dk_func_t);
@@ -1211,12 +1211,12 @@ static void cmp_compile(arena_t *arena, ng_string_t filename, ng_pack_data data)
 	func->name = NG_STRING("$root$");
 	cmp_state.compiler.current_func = func;
 	cmp_state.compiler.functions[cmp_state.compiler.function_count++] = func;
-	dk_statements *statements = parser_parse_statements(&parser);
+	dk_statements_t *statements = parser_parse_statements(&parser);
 	cmp_add_return(statements);
 	cmp_statements_emit(statements, &func->opcodes);
 }
 
-uint32_t cmp_opcode_data(dk_opcode *opcode) {
+uint32_t cmp_opcode_data(dk_opcode_t *opcode) {
 	uint32_t opcode_data;
 	uint8_t code = opcode->op & 0x7f;
 	if (code == 1 || code == 3 || code == 5 || code == 6 || code == 7 || code == 8 || code == 9 || code == 0xb || code == 0x15 || code == 0x16 || code == 0x17 || code == 0x18 || code == 0x1d || code == 0x1f || code == 0x20 || code == 0x21 || code == 0x23 || code == 0x24 || code == 0x25 || code == 0x26 || code == 0x2e || code == 0x2f || code == 0x30 || code == 0x31 || code == 0x32 || code == 0x33) {
@@ -1229,11 +1229,11 @@ uint32_t cmp_opcode_data(dk_opcode *opcode) {
 	return opcode_data;
 }
 
-static dk_compiler *cmp_current_compiler(void) {
+static dk_compiler_t *cmp_current_compiler(void) {
 	return &cmp_state.compiler;
 }
 
-static void write_func_bytecode(ng_stream_writer *writer, dk_func_t *func) {
+static void write_func_bytecode(ng_stream_writer_t *writer, dk_func_t *func) {
 	// unkwnown section
 	write_uint32(writer, 0x7F46a125);
 	write_uint32(writer, 0);
@@ -1271,16 +1271,16 @@ static void write_func_bytecode(ng_stream_writer *writer, dk_func_t *func) {
 
 	// strings section
 	write_uint32(writer, 0x983f1cfa);
-	dk_compiler *compiler = cmp_current_compiler();
+	dk_compiler_t *compiler = cmp_current_compiler();
 	ng_mem_stream_t context;
 	uint64_t mem_pos = arena_pos(compiler->arena);
 	uint8_t *buf = ARENA_ALLOC_ARRAY(compiler->arena, uint8_t, MB(6));
-	ng_stream_writer mem_writer = ng_mem_stream(&context, buf, MB(6));
+	ng_stream_writer_t mem_writer = ng_mem_stream(&context, buf, MB(6));
 	uint32_t *string_offsets = ARENA_ALLOC_ARRAY(compiler->arena, uint32_t, func->const_count);
 	uint32_t j = 0;
 	uint32_t string_offset = 0;
 	for (uint32_t i = 0; i < func->const_count; i++) {
-		dk_const_expr *expr = &func->consts[i];
+		dk_const_expr_t *expr = &func->consts[i];
 		if (expr->type == DK_CONST_STRING) {
 			write_cstring(&mem_writer, expr->string);
 			NG_ASSERT(j < func->const_count && "String offset index out of bounds");
@@ -1299,7 +1299,7 @@ static void write_func_bytecode(ng_stream_writer *writer, dk_func_t *func) {
 	write_uint32(writer, const_data_size);
 	j = 0;
 	for (uint32_t i = 0; i < func->const_count; i++) {
-		dk_const_expr *expr = &func->consts[i];
+		dk_const_expr_t *expr = &func->consts[i];
 		if (expr->type == DK_CONST_STRING) {
 			write_uint32(writer, 0x204); // string
 			NG_ASSERT(j < func->const_count && "String offset index out of bounds");
@@ -1322,7 +1322,7 @@ static void write_func_bytecode(ng_stream_writer *writer, dk_func_t *func) {
 	write_uint32(writer, 0x55ed4d1d);
 	write_uint32(writer, instr_data_size);
 	for (uint32_t i = 0; i < func->opcodes.count; i++) {
-		dk_opcode *opcode = &func->opcodes.opcodes[i];
+		dk_opcode_t *opcode = &func->opcodes.opcodes[i];
 		uint32_t opcode_data = cmp_opcode_data(opcode);
 		write_uint32(writer, opcode_data);
 	}
@@ -1367,10 +1367,10 @@ static void write_func_bytecode(ng_stream_writer *writer, dk_func_t *func) {
 	write_uint32(writer, 0);
 }
 
-static ng_pack_data write_bytecode(arena_t *arena, dk_compiler *compiler) {
+static ng_pack_data_t write_bytecode(arena_t *arena, dk_compiler_t *compiler) {
 	ng_mem_stream_t context;
 	uint8_t *buf = ARENA_ALLOC_ARRAY(arena, uint8_t, MB(6));
-	ng_stream_writer writer = ng_mem_stream(&context, buf, MB(6));
+	ng_stream_writer_t writer = ng_mem_stream(&context, buf, MB(6));
 	for (uint32_t i = 0; i < compiler->function_count; i++) {
 		dk_func_t *func = compiler->functions[i];
 		uint32_t func_marker = 0x3441789C;
@@ -1379,7 +1379,7 @@ static ng_pack_data write_bytecode(arena_t *arena, dk_compiler *compiler) {
 		uint64_t func_pos = arena_pos(arena);
 		uint8_t *func_buf = ARENA_ALLOC_ARRAY(arena, uint8_t, MB(6));
 		ng_mem_stream_t func_context;
-		ng_stream_writer writer_func = ng_mem_stream(&func_context, func_buf, MB(6));
+		ng_stream_writer_t writer_func = ng_mem_stream(&func_context, func_buf, MB(6));
 		write_func_bytecode(&writer_func, func);
 
 		uint32_t func_size = (uint32_t)writer_func.get_pos(&writer_func);
@@ -1387,23 +1387,23 @@ static ng_pack_data write_bytecode(arena_t *arena, dk_compiler *compiler) {
 		writer.write(&writer, func_buf, func_size);
 		arena_restore(arena, func_pos);
 	}
-	return (ng_pack_data){.data = buf, .size = (uint32_t)writer.get_pos(&writer)};
+	return (ng_pack_data_t){.data = buf, .size = (uint32_t)writer.get_pos(&writer)};
 }
 
-static void compile_script_data(arena_t *arena, ng_string_t filename, ng_pack_data script) {
+static void compile_script_data(arena_t *arena, ng_string_t filename, ng_pack_data_t script) {
 	cmp_compile(arena, filename, script);
 	cmp_optimize_all();
 }
 
-static ng_pack_data compile_script_to_bytecode(arena_t *arena, ng_string_t filename, ng_pack_data script) {
+static ng_pack_data_t compile_script_to_bytecode(arena_t *arena, ng_string_t filename, ng_pack_data_t script) {
 	arena_t *scratch = state->compiler_arena;
 	arena_reset(scratch);
 
 	compile_script_data(scratch, filename, script);
-	dk_compiler *compiler = cmp_current_compiler();
-	ng_pack_data tmp = write_bytecode(scratch, compiler);
+	dk_compiler_t *compiler = cmp_current_compiler();
+	ng_pack_data_t tmp = write_bytecode(scratch, compiler);
 
-	ng_pack_data result = {.data = ARENA_ALLOC_ARRAY(arena, uint8_t, tmp.size), .size = tmp.size};
+	ng_pack_data_t result = {.data = ARENA_ALLOC_ARRAY(arena, uint8_t, tmp.size), .size = tmp.size};
 	memcpy(result.data, tmp.data, tmp.size);
 	arena_reset(scratch);
 	return result;

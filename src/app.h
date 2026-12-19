@@ -42,13 +42,13 @@ static void app_state_init(void) {
 	// state->game.game_speed = 30.0f;
 	state->game.language = NG_STRING("en");
 	state->game.language_vo = NG_STRING("en");
-	state->thread_id = (ng_id){0x2710, 0x7fffffff, 0x2710};
-	state->sound_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
-	state->audio_instance_id = (ng_id){0x30d40, 0x7fffffff, 0x30d40};
-	state->next_room_id = (ng_id){0x3d0900, 0x7fffffff, 0x3d0900};
+	state->thread_id = (ng_id_t){0x2710, 0x7fffffff, 0x2710};
+	state->sound_id = (ng_id_t){0x30d40, 0x7fffffff, 0x30d40};
+	state->audio_instance_id = (ng_id_t){0x30d40, 0x7fffffff, 0x30d40};
+	state->next_room_id = (ng_id_t){0x3d0900, 0x7fffffff, 0x3d0900};
 	// trigger 0x6acfc0
-	state->actor_id = (ng_id){0x4c4b40, 0x5b8d7f, 0x4c4b40};
-	state->object_id = (ng_id){0x5b8d80, 0x7fffffff, 0x5b8d80};
+	state->actor_id = (ng_id_t){0x4c4b40, 0x5b8d7f, 0x4c4b40};
+	state->object_id = (ng_id_t){0x5b8d80, 0x7fffffff, 0x5b8d80};
 	state->scene.device_scale = 1;
 	state->scene.effective_max_aspect = backend_window_widthf() / backend_window_heightf();
 	state->scene.virtual_screen_size = (ng_point_t){320, 240};
@@ -101,7 +101,7 @@ static void app_quit_now(void) {
 	backend_quit();
 }
 
-static void app_button_event(ng_button *btn, int event, ng_point_t pos) {
+static void app_button_event(ng_button_t *btn, int event, ng_point_t pos) {
 	dink_func_closure_t *closure = ng_func(btn->code);
 	if (!closure) {
 		return;
@@ -117,8 +117,8 @@ static void app_button_event(ng_button *btn, int event, ng_point_t pos) {
 
 static int app_update_button_hover(void) {
 	ng_point_t pos = state->cursor.pos;
-	ng_button *hb = scene_find_button_at(pos);
-	ng_button *last = state->hover_button;
+	ng_button_t *hb = scene_find_button_at(pos);
+	ng_button_t *last = state->hover_button;
 	if (last && last->deleted)
 		last = NULL;
 
@@ -148,7 +148,7 @@ static void app_update_hover(void) {
 	ng_point_t pos = state->cursor.pos;
 	state->hover_image = scene_find_image_at(pos);
 
-	ng_room *room = state->scene.room;
+	ng_room_t *room = state->scene.room;
 	if (room) {
 		ng_point_t room_pos = screen_to_room(pos, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE | CAM_OPT_SHAKE);
 		entity_t *e = room_find_actor_at(room, room_pos, state->scene.actor, 0, 0.0f);
@@ -543,7 +543,7 @@ static void app_init(void) {
 	ng_packs_init(state->arena, state->pack_path);
 	dink_t *dink;
 	PHASE("dink parse", {
-		ng_pack_data data = ng_packs_read(state->arena, NG_STRING("Weird.dink"));
+		ng_pack_data_t data = ng_packs_read(state->arena, NG_STRING("Weird.dink"));
 		dink = dink_parse(state->arena, data);
 		state->vm.dink = dink;
 	});
@@ -667,7 +667,7 @@ static void app_init(void) {
 	state->vm.booted = 1;
 	printf("Game booted!\n");
 
-	_dbg_add_var(NG_STRING("Root table"), state->vm.root_table);
+	dbg_add_var(NG_STRING("Root table"), state->vm.root_table);
 
 	// start _main with args given by the command line arguments
 	dink_func_t *f_main = dink_get_func(NG_STR_EMPTY(), NG_STRING("_main"), NG_STR_EMPTY());
@@ -713,7 +713,7 @@ static void button_callback(ng_value_t *code, ng_value_t *button_id, int event, 
 
 static uint8_t _update_button_drag(ng_point_t pos) {
 	// TODO: use an id instead of a direct pointer to the button ?
-	ng_button *button = state->scene.drag_button_id;
+	ng_button_t *button = state->scene.drag_button_id;
 
 	if (button) {
 		button_callback(&button->code, &button->id, BUTTON_EVENT_DRAG, pos, 0);
@@ -724,7 +724,7 @@ static uint8_t _update_button_drag(ng_point_t pos) {
 }
 
 static void app_invalidate_button_hover(ng_point_t pos) {
-	ng_button *b = state->down_button;
+	ng_button_t *b = state->down_button;
 	if (b && !b->deleted)
 		button_callback(&b->code, &b->id, BUTTON_EVENT_LEAVE, pos, 0);
 	state->hover_button = NULL;
@@ -821,7 +821,7 @@ static void app_event(const backend_event_t *event) {
 		} else {
 			state->down_button = NULL;
 			if (state->scene.drag_button_id) {
-				ng_button *d = state->scene.drag_button_id;
+				ng_button_t *d = state->scene.drag_button_id;
 				button_callback(&d->code, &d->id, BUTTON_EVENT_DROP, state->cursor.pos, flags);
 				state->scene.drag_button_id = 0;
 				break;
@@ -829,7 +829,7 @@ static void app_event(const backend_event_t *event) {
 		}
 
 		if (state->game.input_state & NG_INPUT_BUTTONS) {
-			ng_button *b = scene_find_button_at(state->cursor.pos);
+			ng_button_t *b = scene_find_button_at(state->cursor.pos);
 
 			if (b) {
 				if (is_down) {
@@ -891,7 +891,7 @@ static void _app_update_sound_pos(void) {
 
 	if (state->scene.sound_listener == 0x10000000 && selected_actor && selected_actor->room == state->scene.room) {
 		ng_point_t actor_pos;
-		obj_room_position(selected_actor, &actor_pos);
+		entity_room_position(selected_actor, &actor_pos);
 
 		x = actor_pos.x;
 		y = actor_pos.y;
@@ -923,7 +923,7 @@ static void app_frame(void) {
 
 	if (!(state->game.game_running_state & 0x780)) {
 		state->frame_count++;
-		ng_room *room = state->scene.room;
+		ng_room_t *room = state->scene.room;
 
 		// update
 		double frame_time_s = backend_frame_duration();
@@ -933,7 +933,7 @@ static void app_frame(void) {
 		PHASE("scene_check_events", scene_check_events());
 		PHASE("camera_update", camera_update(frame_time_s));
 		_app_update_sound_pos();
-		PHASE("ng_room_update", ng_room_update(room, frame_time_s));
+		PHASE("room_update", room_update(room, frame_time_s));
 		PHASE("scene_update", scene_update(frame_time_s));
 		PHASE("vm_run_threads", vm_run_threads(frame_time_s));
 		PHASE("sayline_update", sayline_update(frame_time_s));
@@ -1012,10 +1012,10 @@ static void app_frame(void) {
 
 	if(state->save.pending == 1) {
 		state->save.pending = 0;
-		ng_pack_data screenshot_data = backend_take_screenshot();
+		ng_pack_data_t screenshot_data = backend_take_screenshot();
 		state->save.screenshot_data = screenshot_data;
 		if(state->save.slot == 0) {
-			ng_game_image* img = _savegame_image_with_data(screenshot_data, NG_STRING("Savegame"));
+			ng_game_image_t* img = savegame_image_with_data(screenshot_data, NG_STRING("Savegame"));
 			scene_add(img);
 			vm_call_root_func(NG_STRING("_receiveSaveUI2"), ng_pointer(img));
 		} else {

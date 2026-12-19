@@ -1,22 +1,5 @@
 
-static void stream_seek(stream_t *s, int pos) { s->pos = pos; }
-
-static int32_t read_int32(stream_t *s) {
-	NG_ASSERT(s->pos + 4 <= s->data.size);
-	int32_t result;
-	memcpy(&result, s->data.data + s->pos, sizeof result);
-	s->pos += 4;
-	return result;
-}
-
-static uint8_t read_uint8(stream_t *s) {
-	NG_ASSERT(s->pos < s->data.size);
-	uint8_t result = *(uint8_t *)(s->data.data + s->pos);
-	s->pos++;
-	return result;
-}
-
-static void yack_parse(ng_pack_data data, yack_t *yack) {
+static void yack_parse(ng_pack_data_t data, yack_t *yack) {
 	stream_t s = stream_init(data);
 	if (read_uint32(&s) != 0xdce67800)
 		return;

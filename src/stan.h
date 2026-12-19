@@ -1,6 +1,6 @@
 static bool gfx_stan_active;
 
-static backend_texture_t ng_load_image(ng_image *sprite);
+static backend_texture_t gfx_load_image(ng_image_t *sprite);
 
 static void stan_begin(color_t color) {
 	float scale = state->scene.stan_overlay_scale.x != 0.0f ? state->scene.stan_overlay_scale.x : 1.0f;
@@ -24,7 +24,7 @@ static void stan_begin(color_t color) {
 	params.color[3] = color.a;
 	params.screen_pitch[0] = params.screen_pitch[1] = 0.5f;
 
-	backend_stan_configure(ng_load_image(state->scene.stan_overlay_image), &params);
+	backend_stan_configure(gfx_load_image(state->scene.stan_overlay_image), &params);
 	backend_stan_begin();
 }
 

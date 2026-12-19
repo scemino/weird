@@ -1,7 +1,7 @@
-static ng_pack_data backend_take_screenshot(void) {
+static ng_pack_data_t backend_take_screenshot(void) {
 	if (!backend_capture_ready || !backend_capture) {
 		fprintf(stderr, "Screenshot unavailable while the window has no drawable\n");
-		return (ng_pack_data){0};
+		return (ng_pack_data_t){0};
 	}
 	bool bgra;
 	switch (backend_render_format) {
@@ -15,7 +15,7 @@ static ng_pack_data backend_take_screenshot(void) {
 		break;
 	default:
 		fprintf(stderr, "Unsupported screenshot pixel format: %d\n", (int)backend_render_format);
-		return (ng_pack_data){0};
+		return (ng_pack_data_t){0};
 	}
 	const uint8_t *source = SDL_MapGPUTransferBuffer(backend_device, backend_capture, false);
 	if (!source)
@@ -25,7 +25,7 @@ static ng_pack_data backend_take_screenshot(void) {
 	if (!pixels) {
 		SDL_UnmapGPUTransferBuffer(backend_device, backend_capture);
 		fprintf(stderr, "Failed to allocate screenshot pixels\n");
-		return (ng_pack_data){0};
+		return (ng_pack_data_t){0};
 	}
 	for (int y = 0; y < out_height; y++) {
 		Uint32 sy = (Uint32)((uint64_t)y * backend_capture_height / out_height);
@@ -45,7 +45,7 @@ static ng_pack_data backend_take_screenshot(void) {
 	free(pixels);
 	if (!encoded) {
 		fprintf(stderr, "Failed to encode screenshot PNG\n");
-		return (ng_pack_data){0};
+		return (ng_pack_data_t){0};
 	}
 	static uint8_t *buffer;
 	static size_t capacity;
@@ -54,12 +54,12 @@ static ng_pack_data backend_take_screenshot(void) {
 		if (!new_buffer) {
 			STBIW_FREE(encoded);
 			fprintf(stderr, "Failed to allocate screenshot PNG\n");
-			return (ng_pack_data){0};
+			return (ng_pack_data_t){0};
 		}
 		buffer = new_buffer;
 		capacity = (size_t)length;
 	}
 	memcpy(buffer, encoded, (size_t)length);
 	STBIW_FREE(encoded);
-	return (ng_pack_data){.data = buffer, .size = (uint32_t)length};
+	return (ng_pack_data_t){.data = buffer, .size = (uint32_t)length};
 }

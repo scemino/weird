@@ -21,7 +21,7 @@ static ng_value_t _parse_cell(arena_t *arena, ng_string_t cell) {
 	return ng_string(arena, cell.data, cell.size);
 }
 
-static ng_value_t load_lines(arena_t *arena, ng_pack_data data) {
+static ng_value_t tsv_load_lines(arena_t *arena, ng_pack_data_t data) {
 	ng_value_t arr_value = ng_array(arena);
 	ng_array_t *arr = ng_arr(arr_value);
 	uint64_t pos = 0;
@@ -39,7 +39,7 @@ static ng_value_t load_lines(arena_t *arena, ng_pack_data data) {
 	return arr_value;
 }
 
-static ng_value_t load_tsv(arena_t *arena, ng_pack_data data) {
+static ng_value_t tsv_load(arena_t *arena, ng_pack_data_t data) {
 	ng_value_t arr_value = ng_array(arena);
 	ng_array_t *arr = ng_arr(arr_value);
 	uint64_t pos = 0;
@@ -69,7 +69,7 @@ static ng_value_t load_tsv(arena_t *arena, ng_pack_data data) {
 	return arr_value;
 }
 
-static ng_value_t load_tsv_array_dict(arena_t *arena, ng_pack_data data) {
+static ng_value_t tsv_load_dict_array(arena_t *arena, ng_pack_data_t data) {
 	uint64_t pos = 0;
 	uint64_t last_pos = 0;
 	ng_string_t fields[32];
@@ -137,7 +137,7 @@ static ng_value_t load_tsv_array_dict(arena_t *arena, ng_pack_data data) {
 	return arr_value;
 }
 
-static ng_value_t load_tsv_array_array(arena_t *arena, ng_pack_data data) {
+static ng_value_t tsv_load_array_array(arena_t *arena, ng_pack_data_t data) {
 	uint64_t pos = 0;
 	uint64_t last_pos = 0;
 	ng_value_t main_arr_value = ng_array(arena);
@@ -165,7 +165,7 @@ static ng_value_t load_tsv_array_array(arena_t *arena, ng_pack_data data) {
 	return main_arr_value;
 }
 
-static ng_value_t load_array(arena_t *arena, ng_pack_data data) {
+static ng_value_t tsv_load_array(arena_t *arena, ng_pack_data_t data) {
 	uint64_t pos = 0;
 	uint64_t last_pos = 0;
 	ng_value_t arr_value = ng_array(arena);
@@ -193,8 +193,8 @@ static ng_value_t load_array(arena_t *arena, ng_pack_data data) {
 static void load_language_table(arena_t *arena) {
 	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
 	ng_string_t path = str_format(state->temp_arena, "Text_%.*s.tsv", state->game.language.size, state->game.language.data);
-	ng_pack_data text_data = ng_packs_read(state->temp_arena, path);
-	ng_array_t *text_values = ng_arr(load_tsv_array_dict(state->temp_arena, text_data));
+	ng_pack_data_t text_data = ng_packs_read(state->temp_arena, path);
+	ng_array_t *text_values = ng_arr(tsv_load_dict_array(state->temp_arena, text_data));
 	for (uint32_t i = 0; i < ng_arr_count(text_values); i++) {
 		ng_dictionary_t *dict = ng_arr_dict(text_values, i);
 		int text_id = ng_dict_int(dict, NG_STRING("text_id"));

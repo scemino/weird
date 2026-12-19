@@ -1,12 +1,12 @@
-static ng_game_image *to_image(ng_value_t value) {
+static ng_game_image_t *to_image(ng_value_t value) {
 	if (value.type == NGInteger && (ng_int(value) == -1 || ng_int(value) == 0)) {
 		return 0;
 	}
 	return ng_ptr(value);
 }
 
-static int32_t cmdDeleteImage(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *img = to_image(vm_get(thread, 0));
+static int32_t cmd_delete_image(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *img = to_image(vm_get(thread, 0));
 	if (img) {
 		scene_delete_image(img);
 	}
@@ -14,8 +14,8 @@ static int32_t cmdDeleteImage(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdIsImageValid(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *img = to_image(vm_get(thread, 0));
+static int32_t cmd_is_image_valid(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *img = to_image(vm_get(thread, 0));
 	if (!img) {
 		vm_push_null(thread);
 		return 1;
@@ -24,10 +24,10 @@ static int32_t cmdIsImageValid(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_create_image(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 0) {
-		ng_image *image = (ng_image *)gc_alloc(GC_SCAN, sizeof(ng_image));
-		ng_game_image *game_image = scene_image_new();
+		ng_image_t *image = (ng_image_t *)gc_alloc(GC_SCAN, sizeof(ng_image_t));
+		ng_game_image_t *game_image = scene_image_new();
 		game_image->type = IMG_IMAGE;
 		game_image->image = image;
 		game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
@@ -36,9 +36,9 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 		return 1;
 	} else if (num_params == 1) {
 		ng_string_t sheet_name = ng_str(vm_get(thread, 0));
-		ng_image *img = room_image_from_id(state->arena, sheet_name);
+		ng_image_t *img = room_image_from_id(state->arena, sheet_name);
 		NG_ASSERT(img);
-		ng_game_image *game_image = scene_image_new();
+		ng_game_image_t *game_image = scene_image_new();
 		game_image->type = IMG_IMAGE;
 		game_image->image = img;
 		game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
@@ -54,9 +54,9 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 		if(!sheet.size && res.found) {
 			name = str_slice(name, 0, res.index);
 		}
-		ng_image *img = sheet.size ? room_get_image(state->arena, sheet, name) : room_image(state->arena, name);
+		ng_image_t *img = sheet.size ? room_get_image(state->arena, sheet, name) : room_image(state->arena, name);
 		NG_ASSERT(img);
-		ng_game_image *game_image = scene_image_new();
+		ng_game_image_t *game_image = scene_image_new();
 		game_image->type = IMG_IMAGE;
 		game_image->image = img;
 		game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
@@ -88,7 +88,7 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 				ng_arr_append(state->arena, ng_arr(frames), v);
 			}
 
-			ng_game_image *game_image = fps
+			ng_game_image_t *game_image = fps
 				? anim_sprite_new_with_images((float)fps, frames, sheet)
 				: image_node_new_with_images(frames, sheet);
 			game_image->pos = pos;
@@ -97,9 +97,9 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 			return 1;
 		} else if(names_v.type == NGString) {
 			ng_point_t pos = ng_pt(vm_get(thread, 2));
-			ng_image *img = room_get_image(state->arena, sheet, ng_str(names_v));
+			ng_image_t *img = room_get_image(state->arena, sheet, ng_str(names_v));
 			NG_ASSERT(img);
-			ng_game_image *game_image = scene_image_new();
+			ng_game_image_t *game_image = scene_image_new();
 			game_image->type = IMG_IMAGE;
 			game_image->image = img;
 			game_image->origin = (ng_point_t){rect_width(img->ss_img->spriteSourceSize) * 0.5f, rect_height(img->ss_img->spriteSourceSize) * 0.5f};
@@ -116,12 +116,12 @@ static int32_t cmdCreateImage(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdCreateLineImage(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_create_line_image(dink_thread_t *thread, uint32_t num_params) {
 	ng_point_t p1 = ng_pt(vm_get(thread, 0));
 	ng_point_t p2 = ng_pt(vm_get(thread, 1));
-	color_t color = to_color_v(vm_get(thread, 2));
+	color_t color = color_from_value(vm_get(thread, 2));
 	int width = ng_int(vm_get(thread, 3));
-	ng_game_image *game_image = scene_image_new();
+	ng_game_image_t *game_image = scene_image_new();
 	game_image->type = IMG_LINE;
 	game_image->line.p1 = p1;
 	game_image->line.p2 = p2;
@@ -131,8 +131,8 @@ static int32_t cmdCreateLineImage(dink_thread_t *thread, uint32_t num_params) {
 	vm_push(thread, ng_pointer(game_image));
 	return 1;
 }
-static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *img = to_image(vm_get(thread, 0));
+static int32_t cmd_image_at(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *img = to_image(vm_get(thread, 0));
 	if (num_params == 1) {
 		if (img) {
 			vm_push(thread, ng_point(img->pos.x, img->pos.y));
@@ -158,28 +158,28 @@ static int32_t cmdImageAt(dink_thread_t *thread, uint32_t num_params) {
 	}
 }
 
-static void img_set_color(ng_game_image *img, color_t color) {
+static void image_set_color(ng_game_image_t *img, color_t color) {
 	img->color = color;
 	for (int i = 0; i < state->gfx.images.count; i++) {
-		ng_game_image *child = state->gfx.images.data[i];
+		ng_game_image_t *child = state->gfx.images.data[i];
 		if (child->parent == img) {
-			img_set_color(child, color);
+			image_set_color(child, color);
 		}
 	}
 }
 
-static int32_t cmdImageColor(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *img = to_image(vm_get(thread, 0));
+static int32_t cmd_image_color(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *img = to_image(vm_get(thread, 0));
 	if (img) {
-		color_t color = to_color_v(vm_get(thread, 1));
+		color_t color = color_from_value(vm_get(thread, 1));
 		color = color_a(color, img->color.a);
-		img_set_color(img, color);
+		image_set_color(img, color);
 	}
 	return 0;
 }
 
-static int32_t cmdImageSort(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *img = to_image(vm_get(thread, 0));
+static int32_t cmd_image_sort(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *img = to_image(vm_get(thread, 0));
 	if (img) {
 		int sort = ng_int(vm_get(thread, 1));
 		img->sort = sort;
@@ -188,12 +188,12 @@ static int32_t cmdImageSort(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_create_button(dink_thread_t *thread, uint32_t num_params) {
 	ng_value_t id = vm_get(thread, 0);
-	ng_game_image *img = ng_ptr(vm_get(thread, 1));
-	ng_game_image *parent = ng_ptr(vm_get(thread, 2));
+	ng_game_image_t *img = ng_ptr(vm_get(thread, 1));
+	ng_game_image_t *parent = ng_ptr(vm_get(thread, 2));
 	ng_value_t code = vm_get(thread, 3);
-	ng_button *button = (ng_button *)gc_alloc(GC_SCAN, sizeof(ng_button));
+	ng_button_t *button = (ng_button_t *)gc_alloc(GC_SCAN, sizeof(ng_button_t));
 	button->id = id;
 	button->img = img;
 	button->code = code;
@@ -205,15 +205,15 @@ static int32_t cmdCreateButton(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
-	ng_font *font = ng_ptr(vm_get(thread, 0));
+static int32_t cmd_create_text_image(dink_thread_t *thread, uint32_t num_params) {
+	ng_font_t *font = ng_ptr(vm_get(thread, 0));
 	ng_value_t text_value = vm_get(thread, 1);
 	ng_string_t text = text_value.type == NGString ? ng_str(text_value) : (ng_string_t){0};
 	uint32_t flags = ng_int(vm_get(thread, 2));
 	if (!flags) {
 		flags = ALIGN_CENTER;
 	}
-	ng_game_image *game_image = scene_image_new();
+	ng_game_image_t *game_image = scene_image_new();
 	game_image->type = IMG_TEXT;
 	game_image->color = (color_t){1.f, 1.f, 1.f, 1.f};
 	uint64_t temp_pos = arena_pos(state->temp_arena);
@@ -225,8 +225,8 @@ static int32_t cmdCreateTextImage(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdImageAlpha(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *img = to_image(vm_get(thread, 0));
+static int32_t cmd_image_alpha(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *img = to_image(vm_get(thread, 0));
 	if (img) {
 		float alpha = to_float(vm_get(thread, 1));
 		img->color.a = alpha;
@@ -234,13 +234,13 @@ static int32_t cmdImageAlpha(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *game_image1 = to_image(vm_get(thread, 0));
-	ng_game_image *game_image2 = to_image(vm_get(thread, 1));
+static int32_t cmd_image_parent_child(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *game_image1 = to_image(vm_get(thread, 0));
+	ng_game_image_t *game_image2 = to_image(vm_get(thread, 1));
 	if (game_image2) {
 		// TODO: investigate why we need to do that
-		ng_game_image *slow = game_image1;
-		ng_game_image *fast = game_image1;
+		ng_game_image_t *slow = game_image1;
+		ng_game_image_t *fast = game_image1;
 		while (slow) {
 			if (slow == game_image2) {
 				fprintf(stderr, "imageParentChild: parent %p would create a cycle for image %p\n",
@@ -265,7 +265,7 @@ static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
 		if (game_image1) {
 			game_image2->child_order = 1;
 			for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-				ng_game_image *sibling = state->gfx.images.data[i];
+				ng_game_image_t *sibling = state->gfx.images.data[i];
 				if (sibling != game_image2 && sibling->parent == game_image1 &&
 					sibling->child_order >= game_image2->child_order) {
 					game_image2->child_order = sibling->child_order + 1;
@@ -276,8 +276,8 @@ static int32_t cmdImageParentChild(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdImageAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *game_image = to_image(vm_get(thread, 0));
+static int32_t cmd_image_alpha_from_to(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *game_image = to_image(vm_get(thread, 0));
 	if (!game_image)
 		return 0;
 	int easing = ng_int(vm_get(thread, 1));
@@ -289,8 +289,8 @@ static int32_t cmdImageAlphaFromTo(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdImageScale(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *game_image = to_image(vm_get(thread, 0));
+static int32_t cmd_image_scale(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *game_image = to_image(vm_get(thread, 0));
 	if (num_params == 2) {
 		ng_point_t scale = vm_get_point(thread, 1);
 		game_image->scale = scale;
@@ -307,9 +307,9 @@ static int32_t cmdImageScale(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdImageRotate(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_image_rotate(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 2) {
-		ng_game_image *game_image = to_image(vm_get(thread, 0));
+		ng_game_image_t *game_image = to_image(vm_get(thread, 0));
 		float rotation = to_float(vm_get(thread, 1));
 		game_image->rotation = rotation;
 	} else {
@@ -318,8 +318,8 @@ static int32_t cmdImageRotate(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdImageHide(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *game_image = to_image(vm_get(thread, 0));
+static int32_t cmd_image_hide(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *game_image = to_image(vm_get(thread, 0));
 	int hide = to_int(vm_get(thread, 1));
 	int frozen = num_params == 3 ? to_int(vm_get(thread, 2)) : 0;
 	if (game_image) {
@@ -329,19 +329,19 @@ static int32_t cmdImageHide(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdImagePushPopFrozen(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_image_push_pop_frozen(dink_thread_t *thread, uint32_t num_params) {
 	scene_img_push_pop_frozen(to_int(vm_get(thread, 0)) ? 1 : -1);
 	return 0;
 }
 
-static int32_t cmdImageSize(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *img = to_image(vm_get(thread, 0));
+static int32_t cmd_image_size(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *img = to_image(vm_get(thread, 0));
 	ng_point_t size = img_size(img);
 	vm_push(thread, ng_point(size.x, size.y));
 	return 1;
 }
 
-static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_create_rect_image(dink_thread_t *thread, uint32_t num_params) {
 	ng_value_t v1 = vm_get(thread, 0);
 	ng_value_t v2 = vm_get(thread, 1);
 	ng_value_t v3 = vm_get(thread, 2);
@@ -354,10 +354,10 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
 		fill_color = ng_dict_color_or(ng_dict(v3), NG_STRING("fill_color"), (color_t){0});
 		radius = ng_dict_int_or(ng_dict(v3), NG_STRING("radius"), 0);
 	} else {
-		fill_color = to_color_v(vm_get(thread, 2));
+		fill_color = color_from_value(vm_get(thread, 2));
 		radius = num_params == 4 ? ng_int(vm_get(thread, 3)) : 0;
 	}
-	ng_game_image *game_image = scene_image_new();
+	ng_game_image_t *game_image = scene_image_new();
 	game_image->type = IMG_SHAPE;
 	game_image->shape.rect = (ng_rect_t){p1.x, p1.y, p2.x, p2.y};
 	game_image->color = color_a(fill_color, 1.f);
@@ -368,10 +368,10 @@ static int32_t cmdCreateRectImage(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdImageWiggle(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *game_image = to_image(vm_get(thread, 0));
+static int32_t cmd_image_wiggle(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *game_image = to_image(vm_get(thread, 0));
 	if (!game_image) {
-		fprintf(stderr, "cmdImageWiggle: game_image is NULL\n");
+		fprintf(stderr, "cmd_image_wiggle: game_image is NULL\n");
 		return 0;
 	}
 	float time = to_float(vm_get(thread, 1));
@@ -381,8 +381,8 @@ static int32_t cmdImageWiggle(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdImageMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *game_image = to_image(vm_get(thread, 0));
+static int32_t cmd_image_move_from_to(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *game_image = to_image(vm_get(thread, 0));
 	int type = to_int(vm_get(thread, 1));
 	float time = to_float(vm_get(thread, 2));
 	ng_point_t from = vm_get_point(thread, 3);
@@ -392,22 +392,22 @@ static int32_t cmdImageMoveFromTo(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdImageAlign(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmdImageAlign
-	fprintf(stderr, "TODO: cmdImageAlign\n");
+static int32_t cmd_image_align(dink_thread_t *thread, uint32_t num_params) {
+	// TODO: cmd_image_align
+	fprintf(stderr, "TODO: cmd_image_align\n");
 	vm_dump_callstack(thread);
 	return 0;
 }
 
-static int32_t cmdImageOffsetNoise(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *game_image = to_image(vm_get(thread, 0));
+static int32_t cmd_image_offset_noise(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *game_image = to_image(vm_get(thread, 0));
 	float amount = to_float(vm_get(thread, 1));
 	img_offset_noise(game_image, amount);
 	return 0;
 }
 
-static int32_t cmdImageTouchable(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *game_image = to_image(vm_get(thread, 0));
+static int32_t cmd_image_touchable(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *game_image = to_image(vm_get(thread, 0));
 	int touchable = to_int(vm_get(thread, 1));
 	if (game_image) {
 		game_image->untouchable = !touchable;
@@ -415,27 +415,27 @@ static int32_t cmdImageTouchable(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdButtonAdjust(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmdButtonAdjust
-	fprintf(stderr, "TODO: cmdButtonAdjust\n");
+static int32_t cmd_button_adjust(dink_thread_t *thread, uint32_t num_params) {
+	// TODO: cmd_button_adjust
+	fprintf(stderr, "TODO: cmd_button_adjust\n");
 	return 0;
 }
 
-static int32_t cmdImageReplaceText(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *game_image = to_image(vm_get(thread, 0));
+static int32_t cmd_image_replace_text(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *game_image = to_image(vm_get(thread, 0));
 	ng_string_t text = ng_str(vm_get(thread, 1));
 	font_update_text(state->arena, game_image->text, text);
 	return 0;
 }
 
-static int32_t cmdImageName(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmdImageName
-	fprintf(stderr, "TODO: cmdImageName\n");
+static int32_t cmd_image_name(dink_thread_t *thread, uint32_t num_params) {
+	// TODO: cmd_image_name
+	fprintf(stderr, "TODO: cmd_image_name\n");
 	return 0;
 }
 
-static int32_t cmdImageClampToScreen(dink_thread_t *thread, uint32_t num_params) {
-	ng_game_image *game_image = to_image(vm_get(thread, 0));
+static int32_t cmd_image_clamp_to_screen(dink_thread_t *thread, uint32_t num_params) {
+	ng_game_image_t *game_image = to_image(vm_get(thread, 0));
 	uint8_t clamp_to_screen = to_int(vm_get(thread, 1));
 	if (game_image) {
 		game_image->clamp_to_screen = clamp_to_screen;
@@ -443,9 +443,9 @@ static int32_t cmdImageClampToScreen(dink_thread_t *thread, uint32_t num_params)
 	return 0;
 }
 
-static int32_t cmdFindButtonAt(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_find_button_at(dink_thread_t *thread, uint32_t num_params) {
 	ng_point_t p = vm_get_point(thread, 0);
-	ng_button *btn = scene_find_button_at(p);
+	ng_button_t *btn = scene_find_button_at(p);
 	if (!btn) {
 		vm_push_null(thread);
 		return 1;
@@ -455,12 +455,12 @@ static int32_t cmdFindButtonAt(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdImageTextOutline(dink_thread_t *thread, uint32_t num_params) {
-	// ng_game_image* game_image = to_image(vm_get(thread, 0));
-	// color_t color = to_color_v(vm_get(thread, 1));
+static int32_t cmd_image_text_outline(dink_thread_t *thread, uint32_t num_params) {
+	// ng_game_image_t* game_image = to_image(vm_get(thread, 0));
+	// color_t color = color_from_value(vm_get(thread, 1));
 	int outline_thickness = num_params == 3 ? to_int(vm_get(thread, 2)) : 1;
 	// TODO:
-	fprintf(stderr, "TODO: cmdImageTextOutline %d\n", outline_thickness);
+	fprintf(stderr, "TODO: cmd_image_text_outline %d\n", outline_thickness);
 	// if(game_image) {
 	//   game_image->text->outline = outline;
 	// }
@@ -468,34 +468,34 @@ static int32_t cmdImageTextOutline(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static void imagelib_init(void) {
-	vm_add_native_func("deleteImage", 1, 1, cmdDeleteImage);
-	vm_add_native_func("isImageValid", 1, 1, cmdIsImageValid);
-	vm_add_native_func("createImage", 0, 4, cmdCreateImage);
-	vm_add_native_func("createLineImage", 4, 4, cmdCreateLineImage);
-	vm_add_native_func("imageAt", 1, 3, cmdImageAt);
-	vm_add_native_func("imageColor", 2, 2, cmdImageColor);
-	vm_add_native_func("imageSort", 1, 2, cmdImageSort);
-	vm_add_native_func("imageAlpha", 2, 2, cmdImageAlpha);
-	vm_add_native_func("createButton", 4, 4, cmdCreateButton);
-	vm_add_native_func("createTextImage", 3, 3, cmdCreateTextImage);
-	vm_add_native_func("createRectImage", 3, 4, cmdCreateRectImage);
-	vm_add_native_func("imageParentChild", 2, 2, cmdImageParentChild);
-	vm_add_native_func("imageAlphaFromTo", 5, 5, cmdImageAlphaFromTo);
-	vm_add_native_func("imageScale", 2, 3, cmdImageScale);
-	vm_add_native_func("imageScaleFromTo", 4, 4, cmdImageScale);
-	vm_add_native_func("imageRotate", 2, 2, cmdImageRotate);
-	vm_add_native_func("imageHide", 2, 3, cmdImageHide);
-	vm_add_native_func("imagePushPopFrozen", 1, 1, cmdImagePushPopFrozen);
-	vm_add_native_func("imageSize", 1, 1, cmdImageSize);
-	vm_add_native_func("imageWiggle", 4, 4, cmdImageWiggle);
-	vm_add_native_func("imageMoveFromTo", 5, 5, cmdImageMoveFromTo);
-	vm_add_native_func("imageAlign", 2, 2, cmdImageAlign);
-	vm_add_native_func("imageOffsetNoise", 2, 2, cmdImageOffsetNoise);
-	vm_add_native_func("imageTouchable", 2, 2, cmdImageTouchable);
-	vm_add_native_func("buttonAdjust", 2, 3, cmdButtonAdjust);
-	vm_add_native_func("imageReplaceText", 2, 2, cmdImageReplaceText);
-	vm_add_native_func("imageName", 2, 2, cmdImageName);
-	vm_add_native_func("imageClampToScreen", 2, 2, cmdImageClampToScreen);
-	vm_add_native_func("findButtonAt", 1, 1, cmdFindButtonAt);
-	vm_add_native_func("imageTextOutline", 2, 3, cmdImageTextOutline);
+	vm_add_native_func("deleteImage", 1, 1, cmd_delete_image);
+	vm_add_native_func("isImageValid", 1, 1, cmd_is_image_valid);
+	vm_add_native_func("createImage", 0, 4, cmd_create_image);
+	vm_add_native_func("createLineImage", 4, 4, cmd_create_line_image);
+	vm_add_native_func("imageAt", 1, 3, cmd_image_at);
+	vm_add_native_func("imageColor", 2, 2, cmd_image_color);
+	vm_add_native_func("imageSort", 1, 2, cmd_image_sort);
+	vm_add_native_func("imageAlpha", 2, 2, cmd_image_alpha);
+	vm_add_native_func("createButton", 4, 4, cmd_create_button);
+	vm_add_native_func("createTextImage", 3, 3, cmd_create_text_image);
+	vm_add_native_func("createRectImage", 3, 4, cmd_create_rect_image);
+	vm_add_native_func("imageParentChild", 2, 2, cmd_image_parent_child);
+	vm_add_native_func("imageAlphaFromTo", 5, 5, cmd_image_alpha_from_to);
+	vm_add_native_func("imageScale", 2, 3, cmd_image_scale);
+	vm_add_native_func("imageScaleFromTo", 4, 4, cmd_image_scale);
+	vm_add_native_func("imageRotate", 2, 2, cmd_image_rotate);
+	vm_add_native_func("imageHide", 2, 3, cmd_image_hide);
+	vm_add_native_func("imagePushPopFrozen", 1, 1, cmd_image_push_pop_frozen);
+	vm_add_native_func("imageSize", 1, 1, cmd_image_size);
+	vm_add_native_func("imageWiggle", 4, 4, cmd_image_wiggle);
+	vm_add_native_func("imageMoveFromTo", 5, 5, cmd_image_move_from_to);
+	vm_add_native_func("imageAlign", 2, 2, cmd_image_align);
+	vm_add_native_func("imageOffsetNoise", 2, 2, cmd_image_offset_noise);
+	vm_add_native_func("imageTouchable", 2, 2, cmd_image_touchable);
+	vm_add_native_func("buttonAdjust", 2, 3, cmd_button_adjust);
+	vm_add_native_func("imageReplaceText", 2, 2, cmd_image_replace_text);
+	vm_add_native_func("imageName", 2, 2, cmd_image_name);
+	vm_add_native_func("imageClampToScreen", 2, 2, cmd_image_clamp_to_screen);
+	vm_add_native_func("findButtonAt", 1, 1, cmd_find_button_at);
+	vm_add_native_func("imageTextOutline", 2, 3, cmd_image_text_outline);
 }

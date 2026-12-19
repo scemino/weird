@@ -160,7 +160,7 @@ static ng_value_t rwd_read_value(arena_t *arena, dict_reader_t *reader) {
 	return ng_null();
 }
 
-static ng_value_t rwd_read_from_data(arena_t *arena, ng_pack_data data) {
+static ng_value_t rwd_read_from_data(arena_t *arena, ng_pack_data_t data) {
 	dict_reader_t reader = {.data = data, .pos = 0};
 	ng_value_t dict = ng_dictionary(arena);
 	rwd_token_t token;
@@ -185,7 +185,7 @@ static ng_value_t rwd_read_from_file(arena_t *arena, ng_string_t filename) {
 	char path[256];
 	snprintf(path, sizeof(path), "%.*s", (int)filename.size, filename.data);
 	FILE *f = fopen(path, "rt");
-	ng_pack_data data = {0};
+	ng_pack_data_t data = {0};
 	if (f) {
 		fseek(f, 0, SEEK_END);
 		data.size = (uint32_t)ftell(f);

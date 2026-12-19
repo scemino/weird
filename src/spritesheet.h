@@ -10,7 +10,7 @@ static void _ng_read_spritesheet_rect(ng_dictionary_t *j_frame, ng_rect_t *rect)
 	rect->y2 = rect->y1 + ng_dict_int(j_frame, NG_STRING("h"));
 }
 
-static void _ng_spritesheet_read_image(ng_spritesheet_image *spritesheet, ng_dictionary_t *j_spritesheet) {
+static void _ng_spritesheet_read_image(ng_spritesheet_image_t *spritesheet, ng_dictionary_t *j_spritesheet) {
 	ng_dictionary_t *j_frame = ng_dict_dict(j_spritesheet, NG_STRING("frame"));
 	_ng_read_spritesheet_rect(j_frame, &spritesheet->frame);
 	ng_dictionary_t *j_spriteSourceSize = ng_dict_dict(j_spritesheet, NG_STRING("spriteSourceSize"));
@@ -26,9 +26,9 @@ static void _ng_spritesheet_read_image(ng_spritesheet_image *spritesheet, ng_dic
 	spritesheet->sourceSize.y /= spritesheet->scale;
 }
 
-static ng_spritesheet *ng_read_spritesheet(ng_dictionary_t *j_spritesheet, float scale) {
+static ng_spritesheet_t *ng_read_spritesheet(ng_dictionary_t *j_spritesheet, float scale) {
 	NG_ASSERT(ng_spritesheets.count < MAX_SPRITESHEETS);
-	ng_spritesheet *spritesheet = &ng_spritesheets.data[ng_spritesheets.count++];
+	ng_spritesheet_t *spritesheet = &ng_spritesheets.data[ng_spritesheets.count++];
 	spritesheet->images.count = 0;
 	ng_dictionary_t *j_frames = ng_dict_dict(j_spritesheet, NG_STRING("frames"));
 	ng_dict_iter_t iter = ng_dict_iter(j_frames);
@@ -36,7 +36,7 @@ static ng_spritesheet *ng_read_spritesheet(ng_dictionary_t *j_spritesheet, float
 	while (ng_dict_next(&iter, &key)) {
 		ng_dictionary_t *j_frame = ng_dict_dict(j_frames, key);
 		NG_ASSERT(spritesheet->images.count < MAX_SPRITESHEET_IMAGES);
-		ng_spritesheet_image *image = &spritesheet->images.data[spritesheet->images.count++];
+		ng_spritesheet_image_t *image = &spritesheet->images.data[spritesheet->images.count++];
 		image->name = key;
 		image->scale = scale;
 		_ng_spritesheet_read_image(image, j_frame);

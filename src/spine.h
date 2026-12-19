@@ -1,4 +1,4 @@
-static backend_texture_t ng_load_ktx(ng_string_t entry);
+static backend_texture_t gfx_load_ktx(ng_string_t entry);
 static uint8_t ps_rendering_light_pass(void);
 
 /* GGSpineDrawable classifies '#'-prefixed slot names: "#light" belongs to the Light render
@@ -35,7 +35,7 @@ char *_spUtil_readFile(const char *path, int *length) {
 	return 0;
 }
 
-static spAtlas *spine_make_atlas(arena_t *arena, ng_pack_data atlas_data) {
+static spAtlas *spine_make_atlas(arena_t *arena, ng_pack_data_t atlas_data) {
 	spAtlas *sp_atlas = spAtlas_create((const char *)atlas_data.data, atlas_data.size, "", 0);
 	for (spAtlasPage *page = sp_atlas->pages; page != 0; page = page->next) {
 		ng_string_t path = NG_STRING(page->name);
@@ -56,7 +56,7 @@ static spAtlas *spine_make_atlas(arena_t *arena, ng_pack_data atlas_data) {
 static void spine_make_skeleton(ng_spine_t *spine, arena_t *arena, ng_string_t spine_file) {
 	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
 	ng_string_t skel_json_entry = str_format(state->temp_arena, "%.*s.anim", spine_file.size, spine_file.data);
-	ng_pack_data skel_json_data = ng_packs_read(state->temp_arena, skel_json_entry);
+	ng_pack_data_t skel_json_data = ng_packs_read(state->temp_arena, skel_json_entry);
 	spSkeletonJson *skel_json = spSkeletonJson_create(spine->sp_atlas);
 	spSkeletonData *sp_skel_data = spSkeletonJson_readSkeletonData(skel_json, (const char *)skel_json_data.data);
 	spSkeletonJson_dispose(skel_json);
@@ -93,7 +93,7 @@ static void _spine_trigger_actor_anim(entity_t *actor, const char *anim_name) {
 	}
 }
 
-static void _spine_event_listener(spAnimationState *sp_anim_state, spEventType sp_event_type, spTrackEntry *sp_track_entry, spEvent *sp_event) {
+static void spine_event_listener(spAnimationState *sp_anim_state, spEventType sp_event_type, spTrackEntry *sp_track_entry, spEvent *sp_event) {
 	ng_spine_t *spine = (ng_spine_t *)sp_anim_state->userData;
 	if (!spine || !spine->actor)
 		return;
@@ -231,7 +231,7 @@ static void spine_make_instance(ng_spine_t *spine) {
 	spine->sp_anim_state = sp_anim_state;
 	spSkeletonClipping *sp_clip = spSkeletonClipping_create();
 	spine->sp_clip = sp_clip;
-	spine->sp_anim_state->listener = _spine_event_listener;
+	spine->sp_anim_state->listener = spine_event_listener;
 	spine->sp_anim_state->userData = (void *)(uintptr_t)spine;
 	spine->update_interval = spine_next_update_interval();
 	spine->half_update_interval = spine_next_half_update_interval();
@@ -289,7 +289,7 @@ static void _spine_clear(void *ptr, size_t size) {
 	memset(ptr, 0, size);
 }
 
-static void _spine_rewind_triggered_events(ng_spine_t *instance) {
+static void spine_rewind_triggered_events(ng_spine_t *instance) {
 	instance->cur_triggered_event_index = 0;
 	_spine_clear(instance->triggered_events, sizeof(instance->triggered_events));
 }
@@ -344,7 +344,7 @@ static backend_texture_t spine_load_texture(const spAtlasPage *sp_page) {
 	backend_texture_t texture = {0};
 	ng_string_t *entry_ptr = (ng_string_t *)sp_page->rendererObject;
 	if (entry_ptr) {
-		texture = ng_load_ktx(*entry_ptr);
+		texture = gfx_load_ktx(*entry_ptr);
 	}
 	return texture;
 }

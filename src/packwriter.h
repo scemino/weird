@@ -1,20 +1,20 @@
 #define NG_MAXFILES 2048
 
-typedef struct ng_pack_string_dict_item {
+typedef struct ng_pack_string_dict_item_t {
 	ng_string_t key;
 	uint8_t value;
-} ng_pack_string_dict_item;
+} ng_pack_string_dict_item_t;
 
-typedef struct ng_pack_writer {
+typedef struct ng_pack_writer_t {
 	arena_t *arena;
 	FILE *file;
-	ng_pack_string_dict_item* string_dict;
+	ng_pack_string_dict_item_t* string_dict;
 	map_ng_pack_file_info_t files[NG_MAXFILES];
 	uint32_t file_count;
-} ng_pack_writer;
+} ng_pack_writer_t;
 
-ng_pack_writer ng_pack_writer_init(arena_t *arena, const char *path) {
-	ng_pack_writer writer;
+ng_pack_writer_t ng_pack_writer_init(arena_t *arena, const char *path) {
+	ng_pack_writer_t writer;
 	writer.arena = arena;
 	writer.file = fopen(path, "wb");
 	writer.file_count = 0;
@@ -24,7 +24,7 @@ ng_pack_writer ng_pack_writer_init(arena_t *arena, const char *path) {
 	return writer;
 }
 
-uint16_t ng_pack_add_string_dict_item(ng_pack_writer *writer, ng_string_t key) {
+uint16_t ng_pack_add_string_dict_item(ng_pack_writer_t *writer, ng_string_t key) {
 	ptrdiff_t index = shgeti(writer->string_dict, key);
 	if(index == -1) {
 		index = ng_shlenu(writer->string_dict);
@@ -36,14 +36,14 @@ uint16_t ng_pack_add_string_dict_item(ng_pack_writer *writer, ng_string_t key) {
 	return (uint16_t)index;
 }
 
-void ng_pack_write(ng_pack_writer *writer, ng_string_t entry, ng_pack_data data) {
-	ng_pack_file_info info = {.offset = ftell(writer->file), .len = data.size};
+void ng_pack_write(ng_pack_writer_t *writer, ng_string_t entry, ng_pack_data_t data) {
+	ng_pack_file_info_t info = {.offset = ftell(writer->file), .len = data.size};
 	fwrite(data.data, sizeof(uint8_t), data.size, writer->file);
 	writer->files[writer->file_count++] = (map_ng_pack_file_info_t){.key = entry, .value = info};
 }
 
-void ng_pack_write_file(ng_pack_writer *writer, ng_string_t path) {
-	ng_string_t filename = get_filename(path);
+void ng_pack_write_file(ng_pack_writer_t *writer, ng_string_t path) {
+	ng_string_t filename = ng_path_filename(path);
 	char c_path[256];
 	snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
 	FILE *file = fopen(c_path, "rb"); // check if file exists and is readable
@@ -55,12 +55,12 @@ void ng_pack_write_file(ng_pack_writer *writer, ng_string_t path) {
 	fclose(file);
 	printf("Packing file: %.*s (size: %zu bytes)\n", filename.size, filename.data, file_size);
 	ng_pack_xor(buffer, file_size);
-	ng_pack_data buf_data = (ng_pack_data){.data = buffer, .size = file_size};
+	ng_pack_data_t buf_data = (ng_pack_data_t){.data = buffer, .size = file_size};
 	ng_pack_write(writer, filename, buf_data);
 	free(buffer);
 }
 
-void ng_pack_write_files_in_dir(ng_pack_writer *writer, const char *path) {
+void ng_pack_write_files_in_dir(ng_pack_writer_t *writer, const char *path) {
 	dir_t *dir = dir_open(path);
 	dir_entry_t *entry;
 	ng_string_t full_path;
@@ -76,7 +76,7 @@ void ng_pack_write_files_in_dir(ng_pack_writer *writer, const char *path) {
 	dir_close(dir);
 }
 
-void ng_pack_write_value(ng_pack_writer *writer, ng_stream_writer *stream, ng_value_t value) {
+void ng_pack_write_value(ng_pack_writer_t *writer, ng_stream_writer_t *stream, ng_value_t value) {
 	switch (value.type) {
 	case NGNull: {
 		uint8_t type = NG_PACK_NONE;
@@ -150,7 +150,7 @@ void ng_pack_write_value(ng_pack_writer *writer, ng_stream_writer *stream, ng_va
 	}
 }
 
-void ng_pack_write_dict(ng_pack_writer *writer, ng_stream_writer *stream, ng_value_t value) {
+void ng_pack_write_dict(ng_pack_writer_t *writer, ng_stream_writer_t *stream, ng_value_t value) {
 	// write dictionary header
 	uint32_t offset = stream->get_pos(stream);
 	const uint32_t signature = 0x04030201;
@@ -191,7 +191,7 @@ void ng_pack_write_dict(ng_pack_writer *writer, ng_stream_writer *stream, ng_val
 	}
 }
 
-void ng_pack_writer_finalize(ng_pack_writer *writer) {
+void ng_pack_writer_finalize(ng_pack_writer_t *writer) {
 	uint64_t pos = arena_pos(writer->arena);
 
 	// create file entries table
@@ -213,7 +213,7 @@ void ng_pack_writer_finalize(ng_pack_writer *writer) {
 	const uint32_t buffer_size = 128000;
 	uint8_t *buffer = ARENA_ALLOC_ARRAY(writer->arena, uint8_t, buffer_size);
 	ng_mem_stream_t mem_stream_ctx;
-	ng_stream_writer mem_stream = ng_mem_stream(&mem_stream_ctx, buffer, buffer_size);
+	ng_stream_writer_t mem_stream = ng_mem_stream(&mem_stream_ctx, buffer, buffer_size);
 
 	ng_pack_write_dict(writer, &mem_stream, dict);
 	ng_pack_xor(buffer, mem_stream_ctx.offset);

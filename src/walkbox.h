@@ -1,7 +1,7 @@
 #define WB_INVALID_COORD (-1234567.0f)
 #define WB_INVALID_POINT ((ng_point_t){ WB_INVALID_COORD, WB_INVALID_COORD })
 
-enum Facing {
+enum facing_t {
 	FACING_NONE = 0,
 	FACING_RIGHT = 1,
 	FACING_LEFT = 2,
@@ -38,7 +38,7 @@ static ng_point_t wb_delta[0x18] = {
 
 struct circle_t;
 
-static void draw_circle(struct circle_t circle);
+static void gfx_draw_circle(struct circle_t circle);
 
 static void wb_clear_glued(walkboxes_t *this) {
 	for (uint32_t i = 0; i < this->glued_walk_polys_count; ++i) {
@@ -48,7 +48,7 @@ static void wb_clear_glued(walkboxes_t *this) {
 	this->glued_walk_polys_count = 0;
 }
 
-static void wb_init(walkboxes_t *walkboxes, ng_room *room, ng_value_t array) {
+static void wb_init(walkboxes_t *walkboxes, ng_room_t *room, ng_value_t array) {
 	walkboxes->walkboxes_count = 0;
 	if (array.type != NGNull) {
 		ng_array_t *arr = ng_arr(array);
@@ -1211,7 +1211,7 @@ static void wb_debug_draw(walkboxes_t *this) {
 		for (int i = 0; i < poly->path_nodes_count; ++i) {
 			path_node_t *node = &poly->path_nodes[i];
 			ng_point_t pt = room_to_screen(node->location, CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-			draw_circle((circle_t){pt.x, pt.y, 3.0f, 12});
+			gfx_draw_circle((circle_t){pt.x, pt.y, 3.0f, 12});
 		}
 	}
 }
@@ -1231,7 +1231,7 @@ static void wb_debug_draw_path(ng_polygon_t *result) {
 
 	for (uint32_t i = 0; i < result->count; ++i) {
 		ng_point_t pt = room_to_screen(result->points[i], CAM_OPT_TRANSLATE | CAM_OPT_ROTATE);
-		draw_circle((circle_t){pt.x, pt.y, 2.0f, 12});
+		gfx_draw_circle((circle_t){pt.x, pt.y, 2.0f, 12});
 	}
 }
 

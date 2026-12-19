@@ -1,4 +1,4 @@
-static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t global) {
+static int32_t vmlib_start_thread(dink_thread_t *thread, uint32_t num_params, uint8_t global) {
 	dink_thread_t *new_thread = vm_new_thread();
 	new_thread->global = global;
 	ng_value_t v = vm_get(thread, 0);
@@ -30,15 +30,15 @@ static int32_t startThread(dink_thread_t *thread, uint32_t num_params, uint8_t g
 	return 1;
 }
 
-static int32_t cmdStartThread(dink_thread_t *thread, uint32_t num_params) {
-	return startThread(thread, num_params, 0);
+static int32_t cmd_start_thread(dink_thread_t *thread, uint32_t num_params) {
+	return vmlib_start_thread(thread, num_params, 0);
 }
 
-static int32_t cmdStartGlobalThread(dink_thread_t *thread, uint32_t num_params) {
-	return startThread(thread, num_params, 1);
+static int32_t cmd_start_global_thread(dink_thread_t *thread, uint32_t num_params) {
+	return vmlib_start_thread(thread, num_params, 1);
 }
 
-static int32_t cmdStopThread(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_stop_thread(dink_thread_t *thread, uint32_t num_params) {
 	uint32_t id = ng_int(vm_get(thread, 0));
 	dink_thread_t *thread2 = vm_get_thread(id);
 	if (thread2) {
@@ -47,7 +47,7 @@ static int32_t cmdStopThread(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_time(dink_thread_t *thread, uint32_t num_params) {
 	float time;
 	if (num_params == 1) {
 		time = to_float(vm_get(thread, 0));
@@ -62,8 +62,8 @@ static int32_t cmdBreakTime(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmdGameProp
+static int32_t cmd_game_prop(dink_thread_t *thread, uint32_t num_params) {
+	// TODO: cmd_game_prop
 	ng_string_t key = ng_str(vm_get(thread, 0));
 	ng_value_t v2 = num_params >= 2 ? vm_get(thread, 1) : ng_null();
 	ng_value_t v3 = num_params == 3 ? vm_get(thread, 2) : ng_null();
@@ -143,7 +143,7 @@ static int32_t cmdGameProp(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdPrintlog(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_printlog(dink_thread_t *thread, uint32_t num_params) {
 	// for (uint32_t i = 1; i < num_params; i++) {
 	//   dumpf(stdout, vm_get(thread, i), 1);
 	// }
@@ -152,7 +152,7 @@ static int32_t cmdPrintlog(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdBreakHere(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_here(dink_thread_t *thread, uint32_t num_params) {
 	int frames = 1;
 	if (num_params == 1) {
 		frames = (int)to_float(vm_get(thread, 0));
@@ -166,7 +166,7 @@ static int32_t cmdBreakHere(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_while_running(dink_thread_t *thread, uint32_t num_params) {
 	int id = ng_int(vm_get(thread, 0));
 	if (thread->state != THREAD_DEAD) {
 		thread->state = THREAD_PAUSED;
@@ -178,7 +178,7 @@ static int32_t cmdBreakWhileRunning(dink_thread_t *thread, uint32_t num_params) 
 	return 0;
 }
 
-static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_while_animating(dink_thread_t *thread, uint32_t num_params) {
 	if (thread->state != THREAD_DEAD) {
 		thread->state = THREAD_PAUSED;
 		thread->break_kind = BK_ANIMATING;
@@ -190,7 +190,7 @@ static int32_t cmdBreakWhileAnimating(dink_thread_t *thread, uint32_t num_params
 	return 0;
 }
 
-static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_while_yacking(dink_thread_t *thread, uint32_t num_params) {
 	if (thread->state != THREAD_DEAD) {
 		thread->state = THREAD_PAUSED;
 		thread->break_kind = BK_YACKING;
@@ -200,7 +200,7 @@ static int32_t cmdBreakWhileYacking(dink_thread_t *thread, uint32_t num_params) 
 	return 0;
 }
 
-static int32_t cmdBreakWhileTalking(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_while_talking(dink_thread_t *thread, uint32_t num_params) {
 	if (thread->state != THREAD_DEAD) {
 		thread->state = THREAD_PAUSED;
 		thread->break_kind = BK_TALKING;
@@ -213,7 +213,7 @@ static int32_t cmdBreakWhileTalking(dink_thread_t *thread, uint32_t num_params) 
 	return 0;
 }
 
-static int32_t cmdBreakWhileCutscene(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_while_cutscene(dink_thread_t *thread, uint32_t num_params) {
 	if (thread->state != THREAD_DEAD) {
 		thread->state = THREAD_PAUSED;
 		thread->break_kind = BK_CUTSCENE;
@@ -223,7 +223,7 @@ static int32_t cmdBreakWhileCutscene(dink_thread_t *thread, uint32_t num_params)
 	return 0;
 }
 
-static int32_t cmdBreakWhileWalking(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_while_walking(dink_thread_t *thread, uint32_t num_params) {
 	if (thread->state != THREAD_DEAD) {
 		thread->state = THREAD_PAUSED;
 		thread->break_kind = BK_WALKING;
@@ -234,7 +234,7 @@ static int32_t cmdBreakWhileWalking(dink_thread_t *thread, uint32_t num_params) 
 	return 0;
 }
 
-static int32_t cmdBreakWhileCamera(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_while_camera(dink_thread_t *thread, uint32_t num_params) {
 	if (thread->state != THREAD_DEAD) {
 		thread->state = THREAD_PAUSED;
 		thread->break_kind = BK_CAMERA;
@@ -244,7 +244,7 @@ static int32_t cmdBreakWhileCamera(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdBreakUntilEvent(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_until_event(dink_thread_t *thread, uint32_t num_params) {
 	if (thread->state != THREAD_DEAD) {
 		float timeout = 10.0f;
 		ng_value_t event_name = {0};
@@ -273,7 +273,7 @@ static int32_t cmdBreakUntilEvent(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdBreakWhileInputOff(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_while_input_off(dink_thread_t *thread, uint32_t num_params) {
 	if (thread->state != THREAD_DEAD) {
 		thread->state = THREAD_PAUSED;
 		thread->break_kind = BK_INPUT_OFF;
@@ -283,7 +283,7 @@ static int32_t cmdBreakWhileInputOff(dink_thread_t *thread, uint32_t num_params)
 	return 0;
 }
 
-static int32_t cmdBreakWhileSound(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_break_while_sound(dink_thread_t *thread, uint32_t num_params) {
 	if (thread->state != THREAD_DEAD) {
 		thread->state = THREAD_PAUSED;
 		thread->break_kind = BK_SOUND;
@@ -294,7 +294,7 @@ static int32_t cmdBreakWhileSound(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_threadrunning(dink_thread_t *thread, uint32_t num_params) {
 	int tid = ng_int(vm_get(thread, 0));
 	int alive = 0;
 	for (uint32_t i = 0; i < state->vm.threads.count; i++) {
@@ -307,7 +307,7 @@ static int32_t cmdThreadrunning(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdThreadPauseGlobal(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_thread_pause_global(dink_thread_t *thread, uint32_t num_params) {
 	int pause = ng_int(vm_get(thread, 0)) > 0 ? 1 : -1;
 	int count = 0;
 	// TODO: filter running thread
@@ -326,7 +326,7 @@ static int32_t cmdThreadPauseGlobal(dink_thread_t *thread, uint32_t num_params) 
 	return 1;
 }
 
-static int32_t cmdThreadPauseLocal(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_thread_pause_local(dink_thread_t *thread, uint32_t num_params) {
 	int pause = ng_int(vm_get(thread, 0)) > 0 ? 1 : -1;
 	int count = 0;
 	// TODO: filter running thread
@@ -345,7 +345,7 @@ static int32_t cmdThreadPauseLocal(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdThreadPause(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_thread_pause(dink_thread_t *thread, uint32_t num_params) {
 	int tid = ng_int(vm_get(thread, 0));
 	int pause = ng_int(vm_get(thread, 1)) > 0 ? 1 : -1;
 	if (tid != 0xffffffff) {
@@ -373,17 +373,17 @@ static int32_t cmdThreadPause(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdThreadId(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_thread_id(dink_thread_t *thread, uint32_t num_params) {
 	vm_push(thread, ng_integer(thread->id));
 	return 1;
 }
 
-static int32_t cmdQuitGame(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_quit_game(dink_thread_t *thread, uint32_t num_params) {
 	backend_quit();
 	return 0;
 }
 
-static int32_t cmdThreadPauseable(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_thread_pauseable(dink_thread_t *thread, uint32_t num_params) {
 	int tid = ng_int(vm_get(thread, 0));
 	dink_thread_t *t = vm_get_thread(tid);
 	if (t) {
@@ -392,7 +392,7 @@ static int32_t cmdThreadPauseable(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdRestartGame(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_restart_game(dink_thread_t *thread, uint32_t num_params) {
 	// TODO: blank_screen ?
 
 	// Set game restart state flags (0x20 flag + hard restart bit shift)
@@ -402,29 +402,29 @@ static int32_t cmdRestartGame(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static void vmlib_init(void) {
-	vm_add_native_func("startthread", 1, 0x63, cmdStartThread);
-	vm_add_native_func("startglobalthread", 1, 0x63, cmdStartGlobalThread);
-	vm_add_native_func("stopthread", 1, 1, cmdStopThread);
-	vm_add_native_func("breaktime", 1, 2, cmdBreakTime);
-	vm_add_native_func("gameprop", 1, 3, cmdGameProp);
-	vm_add_native_func("printlog", 1, 0x63, cmdPrintlog);
-	vm_add_native_func("breakhere", 0, 1, cmdBreakHere);
-	vm_add_native_func("breakwhilerunning", 1, 1, cmdBreakWhileRunning);
-	vm_add_native_func("breakwhileanimating", 2, 2, cmdBreakWhileAnimating);
-	vm_add_native_func("breakwhileyacking", 0, 0, cmdBreakWhileYacking);
-	vm_add_native_func("breakwhiletalking", 0, 1, cmdBreakWhileTalking);
-	vm_add_native_func("breakwhilecutscene", 0, 0, cmdBreakWhileCutscene);
-	vm_add_native_func("breakwhilewalking", 1, 1, cmdBreakWhileWalking);
-	vm_add_native_func("breakwhilecamera", 0, 0, cmdBreakWhileCamera);
-	vm_add_native_func("breakuntilevent", 1, 3, cmdBreakUntilEvent);
-	vm_add_native_func("breakwhileinputoff", 0, 0, cmdBreakWhileInputOff);
-	vm_add_native_func("breakwhilesound", 1, 1, cmdBreakWhileSound);
-	vm_add_native_func("threadrunning", 1, 1, cmdThreadrunning);
-	vm_add_native_func("threadpauseglobal", 1, 1, cmdThreadPauseGlobal);
-	vm_add_native_func("threadpauselocal", 1, 1, cmdThreadPauseLocal);
-	vm_add_native_func("threadpause", 2, 2, cmdThreadPause);
-	vm_add_native_func("threadid", 0, 0, cmdThreadId);
-	vm_add_native_func("quitgame", 0, 0, cmdQuitGame);
-	vm_add_native_func("threadpauseable", 2, 2, cmdThreadPauseable);
-	vm_add_native_func("_restartgame", 0, 0, cmdRestartGame);
+	vm_add_native_func("startthread", 1, 0x63, cmd_start_thread);
+	vm_add_native_func("startglobalthread", 1, 0x63, cmd_start_global_thread);
+	vm_add_native_func("stopthread", 1, 1, cmd_stop_thread);
+	vm_add_native_func("breaktime", 1, 2, cmd_break_time);
+	vm_add_native_func("gameprop", 1, 3, cmd_game_prop);
+	vm_add_native_func("printlog", 1, 0x63, cmd_printlog);
+	vm_add_native_func("breakhere", 0, 1, cmd_break_here);
+	vm_add_native_func("breakwhilerunning", 1, 1, cmd_break_while_running);
+	vm_add_native_func("breakwhileanimating", 2, 2, cmd_break_while_animating);
+	vm_add_native_func("breakwhileyacking", 0, 0, cmd_break_while_yacking);
+	vm_add_native_func("breakwhiletalking", 0, 1, cmd_break_while_talking);
+	vm_add_native_func("breakwhilecutscene", 0, 0, cmd_break_while_cutscene);
+	vm_add_native_func("breakwhilewalking", 1, 1, cmd_break_while_walking);
+	vm_add_native_func("breakwhilecamera", 0, 0, cmd_break_while_camera);
+	vm_add_native_func("breakuntilevent", 1, 3, cmd_break_until_event);
+	vm_add_native_func("breakwhileinputoff", 0, 0, cmd_break_while_input_off);
+	vm_add_native_func("breakwhilesound", 1, 1, cmd_break_while_sound);
+	vm_add_native_func("threadrunning", 1, 1, cmd_threadrunning);
+	vm_add_native_func("threadpauseglobal", 1, 1, cmd_thread_pause_global);
+	vm_add_native_func("threadpauselocal", 1, 1, cmd_thread_pause_local);
+	vm_add_native_func("threadpause", 2, 2, cmd_thread_pause);
+	vm_add_native_func("threadid", 0, 0, cmd_thread_id);
+	vm_add_native_func("quitgame", 0, 0, cmd_quit_game);
+	vm_add_native_func("threadpauseable", 2, 2, cmd_thread_pauseable);
+	vm_add_native_func("_restartgame", 0, 0, cmd_restart_game);
 }

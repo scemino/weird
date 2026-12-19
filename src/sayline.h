@@ -13,7 +13,7 @@
 #define SAYLINE_VO 0x40000     // voice-over
 #define DEFAULT_SAYLINE_DURATION 9999.0f
 
-static void _say_line(entity_t *actor, ng_string_t text);
+static void sayline_say(entity_t *actor, ng_string_t text);
 
 static ng_string_t _parse_until(ng_string_t text, uint8_t c) {
 	for (uint32_t i = 0; i < text.size; i++) {
@@ -112,19 +112,19 @@ static void sayline_stop(entity_t *actor) {
 		slot->sid = 0;
 
 		if (slot_actor) {
-			stop_talking(slot_actor);
+			sayline_stop_talking(slot_actor);
 		}
 	}
 }
 
-static void done_talking(entity_t *actor) {
+static void sayline_done_talking(entity_t *actor) {
 	if (ng_arrlen(actor->sayline_queue) > 0) {
 		ng_string_t next_line = actor->sayline_queue[0];
 		memmove(actor->sayline_queue, actor->sayline_queue + 1, (ng_arrlen(actor->sayline_queue) - 1) * sizeof(ng_string_t));
 		ng_arrsetlen(actor->sayline_queue, ng_arrlen(actor->sayline_queue) - 1);
-		_say_line(actor, next_line);
+		sayline_say(actor, next_line);
 	} else {
-		obj_stop_talking_animation(actor);
+		entity_stop_talking_animation(actor);
 	}
 }
 
@@ -147,7 +147,7 @@ static void _sayline_done(int32_t id) {
 	slot->sid = 0;
 
 	audio_stop_event(sid);
-	done_talking(actor);
+	sayline_done_talking(actor);
 }
 
 static void sayline_done(int32_t id) {
@@ -160,14 +160,14 @@ static void sayline_done(int32_t id) {
 	}
 }
 
-static void stop_talking(entity_t *actor) {
+static void sayline_stop_talking(entity_t *actor) {
 	if (actor->in_stop_talking)
 		return;
 
 	actor->in_stop_talking = 1;
 
 	sayline_stop(actor);
-	obj_stop_talking_animation(actor);
+	entity_stop_talking_animation(actor);
 	actor->sayline_queue = ng_arrfree(actor->sayline_queue);
 
 	actor->in_stop_talking = 0;
@@ -211,7 +211,7 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 	// Text mode
 	if (id == 0 || (state->settings.SAYLINE_MODE & 2) == 0) {
 		ng_value_t time_v;
-		obj_lip_sync_data(actor, ng_null()); // reset lipsync
+		entity_lip_sync_data(actor, ng_null()); // reset lipsync
 	text_mode:
 		time_v = vm_call_root_func(NG_STRING("_startSayline"),
 											  actor->table,
@@ -249,14 +249,14 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 
 		uint32_t sound;
 		if (NG_TEST_BIT(flags, 0x14)) {
-			ng_point_t center = obj_center_hotspot(actor);
+			ng_point_t center = entity_center_hotspot(actor);
 			sound = audio_play_talkie_event_at(index, NG_STRING(audio_path), center.x, center.y, 0.0f);
 		} else {
 			sound = audio_play_talkie(index, NG_STRING(audio_path));
 		}
 
 		if (sound == 0) {
-			obj_lip_sync_data(actor, ng_null());
+			entity_lip_sync_data(actor, ng_null());
 			id = 0;
 			goto text_mode;
 		}
@@ -269,10 +269,10 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 		ng_value_t lip_lines = (ng_value_t){0};
 		if (ng_packs_entry(NG_STRING(lip_path)).len) {
 			uint64_t temp_pos = arena_pos(state->temp_arena);
-			lip_lines = load_lines(state->arena, ng_packs_read(state->temp_arena, NG_STRING(lip_path)));
+			lip_lines = tsv_load_lines(state->arena, ng_packs_read(state->temp_arena, NG_STRING(lip_path)));
 			arena_restore(state->temp_arena, temp_pos);
 		}
-		obj_lip_sync_data(actor, lip_lines);
+		entity_lip_sync_data(actor, lip_lines);
 		state->sayline_time = state->game.game_time;
 
 		if (state->settings.SAYLINE_MODE == 2) {
@@ -285,7 +285,7 @@ static dispatch_result_t sayline_dispatch(entity_t *actor, ng_string_t text, ng_
 	return DISPATCH_RESULT_OK;
 }
 
-static void _say_line(entity_t *actor, ng_string_t text) {
+static void sayline_say(entity_t *actor, ng_string_t text) {
 	if (!actor || !text.size)
 		return;
 
@@ -309,19 +309,19 @@ static void _say_line(entity_t *actor, ng_string_t text) {
 
 	if (!line.text.size || dispatch_result != DISPATCH_RESULT_OK) {
 		sayline_stop(actor);
-		obj_stop_talking_animation(actor);
+		entity_stop_talking_animation(actor);
 		return;
 	}
 
 	actor->talkie_id = (line.id != 0) ? line.id : -1;
 	actor->no_talk_anim = (line.flags >> 19) & 1;
-	obj_start_talking_animation(actor, 0);
+	entity_start_talking_animation(actor, 0);
 }
 
 static void say_lines(entity_t *actor, ng_string_t text) {
 	if (actor->talking_flag == 0 && ng_arrlen(actor->sayline_queue) == 0) {
 		// actor is not talking, start sayline immediately
-		_say_line(actor, text);
+		sayline_say(actor, text);
 	} else {
 		// actor is already talking, queue the sayline
 		ng_arrput(actor->sayline_queue, text);
@@ -350,7 +350,7 @@ static void sayline_update(float dt) {
 	} while (slot_index < MAX_SAY_LINES);
 }
 
-static uint8_t is_talking(entity_t *actor) {
+static uint8_t sayline_is_talking(entity_t *actor) {
 	for (uint32_t i = 0; i < MAX_SAY_LINES; i++) {
 		sayline_slot_t *slot = &state->say_lines[i];
 		if (slot->is_talking) {

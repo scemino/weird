@@ -53,7 +53,7 @@ static void append_str(char* buf, size_t buf_size, const char* s) {
     }
 }
 
-static const char* key_to_str(int32_t key) {
+static const char* keyboard_key_to_str(int32_t key) {
     uint32_t k = (uint32_t)key;
 
     static char g_key_buffer[256];
@@ -155,7 +155,7 @@ static const char* key_to_str(int32_t key) {
     return g_key_buffer;
 }
 
-static int32_t str_to_key(ng_string_t str) {
+static int32_t keyboard_str_to_key(ng_string_t str) {
 	static struct {
 		const char *str;
 		int method; // 0=start, 1=end
@@ -255,36 +255,36 @@ static int32_t str_to_key(ng_string_t str) {
 static void keyboard_map_modifier(uint32_t pattern, ng_modifier_key_t modifier_key) {
     ng_dictionary_t* user_prefs = ng_dict(state->default_prefs.data);
     ng_key_bindings_t* keys = &state->input.key_bindings;
-    keys->SKIP_DIALOG = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("skipDialog"), NG_STRING("period")));
-    keys->SKIP_DIALOG2 = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("skipDialog2"), NG_STRING("")));
-    keys->SKIP_DIALOG3 = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("skipDialog3"), NG_STRING("")));
-    keys->PAUSE_GAME = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("pauseGame"), NG_STRING("space")));
-    keys->ESC = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("esc"), NG_STRING("esc")));
-    keys->LEFT = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("left"), NG_STRING("left")));
-    keys->RIGHT = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("right"), NG_STRING("right")));
-    keys->UP = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("up"), NG_STRING("up")));
-    keys->DOWN = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("down"), NG_STRING("down")));
-    keys->FAST_QUIT = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("fastQuit"), NG_STRING("shift+command+control+q")));
-    keys->QUIT = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("quit"), NG_STRING("control+q")));
-    keys->EFFECTS_VOLUME_UP = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("effectsVolumeUp"), NG_STRING("shift+]")));
-    keys->EFFECTS_VOLUME_DOWN = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("effectsVolumeDown"), NG_STRING("shift+[")));
-    keys->MUSIC_VOLUME_UP = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("musicVolumeUp"), NG_STRING("]")));
-    keys->MUSIC_VOLUME_DOWN = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("musicVolumeDown"), NG_STRING("[")));
-    keys->AUDIO_MUTE = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("audioMute"), NG_STRING("control+m")));
-    keys->TAKE_SCREENSHOT = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("takeScreenshot"), NG_STRING("")));
-    keys->TAKE_SCREENSHOTUI = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("takeScreenshotUI"), NG_STRING("shift+control+s")));
-    keys->SHOW_DEBUGGER = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugShowDebugger"), NG_STRING("control+tab")));
-    keys->BREAK_DEBUGGER = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugBreakDebugger"), NG_STRING("backtick")));
-    keys->STEP_FRAME = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugStepFrame"), NG_STRING("s")));
-    keys->BREAK_TESTER = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugStepBreak"), NG_STRING("shift+backtick")));
-    keys->DEBUG_SHOW_LOADS = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugShowLoads"), NG_STRING("control+shift+tab")));
-    keys->DEBUG_SCREEN_SHOT = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugScreenShot"), NG_STRING("")));
-    keys->DEBUG_NOUI = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugNoUI"), NG_STRING("")));
-    keys->DEBUG_FULLSCREEN = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugFullscreen"), NG_STRING("")));
-    keys->CONTROLLER_LCLICK = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("controllerLeftClick"), NG_STRING("buttona")));
-    keys->CONTROLLER_RCLICK = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("controllerRightClick"), NG_STRING("buttonx")));
-    keys->DEBUG_HIDE_LAYER_F = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugHideForegroundLayers"), NG_STRING("shift+control+1")));
-    keys->DEBUG_HIDE_LAYER_B = str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugHideBackgroundLayers"), NG_STRING("shift+control+2")));
+    keys->SKIP_DIALOG = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("skipDialog"), NG_STRING("period")));
+    keys->SKIP_DIALOG2 = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("skipDialog2"), NG_STRING("")));
+    keys->SKIP_DIALOG3 = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("skipDialog3"), NG_STRING("")));
+    keys->PAUSE_GAME = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("pauseGame"), NG_STRING("space")));
+    keys->ESC = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("esc"), NG_STRING("esc")));
+    keys->LEFT = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("left"), NG_STRING("left")));
+    keys->RIGHT = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("right"), NG_STRING("right")));
+    keys->UP = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("up"), NG_STRING("up")));
+    keys->DOWN = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("down"), NG_STRING("down")));
+    keys->FAST_QUIT = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("fastQuit"), NG_STRING("shift+command+control+q")));
+    keys->QUIT = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("quit"), NG_STRING("control+q")));
+    keys->EFFECTS_VOLUME_UP = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("effectsVolumeUp"), NG_STRING("shift+]")));
+    keys->EFFECTS_VOLUME_DOWN = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("effectsVolumeDown"), NG_STRING("shift+[")));
+    keys->MUSIC_VOLUME_UP = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("musicVolumeUp"), NG_STRING("]")));
+    keys->MUSIC_VOLUME_DOWN = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("musicVolumeDown"), NG_STRING("[")));
+    keys->AUDIO_MUTE = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("audioMute"), NG_STRING("control+m")));
+    keys->TAKE_SCREENSHOT = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("takeScreenshot"), NG_STRING("")));
+    keys->TAKE_SCREENSHOTUI = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("takeScreenshotUI"), NG_STRING("shift+control+s")));
+    keys->SHOW_DEBUGGER = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugShowDebugger"), NG_STRING("control+tab")));
+    keys->BREAK_DEBUGGER = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugBreakDebugger"), NG_STRING("backtick")));
+    keys->STEP_FRAME = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugStepFrame"), NG_STRING("s")));
+    keys->BREAK_TESTER = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugStepBreak"), NG_STRING("shift+backtick")));
+    keys->DEBUG_SHOW_LOADS = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugShowLoads"), NG_STRING("control+shift+tab")));
+    keys->DEBUG_SCREEN_SHOT = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugScreenShot"), NG_STRING("")));
+    keys->DEBUG_NOUI = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugNoUI"), NG_STRING("")));
+    keys->DEBUG_FULLSCREEN = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugFullscreen"), NG_STRING("")));
+    keys->CONTROLLER_LCLICK = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("controllerLeftClick"), NG_STRING("buttona")));
+    keys->CONTROLLER_RCLICK = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("controllerRightClick"), NG_STRING("buttonx")));
+    keys->DEBUG_HIDE_LAYER_F = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugHideForegroundLayers"), NG_STRING("shift+control+1")));
+    keys->DEBUG_HIDE_LAYER_B = keyboard_str_to_key(ng_dict_str_or(user_prefs, NG_STRING("debugHideBackgroundLayers"), NG_STRING("shift+control+2")));
 }
 #endif
 

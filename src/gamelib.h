@@ -2,22 +2,22 @@ static uint8_t app_is_fullscreen(void);
 static void app_set_fullscreen(uint8_t fullscreen);
 static ng_string_t best_scaled_filename(ng_string_t filename, float *return_scale);
 
-static int32_t cmdInCutscene(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_in_cutscene(dink_thread_t *thread, uint32_t num_params) {
 	vm_push(thread, ng_integer(state->game.cutscene_id != 0));
 	return 1;
 }
 
-static int32_t cmdInYack(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_in_yack(dink_thread_t *thread, uint32_t num_params) {
 	vm_push(thread, ng_integer(state->dialog.yack_started && !state->dialog.is_done));
 	return 1;
 }
 
-static int32_t cmdGetLanguage(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_get_language(dink_thread_t *thread, uint32_t num_params) {
 	vm_push(thread, ng_string(state->arena, state->game.language.data, state->game.language.size));
 	return 1;
 }
 
-static int32_t cmdSetLanguage(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_set_language(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 1) {
 		ng_string_t lang = ng_str(vm_get(thread, 0));
 		scene_set_language(lang);
@@ -27,7 +27,7 @@ static int32_t cmdSetLanguage(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdSetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_set_language_vo(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 1) {
 		ng_string_t lang = ng_str(vm_get(thread, 0));
 		if(!str_equals(lang, state->game.language_vo)) {
@@ -40,12 +40,12 @@ static int32_t cmdSetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdGetLanguageVO(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_get_language_vo(dink_thread_t *thread, uint32_t num_params) {
 	vm_push(thread, ng_string(state->arena, state->game.language_vo.data, state->game.language_vo.size));
 	return 1;
 }
 
-static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_input_state(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params) {
 		scene_input_state(ng_int(vm_get(thread, 0)));
 		return 0;
@@ -57,16 +57,16 @@ static int32_t cmdInputState(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdStringToKey(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_string_to_key(dink_thread_t *thread, uint32_t num_params) {
 	(void)num_params;
 	ng_string_t s = ng_str(vm_get(thread, 0));
-	int key = str_to_key(s);
+	int key = keyboard_str_to_key(s);
 	// printf("stringToKey(%.*s) = %d\n", (int)s.size, s.data, key);
 	vm_push(thread, ng_integer(key));
 	return 1;
 }
 
-static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_start_yack(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t dialog = {0};
 	entity_t *e1 = 0;
 	entity_t *e2 = 0;
@@ -84,7 +84,7 @@ static int32_t cmdStartYack(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdDefineAchievement(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_define_achievement(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t name = ng_str(vm_get(thread, 0));
 	ng_dictionary_t *props = ng_dict(vm_get(thread, 1));
 	achievements_define(name, props);
@@ -92,7 +92,7 @@ static int32_t cmdDefineAchievement(dink_thread_t *thread, uint32_t num_params) 
 	return 1;
 }
 
-static int32_t cmdMarkAchievement(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_mark_achievement(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t name = ng_str(vm_get(thread, 0));
 	ng_string_t collect = num_params == 2 ? ng_str(vm_get(thread, 1)) : NG_STR_EMPTY();
 	if(name.size) {
@@ -101,7 +101,7 @@ static int32_t cmdMarkAchievement(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdAchievementProgress(dink_thread_t* thread, uint32_t num_params) {
+static int32_t cmd_achievement_progress(dink_thread_t* thread, uint32_t num_params) {
 	(void)num_params;
 	ng_string_t name = ng_str(vm_get(thread, 0));
 	float progress = achievements_get_progress(name);
@@ -109,22 +109,22 @@ static int32_t cmdAchievementProgress(dink_thread_t* thread, uint32_t num_params
 	return 1;
 }
 
-static int32_t cmdCreateFont(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_create_font(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t name = ng_str(vm_get(thread, 0));
 	float size = to_float(vm_get(thread, 1));
 	float outline = num_params >= 3 ? to_float(vm_get(thread, 2)) : 0.f;
-	ng_font *font = font_create(name, size, outline);
+	ng_font_t *font = font_create(name, size, outline);
 	printf("Created font: %.*s %p, size=%f\n", (int)name.size, name.data, font, size);
 	vm_push(thread, ng_pointer(font));
 	return 1;
 }
 
-static int32_t cmdFontProps(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_font_props(dink_thread_t *thread, uint32_t num_params) {
 	ng_value_t font_value = vm_get(thread, 0);
 	ng_value_t props_value = vm_get(thread, 1);
 	NG_ASSERT(font_value.type == NGNatPtr && "fontProps expects a font");
 	NG_ASSERT(props_value.type == NGDictionary && "fontProps expects a property dictionary");
-	ng_font *font = ng_ptr(font_value);
+	ng_font_t *font = ng_ptr(font_value);
 	ng_dictionary_t *props = ng_dict(props_value);
 	NG_ASSERT(font && props);
 
@@ -154,8 +154,8 @@ static int32_t cmdFontProps(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdFontAddImage(dink_thread_t *thread, uint32_t num_params) {
-	ng_font *font = ng_ptr(vm_get(thread, 0));
+static int32_t cmd_font_add_image(dink_thread_t *thread, uint32_t num_params) {
+	ng_font_t *font = ng_ptr(vm_get(thread, 0));
 	ng_string_t codepoint = ng_str(vm_get(thread, 1));
 	ng_string_t img_name = ng_str(vm_get(thread, 2));
 	ng_point_t offset = ng_pt(vm_get(thread, 3));
@@ -164,13 +164,13 @@ static int32_t cmdFontAddImage(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdRefreshUI(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmdRefreshUI
+static int32_t cmd_refresh_ui(dink_thread_t *thread, uint32_t num_params) {
+	// TODO: cmd_refresh_ui
 	fprintf(stderr, "TODO: refreshUI\n");
 	return 0;
 }
 
-static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_translate(dink_thread_t *thread, uint32_t num_params) {
 	ng_value_t value = vm_get(thread, 0);
 	ng_string_t translated_text;
 	if (value.type == NGNull) {
@@ -189,7 +189,7 @@ static int32_t cmdTranslate(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdFreezeGame(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_freeze_game(dink_thread_t *thread, uint32_t num_params) {
 	if (!num_params) {
 		vm_push(thread, ng_integer(state->game.game_running_state >> 3 & 1));
 		return 1;
@@ -199,7 +199,7 @@ static int32_t cmdFreezeGame(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdGameFullscreen(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_game_fullscreen(dink_thread_t *thread, uint32_t num_params) {
 	if (!num_params) {
 		vm_push(thread, ng_integer(app_is_fullscreen()));
 		return 1;
@@ -209,13 +209,13 @@ static int32_t cmdGameFullscreen(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdOverlayColor(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_overlay_color(dink_thread_t *thread, uint32_t num_params) {
 	color_t color = color_from_argb(to_int(vm_get(thread, 0)));
 	state->scene.room_overlay_color = color;
 	return 0;
 }
 
-static int32_t cmdWalkboxSettings(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_walkbox_settings(dink_thread_t *thread, uint32_t num_params) {
 	ng_value_t props_table = vm_get(thread, 0);
 
 	if (ng_dict_has_key(ng_dict(props_table), NG_STRING("longEdgeLength"))) {
@@ -249,21 +249,21 @@ static int32_t cmdWalkboxSettings(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdRoomFadein(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_room_fadein(dink_thread_t *thread, uint32_t num_params) {
 	float duration = to_float(vm_get(thread, 0));
 	color_t transparent = {0.0f, 0.0f, 0.0f, 0.0f};
 	scene_fade_color_to(transparent, duration);
 	return 0;
 }
 
-static int32_t cmdRoomFadeout(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_room_fadeout(dink_thread_t *thread, uint32_t num_params) {
 	float duration = to_float(vm_get(thread, 0));
 	color_t black = {0.0f, 0.0f, 0.0f, 1.0f};
 	scene_fade_color_to(black, duration);
 	return 0;
 }
 
-static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_cutscene(dink_thread_t *thread, uint32_t num_params) {
 	NG_ASSERT(state->game.cutscene_id == 0 && "cutscene called while another cutscene is running");
 
 	dink_func_closure_t *main = ng_func(vm_get(thread, 0));
@@ -277,15 +277,15 @@ static int32_t cmdCutscene(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdIsSavegame(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_is_savegame(dink_thread_t *thread, uint32_t num_params) {
 	int32_t slot = to_int(vm_get(thread, 0));
 	bool exists = savegame_does_load_game_exist(NG_STRING("Savegame"), slot);
 	vm_push(thread, ng_integer(exists));
 	return 1;
 }
 
-static int32_t cmdQuickMessage(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmdQuickMessage
+static int32_t cmd_quick_message(dink_thread_t *thread, uint32_t num_params) {
+	// TODO: cmd_quick_message
 	if (num_params == 2) {
 		// ng_string_t s = ng_str(vm_get(thread, 0));
 		fprintf(stderr, "TODO: quickMessage\n");
@@ -293,7 +293,7 @@ static int32_t cmdQuickMessage(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdIsKeyDown(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_is_key_down(dink_thread_t *thread, uint32_t num_params) {
 	int32_t key = to_int(vm_get(thread, 0));
 	if(key >= 0 && key < NG_ARRAY_SIZE(state->input.keys_down)) {
 		vm_push(thread, ng_integer(state->input.keys_down[key]));
@@ -304,20 +304,20 @@ static int32_t cmdIsKeyDown(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdCutsceneDoOverride(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_cutscene_do_override(dink_thread_t *thread, uint32_t num_params) {
 	scene_skip_cutscene();
 	vm_push(thread, ng_integer(1));
 	return 1;
 }
 
-static int32_t cmdSaveGame(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_save_game(dink_thread_t *thread, uint32_t num_params) {
 	int32_t slot = to_int(vm_get(thread, 0));
 	savegame_save_to_slot(slot);
 	vm_push_null(thread);
 	return 1;
 }
 
-static int32_t cmdLoadGame(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_load_game(dink_thread_t *thread, uint32_t num_params) {
 	int32_t slot = to_int(vm_get(thread, 0));
 
 	if (slot < 0) {
@@ -332,9 +332,9 @@ static int32_t cmdLoadGame(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdRoomForID(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_room_for_id(dink_thread_t *thread, uint32_t num_params) {
 	int32_t id = to_int(vm_get(thread, 0));
-	ng_room *room = ng_room_by_id(id);
+	ng_room_t *room = room_by_id(id);
 	if (room) {
 		vm_push(thread, room->table);
 	} else {
@@ -343,14 +343,14 @@ static int32_t cmdRoomForID(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdJoystickPosition(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmdJoyStickPosition
+static int32_t cmd_joystick_position(dink_thread_t *thread, uint32_t num_params) {
+	// TODO: cmd_joy_stick_position
 	fprintf(stderr, "TODO: joystickPosition\n");
 	vm_push(thread, ng_point(0, 0));
 	return 1;
 }
 
-static int32_t cmdPauseGame(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_pause_game(dink_thread_t *thread, uint32_t num_params) {
 	if (!num_params) {
 		vm_push(thread, ng_integer(state->game.game_running_state >> 7 & 1));
 		return 1;
@@ -360,14 +360,14 @@ static int32_t cmdPauseGame(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdYackChoice(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_yack_choice(dink_thread_t *thread, uint32_t num_params) {
 	int32_t choice_index = to_int(vm_get(thread, 0));
 	int32_t result = dlg_choose_choice(choice_index);
 	vm_push(thread, ng_integer(result));
 	return 1;
 }
 
-static int32_t cmdJoystickVibrate(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_joystick_vibrate(dink_thread_t *thread, uint32_t num_params) {
 	fprintf(stderr, "TODO: joystickVibrate\n");
 	vm_dump_callstack(thread);
 	return 0;
@@ -389,7 +389,7 @@ static void ng_color4_from_u32_arg(ng_value_t arg, float out[4], const float def
 	out[3] = ng_color_channel_u32(c, 24);
 }
 
-static int32_t cmdLightingFilter(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_lighting_filter(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 1) {
 		state->scene.lighting.enabled = to_int(vm_get(thread, 0)) != 0;
 		return 0;
@@ -416,30 +416,30 @@ static int32_t cmdLightingFilter(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdYackDoOverride(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_yack_do_override(dink_thread_t *thread, uint32_t num_params) {
 	dlg_skip_yack();
 	vm_push(thread, ng_integer(1));
 	return 1;
 }
 
-static int32_t cmdEndYack(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_end_yack(dink_thread_t *thread, uint32_t num_params) {
 	scene_end_yack();
 	return 0;
 }
 
-static int32_t cmdPauseYack(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_pause_yack(dink_thread_t *thread, uint32_t num_params) {
 	int state = to_int(vm_get(thread, 0));
 	dlg_pause_yack(state);
 	return 0;
 }
 
-static int32_t cmdEmitterProp(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_emitter_prop(dink_thread_t *thread, uint32_t num_params) {
 	(void)thread;
 	(void)num_params;
 	return 0;
 }
 
-static int32_t cmdStanOverlayImage(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_stan_overlay_image(dink_thread_t *thread, uint32_t num_params) {
 	(void)thread;
 	if (num_params != 1 && num_params != 2) {
 		// erreur / aide comme dans l'original: stanOverlayImage(imageName [, scale])
@@ -462,14 +462,14 @@ static int32_t cmdStanOverlayImage(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdOverlayFlashColor(dink_thread_t *thread, uint32_t num_params) {
-	color_t color = to_color_v(vm_get(thread, 0));
+static int32_t cmd_overlay_flash_color(dink_thread_t *thread, uint32_t num_params) {
+	color_t color = color_from_value(vm_get(thread, 0));
 	float time = to_float(vm_get(thread, 1));
 	scene_overlay_flash_color(color, time);
 	return 0;
 }
 
-static int32_t cmdDistortionFilter(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_distortion_filter(dink_thread_t *thread, uint32_t num_params) {
 	(void)num_params;
 	ng_value_t props = vm_get(thread, 0);
 	if (props.type != NGDictionary) {
@@ -499,7 +499,7 @@ static int32_t cmdDistortionFilter(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdSpyglassFilter(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_spyglass_filter(dink_thread_t *thread, uint32_t num_params) {
 	(void)num_params;
 	ng_value_t props = vm_get(thread, 0);
 	if (props.type != NGDictionary) {
@@ -535,14 +535,14 @@ static int32_t cmdSpyglassFilter(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdKeyToString(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_key_to_string(dink_thread_t *thread, uint32_t num_params) {
 	int32_t key = to_int(vm_get(thread, 0));
-	const char* str = key_to_str(key);
+	const char* str = keyboard_key_to_str(key);
 	vm_push(thread, NG_STR(state->arena, str));
 	return 1;
 }
 
-static int32_t cmdOverlayLightning(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_overlay_lightning(dink_thread_t *thread, uint32_t num_params) {
 	(void)num_params;
 	color_t color = color_from_argb((uint32_t)to_int(vm_get(thread, 0)));
 	float intensity = to_float(vm_get(thread, 1));
@@ -552,58 +552,58 @@ static int32_t cmdOverlayLightning(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdFontProp(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_font_prop(dink_thread_t *thread, uint32_t num_params) {
 	fprintf(stderr, "TODO: fontProp\n");
 	vm_dump_callstack(thread);
 	return 0;
 }
 
 static void gamelib_init(void) {
-	vm_add_native_func("inCutscene", 0, 0, cmdInCutscene);
-	vm_add_native_func("inYack", 0, 0, cmdInYack);
-	vm_add_native_func("setLanguage", 1, 1, cmdSetLanguage);
-	vm_add_native_func("setLanguageVO", 1, 1, cmdSetLanguageVO);
-	vm_add_native_func("getLanguage", 0, 0, cmdGetLanguage);
-	vm_add_native_func("getLanguageVO", 0, 0, cmdGetLanguageVO);
-	vm_add_native_func("inputState", 0, 1, cmdInputState);
-	vm_add_native_func("stringToKey", 1, 1, cmdStringToKey);
-	vm_add_native_func("startYack", 1, 3, cmdStartYack);
-	vm_add_native_func("defineAchievement", 2, 2, cmdDefineAchievement);
-	vm_add_native_func("markAchievement", 1, 2, cmdMarkAchievement);
-	vm_add_native_func("achievementProgress", 1, 1, cmdAchievementProgress);
-	vm_add_native_func("createFont", 1, 3, cmdCreateFont);
-	vm_add_native_func("fontProps", 2, 2, cmdFontProps);
-	vm_add_native_func("fontAddImage", 5, 5, cmdFontAddImage);
-	vm_add_native_func("refreshUI", 0, 1, cmdRefreshUI);
-	vm_add_native_func("translate", 1, 1, cmdTranslate);
-	vm_add_native_func("freezeGame", 0, 1, cmdFreezeGame);
-	vm_add_native_func("gameFullscreen", 0, 1, cmdGameFullscreen);
-	vm_add_native_func("overlayColor", 1, 1, cmdOverlayColor);
-	vm_add_native_func("walkboxSettings", 1, 1, cmdWalkboxSettings);
-	vm_add_native_func("roomFadein", 1, 1, cmdRoomFadein);
-	vm_add_native_func("roomFadeout", 1, 1, cmdRoomFadeout);
-	vm_add_native_func("cutscene", 1, 2, cmdCutscene);
-	vm_add_native_func("isSavegame", 1, 1, cmdIsSavegame);
-	vm_add_native_func("saveGame", 1, 1, cmdSaveGame);
-	vm_add_native_func("loadGame", 1, 1, cmdLoadGame);
-	vm_add_native_func("quickMessage", 1, 2, cmdQuickMessage);
-	vm_add_native_func("iskeydown", 1, 1, cmdIsKeyDown);
-	vm_add_native_func("cutsceneDoOverride", 0, 0, cmdCutsceneDoOverride);
-	vm_add_native_func("roomForID", 1, 1, cmdRoomForID);
-	vm_add_native_func("joystickPosition", 1, 1, cmdJoystickPosition);
-	vm_add_native_func("pauseGame", 0, 1, cmdPauseGame);
-	vm_add_native_func("yackChoice", 1, 1, cmdYackChoice);
-	vm_add_native_func("joystickVibrate", 2, 0x63, cmdJoystickVibrate);
-	vm_add_native_func("yackDoOverride", 0, 0, cmdYackDoOverride);
-	vm_add_native_func("endYack", 0, 0, cmdEndYack);
-	vm_add_native_func("pauseYack", 1, 1, cmdPauseYack);
-	vm_add_native_func("emitterProp", 3, 5, cmdEmitterProp);
-	vm_add_native_func("overlayFlashColor", 2, 2, cmdOverlayFlashColor);
-	vm_add_native_func("distortionFilter", 1, 1, cmdDistortionFilter);
-	vm_add_native_func("lightingFilter", 1, 8, cmdLightingFilter);
-	vm_add_native_func("spyglassFilter", 1, 1, cmdSpyglassFilter);
-	vm_add_native_func("stanOverlayImage", 1, 2, cmdStanOverlayImage);
-	vm_add_native_func("keyToString", 1, 1, cmdKeyToString);
-	vm_add_native_func("overlayLightning", 4, 4, cmdOverlayLightning);
-	vm_add_native_func("fontProp", 2, 2, cmdFontProp);
+	vm_add_native_func("inCutscene", 0, 0, cmd_in_cutscene);
+	vm_add_native_func("inYack", 0, 0, cmd_in_yack);
+	vm_add_native_func("setLanguage", 1, 1, cmd_set_language);
+	vm_add_native_func("setLanguageVO", 1, 1, cmd_set_language_vo);
+	vm_add_native_func("getLanguage", 0, 0, cmd_get_language);
+	vm_add_native_func("getLanguageVO", 0, 0, cmd_get_language_vo);
+	vm_add_native_func("inputState", 0, 1, cmd_input_state);
+	vm_add_native_func("stringToKey", 1, 1, cmd_string_to_key);
+	vm_add_native_func("startYack", 1, 3, cmd_start_yack);
+	vm_add_native_func("defineAchievement", 2, 2, cmd_define_achievement);
+	vm_add_native_func("markAchievement", 1, 2, cmd_mark_achievement);
+	vm_add_native_func("achievementProgress", 1, 1, cmd_achievement_progress);
+	vm_add_native_func("createFont", 1, 3, cmd_create_font);
+	vm_add_native_func("fontProps", 2, 2, cmd_font_props);
+	vm_add_native_func("fontAddImage", 5, 5, cmd_font_add_image);
+	vm_add_native_func("refreshUI", 0, 1, cmd_refresh_ui);
+	vm_add_native_func("translate", 1, 1, cmd_translate);
+	vm_add_native_func("freezeGame", 0, 1, cmd_freeze_game);
+	vm_add_native_func("gameFullscreen", 0, 1, cmd_game_fullscreen);
+	vm_add_native_func("overlayColor", 1, 1, cmd_overlay_color);
+	vm_add_native_func("walkboxSettings", 1, 1, cmd_walkbox_settings);
+	vm_add_native_func("roomFadein", 1, 1, cmd_room_fadein);
+	vm_add_native_func("roomFadeout", 1, 1, cmd_room_fadeout);
+	vm_add_native_func("cutscene", 1, 2, cmd_cutscene);
+	vm_add_native_func("isSavegame", 1, 1, cmd_is_savegame);
+	vm_add_native_func("saveGame", 1, 1, cmd_save_game);
+	vm_add_native_func("loadGame", 1, 1, cmd_load_game);
+	vm_add_native_func("quickMessage", 1, 2, cmd_quick_message);
+	vm_add_native_func("iskeydown", 1, 1, cmd_is_key_down);
+	vm_add_native_func("cutsceneDoOverride", 0, 0, cmd_cutscene_do_override);
+	vm_add_native_func("roomForID", 1, 1, cmd_room_for_id);
+	vm_add_native_func("joystickPosition", 1, 1, cmd_joystick_position);
+	vm_add_native_func("pauseGame", 0, 1, cmd_pause_game);
+	vm_add_native_func("yackChoice", 1, 1, cmd_yack_choice);
+	vm_add_native_func("joystickVibrate", 2, 0x63, cmd_joystick_vibrate);
+	vm_add_native_func("yackDoOverride", 0, 0, cmd_yack_do_override);
+	vm_add_native_func("endYack", 0, 0, cmd_end_yack);
+	vm_add_native_func("pauseYack", 1, 1, cmd_pause_yack);
+	vm_add_native_func("emitterProp", 3, 5, cmd_emitter_prop);
+	vm_add_native_func("overlayFlashColor", 2, 2, cmd_overlay_flash_color);
+	vm_add_native_func("distortionFilter", 1, 1, cmd_distortion_filter);
+	vm_add_native_func("lightingFilter", 1, 8, cmd_lighting_filter);
+	vm_add_native_func("spyglassFilter", 1, 1, cmd_spyglass_filter);
+	vm_add_native_func("stanOverlayImage", 1, 2, cmd_stan_overlay_image);
+	vm_add_native_func("keyToString", 1, 1, cmd_key_to_string);
+	vm_add_native_func("overlayLightning", 4, 4, cmd_overlay_lightning);
+	vm_add_native_func("fontProp", 2, 2, cmd_font_prop);
 }

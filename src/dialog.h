@@ -179,7 +179,7 @@ static uint8_t _dlg_exec(void) {
 		return 0;
 	}
 
-	if (this->wait_for_talking && is_talking(0)) {
+	if (this->wait_for_talking && sayline_is_talking(0)) {
 		return 0;
 	}
 
@@ -207,7 +207,7 @@ static uint8_t _dlg_exec(void) {
 
 		this->line_number = cmd->line;
 
-		if (cmd->opcode == 1 && is_talking(0)) {
+		if (cmd->opcode == 1 && sayline_is_talking(0)) {
 			this->pc--;
 			this->wait_for_talking = 1;
 			return 0;
@@ -239,7 +239,7 @@ static uint8_t _dlg_exec(void) {
 		case YACK_ACTOR_SAY: // SayLine
 		case YACK_SAYLINE_EXPANSION: {
 			// SayLine (with expansion of variables)
-			if (is_talking(0)) {
+			if (sayline_is_talking(0)) {
 				this->pc--;
 				this->wait_for_talking = 1;
 				return 0;
@@ -262,14 +262,14 @@ static uint8_t _dlg_exec(void) {
 			ng_value_t ret = vm_call_root_func(NG_STRING("_receiveYackSayLine"), actor->table, ng_string(state->arena, text.data, text.size));
 			int32_t handled_by_script = to_int(ret);
 			if (!handled_by_script && actor) {
-				_say_line(actor, text);
+				sayline_say(actor, text);
 			}
 			break;
 		}
 
 		case YACK_WAITFOR_TALKING: {
 			// Wait for talking
-			if (is_talking(0)) {
+			if (sayline_is_talking(0)) {
 				this->pc--;
 				return 0;
 			}
@@ -281,7 +281,7 @@ static uint8_t _dlg_exec(void) {
 
 		case YACK_PAUSE: {
 			// Wait delay (Temporisation)
-			if (is_talking(0)) {
+			if (sayline_is_talking(0)) {
 				this->pc--;
 				return 0;
 			}
@@ -303,7 +303,7 @@ static uint8_t _dlg_exec(void) {
 			// Wait until actor stops walking/talking
 			entity_t *actor = cmd->param1.size ? vm_find_actor_by_key(cmd->param1) : 0;
 			if (!cmd->param1.size || !actor) {
-				if (is_talking(0)) {
+				if (sayline_is_talking(0)) {
 					this->pc--;
 				}
 				return 0;
@@ -360,7 +360,7 @@ static uint8_t _dlg_exec(void) {
 
 		case YACK_START_CHOICES: {
 			// Begin Choices Block
-			if (is_talking(0)) {
+			if (sayline_is_talking(0)) {
 				this->pc--;
 				this->wait_for_talking = 1;
 				return 0;
@@ -455,7 +455,7 @@ static void dlg_start(ng_string_t name, entity_t *e1, entity_t *e2) {
 	arena_t *yack_arena = state->dialog_arenas[state->dialog_arena_index];
 	arena_reset(yack_arena);
 	ng_string_t buf = str_format(state->temp_arena, "%.*s.yack", result.found ? result.index : name.size, (char *)name.data);
-	ng_pack_data data = ng_packs_read_yack(yack_arena, buf);
+	ng_pack_data_t data = ng_packs_read_yack(yack_arena, buf);
 	memset(&state->dialog, 0, sizeof(state->dialog));
 	yack_parse(data, &state->dialog.yack);
 
@@ -534,7 +534,7 @@ static int32_t dlg_choose_choice(int32_t index) {
 
 		int32_t handled_by_script = to_float(return_value);
 		if (!handled_by_script && actor) {
-			_say_line(actor, expanded_text);
+			sayline_say(actor, expanded_text);
 		}
 	}
 

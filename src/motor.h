@@ -3,9 +3,9 @@
 /// @param b The end value.
 /// @param s The interpolation factor between 0 and 1.
 /// @return The interpolated value.
-static float lerp_float(float a, float b, float s) { return a + (b - a) * s; }
+static float ng_lerp_float(float a, float b, float s) { return a + (b - a) * s; }
 
-static void ng_motor_from_to_float(ng_motor *motor, float from, float to, float duration, ng_motor_easing easing) {
+static void ng_motor_from_to_float(ng_motor_t *motor, float from, float to, float duration, ng_motor_easing_t easing) {
 	motor->type = NG_MOTOR_TYPE_FLOAT;
 	motor->from_float = from;
 	motor->to_float = to;
@@ -17,7 +17,7 @@ static void ng_motor_from_to_float(ng_motor *motor, float from, float to, float 
 	motor->enabled = 1;
 }
 
-static void ng_motor_from_to_closure(ng_motor *motor, float from, float to, float duration, ng_motor_easing easing, dink_func_closure_t* closure) {
+static void ng_motor_from_to_closure(ng_motor_t *motor, float from, float to, float duration, ng_motor_easing_t easing, dink_func_closure_t* closure) {
 	motor->type = NG_MOTOR_TYPE_CLOSURE;
 	motor->from_float = from;
 	motor->to_float = to;
@@ -30,7 +30,7 @@ static void ng_motor_from_to_closure(ng_motor *motor, float from, float to, floa
 	motor->enabled = 1;
 }
 
-static void ng_motor_from_to_point(ng_motor *motor, ng_point_t from, ng_point_t to, float duration, ng_motor_easing easing) {
+static void ng_motor_from_to_point(ng_motor_t *motor, ng_point_t from, ng_point_t to, float duration, ng_motor_easing_t easing) {
 	motor->type = NG_MOTOR_TYPE_POINT;
 	motor->from_point = from;
 	motor->to_point = to;
@@ -42,7 +42,7 @@ static void ng_motor_from_to_point(ng_motor *motor, ng_point_t from, ng_point_t 
 	motor->enabled = 1;
 }
 
-static void ng_motor_from_to_wiggle_point(ng_motor *motor, ng_point_t from, ng_point_t to, float duration, int loops) {
+static void ng_motor_from_to_wiggle_point(ng_motor_t *motor, ng_point_t from, ng_point_t to, float duration, int loops) {
 	motor->type = NG_MOTOR_TYPE_WIGGLE_POINT;
 	motor->from_point = from;
 	motor->to_point = to;
@@ -52,7 +52,7 @@ static void ng_motor_from_to_wiggle_point(ng_motor *motor, ng_point_t from, ng_p
 	motor->enabled = 1;
 }
 
-static void ng_motor_from_to_color(ng_motor *motor, color_t from, color_t to, float duration, ng_motor_easing easing) {
+static void ng_motor_from_to_color(ng_motor_t *motor, color_t from, color_t to, float duration, ng_motor_easing_t easing) {
 	motor->type = NG_MOTOR_TYPE_COLOR;
 	motor->from_color = from;
 	motor->to_color = to;
@@ -64,7 +64,7 @@ static void ng_motor_from_to_color(ng_motor *motor, color_t from, color_t to, fl
 	motor->enabled = 1;
 }
 
-static float linear(float dt, float a, float b) {
+static float ease_linear(float dt, float a, float b) {
 	if (dt <= 0.0f)
 		return a;
 	if (dt >= 1.0f)
@@ -72,33 +72,33 @@ static float linear(float dt, float a, float b) {
 	return a + (b - a) * dt;
 }
 
-static float easeIn(float dt, float a, float b) {
+static float ease_in(float dt, float a, float b) {
 	return a + (b - a) * (dt * dt);
 }
 
-static float easeOut(float dt, float a, float b) {
+static float ease_out(float dt, float a, float b) {
 	float inv_dt = 1.0f - dt;
 	return a + (b - a) * (1.0f - inv_dt * inv_dt);
 }
 
-static float easeInOut(float dt, float a, float b) {
+static float ease_in_out(float dt, float a, float b) {
 	if (dt < 0.5f)
 		return a + dt * dt * dt * 4.0f * (b - a);
 	float f = (1.0f - dt);
 	return a + (1.0f - f * f * f * 4.0f) * (b - a);
 }
 
-static float halfSine(float dt, float a, float b) {
+static float ease_half_sine(float dt, float a, float b) {
 	float angle = dt * M_PI;
 	return a + sinf(angle) * (b - a);
 }
 
-static float fullSine(float dt, float a, float b) {
+static float ease_full_sine(float dt, float a, float b) {
 	float angle = dt * 2.0f * M_PI;
 	return a + sinf(angle) * (b - a);
 }
 
-static float bounce(float dt, float a, float b) {
+static float ease_bounce(float dt, float a, float b) {
 	if (dt <= 0.0f)
 		return a;
 	if (dt >= 1.0f)
@@ -116,19 +116,19 @@ static float wobble(float t) {
 }
 #endif
 
-static float slowIn(float dt, float a, float b) {
+static float ease_slow_in(float dt, float a, float b) {
 	float dt2 = dt * dt;
 	float dt4 = dt2 * dt2;
 	float dt8 = dt4 * dt4;
 	return a + (dt8 * (b - a));
 }
 
-static float slowOut(float dt, float a, float b) {
+static float ease_slow_out(float dt, float a, float b) {
 	float inv_dt = (1.0f - dt);
 	return a + ((1.0f - inv_dt * inv_dt * inv_dt) * (b - a));
 }
 
-static float elastic(float dt, float a, float b) {
+static float ease_elastic(float dt, float a, float b) {
 	if (dt <= 0.0f || dt >= 1.0f)
 		return a;
 	if (dt >= 0.25f) {
@@ -137,7 +137,7 @@ static float elastic(float dt, float a, float b) {
 	return a + (b - a) * dt * 4.0f;
 }
 
-static float smoothStep(float dt, float a, float b) {
+static float ease_smooth_step(float dt, float a, float b) {
 	if (dt <= 0.0f || dt >= 1.0f)
 		return a;
 	if (dt >= 0.5f) {
@@ -146,7 +146,7 @@ static float smoothStep(float dt, float a, float b) {
 	return a + (b - a) * dt;
 }
 
-static float elasticOut(float dt, float a, float b) {
+static float ease_elastic_out(float dt, float a, float b) {
 	if (dt >= 0.5f) {
 		float t = (dt - 0.5f) * 2.0f;
 		float inv_t = 1.0f - t;
@@ -157,7 +157,7 @@ static float elasticOut(float dt, float a, float b) {
 	return a + (1.0f - inv_t * inv_t) * (b - a) * 1.25f;
 }
 
-static float bounceVariant(float dt, float a, float b) {
+static float ease_bounce_variant(float dt, float a, float b) {
 	if (dt < 0.5f) {
 		float t = dt * 2.0f;
 		float inv_t = 1.0f - t;
@@ -171,51 +171,51 @@ static float bounceVariant(float dt, float a, float b) {
 typedef float (*easing_func)(float dt, float a, float b);
 static void ng_log(const char *format, ...);
 
-static easing_func to_easing(ng_motor_easing easing) {
+static easing_func to_easing(ng_motor_easing_t easing) {
 	switch (easing) {
 	case NG_MOTOR_EASING_LINEAR:
-		return linear;
+		return ease_linear;
 	case NG_MOTOR_EASING_LINEAR2:
-		return linear;
+		return ease_linear;
 	case NG_MOTOR_EASING_LINEAR3:
-		return linear;
+		return ease_linear;
 	case NG_MOTOR_EASING_LINEAR12:
-		return linear;
+		return ease_linear;
 	case NG_MOTOR_EASING_LINEAR13:
-		return linear;
+		return ease_linear;
 	case NG_MOTOR_EASING_OUT:
-		return easeOut;
+		return ease_out;
 	case NG_MOTOR_EASING_IN:
-		return easeIn;
+		return ease_in;
 	case NG_MOTOR_EASING_INOUT:
-		return easeInOut;
+		return ease_in_out;
 	case NG_MOTOR_EASING_BOUNCE:
-		return bounce;
+		return ease_bounce;
 	case NG_MOTOR_EASING_HALF_SIN:
-		return halfSine;
+		return ease_half_sine;
 	case NG_MOTOR_EASING_FULL_SIN:
-		return fullSine;
+		return ease_full_sine;
 	case NG_MOTOR_EASING_SHAKE:
-		return linear;
+		return ease_linear;
 	case NG_MOTOR_EASING_SLOWIN:
-		return slowIn;
+		return ease_slow_in;
 	case NG_MOTOR_EASING_SLOWOUT:
-		return slowOut;
+		return ease_slow_out;
 	case NG_MOTOR_EASING_ELASTIC:
-		return elastic;
+		return ease_elastic;
 	case NG_MOTOR_EASING_SMOOTH_STEP:
-		return smoothStep;
+		return ease_smooth_step;
 	case NG_MOTOR_EASING_ELASTIC_OUT:
-		return elasticOut;
+		return ease_elastic_out;
 	case NG_MOTOR_EASING_BOUNCE_VARIANT:
-		return bounceVariant;
+		return ease_bounce_variant;
 	default:
 		ng_log("Invalid easing: %u\n", easing);
-		return linear;
+		return ease_linear;
 	}
 }
 
-static void ng_motor_update(ng_motor *motor, float elapsed) {
+static void ng_motor_update(ng_motor_t *motor, float elapsed) {
 	if (!motor->enabled)
 		return;
 	motor->elapsed += elapsed;

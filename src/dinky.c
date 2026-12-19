@@ -17,13 +17,20 @@ void make_dir(const char *path) {
 #error "Platform not supported"
 #endif
 
-static ng_pack_data ng_pack_data_from_file(ng_string_t path) {
+static ng_string_t ng_path_dir(ng_string_t filename) {
+	str_find_result_t slash = str_findr(filename, '/');
+	if (!slash.found)
+		return (ng_string_t){0, 0};
+	return (ng_string_t){.data = filename.data, .size = slash.index};
+}
+
+static ng_pack_data_t ng_pack_data_from_file(ng_string_t path) {
 	char c_path[256];
 	snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
 	FILE *file = fopen(c_path, "rb");
 	if (!file) {
 		printf("Failed to open file: %.*s\n", (int)path.size, path.data);
-		return (ng_pack_data){0};
+		return (ng_pack_data_t){0};
 	}
 	fseek(file, 0, SEEK_END);
 	size_t size = ftell(file);
@@ -31,13 +38,13 @@ static ng_pack_data ng_pack_data_from_file(ng_string_t path) {
 	uint8_t *data = malloc(size);
 	fread(data, 1, size, file);
 	fclose(file);
-	return (ng_pack_data){.data = data, .size = size};
+	return (ng_pack_data_t){.data = data, .size = size};
 }
 
 /// @brief Write the bytecode of a compiler to a file
 /// @param compiler The compiler containing the bytecode
 /// @param path The path to the output file
-static void write_bytecode_to_file(dk_compiler *compiler, const char *path) {
+static void write_bytecode_to_file(dk_compiler_t *compiler, const char *path) {
 	FILE *file = fopen(path, "wb");
 	ng_mem_stream_t context;
 	uint64_t pos = arena_pos(compiler->arena);
@@ -46,7 +53,7 @@ static void write_bytecode_to_file(dk_compiler *compiler, const char *path) {
 		dk_func_t *func = compiler->functions[i];
 		uint32_t func_marker = 0x3441789C;
 		fwrite(&func_marker, sizeof(uint32_t), 1, file);
-		ng_stream_writer writer = ng_mem_stream(&context, buf, MB(6));
+		ng_stream_writer_t writer = ng_mem_stream(&context, buf, MB(6));
 		write_func_bytecode(&writer, func);
 		uint32_t func_size = (uint32_t)writer.get_pos(&writer);
 		fwrite(&func_size, sizeof(uint32_t), 1, file);
@@ -64,15 +71,15 @@ static char *to_c_string(ng_string_t str) {
 }
 
 static void compile_script(ng_string_t path) {
-	ng_pack_data script = ng_pack_data_from_file(path);
+	ng_pack_data_t script = ng_pack_data_from_file(path);
 	if (!script.size) {
 		printf("Failed to parse script: %.*s\n", (int)path.size, path.data);
 		return;
 	}
-	ng_string_t filename = get_filename(path);
+	ng_string_t filename = ng_path_filename(path);
 	cmp_compile(state->arena, filename, script);
 
-	ng_string_t dir = get_dir(path);
+	ng_string_t dir = ng_path_dir(path);
 
 	for (uint32_t i = 0; i < cmp_state.compiler.import_count; i++) {
 		ng_string_t import_filename = cmp_state.compiler.imports[i];
@@ -121,21 +128,21 @@ int main(int argc, char **argv) {
 	state->arena = arena;
 
 	if (args.mode == MODE_PACK) {
-		ng_pack_writer writer = ng_pack_writer_init(arena, "./Weird.ggpack1a");
+		ng_pack_writer_t writer = ng_pack_writer_init(arena, "./Weird.ggpack1a");
 		ng_pack_write_files_in_dir(&writer, "./testdata");
 		ng_pack_writer_finalize(&writer);
 		printf("Packed files in './testdata' into './Weird.ggpack1a'\n");
 	} else if (args.mode == MODE_COMPILE) {
 		compile_script(NG_STRING("./testdata/Boot.dinky"));
-		dk_compiler *compiler = cmp_current_compiler();
+		dk_compiler_t *compiler = cmp_current_compiler();
 		write_bytecode_to_file(compiler, "./testdata/Weird.dink");
 	} else if (args.mode == MODE_UNPACK) {
 		ng_packs_init(arena, NG_STRING("./packs"));
-		ng_pack_iter iter = ng_packs_iter();
+		ng_pack_iter_t iter = ng_packs_iter();
 		ng_string_t entry;
 		while ((ng_packs_next(&iter, &entry))) {
 			printf("Found entry: %.*s\n", entry.size, entry.data);
-			ng_pack_data data = ng_packs_read(entry);
+			ng_pack_data_t data = ng_packs_read(entry);
 			make_dir("./unpacked");
 			char output_path[1024];
 			snprintf(output_path, 1024, "./unpacked/%.*s", (int)entry.size, entry.data);

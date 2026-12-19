@@ -794,7 +794,7 @@ static ng_value_t ng_reference(ng_value_t *value) {
 	return new_value;
 }
 
-static uint8_t is_numeric(ng_value_type type) {
+static uint8_t is_numeric(ng_value_type_t type) {
 	return type == NGFloat || type == NGInteger;
 }
 
@@ -898,5 +898,52 @@ static uint64_t ng_hash(ng_value_t value, uint8_t depth) {
 
 	default:
 		return (uint64_t)(value.type) * HASH_TYPE_MULT;
+	}
+}
+
+static float to_float(ng_value_t value) {
+	switch (value.type) {
+	case NGNull:
+		return 0.f;
+	case NGFloat:
+		return ng_flt(value);
+	case NGInteger:
+		return (float)ng_int(value);
+	default:
+		NG_ASSERT(0 && "Invalid type for to_float");
+		return 0.0f;
+	}
+}
+
+static int to_int(ng_value_t value) {
+	switch (value.type) {
+	case NGNull:
+		return 0;
+	case NGFloat:
+		return (int)ng_flt(value);
+	case NGInteger:
+		return ng_int(value);
+	case NGNatPtr:
+		return (int)(intptr_t)ng_ptr(value);
+	default:
+		fprintf(stderr, "Invalid type for to_int: %d\n", value.type);
+		NG_ASSERT(0 && "Invalid type for to_int");
+		return 0;
+	}
+}
+
+static ng_point_t to_point(ng_value_t value) {
+	switch (value.type) {
+	case NGNull:
+		return (ng_point_t){0.f, 0.f};
+	case NGFloat:
+		return (ng_point_t){to_float(value), to_float(value)};
+	case NGInteger:
+		return (ng_point_t){to_float(value), to_float(value)};
+	case NGPoint:
+		return ng_pt(value);
+	default:
+		NG_ASSERT(0 && "Invalid type for to_point");
+		return (ng_point_t){0.f, 0.f};
 	}
 }

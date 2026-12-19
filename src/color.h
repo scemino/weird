@@ -1,4 +1,4 @@
-static color_t to_color(uint32_t value) {
+static color_t color_from_rgb(uint32_t value) {
 	uint8_t b = (value & 0x000000FF);
 	uint8_t g = (value & 0x0000FF00) >> 8;
 	uint8_t r = (value & 0x00FF0000) >> 16;
@@ -20,8 +20,8 @@ static uint32_t color_to_int(color_t color) {
 	return (r << 16) | (g << 8) | b;
 }
 
-static color_t to_color_v(ng_value_t value) {
-	return to_color(ng_int(value));
+static color_t color_from_value(ng_value_t value) {
+	return color_from_rgb(ng_int(value));
 }
 
 static color_t color_a(color_t color, float alpha) {

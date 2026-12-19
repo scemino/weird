@@ -5,12 +5,12 @@ static const char *BUS_VOICE = "voice";
 
 typedef struct _audio_handle_t {
 	const char *name;
-	ng_pack_data data;
+	ng_pack_data_t data;
 	uint64_t pos;
 } _audio_handle_t;
 
 static FMOD_RESULT _audio_open(const char *name, unsigned int *filesize, void **handle, void *userdata) {
-	ng_pack_file_info info = ng_packs_entry(NG_STRING(name));
+	ng_pack_file_info_t info = ng_packs_entry(NG_STRING(name));
 	if (info.len == 0) return FMOD_ERR_FILE_NOTFOUND;
 
 	os_mutex_lock(&state->audio.callback_mutex);
@@ -18,7 +18,7 @@ static FMOD_RESULT _audio_open(const char *name, unsigned int *filesize, void **
 	os_mutex_unlock(&state->audio.callback_mutex);
 	if (!h) return FMOD_ERR_MEMORY;
 
-	h->data = (ng_pack_data){.data = malloc(info.len), .size = info.len};
+	h->data = (ng_pack_data_t){.data = malloc(info.len), .size = info.len};
 	ng_packs_read_raw_buf(NG_STRING(name), h->data);
 	h->pos = 0;
 	*filesize = (unsigned int)info.len;
@@ -187,14 +187,14 @@ static uint32_t audio_play_event_by_name(ng_string_t name) {
 }
 
 static void audio_stop_event(uint32_t id) {
-	active_event_id_map_item *item = ng_hmgetp_null(state->audio.active_event_instance_map, id);
+	active_event_id_map_item_t *item = ng_hmgetp_null(state->audio.active_event_instance_map, id);
 	if (item) {
 		FMOD_Studio_EventInstance_Stop(item->value, 0);
 	}
 }
 
 static void audio_set_event_volume(int32_t instance_id, float volume) {
-	active_event_id_map_item *item = ng_hmgetp_null(state->audio.active_event_instance_map, instance_id);
+	active_event_id_map_item_t *item = ng_hmgetp_null(state->audio.active_event_instance_map, instance_id);
 	if (item) {
 		FMOD_Studio_EventInstance_SetVolume(item->value, volume);
 	}
@@ -245,7 +245,7 @@ static float audio_get_volume(ng_string_t bus) {
 }
 
 static ng_string_t audio_find_event_name(uint32_t event_id) {
-	event_id_map_item *item = ng_hmgetp_null(state->audio.event_id_map, event_id);
+	event_id_map_item_t *item = ng_hmgetp_null(state->audio.event_id_map, event_id);
 	if (item) {
 		return item->value;
 	}
@@ -268,7 +268,7 @@ static FMOD_RESULT _audio_event_callback(FMOD_STUDIO_EVENT_CALLBACK_TYPE type, F
 }
 
 static FMOD_STUDIO_EVENTDESCRIPTION *_audio_get_fmod_event(uint32_t event_id) {
-	event_cached_event_map_item *item = ng_hmgetp_null(state->audio.event_cached_event_map, event_id);
+	event_cached_event_map_item_t *item = ng_hmgetp_null(state->audio.event_cached_event_map, event_id);
 	if (item) {
 		return item->value;
 	}
@@ -287,7 +287,7 @@ static FMOD_STUDIO_EVENTDESCRIPTION *_audio_get_fmod_event(uint32_t event_id) {
 	if (FMOD_Studio_System_GetEvent(state->audio.studio_system, c_event_name, &event_desc) == FMOD_OK) {
 		FMOD_Studio_EventDescription_SetCallback(event_desc, _audio_event_callback, FMOD_STUDIO_EVENT_CALLBACK_STOPPED | FMOD_STUDIO_EVENT_CALLBACK_DESTROYED);
 
-		event_cached_event_map_item *cached_event = ng_hmgetp_null(state->audio.event_cached_event_map, event_id);
+		event_cached_event_map_item_t *cached_event = ng_hmgetp_null(state->audio.event_cached_event_map, event_id);
 		if (!cached_event) {
 			ng_hmput(state->audio.event_cached_event_map, event_id, event_desc);
 		} else {
@@ -321,7 +321,7 @@ static uint32_t _audio_track_event_instance(FMOD_STUDIO_EVENTINSTANCE *event_ins
 static FMOD_STUDIO_EVENTINSTANCE *_audio_get_fmod_instance(uint32_t instance_id) {
 	os_mutex_lock(&state->audio.callback_mutex);
 
-	active_event_id_map_item *item = ng_hmgetp_null(state->audio.active_event_instance_map, instance_id);
+	active_event_id_map_item_t *item = ng_hmgetp_null(state->audio.active_event_instance_map, instance_id);
 	if (item) {
 		FMOD_STUDIO_EVENTINSTANCE *instance = item->value;
 		os_mutex_unlock(&state->audio.callback_mutex);

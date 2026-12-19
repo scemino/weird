@@ -6,7 +6,7 @@
 #define DEFORM_SHEAR_POWER 2.5f
 #define DEFORM_SHEAR_BIAS 120.0f
 
-// deformation applied by gfx_draw_sprite and spine_draw_layer, set by obj_render
+// deformation applied by gfx_draw_sprite and spine_draw_layer, set by entity_render
 static const deform_t *gfx_deform;
 
 static deform_t deform_parse(ng_dictionary_t *preset) {

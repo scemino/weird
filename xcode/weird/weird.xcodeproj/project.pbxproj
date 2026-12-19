@@ -199,10 +199,10 @@
 		5D27C343301B515400832EF7 /* soundlib.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = soundlib.h; sourceTree = "<group>"; };
 		5D27C344301B515400832EF7 /* spritesheet.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = spritesheet.h; sourceTree = "<group>"; };
 		5D27C345301B515400832EF7 /* state.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = state.h; sourceTree = "<group>"; };
-		5D27C346301B515400832EF7 /* stdlib.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = stdlib.h; sourceTree = "<group>"; };
+		5D27C346301B515400832EF7 /* ngstdlib.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ngstdlib.h; sourceTree = "<group>"; };
 		5D27C347301B515400832EF7 /* str.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = str.h; sourceTree = "<group>"; };
 		5D27C348301B515400832EF7 /* stream.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = stream.h; sourceTree = "<group>"; };
-		5D27C349301B515400832EF7 /* talking.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = talking.h; sourceTree = "<group>"; };
+		5D27C349301B515400832EF7 /* sayline.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = sayline.h; sourceTree = "<group>"; };
 		5D27C34A301B515400832EF7 /* tsv.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = tsv.h; sourceTree = "<group>"; };
 		5D27C34B301B515400832EF7 /* vm.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = vm.h; sourceTree = "<group>"; };
 		5D27C34C301B515400832EF7 /* vmlib.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = vmlib.h; sourceTree = "<group>"; };
@@ -701,10 +701,10 @@
 				5D27C343301B515400832EF7 /* soundlib.h */,
 				5D27C344301B515400832EF7 /* spritesheet.h */,
 				5D27C345301B515400832EF7 /* state.h */,
-				5D27C346301B515400832EF7 /* stdlib.h */,
+				5D27C346301B515400832EF7 /* ngstdlib.h */,
 				5D27C347301B515400832EF7 /* str.h */,
 				5D27C348301B515400832EF7 /* stream.h */,
-				5D27C349301B515400832EF7 /* talking.h */,
+				5D27C349301B515400832EF7 /* sayline.h */,
 				5D27C34A301B515400832EF7 /* tsv.h */,
 				5D27C34B301B515400832EF7 /* vm.h */,
 				5D27C34C301B515400832EF7 /* vmlib.h */,

@@ -1,30 +1,30 @@
-static ng_image *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
+static ng_image_t *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t name);
 
-static ng_game_image *game_image_alloc(void) {
-	ng_game_image *image = state->gfx.free_images;
+static ng_game_image_t *game_image_alloc(void) {
+	ng_game_image_t *image = state->gfx.free_images;
 	if (image)
 		state->gfx.free_images = image->parent;
 	else
-		image = ARENA_ALLOC(state->arena, ng_game_image);
+		image = ARENA_ALLOC(state->arena, ng_game_image_t);
 	memset(image, 0, sizeof(*image));
 	return image;
 }
 
-static ng_game_image *scene_image_new(void) {
-	ng_game_image *image = game_image_alloc();
+static ng_game_image_t *scene_image_new(void) {
+	ng_game_image_t *image = game_image_alloc();
 	image->pooled = 1;
 	return image;
 }
 
-static void game_image_release(ng_game_image *image) {
+static void game_image_release(ng_game_image_t *image) {
 	image->parent = state->gfx.free_images;
 	state->gfx.free_images = image;
 }
 
-static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_t anims, ng_string_t sheet, ng_string_t anim_prefix);
-static void anim_sprite_play_animation(ng_anim_sprite *this, ng_string_t name, uint8_t looping);
+static ng_game_image_t *anim_sprite_new_with_animations_array(float fps, ng_value_t anims, ng_string_t sheet, ng_string_t anim_prefix);
+static void anim_sprite_play_animation(ng_anim_sprite_t *this, ng_string_t name, uint8_t looping);
 
-static void anim_frame_init(ng_animation_frame_t *frame, ng_image *image, ng_point_t offset, ng_string_t trigger, ng_string_t name) {
+static void anim_frame_init(ng_animation_frame_t *frame, ng_image_t *image, ng_point_t offset, ng_string_t trigger, ng_string_t name) {
 	frame->image = image;
 	frame->offset = offset;
 	frame->trigger = trigger;
@@ -56,7 +56,7 @@ static void anim_sprite_init_layer(ng_animation_layer_t *this, ng_value_t layer_
 	this->frame_count = 0;
 	for (size_t i = 0; i < count; i++) {
 		ng_string_t frame_name = ng_str(frames->data[i]);
-		ng_image *image = 0;
+		ng_image_t *image = 0;
 
 		if (anim_prefix.size && frame_name.size && frame_name.data[0] == '_') {
 			frame_name = str_format(state->arena, "%.*s%.*s", (int)anim_prefix.size, anim_prefix.data, (int)frame_name.size, frame_name.data);
@@ -122,7 +122,7 @@ static void anim_sprite_init_anim(ng_animation_t *this, ng_value_t anim_value, n
 	}
 }
 
-static ng_game_image *anim_sprite_new_with_animations_file(float fps, ng_string_t file, ng_string_t anim_prefix, ng_string_t sheet, uint8_t silent_fail) {
+static ng_game_image_t *anim_sprite_new_with_animations_file(float fps, ng_string_t file, ng_string_t anim_prefix, ng_string_t sheet, uint8_t silent_fail) {
 	if (!file.size) {
 		fprintf(stderr, "Missing animation filename\n");
 		return NULL;
@@ -167,8 +167,8 @@ static void anim_slot_free(uint32_t idx) {
 	state->anim_free[state->anim_free_count++] = idx;
 }
 
-static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_t anims, ng_string_t sheet, ng_string_t anim_prefix) {
-	ng_game_image *sprite = game_image_alloc();
+static ng_game_image_t *anim_sprite_new_with_animations_array(float fps, ng_value_t anims, ng_string_t sheet, ng_string_t anim_prefix) {
+	ng_game_image_t *sprite = game_image_alloc();
 	sprite->type = IMG_ANIM_SPRITE;
 	sprite->color = (color_t){1.f, 1.f, 1.f, 1.f};
 	sprite->anim_sprite.fps = fps;
@@ -186,8 +186,8 @@ static ng_game_image *anim_sprite_new_with_animations_array(float fps, ng_value_
 	return sprite;
 }
 
-static ng_game_image *anim_sprite_new_with_images(float fps, ng_value_t images, ng_string_t sheet) {
-	ng_game_image *sprite = game_image_alloc();
+static ng_game_image_t *anim_sprite_new_with_images(float fps, ng_value_t images, ng_string_t sheet) {
+	ng_game_image_t *sprite = game_image_alloc();
 	sprite->type = IMG_ANIM_SPRITE;
 	sprite->color = (color_t){1.f, 1.f, 1.f, 1.f};
 	sprite->anim_sprite.fps = fps;
@@ -217,7 +217,7 @@ static ng_game_image *anim_sprite_new_with_images(float fps, ng_value_t images, 
 	return sprite;
 }
 
-static void anim_sprite_destroy(ng_game_image *img) {
+static void anim_sprite_destroy(ng_game_image_t *img) {
 	if (!img || img->type != IMG_ANIM_SPRITE)
 		return;
 	for (uint32_t i = 0; i < img->anim_sprite.animation_count; i++)
@@ -228,7 +228,7 @@ static void anim_sprite_destroy(ng_game_image *img) {
 	game_image_release(img);
 }
 
-static void anim_sprite_show_layer(ng_anim_sprite *this, ng_string_t layer_name, uint8_t layer_state, uint8_t persistant) {
+static void anim_sprite_show_layer(ng_anim_sprite_t *this, ng_string_t layer_name, uint8_t layer_state, uint8_t persistant) {
 	// if (this->_isAseprite == 1)
 	//     return;
 
@@ -266,7 +266,7 @@ static void anim_sprite_show_layer(ng_anim_sprite *this, ng_string_t layer_name,
 	}
 }
 
-static void anim_sprite_set_layer_hide_states(ng_anim_sprite *this) {
+static void anim_sprite_set_layer_hide_states(ng_anim_sprite_t *this) {
 	// if (this->_isAseprite == 1)
 	//     return;
 
@@ -285,7 +285,7 @@ static void anim_sprite_set_layer_hide_states(ng_anim_sprite *this) {
 	}
 }
 
-static void ng_animation_layer_play_layer(ng_anim_sprite *sprite, ng_animation_layer_t *this, uint8_t looping) {
+static void anim_layer_play(ng_anim_sprite_t *sprite, ng_animation_layer_t *this, uint8_t looping) {
 	if (this->frame_count == 0) {
 		this->paused = 1;
 		return;
@@ -307,7 +307,7 @@ static void ng_animation_layer_play_layer(ng_anim_sprite *sprite, ng_animation_l
 	this->paused = 0;
 }
 
-static void anim_sprite_play_animation(ng_anim_sprite *this, ng_string_t name, uint8_t looping) {
+static void anim_sprite_play_animation(ng_anim_sprite_t *this, ng_string_t name, uint8_t looping) {
 	if (!this->anim_dict) {
 		fprintf(stderr, "Animation dict missing for anim %.*s.\n", name.size, name.data);
 		return;
@@ -325,13 +325,13 @@ static void anim_sprite_play_animation(ng_anim_sprite *this, ng_string_t name, u
 
 	ng_animation_t *cur = this->current_animation;
 	for (uint32_t i = 0; i < cur->layer_count; i++)
-		ng_animation_layer_play_layer(this, &cur->layers[i], looping);
+		anim_layer_play(this, &cur->layers[i], looping);
 
 	this->paused = 0;
 	return;
 }
 
-static void ng_animation_layer_update(ng_animation_layer_t *this, float delta) {
+static void anim_layer_update(ng_animation_layer_t *this, float delta) {
 	if (this->paused)
 		return;
 
@@ -349,7 +349,7 @@ static void ng_animation_layer_update(ng_animation_layer_t *this, float delta) {
 	} while (this->current_time >= this->total_time);
 }
 
-static void anim_sprite_update(ng_anim_sprite *this, float delta) {
+static void anim_sprite_update(ng_anim_sprite_t *this, float delta) {
 	if (this->trigger.size) {
 		if (this->trigger_cb)
 			this->trigger_cb(this->user_object, this->trigger);
@@ -364,5 +364,5 @@ static void anim_sprite_update(ng_anim_sprite *this, float delta) {
 		return;
 
 	for (uint32_t i = 0; i < cur->layer_count; i++)
-		ng_animation_layer_update(&cur->layers[i], delta);
+		anim_layer_update(&cur->layers[i], delta);
 }

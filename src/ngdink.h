@@ -3,35 +3,7 @@
 #define NG_PARAM3(inst) (inst >> 0x17)
 #define NG_OP(inst) ((enum dink_opcode_t)(inst & 0x3F))
 
-static stream_t stream_init(ng_pack_data data) {
-	return (stream_t){.data = data, .pos = 0};
-}
-
-static uint32_t read_uint32(stream_t *s) {
-	NG_ASSERT(s->pos + 4 <= s->data.size);
-	uint32_t result;
-	memcpy(&result, s->data.data + s->pos, sizeof result);
-	s->pos += 4;
-	return result;
-}
-
-static uint16_t read_uint16(stream_t *s) {
-	NG_ASSERT(s->pos + 2 <= s->data.size);
-	uint16_t result;
-	memcpy(&result, s->data.data + s->pos, sizeof result);
-	s->pos += 2;
-	return result;
-}
-
-static const char *read_string(stream_t *s) {
-	NG_ASSERT(s->pos < s->data.size);
-	uint8_t *ptr = s->data.data + s->pos;
-	uint32_t len = (uint32_t)strlen((const char *)ptr);
-	s->pos += len + 1;
-	return (const char *)ptr;
-}
-
-static void _dink_parse_func(arena_t *arena, ng_pack_data data, dink_func_t *func) {
+static void dink_parse_func(arena_t *arena, ng_pack_data_t data, dink_func_t *func) {
 	stream_t s = stream_init(data);
 	while (s.pos < s.data.size) {
 		uint32_t tag = read_uint32(&s);
@@ -72,7 +44,7 @@ static void _dink_parse_func(arena_t *arena, ng_pack_data data, dink_func_t *fun
 		}
 		case 0x983f1cfa: { // strings
 			uint32_t len = read_uint32(&s);
-			func->strings = (ng_pack_data){
+			func->strings = (ng_pack_data_t){
 				.data = s.data.data + s.pos,
 				.size = len};
 			s.pos += len;
@@ -139,23 +111,23 @@ static void _dink_parse_func(arena_t *arena, ng_pack_data data, dink_func_t *fun
 	}
 }
 
-static uint32_t dink_parse_funcs(arena_t *arena, ng_pack_data data, dink_func_t *out_funcs, uint32_t max_out) {
+static uint32_t dink_parse_funcs(arena_t *arena, ng_pack_data_t data, dink_func_t *out_funcs, uint32_t max_out) {
 	stream_t s = stream_init(data);
 	uint32_t count = 0;
 	while (s.pos < s.data.size) {
 		if (read_uint32(&s) != 0x3441789C)
 			return 0;
 		uint32_t data_length = read_uint32(&s);
-		ng_pack_data func_data = {.data = s.data.data + s.pos, .size = data_length};
+		ng_pack_data_t func_data = {.data = s.data.data + s.pos, .size = data_length};
 		NG_ASSERT(count < max_out);
 		dink_func_t *func = &out_funcs[count++];
-		_dink_parse_func(arena, func_data, func);
+		dink_parse_func(arena, func_data, func);
 		s.pos += data_length;
 	}
 	return count;
 }
 
-static dink_t *dink_parse(arena_t *arena, ng_pack_data data) {
+static dink_t *dink_parse(arena_t *arena, ng_pack_data_t data) {
 	stream_t s = stream_init(data);
 	dink_t *dink = ARENA_ALLOC(arena, dink_t);
 	dink->funcs.count = 0;
@@ -165,10 +137,10 @@ static dink_t *dink_parse(arena_t *arena, ng_pack_data data) {
 		if (read_uint32(&s) != 0x3441789C)
 			return 0;
 		uint32_t data_length = read_uint32(&s);
-		ng_pack_data func_data = {.data = s.data.data + s.pos, .size = data_length};
+		ng_pack_data_t func_data = {.data = s.data.data + s.pos, .size = data_length};
 		NG_ASSERT(dink->funcs.count < MAX_FUNCS);
 		dink_func_t *func = &dink->funcs.data[dink->funcs.count++];
-		_dink_parse_func(arena, func_data, func);
+		dink_parse_func(arena, func_data, func);
 		s.pos += data_length;
 	}
 	return dink;

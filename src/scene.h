@@ -21,7 +21,7 @@ static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h
 
 static uint32_t _scene_find_empty_img_slot(void) {
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-		ng_game_image *image = state->gfx.images.data[i];
+		ng_game_image_t *image = state->gfx.images.data[i];
 		if (image->deleted && image->pooled) {
 			game_image_release(image);
 			return i;
@@ -39,7 +39,7 @@ static uint32_t _scene_find_empty_img_slot(void) {
 
 static void scene_sort_image(void) {
 	for (uint32_t i = 1; i < state->gfx.images.count; i++) {
-		ng_game_image *image = state->gfx.images.data[i];
+		ng_game_image_t *image = state->gfx.images.data[i];
 		uint32_t j = i;
 
 		while (j > 0 && state->gfx.images.data[j - 1]->sort > image->sort) {
@@ -51,7 +51,7 @@ static void scene_sort_image(void) {
 	}
 }
 
-static void scene_add(ng_game_image *image) {
+static void scene_add(ng_game_image_t *image) {
 	uint32_t i = _scene_find_empty_img_slot();
 	NG_ASSERT(i < 1024);
 	image->sort = 1;
@@ -59,7 +59,7 @@ static void scene_add(ng_game_image *image) {
 	scene_sort_image();
 }
 
-static void scene_detach_image(ng_game_image *image) {
+static void scene_detach_image(ng_game_image_t *image) {
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
 		if (state->gfx.images.data[i] == image) {
 			state->gfx.images.data[i]->parent = 0;
@@ -69,7 +69,7 @@ static void scene_detach_image(ng_game_image *image) {
 	}
 }
 
-static uint8_t scene_is_image_valid(ng_game_image *image) {
+static uint8_t scene_is_image_valid(ng_game_image_t *image) {
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
 		if (state->gfx.images.data[i] == image && state->gfx.images.data[i]->deleted == 0) {
 			return 1;
@@ -78,7 +78,7 @@ static uint8_t scene_is_image_valid(ng_game_image *image) {
 	return 0;
 }
 
-static ng_string_t scene_image_name(ng_game_image *image) {
+static ng_string_t scene_image_name(ng_game_image_t *image) {
 	ng_string_t s = {0, 0};
 	if (image->type == IMG_IMAGE && image->image && image->image->ss_img) {
 		s = image->image->ss_img->name;
@@ -88,7 +88,7 @@ static ng_string_t scene_image_name(ng_game_image *image) {
 	return s;
 }
 
-static void scene_delete_image(ng_game_image *image) {
+static void scene_delete_image(ng_game_image_t *image) {
 	if (image->deleted)
 		return;
 	// mark buttons associated with this image as deleted first
@@ -126,7 +126,7 @@ static uint32_t _scene_find_empty_btn_slot(void) {
 	return state->scene.buttons.count;
 }
 
-static void scene_add_button(ng_button *button) {
+static void scene_add_button(ng_button_t *button) {
 	uint32_t i = _scene_find_empty_btn_slot();
 	NG_ASSERT(i < 1024);
 	state->scene.buttons.data[i] = button;
@@ -142,7 +142,7 @@ static void scene_render_saylines(void) {
 		entity_t *e = &state->entities.data[i];
 		if (e->type != ENTITY_TYPE_ACTOR)
 			continue;
-		obj_render_attachments(e, 0x800, default_color);
+		entity_render_attachments(e, 0x800, default_color);
 	}
 	backend_pop_matrix();
 }
@@ -163,11 +163,11 @@ static uint8_t scene_entity_light_render_enabled(entity_t *entity) {
 static uint8_t scene_entity_body_render_enabled(entity_t *entity) {
 	if (!entity) return 0;
 	uint32_t group = entity->render_group;
-	uint32_t id = group & kGGRenderGroupID;
+	uint32_t id = group & kNGRenderGroupID;
 	if (ps_rendering_light_pass()) {
 		/* Only the Light render group is active in the original light pass. Actor skeletons are
 		 * traversed so their light slots (named "#light") can be drawn into the light buffer. */
-		if (id == kGGRenderGroupLight)
+		if (id == kNGRenderGroupLight)
 			return 1;
 		if (entity->type == ENTITY_TYPE_ACTOR && entity->spine)
 			return 1;
@@ -175,7 +175,7 @@ static uint8_t scene_entity_body_render_enabled(entity_t *entity) {
 	}
 	/* During the lighting postprocess, explicit Light-group bodies render only into the light buffer. */
 	if (state && state->scene.lighting.enabled && !state->scene.distortion.enabled && !state->scene.spyglass.enabled &&
-		id == kGGRenderGroupLight)
+		id == kNGRenderGroupLight)
 		return 0;
 	return 1;
 }
@@ -193,10 +193,10 @@ static void scene_render_screen_entities(void) {
 		if (!scene_entity_light_render_enabled(entity))
 			continue;
 
-		obj_render_attachments(entity, 0x8000, default_color);
+		entity_render_attachments(entity, 0x8000, default_color);
 		if (scene_entity_body_render_enabled(entity))
-			obj_render(entity, default_color);
-		obj_render_attachments(entity, 0x1000, default_color);
+			entity_render(entity, default_color);
+		entity_render_attachments(entity, 0x1000, default_color);
 	}
 }
 
@@ -232,7 +232,7 @@ static void scene_render_light_entities(void) {
 	backend_modelview();
 	backend_identity();
 
-	ps_render_group_enable_only(kGGRenderGroupLight);
+	ps_render_group_enable_only(kNGRenderGroupLight);
 	scene_render_room();
 	scene_render_screen_entities();
 	ps_render_group_restore_default();
@@ -241,7 +241,7 @@ static void scene_render_light_entities(void) {
 static void scene_render_images(int sort) {
 	backend_push_matrix();
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-		ng_game_image *img = state->gfx.images.data[i];
+		ng_game_image_t *img = state->gfx.images.data[i];
 
 		if (img->hidden || img->detached || img->parent)
 			continue;
@@ -447,14 +447,14 @@ static void scene_render_postprocess(void) {
 
 static void scene_img_push_pop_frozen(int32_t delta) {
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-		ng_game_image *child = state->gfx.images.data[i];
+		ng_game_image_t *child = state->gfx.images.data[i];
 		child->frozen += delta;
 	}
 }
 
 static void scene_update_images(void) {
 	for (uint32_t i = 0; i < ng_shlenu(state->cache.images); i++) {
-		ng_image_entry *entry = &state->cache.images[i];
+		ng_image_entry_t *entry = &state->cache.images[i];
 		ng_string_t name = entry->key;
 		float age = state->game.game_time - entry->value.access_time;
 		if (age > 6) {
@@ -497,7 +497,7 @@ static void scene_update(float elapsed_s) {
 
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
 		if (!state->gfx.images.data[i]->deleted && !state->gfx.images.data[i]->frozen) {
-			ng_game_image *img = state->gfx.images.data[i];
+			ng_game_image_t *img = state->gfx.images.data[i];
 			img_update(img, elapsed_s);
 		}
 	}
@@ -506,7 +506,7 @@ static void scene_update(float elapsed_s) {
 		if (!entity)
 			continue;
 
-		obj_update(entity, elapsed_s);
+		entity_update(entity, elapsed_s);
 	}
 }
 
@@ -567,7 +567,7 @@ static uint8_t quad_contains_point(ng_quad_t *quad, ng_point_t point, float tole
 }
 
 static entity_t *find_object_at(ng_point_t room_pos) {
-	ng_room *room = state->scene.room;
+	ng_room_t *room = state->scene.room;
 	int zsort = INT_MAX;
 	entity_t *result = 0;
 	if (!room)
@@ -578,7 +578,7 @@ static entity_t *find_object_at(ng_point_t room_pos) {
 			continue;
 
 		ng_quad_t hotspotQuad;
-		obj_hotspot(e, &hotspotQuad);
+		entity_hotspot(e, &hotspotQuad);
 
 		if (e->layer != 0) {
 			ng_point_t centerOffset = (ng_point_t){
@@ -620,24 +620,24 @@ static void scene_set_actor(entity_t *e) {
 	vm_call_root_func(NG_STRING("_selectedActorChanged"), e ? e->table : ng_null());
 }
 
-static bool btn_active(ng_button *b) {
-	ng_game_image *i = b->img;
+static bool btn_active(ng_button_t *b) {
+	ng_game_image_t *i = b->img;
 	if (!i || i->hidden || i->untouchable || i->frozen)
 		return false;
-	for (ng_game_image *p = b->parent; p; p = p->parent)
+	for (ng_game_image_t *p = b->parent; p; p = p->parent)
 		if (p->hidden || p->untouchable || p->frozen)
 			return false;
 	return true;
 }
 
-static ng_button *scene_find_button_at(ng_point_t pos) {
+static ng_button_t *scene_find_button_at(ng_point_t pos) {
 	int zsort = INT_MIN;
-	ng_button *hover_button = 0;
+	ng_button_t *hover_button = 0;
 	for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
-		ng_button *btn = state->scene.buttons.data[i];
+		ng_button_t *btn = state->scene.buttons.data[i];
 		if (btn->deleted || !btn_active(btn))
 			continue;
-		uint8_t is_hover = is_in_button(btn, pos);
+		uint8_t is_hover = button_hit_test(btn, pos);
 		if (is_hover && btn->zsort >= zsort) {
 			hover_button = btn;
 			zsort = btn->zsort;
@@ -646,14 +646,14 @@ static ng_button *scene_find_button_at(ng_point_t pos) {
 	return hover_button;
 }
 
-static ng_game_image *scene_find_image_at(ng_point_t pos) {
+static ng_game_image_t *scene_find_image_at(ng_point_t pos) {
 	int zsort = INT_MIN;
-	ng_game_image *hover_image = 0;
+	ng_game_image_t *hover_image = 0;
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-		ng_game_image *img = state->gfx.images.data[i];
+		ng_game_image_t *img = state->gfx.images.data[i];
 		if (img->deleted)
 			continue;
-		uint8_t is_hover = is_hover_image(img, pos);
+		uint8_t is_hover = image_hit_test(img, pos);
 		if (is_hover && img->sort >= zsort) {
 			hover_image = img;
 			zsort = img->sort;
@@ -756,7 +756,7 @@ static void scene_check_events(void) {
 			scene_event_triggered(e, (ng_string_t){(uint8_t *)event->name.cstr, event->name.len});
 			vm_call_root_func(NG_STRING("_triggerEvent"), e->table, ng_string(state->arena, (uint8_t *)event->name.cstr, event->name.len));
 		}
-		_spine_rewind_triggered_events(&e->sprite->spine);
+		spine_rewind_triggered_events(&e->sprite->spine);
 	}
 }
 
@@ -797,7 +797,7 @@ static void scene_add_entity(entity_t *e) {
 	if (!e)
 		return;
 
-	obj_create_sprite(e);
+	entity_create_sprite(e);
 	_scene_remove_entity(e);
 	if (state->scene.screen_entities_count >= MAX_SCREEN_ENTITIES_COUNT) {
 		fprintf(stderr, "Too many screen entities\n");
@@ -825,7 +825,7 @@ static void scene_camera_follow_actor(entity_t *actor, bool instant) {
 
 	if (instant) {
 		ng_point_t actor_pos;
-		obj_room_position(actor, &actor_pos);
+		entity_room_position(actor, &actor_pos);
 		ng_point_t clamped_pos;
 		clamp_camera(&clamped_pos, actor_pos);
 
@@ -858,7 +858,7 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 	state->hover_entity = NULL;
 	state->ignore_next_click_time = 0.5f;
 
-	ng_room *target_room = ng_room_by_id(room_id);
+	ng_room_t *target_room = room_by_id(room_id);
 	if (!target_room) {
 		NG_ASSERT(0 && "Can't find room");
 		return;
@@ -869,7 +869,7 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 	}
 
 	if (state->scene.actor) {
-		obj_reset_animation(state->scene.actor);
+		entity_reset_animation(state->scene.actor);
 	}
 	state->scene.distortion.enabled = false;
 
@@ -915,7 +915,7 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 	if (focus_object) {
 		if (state->scene.set_camera == initial_set_camera_id) {
 			ng_quad_t dummy_quad;
-			ng_quad_t *hotspot_quad = obj_hotspot(focus_object, &dummy_quad);
+			ng_quad_t *hotspot_quad = entity_hotspot(focus_object, &dummy_quad);
 
 			ng_point_t target_pos = {
 				.x = (hotspot_quad->p1.x + hotspot_quad->p2.x + hotspot_quad->p3.x + hotspot_quad->p4.x) * 0.25f,
@@ -931,7 +931,7 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 		camera_update(0);
 	}
 
-	// TODO: int32_t expired_actor_count = obj_expire_actors();
+	// TODO: int32_t expired_actor_count = entity_expire_actors();
 	// static int CACHE_KEEP_GENERATIONS = 3;
 	// int32_t keep_generations = state->settings.CACHE_KEEP_GENERATIONS;
 	// float keep_time = state->settings.CACHE_KEEP_TIME;
@@ -961,7 +961,7 @@ static void scene_kill_cutscene(void) {
 
 static void scene_remove_all_screen_entities(void) {
 	for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
-		obj_delete_all_attachments(state->scene.screen_entities[i]);
+		entity_delete_all_attachments(state->scene.screen_entities[i]);
 		state->scene.screen_entities[i] = NULL;
 	}
 	state->scene.screen_entities_count = 0;
@@ -1251,7 +1251,7 @@ static void scene_cancel_drag(void) {
 		return;
 	}
 
-	ng_button *button = state->scene.drag_button_id;
+	ng_button_t *button = state->scene.drag_button_id;
 	if (button) {
 		// Trigger cancel event callback at point (0.0, 0.0)
 		ng_point_t pos = (ng_point_t){0.0f, 0.0f};
@@ -1573,7 +1573,7 @@ static void scene_camera_offset_from_to(int32_t type, float time, ng_point_t fro
 	ng_motor_from_to_point(&state->scene.camera_offset_motor, from, to, time, type);
 }
 
-static void img_offset_noise(ng_game_image *this, float v) {
+static void img_offset_noise(ng_game_image_t *this, float v) {
 	this->noise_value = v;
 	this->noise_speed = 1.0f;
 	double offset = (double)rand() / 32767.0;
@@ -1700,27 +1700,27 @@ static void scene_camera_ship_motion(float time, ng_point_t origin, ng_point_t d
 	state->scene.ship_motion = 1;
 }
 
-static ng_game_image *image_node_new_with_images(ng_value_t images, ng_string_t sheet) {
+static ng_game_image_t *image_node_new_with_images(ng_value_t images, ng_string_t sheet) {
 	ng_array_t *arr = ng_arr(images);
 	uint32_t n = ng_arr_count(arr);
 	NG_ASSERT(n <= MAX_ANIMATION_FRAMES);
 
-	ng_image *imgs[MAX_ANIMATION_FRAMES];
+	ng_image_t *imgs[MAX_ANIMATION_FRAMES];
 	for (uint32_t i = 0; i < n; i++) {
 		ng_string_t name = ng_arr_str(arr, i);
-		ng_image *img = sheet.size ? room_get_image(state->arena, sheet, name)
+		ng_image_t *img = sheet.size ? room_get_image(state->arena, sheet, name)
 		                           : room_image(state->arena, name);
 		if (!img) return NULL;
 		imgs[i] = img;
 	}
 
-	ng_game_image *node = scene_image_new();
+	ng_game_image_t *node = scene_image_new();
 	node->type = IMG_IMAGE;
 	node->image = NULL;
 	node->color = (color_t){1.f, 1.f, 1.f, 1.f};
 
 	for (uint32_t i = 0; i < n; i++) {
-		ng_game_image *child = scene_image_new();
+		ng_game_image_t *child = scene_image_new();
 		child->type = IMG_IMAGE;
 		child->image = imgs[i];
 		child->color = (color_t){1.f, 1.f, 1.f, 1.f};

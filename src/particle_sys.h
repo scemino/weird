@@ -1,4 +1,4 @@
-static int32_t ps_render_group_state[kGGMaxRenderGroups] = {1, 0, 0, 0, 0, 0};
+static int32_t ps_render_group_state[kNGMaxRenderGroups] = {1, 0, 0, 0, 0, 0};
 
 static void ps_load_curve(particle_curve_t *curve, ng_dictionary_t *j_curve) {
 	curve->type = ng_dict_int_or(j_curve, NG_STRING("type"), 0);
@@ -174,7 +174,7 @@ static emitter_template_t **ps_load_templates(ng_string_t name) {
 	return ps_load_templates_dict(j_templates);
 }
 
-static void particle_emitter_setup_arrays(particle_emitter_t *e) {
+static void ps_emitter_setup_arrays(particle_emitter_t *e) {
 	if (e->max_particles == 0) {
 		e->max_particles = 1;
 	}
@@ -192,7 +192,7 @@ static void particle_emitter_setup_arrays(particle_emitter_t *e) {
 	ng_point_t texture_size = (ng_point_t){0.0f, 0.0f};
 	ng_point_t coords = (ng_point_t){1.0f, 1.0f};
 	if (tmpl) {
-		backend_texture_t texture = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? ng_load_ktx(tmpl->texture_name) : ng_load_png(tmpl->texture_name);
+		backend_texture_t texture = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? gfx_load_ktx(tmpl->texture_name) : gfx_load_png(tmpl->texture_name);
 		texture_size = (ng_point_t){(float)backend_texture_width(texture), (float)backend_texture_height(texture)};
 	}
 
@@ -295,7 +295,7 @@ static void ps_load_template(particle_emitter_t *e, emitter_template_t *template
 	// e->renderMatrix.bind("modelViewProj", e->drawable);
 	// e->renderColor.bind("color", e->drawable);
 
-	particle_emitter_setup_arrays(e);
+	ps_emitter_setup_arrays(e);
 }
 
 // Templates are immutable, so they are loaded once per emitter file.
@@ -400,7 +400,7 @@ static int32_t ps_emitter_type(particle_system_t *self, int32_t type) {
 
 static void ps_render_group(particle_system_t *self, uint32_t group) {
 	uint32_t old_group = self->render_group;
-	self->render_group = (old_group & ~kGGRenderGroupID) | group;
+	self->render_group = (old_group & ~kNGRenderGroupID) | group;
 	for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
 		particle_emitter_t *emitter = self->emitters[i];
 		if (emitter->render_group == (old_group & 0xffff)) {
@@ -605,7 +605,7 @@ static color_t ps_lerp_color(color_t c1, color_t c2, float t) {
 		ps_lerp_clamped(c1.a, c2.a, t)};
 }
 
-static void particle_emitter_init_particle(particle_emitter_t *self, particle_data_t *particle) {
+static void ps_emitter_init_particle(particle_emitter_t *self, particle_data_t *particle) {
 	float lx = 0.0f, ly = 0.0f;
 
 	if (self->emitter_type == 1) {
@@ -674,14 +674,14 @@ static void particle_emitter_init_particle(particle_emitter_t *self, particle_da
 	self->texture_frame_anchor = anchor_points[anchor_type];
 }
 
-static void particle_emitter_add_particle(particle_emitter_t *self) {
+static void ps_emitter_add_particle(particle_emitter_t *self) {
 	if (self->particle_count != self->max_particles) {
-		particle_emitter_init_particle(self, &self->particles[self->particle_count]);
+		ps_emitter_init_particle(self, &self->particles[self->particle_count]);
 		self->particle_count++;
 	}
 }
 
-static void particle_emitter_set_particle_vertices(particle_emitter_t *self, const particle_data_t *p, ps_quad_t *quad) {
+static void ps_emitter_set_particle_vertices(particle_emitter_t *self, const particle_data_t *p, ps_quad_t *quad) {
 	float rot = -p->rotation * 0.0174532924f;
 	float hw = fmaxf(0.0f, p->size.x * 0.5f);
 	float hh = fmaxf(0.0f, p->size.y * 0.5f);
@@ -708,7 +708,7 @@ static void particle_emitter_set_particle_vertices(particle_emitter_t *self, con
 	quad->tr.y = c_hh * y1 + s_hw * x1 + p->position.y;
 }
 
-static void particle_emitter_set_particle_tex_coords(particle_emitter_t *self, const particle_data_t *p, ps_quad_t *quad) {
+static void ps_emitter_set_particle_tex_coords(particle_emitter_t *self, const particle_data_t *p, ps_quad_t *quad) {
 	uint32_t frame = p->texture_frame_start;
 
 	if (self->texture_animation_type == 1) {
@@ -745,7 +745,7 @@ static float ps_clamp01(float v) {
 	return v >= 0.0f ? fminf(1.0f, v) : 0.0f;
 }
 
-static void particle_emitter_step_particles(particle_emitter_t *self, float delta, ps_quad_t *quads) {
+static void ps_emitter_step_particles(particle_emitter_t *self, float delta, ps_quad_t *quads) {
 	if (!(delta < 0.25f)) {
 		delta = 0.0166666675f; // 0x3c888889
 	}
@@ -803,7 +803,7 @@ static void particle_emitter_step_particles(particle_emitter_t *self, float delt
 				self->emit_counter = factor * delta + self->emit_counter;
 				if (self->particle_count < self->max_particles) {
 					while (!(self->emit_counter < inv_rate)) {
-						particle_emitter_add_particle(self);
+						ps_emitter_add_particle(self);
 						self->emit_counter -= inv_rate;
 						if (self->particle_count >= self->max_particles)
 							break;
@@ -811,7 +811,7 @@ static void particle_emitter_step_particles(particle_emitter_t *self, float delt
 				}
 			} else if (self->particle_count == 0 && self->max_particles > 0) {
 				do {
-					particle_emitter_add_particle(self);
+					ps_emitter_add_particle(self);
 				} while (self->particle_count < self->max_particles);
 			}
 
@@ -902,8 +902,8 @@ static void particle_emitter_step_particles(particle_emitter_t *self, float delt
 			quad->tl.color = color;
 			quad->tr.color = color;
 
-			particle_emitter_set_particle_vertices(self, p, quad);
-			particle_emitter_set_particle_tex_coords(self, p, quad);
+			ps_emitter_set_particle_vertices(self, p, quad);
+			ps_emitter_set_particle_tex_coords(self, p, quad);
 			quad++;
 		}
 
@@ -911,29 +911,29 @@ static void particle_emitter_step_particles(particle_emitter_t *self, float delt
 	}
 }
 
-static void particle_emitter_step_particles_async(particle_emitter_t *self) {
+static void ps_emitter_step_particles_async(particle_emitter_t *self) {
 	ps_quad_t *quads = self->quads;
 
 	for (int32_t i = 0; i < self->fast_forward; i++) {
-		particle_emitter_step_particles(self, 0.1f, quads);
+		ps_emitter_step_particles(self, 0.1f, quads);
 	}
 
 	if (self->delta_time > 0.0f) {
-		particle_emitter_step_particles(self, self->delta_time, quads);
+		ps_emitter_step_particles(self, self->delta_time, quads);
 	}
 
 	self->fast_forward = 0;
 	self->delta_time = 0.0f;
 }
 
-static uint8_t particle_emitter_update_particles(particle_emitter_t *self, float delta) {
+static uint8_t ps_emitter_update_particles(particle_emitter_t *self, float delta) {
 	emitter_template_t *template = self->emitter_template;
 
 	if (template) {
 		// The original optionally runs the step on a worker thread; here it is always synchronous
 		if (!self->paused) {
 			self->delta_time += delta;
-			particle_emitter_step_particles_async(self);
+			ps_emitter_step_particles_async(self);
 		}
 	}
 
@@ -949,49 +949,49 @@ static void ps_particle_system_color(particle_system_t *self, color_t color) {
 }
 
 static uint8_t ps_render_group_is_enabled(uint32_t group) {
-	if (group & kGGMultipleRenderGroups) {
+	if (group & kNGMultipleRenderGroups) {
 		return 1;
 	}
-	uint32_t id = group & kGGRenderGroupID;
-	return id < kGGMaxRenderGroups && ps_render_group_state[id] > 0;
+	uint32_t id = group & kNGRenderGroupID;
+	return id < kNGMaxRenderGroups && ps_render_group_state[id] > 0;
 }
 
 static void ps_render_group_enable(uint32_t group, int enabled) {
-	uint32_t id = group & kGGRenderGroupID;
-	if (id < kGGMaxRenderGroups)
+	uint32_t id = group & kNGRenderGroupID;
+	if (id < kNGMaxRenderGroups)
 		ps_render_group_state[id] = enabled ? 1 : 0;
 }
 
 static void ps_render_group_enable_only(uint32_t group) {
-	for (uint32_t i = 0; i < kGGMaxRenderGroups; i++)
+	for (uint32_t i = 0; i < kNGMaxRenderGroups; i++)
 		ps_render_group_state[i] = 0;
 	ps_render_group_enable(group, 1);
 }
 
 static void ps_render_group_restore_default(void) {
-	for (uint32_t i = 0; i < kGGMaxRenderGroups; i++)
+	for (uint32_t i = 0; i < kNGMaxRenderGroups; i++)
 		ps_render_group_state[i] = 0;
-	ps_render_group_state[kGGRenderGroupDefault] = 1;
+	ps_render_group_state[kNGRenderGroupDefault] = 1;
 }
 
 static uint8_t ps_rendering_light_pass(void) {
-	return ps_render_group_state[kGGRenderGroupLight] > 0 && ps_render_group_state[kGGRenderGroupDefault] == 0;
+	return ps_render_group_state[kNGRenderGroupLight] > 0 && ps_render_group_state[kNGRenderGroupDefault] == 0;
 }
 
-static void particle_emitter_render_self(particle_emitter_t *self) {
+static void ps_emitter_render_self(particle_emitter_t *self) {
 	emitter_template_t *tmpl = self->emitter_template;
 	if (self->particle_count == 0 || self->hidden || !tmpl) {
 		return;
 	}
-	backend_texture_t texture = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? ng_load_ktx(tmpl->texture_name) : ng_load_png(tmpl->texture_name);
+	backend_texture_t texture = tmpl->texture_type == NG_IMAGE_TYPE_KTX ? gfx_load_ktx(tmpl->texture_name) : gfx_load_png(tmpl->texture_name);
 	if (!backend_texture_valid(texture)) {
 		return;
 	}
 
 	/* Light pass should only render light-group particles into the light buffer. */
 	if (ps_rendering_light_pass()) {
-		uint32_t id = self->render_group & kGGRenderGroupID;
-		if (id != kGGRenderGroupLight && !(self->render_group & kGGMultipleRenderGroups))
+		uint32_t id = self->render_group & kNGRenderGroupID;
+		if (id != kNGRenderGroupLight && !(self->render_group & kNGMultipleRenderGroups))
 			return;
 	}
 	if (!ps_render_group_is_enabled(self->render_group)) {
@@ -1028,7 +1028,7 @@ static void particle_emitter_render_self(particle_emitter_t *self) {
 	backend_set_blend(BACKEND_BLEND_NORMAL);
 }
 
-static void particle_emitter_render_at(particle_emitter_t *self, ng_point_t pos) {
+static void ps_emitter_render_at(particle_emitter_t *self, ng_point_t pos) {
 	if (self->hidden) {
 		return;
 	}
@@ -1037,7 +1037,7 @@ static void particle_emitter_render_at(particle_emitter_t *self, ng_point_t pos)
 	backend_translate(pos.x, pos.y, 0.0f);
 	backend_scale(self->xscale, self->yscale, 1.0f);
 	backend_rotate(-self->rotation * 0.0174532924f, 0.0f, 0.0f, 1.0f);
-	particle_emitter_render_self(self);
+	ps_emitter_render_self(self);
 	backend_pop_matrix();
 }
 
@@ -1045,7 +1045,7 @@ static void ps_particle_system_render(particle_system_t *self, ng_point_t pos) {
 	for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
 		particle_emitter_t *emitter = self->emitters[i];
 		if (emitter && !emitter->hidden) {
-			particle_emitter_render_at(emitter, pos);
+			ps_emitter_render_at(emitter, pos);
 		}
 	}
 }
@@ -1058,12 +1058,12 @@ static void ps_particle_system_update(particle_system_t *self, float delta) {
 		}
 
 		if (!emitter->hidden) {
-			particle_emitter_update_particles(emitter, delta);
+			ps_emitter_update_particles(emitter, delta);
 		}
 	}
 }
 
-static void particle_emitter_restart(particle_emitter_t *self) {
+static void ps_emitter_restart(particle_emitter_t *self) {
 	// int lockResult = mtx_lock(&self->_mutex);
 	// if (lockResult != 0) {
 	//     std_Throw_C_error(lockResult);
@@ -1072,7 +1072,7 @@ static void particle_emitter_restart(particle_emitter_t *self) {
 	float averageLifespan = (self->particle_lifespan.y + self->particle_lifespan.x) * 0.5f;
 	self->emission_rate = (float)self->max_particles / averageLifespan;
 
-	particle_emitter_setup_arrays(self);
+	ps_emitter_setup_arrays(self);
 
 	self->delta_time = 0.0f;
 
@@ -1082,13 +1082,13 @@ static void particle_emitter_restart(particle_emitter_t *self) {
 static void ps_particle_system_restart(particle_system_t *self) {
 	for (uint32_t i = 0; i < ng_arrlenu(self->emitters); i++) {
 		if (self->emitters[i]) {
-			particle_emitter_restart(self->emitters[i]);
+			ps_emitter_restart(self->emitters[i]);
 			self->emitters[i]->die = 0;
 		}
 	}
 }
 
-static void particle_emitter_fast_forward(particle_emitter_t *self, float seconds) {
+static void ps_emitter_fast_forward(particle_emitter_t *self, float seconds) {
 	// int lockResult = mtx_lock(&self->_mutex);
 	// if (lockResult != 0) {
 	//     std_Throw_C_error(lockResult);
@@ -1116,11 +1116,11 @@ static void ps_particle_system_fast_forward(particle_system_t *self, float secon
 			continue;
 		}
 
-		particle_emitter_fast_forward(emitter, seconds);
+		ps_emitter_fast_forward(emitter, seconds);
 	}
 }
 
-static void particle_emitter_stop(particle_emitter_t *this) {
+static void ps_emitter_stop(particle_emitter_t *this) {
 	this->particle_count = 0;
 	this->active = 0;
 }
@@ -1128,7 +1128,7 @@ static void particle_emitter_stop(particle_emitter_t *this) {
 static void ps_particle_system_stop(particle_system_t *this) {
 	for (uint32_t i = 0; i < ng_arrlenu(this->emitters); i++) {
 		if (this->emitters[i]) {
-			particle_emitter_stop(this->emitters[i]);
+			ps_emitter_stop(this->emitters[i]);
 		}
 	}
 }

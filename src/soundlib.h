@@ -1,4 +1,4 @@
-static int32_t cmdDefineSound(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_define_sound(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t name = ng_str(vm_get(thread, 0));
 	int id = state->sound_id.next_id++;
 	ng_hmput(state->audio.event_id_map, id, str_copy(state->arena, name));
@@ -6,7 +6,7 @@ static int32_t cmdDefineSound(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdPlaySound(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_play_sound(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t text = (ng_string_t){0, 0};
 	uint8_t is_global = 0;
 	if (num_params == 2 || num_params == 3) {
@@ -30,7 +30,7 @@ static int32_t cmdPlaySound(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdPlaySoundAt(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_play_sound_at(dink_thread_t *thread, uint32_t num_params) {
 	uint8_t is_global = 0;
 	ng_string_t sound_text = (ng_string_t){0, 0};
 
@@ -85,7 +85,7 @@ static int32_t cmdPlaySoundAt(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdSoundParam(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_sound_param(dink_thread_t *thread, uint32_t num_params) {
 	uint8_t silent = 0;
 	if (num_params == 4) {
 		silent = (to_int(vm_get(thread, 3)) >> 1) & 1;
@@ -111,7 +111,7 @@ static int32_t cmdSoundParam(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdSoundListenerAt(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_sound_listener_at(dink_thread_t *thread, uint32_t num_params) {
 	if (vm_get_type(thread, 0) == NGString) {
 		ng_string_t listener = ng_str(vm_get(thread, 0));
 
@@ -138,19 +138,19 @@ static int32_t cmdSoundListenerAt(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdStopSound(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_stop_sound(dink_thread_t *thread, uint32_t num_params) {
 	int id = to_int(vm_get(thread, 0));
 	audio_stop_event(id);
 	vm_push(thread, ng_integer(0));
 	return 1;
 }
 
-static int32_t cmdStopLocalSounds(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_stop_local_sounds(dink_thread_t *thread, uint32_t num_params) {
 	audio_stop_all_local_sounds();
 	return 0;
 }
 
-static int32_t cmdStopAllSounds(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_stop_all_sounds(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 1 && to_int(vm_get(thread, 0)) == 0x400000) {
 		audio_stop_all_sounds((ng_string_t){0, 0}, 0);
 		audio_update();
@@ -166,7 +166,7 @@ static int32_t cmdStopAllSounds(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdPauseAllSounds(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_pause_all_sounds(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t group_name = NG_STRING("master");
 	uint8_t pause_state = 0;
 	if (num_params == 2) {
@@ -179,7 +179,7 @@ static int32_t cmdPauseAllSounds(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdSoundVolume(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_sound_volume(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 2 && is_numeric(vm_get_type(thread, 0)) && is_numeric(vm_get_type(thread, 1))) {
 		int32_t sound_id = to_int(vm_get(thread, 0));
 		float volume = to_float(vm_get(thread, 1));
@@ -200,7 +200,7 @@ static int32_t cmdSoundVolume(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdSoundMute(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_sound_mute(dink_thread_t *thread, uint32_t num_params) {
 	if (!num_params) {
 		vm_push(thread, ng_integer(audio_get_mute()));
 		return 1;
@@ -211,7 +211,7 @@ static int32_t cmdSoundMute(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
-static int32_t cmdPlayTalkie(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_play_talkie(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t talkie_id;
 	ng_string_t cc_text = (ng_string_t){0, 0};
 	int32_t slot = 1;
@@ -234,7 +234,7 @@ static int32_t cmdPlayTalkie(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdPlayTalkieAt(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_play_talkie_at(dink_thread_t *thread, uint32_t num_params) {
 	ng_string_t talkie_id = ng_str(vm_get(thread, 0));
 	entity_t *e = vm_get_entity(thread, 1);
 	ng_string_t cc_text = (ng_string_t){0, 0};
@@ -261,37 +261,37 @@ static int32_t cmdPlayTalkieAt(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
-static int32_t cmdIsSoundPlaying(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_is_sound_playing(dink_thread_t *thread, uint32_t num_params) {
 	uint32_t id = to_int(vm_get(thread, 0));
 	vm_push(thread, ng_integer(audio_is_event_playing(id)));
 	return 1;
 }
 
-static int32_t cmdFlushSounds(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_flush_sounds(dink_thread_t *thread, uint32_t num_params) {
 	audio_update();
 	return 0;
 }
 
-static int32_t cmdFlushLoadingSounds(dink_thread_t *thread, uint32_t num_params) {
+static int32_t cmd_flush_loading_sounds(dink_thread_t *thread, uint32_t num_params) {
 	audio_flush_sample_loading();
 	return 0;
 }
 
 static void soundlib_init(void) {
-	vm_add_native_func("defineSound", 1, 1, cmdDefineSound);
-	vm_add_native_func("playSound", 1, 3, cmdPlaySound);
-	vm_add_native_func("playSoundAt", 2, 4, cmdPlaySoundAt);
-	vm_add_native_func("soundParam", 3, 4, cmdSoundParam);
-	vm_add_native_func("soundListenerAt", 1, 2, cmdSoundListenerAt);
-	vm_add_native_func("stopSound", 1, 1, cmdStopSound);
-	vm_add_native_func("stopLocalSounds", 0, 0, cmdStopLocalSounds);
-	vm_add_native_func("pauseAllSounds", 1, 2, cmdPauseAllSounds);
-	vm_add_native_func("stopAllSounds", 0, 1, cmdStopAllSounds);
-	vm_add_native_func("soundVolume", 1, 2, cmdSoundVolume);
-	vm_add_native_func("soundMute", 0, 1, cmdSoundMute);
-	vm_add_native_func("playTalkie", 1, 3, cmdPlayTalkie);
-	vm_add_native_func("playTalkieAt", 2, 4, cmdPlayTalkieAt);
-	vm_add_native_func("isSoundPlaying", 1, 1, cmdIsSoundPlaying);
-	vm_add_native_func("flushSounds", 0, 0, cmdFlushSounds);
-	vm_add_native_func("flushLoadingSounds", 0, 0, cmdFlushLoadingSounds);
+	vm_add_native_func("defineSound", 1, 1, cmd_define_sound);
+	vm_add_native_func("playSound", 1, 3, cmd_play_sound);
+	vm_add_native_func("playSoundAt", 2, 4, cmd_play_sound_at);
+	vm_add_native_func("soundParam", 3, 4, cmd_sound_param);
+	vm_add_native_func("soundListenerAt", 1, 2, cmd_sound_listener_at);
+	vm_add_native_func("stopSound", 1, 1, cmd_stop_sound);
+	vm_add_native_func("stopLocalSounds", 0, 0, cmd_stop_local_sounds);
+	vm_add_native_func("pauseAllSounds", 1, 2, cmd_pause_all_sounds);
+	vm_add_native_func("stopAllSounds", 0, 1, cmd_stop_all_sounds);
+	vm_add_native_func("soundVolume", 1, 2, cmd_sound_volume);
+	vm_add_native_func("soundMute", 0, 1, cmd_sound_mute);
+	vm_add_native_func("playTalkie", 1, 3, cmd_play_talkie);
+	vm_add_native_func("playTalkieAt", 2, 4, cmd_play_talkie_at);
+	vm_add_native_func("isSoundPlaying", 1, 1, cmd_is_sound_playing);
+	vm_add_native_func("flushSounds", 0, 0, cmd_flush_sounds);
+	vm_add_native_func("flushLoadingSounds", 0, 0, cmd_flush_loading_sounds);
 }

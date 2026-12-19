@@ -1,6 +1,6 @@
-static void _dbg_add_var(ng_string_t name, ng_value_t value);
+static void dbg_add_var(ng_string_t name, ng_value_t value);
 static void _dbg_remove_var(ng_string_t name);
-static void _dbg_img_node(ng_game_image *image);
+static void _dbg_img_node(ng_game_image_t *image);
 void dbg_add_log(const char *fmt, ...);
 
 typedef struct _dbg_var_t {
@@ -75,7 +75,7 @@ static void dbg_clear_log(void) {
 	arena_reset(_dbg_state.log_arena);
 }
 
-int TextEditCallback(ImGuiInputTextCallbackData *data) {
+int text_edit_callback(ImGuiInputTextCallbackData *data) {
 	// AddLog("cursor: %d, selection: %d-%d", data->CursorPos, data->SelectionStart, data->SelectionEnd);
 	switch (data->EventFlag) {
 	case ImGuiInputTextFlags_CallbackCompletion: {
@@ -165,7 +165,7 @@ int TextEditCallback(ImGuiInputTextCallbackData *data) {
 	return 0;
 }
 
-void ExecCommand(const char *command_line) {
+void exec_command(const char *command_line) {
 	ng_log("# %s\n", command_line);
 	// Insert into history. First find match and delete it so it can be pushed to the back.
 	// This isn't trying to be smart or optimal.
@@ -183,7 +183,7 @@ void ExecCommand(const char *command_line) {
 		dbg_clear_log();
 	} else if (!strncmp(command_line, "watch ", 6)) {
 		ng_value_t value = ng_dict_get(ng_dict(state->vm.root_table), NG_STRING(command_line + 6));
-		_dbg_add_var(NG_STRING(command_line + 6), value);
+		dbg_add_var(NG_STRING(command_line + 6), value);
 	}
 	// else if (Stricmp(command_line, "HELP") == 0)
 	// {
@@ -299,11 +299,11 @@ static void dbg_console(void) {
 		// Command-line
 		bool reclaim_focus = false;
 		ImGuiInputTextFlags input_text_flags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_EscapeClearsAll | ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory;
-		if (igInputTextEx("Input", _dbg_state.console.input_buf, IM_ARRAYSIZE(_dbg_state.console.input_buf), input_text_flags, TextEditCallback, 0)) {
+		if (igInputTextEx("Input", _dbg_state.console.input_buf, IM_ARRAYSIZE(_dbg_state.console.input_buf), input_text_flags, text_edit_callback, 0)) {
 			char *s = _dbg_state.console.input_buf;
 			// Strtrim(s);
 			if (s[0])
-				ExecCommand(s);
+				exec_command(s);
 			strcpy(s, "");
 			reclaim_focus = true;
 		}
@@ -316,7 +316,7 @@ static void dbg_console(void) {
 	igEnd();
 }
 
-static void _dbg_img_node(ng_game_image *image);
+static void _dbg_img_node(ng_game_image_t *image);
 
 static const char *_dbg_get_entity_type_str(entity_type_t type) {
 	switch (type) {
@@ -353,7 +353,7 @@ static void dbg_room_objects(void) {
 		nodes[i].index = i;
 		nodes[i].zsort_id = e->zsort_id;
 	}
-	qsort(nodes, state->scene.room->entities.count, sizeof(nodes[0]), _sort_objects);
+	qsort(nodes, state->scene.room->entities.count, sizeof(nodes[0]), sort_entity_compare);
 
 	igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
 	igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
@@ -373,12 +373,12 @@ static void dbg_room_objects(void) {
 
 				if (igTreeNodePtr(ent, "Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id)) {
 					if (igSmallButton("Table...")) {
-						char obj_key[256];
-						snprintf(obj_key, sizeof(obj_key), "%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
-						uint32_t len = strlen(obj_key);
+						char entity_key[256];
+						snprintf(entity_key, sizeof(entity_key), "%.*s.%.*s", (int)state->scene.room->name.size, state->scene.room->name.data, (int)key.size, key.data);
+						uint32_t len = strlen(entity_key);
 						ng_string_t var_key = {ARENA_ALLOC_ARRAY(_dbg_state.log_arena, uint8_t, len), len};
-						memcpy(var_key.data, obj_key, len);
-						_dbg_add_var(var_key, ent->table);
+						memcpy(var_key.data, entity_key, len);
+						dbg_add_var(var_key, ent->table);
 					}
 					igText("Type: %s", _dbg_get_entity_type_str(ent->type));
 					igDragFloat2("Room position", &ent->pos.x);
@@ -414,7 +414,7 @@ static void dbg_objects(void) {
 		nodes[i].index = i;
 		nodes[i].zsort_id = e->zsort_id;
 	}
-	qsort(nodes, state->entities.count, sizeof(nodes[0]), _sort_objects);
+	qsort(nodes, state->entities.count, sizeof(nodes[0]), sort_entity_compare);
 
 	igSetNextWindowDockID(_dbg_state.dockspace_id, ImGuiCond_FirstUseEver);
 	igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
@@ -434,8 +434,8 @@ static void dbg_objects(void) {
 
 				if (igTreeNodePtr(ent, "Object %.*s (%u) zsort=%d id=%u", (int)ent->key.size, ent->key.data, ent->id, ent->zsort, ent->zsort_id)) {
 					if (igSmallButton("Table...")) {
-						ng_string_t obj_key = str_format(_dbg_state.log_arena, "%.*s", (int)key.size, key.data);
-						_dbg_add_var(obj_key, ent->table);
+						ng_string_t entity_key = str_format(_dbg_state.log_arena, "%.*s", (int)key.size, key.data);
+						dbg_add_var(entity_key, ent->table);
 					}
 					igText("Type: %s", _dbg_get_entity_type_str(ent->type));
 					igDragFloat2("Room position", &ent->pos.x);
@@ -548,7 +548,7 @@ static void _dbg_var_value(ng_value_t *value, bool filter) {
 	}
 }
 
-static void _dbg_add_var(ng_string_t name, ng_value_t value) {
+static void dbg_add_var(ng_string_t name, ng_value_t value) {
 	for (uint32_t i = 0; i < _dbg_state.vars.count; i++) {
 		if (str_equals(_dbg_state.vars.data[i].name, name)) {
 			return;
@@ -593,7 +593,7 @@ static void dbg_vars(void) {
 	}
 }
 
-static const char *_dbg_img_type_name(ng_game_image_type type) {
+static const char *_dbg_img_type_name(ng_game_image_type_t type) {
 	switch (type) {
 	case IMG_IMAGE:
 		return "Image";
@@ -612,7 +612,7 @@ static const char *_dbg_img_type_name(ng_game_image_type type) {
 	}
 }
 
-static ng_string_t _dbg_img_name(ng_game_image *image) {
+static ng_string_t dbg_img_name(ng_game_image_t *image) {
 	ng_string_t s = {0, 0};
 	if (image->type == IMG_IMAGE && image->image && image->image->ss_img) {
 		s = image->image->ss_img->name;
@@ -622,7 +622,7 @@ static ng_string_t _dbg_img_name(ng_game_image *image) {
 	return s;
 }
 
-static void _dbg_img_node(ng_game_image *image) {
+static void _dbg_img_node(ng_game_image_t *image) {
 	if (!image || image->deleted)
 		return;
 	ng_string_t s = {0, 0};
@@ -664,7 +664,7 @@ static void _dbg_img_node(ng_game_image *image) {
 		ng_point_t size = img_size(image);
 		igText("Image size: %.0fx%.0f", size.x, size.y);
 		for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-			ng_game_image *child = state->gfx.images.data[i];
+			ng_game_image_t *child = state->gfx.images.data[i];
 			if (!child->hidden && !child->deleted && child->parent == image) {
 				_dbg_img_node(child);
 			}
@@ -686,7 +686,7 @@ static void dbg_fonts(void) {
 			igTableSetupColumnEx("Size", 0, 40, 0);
 			igTableHeadersRow();
 			for (uint32_t i = 0; i < state->fonts.count; i++) {
-				ng_font *font = &state->fonts.data[i];
+				ng_font_t *font = &state->fonts.data[i];
 				igTableNextRow();
 				igTableNextColumn();
 				igText("%.*s", (int)font->name.size, font->name.data);
@@ -706,7 +706,7 @@ static void dbg_images(void) {
 	igSetNextWindowSize((ImVec2){520, 600}, ImGuiCond_FirstUseEver);
 	if (igBegin("UI Images", &images_open, 0)) {
 		for (uint32_t i = 0; i < ng_shlenu(state->cache.images); i++) {
-			ng_image_entry *entry = &state->cache.images[i];
+			ng_image_entry_t *entry = &state->cache.images[i];
 			ng_string_t name = entry->key;
 			float age = state->game.game_time - entry->value.access_time;
 			color_t color;
@@ -723,18 +723,18 @@ static void dbg_images(void) {
 		}
 		igSeparator();
 		for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-			ng_game_image *image = state->gfx.images.data[i];
+			ng_game_image_t *image = state->gfx.images.data[i];
 			if (!image->parent && !image->deleted) {
 				_dbg_img_node(image);
 			}
 		}
 		igSeparator();
 		for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
-			ng_button *button = state->scene.buttons.data[i];
+			ng_button_t *button = state->scene.buttons.data[i];
 			if (button->deleted || !button->img || button->img->deleted || !button->parent || button->parent->deleted)
 				continue;
-			ng_string_t s = _dbg_img_name(button->img);
-			ng_string_t ps = _dbg_img_name(button->parent);
+			ng_string_t s = dbg_img_name(button->img);
+			ng_string_t ps = dbg_img_name(button->parent);
 			igText("Button %p for image %p (%.*s) parent %p (%.*s) zsort %d", button, button->img, (int)s.size, s.data, button->parent, (int)ps.size, ps.data, button->zsort);
 		}
 	}
@@ -751,7 +751,7 @@ static void dbg_room(void) {
 			igText("Room: %.*s(%u)", (int)state->scene.room->name.size, state->scene.room->name.data, state->scene.room->id);
 			igSameLine();
 			if (igSmallButton("Table...")) {
-				_dbg_add_var(state->scene.room->name, state->scene.room->table);
+				dbg_add_var(state->scene.room->name, state->scene.room->table);
 			}
 		}
 		if (!state->hover_entity) {
@@ -762,12 +762,12 @@ static void dbg_room(void) {
 		if (!state->hover_image) {
 			igText("Image hover: (none)");
 		} else {
-			ng_string_t s = _dbg_img_name(state->hover_image);
+			ng_string_t s = dbg_img_name(state->hover_image);
 			igText("Image hover: %.*s", (int)s.size, s.data);
 		}
 		if (state->hover_button) {
 			ng_string_t s = {0, 0};
-			ng_game_image *image = state->hover_button->img;
+			ng_game_image_t *image = state->hover_button->img;
 			if (image) {
 				if (image->type == IMG_IMAGE && image->image && image->image->ss_img) {
 					s = image->image->ss_img->name;
@@ -1034,7 +1034,7 @@ static void dbg_attachments(void) {
 					continue;
 
 				igPushIDInt(j);
-				ng_string_t img_name = _dbg_img_name(a->image);
+				ng_string_t img_name = dbg_img_name(a->image);
 				igText("Attachment #%d %.*s (%u) 0x%X: %p", j, (int)img_name.size, img_name.data, j, a->flags, a->image);
 				igDragFloat2("Offset", &a->offset.x);
 				igPopID();
@@ -1100,10 +1100,10 @@ static void dbg_stats(void) {
 		igText("sizeof(vm): %.*s", (int)str_vm.size, str_vm.data);
 		ng_string_t str_say_lines = _format_size(sizeof(state->say_lines));
 		igText("sizeof(say_lines): %.*s", (int)str_say_lines.size, str_say_lines.data);
-		ng_string_t str_image = _format_size(sizeof(ng_game_image));
-		igText("sizeof(ng_game_image): %.*s", (int)str_image.size, str_image.data);
-		ng_string_t str_anim_sprite = _format_size(sizeof(ng_anim_sprite));
-		igText("sizeof(ng_anim_sprite): %.*s", (int)str_anim_sprite.size, str_anim_sprite.data);
+		ng_string_t str_image = _format_size(sizeof(ng_game_image_t));
+		igText("sizeof(ng_game_image_t): %.*s", (int)str_image.size, str_image.data);
+		ng_string_t str_anim_sprite = _format_size(sizeof(ng_anim_sprite_t));
+		igText("sizeof(ng_anim_sprite_t): %.*s", (int)str_anim_sprite.size, str_anim_sprite.data);
 		ng_string_t str_spine = _format_size(sizeof(ng_spine_t));
 		igText("sizeof(ng_spine_t): %.*s", (int)str_spine.size, str_spine.data);
 		ng_string_t str_thread = _format_size(sizeof(dink_thread_t));
@@ -1162,7 +1162,7 @@ static void dbg_audio(void) {
 			igTableHeadersRow();
 			
 			for (uint32_t i = 0; i < ng_hmlen(state->audio.event_cached_event_map); i++) {
-				event_cached_event_map_item *entry = &state->audio.event_cached_event_map[i];
+				event_cached_event_map_item_t *entry = &state->audio.event_cached_event_map[i];
 				char path[256];
 				FMOD_Studio_EventDescription_GetPath(entry->value, path, sizeof(path), 0);
 				int instance_count = 0;

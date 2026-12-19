@@ -1,4 +1,4 @@
-typedef enum dk_token_id {
+typedef enum dk_token_id_t {
 	DK_TOKEN_AT,
 	DK_TOKEN_END,
 	DK_TOKEN_NEWLINE,
@@ -76,66 +76,66 @@ typedef enum dk_token_id {
 	DK_TOKEN_CARET,
 	DK_TOKEN_DELETE,
 	DK_TOKEN_IMPORT,
-} dk_token_id;
+} dk_token_id_t;
 
-typedef struct dk_token {
-	dk_token_id id;
+typedef struct dk_token_t {
+	dk_token_id_t id;
 	uint32_t start;
 	uint32_t end;
-} dk_token;
+} dk_token_t;
 
-typedef struct dk_lexer {
-	ng_pack_data _data;
+typedef struct dk_lexer_t {
+	ng_pack_data_t _data;
 	uint32_t _pos;
 	uint32_t current_line;
 	uint32_t last_token_line;
-} dk_lexer;
+} dk_lexer_t;
 
-typedef struct dk_lexer_state {
+typedef struct dk_lexer_state_t {
 	uint32_t pos;
 	uint32_t current_line;
 	uint32_t last_token_line;
-} dk_lexer_state;
+} dk_lexer_state_t;
 
-int lex_read_char(dk_lexer *lex);
-dk_token_id lex_read_token_id(dk_lexer *lex);
-dk_token_id lex_read_string(dk_lexer *lex, char quote);
-dk_token_id lex_read_white_space(dk_lexer *lex);
-dk_token_id lex_read_number(dk_lexer *lex);
-dk_token_id lex_read_identifier(dk_lexer *lex);
-dk_lexer lex_create_lexer(ng_pack_data data);
+int lex_read_char(dk_lexer_t *lex);
+dk_token_id_t lex_read_token_id(dk_lexer_t *lex);
+dk_token_id_t lex_read_string(dk_lexer_t *lex, char quote);
+dk_token_id_t lex_read_white_space(dk_lexer_t *lex);
+dk_token_id_t lex_read_number(dk_lexer_t *lex);
+dk_token_id_t lex_read_identifier(dk_lexer_t *lex);
+dk_lexer_t lex_create_lexer(ng_pack_data_t data);
 
-dk_lexer lex_create_lexer(ng_pack_data data) {
-	dk_lexer lex = {0};
+dk_lexer_t lex_create_lexer(ng_pack_data_t data) {
+	dk_lexer_t lex = {0};
 	lex._data = data;
 	lex.current_line = 1;
 	return lex;
 }
 
-dk_lexer_state lex_save_state(dk_lexer *lex) {
-	dk_lexer_state state;
+dk_lexer_state_t lex_save_state(dk_lexer_t *lex) {
+	dk_lexer_state_t state;
 	state.pos = lex->_pos;
 	state.current_line = lex->current_line;
 	state.last_token_line = lex->last_token_line;
 	return state;
 }
 
-void lex_restore_state(dk_lexer *lex, dk_lexer_state state) {
+void lex_restore_state(dk_lexer_t *lex, dk_lexer_state_t state) {
 	lex->_pos = state.pos;
 	lex->current_line = state.current_line;
 	lex->last_token_line = state.last_token_line;
 }
 
-bool lex_read_token(dk_lexer *lex, dk_token *token) {
+bool lex_read_token(dk_lexer_t *lex, dk_token_t *token) {
 	lex->last_token_line = lex->current_line;
 	token->start = lex->_pos;
-	dk_token_id id = lex_read_token_id(lex);
+	dk_token_id_t id = lex_read_token_id(lex);
 	token->id = id;
 	token->end = lex->_pos;
 	if (id == DK_TOKEN_IDENTIFIER) {
 		ng_string_t str = {.data = lex->_data.data + token->start, .size = token->end - token->start};
 		static const char *keywords[] = {"function", "if", "else", "switch", "null", "local", "return", "for", "script", "in", "foreach", "do", "while", "until", "break", "continue", "case", "default", "delete", "import", "const"};
-		static const dk_token_id keyword_ids[] = {DK_TOKEN_FUNCTION, DK_TOKEN_IF, DK_TOKEN_ELSE, DK_TOKEN_SWITCH, DK_TOKEN_NULL, DK_TOKEN_LOCAL, DK_TOKEN_RETURN, DK_TOKEN_FOR, DK_TOKEN_FUNCTION, DK_TOKEN_IN, DK_TOKEN_FOREACH, DK_TOKEN_DO, DK_TOKEN_WHILE, DK_TOKEN_UNTIL, DK_TOKEN_BREAK, DK_TOKEN_CONTINUE, DK_TOKEN_CASE, DK_TOKEN_DEFAULT, DK_TOKEN_DELETE, DK_TOKEN_IMPORT, DK_TOKEN_CONST};
+		static const dk_token_id_t keyword_ids[] = {DK_TOKEN_FUNCTION, DK_TOKEN_IF, DK_TOKEN_ELSE, DK_TOKEN_SWITCH, DK_TOKEN_NULL, DK_TOKEN_LOCAL, DK_TOKEN_RETURN, DK_TOKEN_FOR, DK_TOKEN_FUNCTION, DK_TOKEN_IN, DK_TOKEN_FOREACH, DK_TOKEN_DO, DK_TOKEN_WHILE, DK_TOKEN_UNTIL, DK_TOKEN_BREAK, DK_TOKEN_CONTINUE, DK_TOKEN_CASE, DK_TOKEN_DEFAULT, DK_TOKEN_DELETE, DK_TOKEN_IMPORT, DK_TOKEN_CONST};
 		for (int i = 0; i < NG_ARRAY_SIZE(keywords); i++) {
 			if (str_cequals(str, keywords[i])) {
 				token->id = keyword_ids[i];
@@ -146,7 +146,7 @@ bool lex_read_token(dk_lexer *lex, dk_token *token) {
 	return id != DK_TOKEN_END;
 }
 
-dk_token_id lex_read_string(dk_lexer *lex, char quote) {
+dk_token_id_t lex_read_string(dk_lexer_t *lex, char quote) {
 	int c;
 	uint8_t escape = 0;
 	do {
@@ -159,7 +159,7 @@ dk_token_id lex_read_string(dk_lexer *lex, char quote) {
 	return DK_TOKEN_STRING;
 }
 
-dk_token_id lex_read_white_space(dk_lexer *lex) {
+dk_token_id_t lex_read_white_space(dk_lexer_t *lex) {
 	int c;
 	do {
 		c = lex_read_char(lex);
@@ -171,29 +171,29 @@ dk_token_id lex_read_white_space(dk_lexer *lex) {
 	return DK_TOKEN_WHITESPACE;
 }
 
-int lex_read_char(dk_lexer *lex) {
+int lex_read_char(dk_lexer_t *lex) {
 	if (lex->_pos >= lex->_data.size) {
 		return -1;
 	}
 	return lex->_data.data[lex->_pos++];
 }
 
-int lex_peek_char(dk_lexer *lex) {
+int lex_peek_char(dk_lexer_t *lex) {
 	if (lex->_pos >= lex->_data.size) {
 		return -1;
 	}
 	return lex->_data.data[lex->_pos];
 }
 
-bool isAlpha(int c) {
+bool lex_is_alpha(int c) {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
 
-bool isDigit(int c) {
+bool lex_is_digit(int c) {
 	return (c >= '0' && c <= '9');
 }
 
-dk_token_id lex_read_number(dk_lexer *lex) {
+dk_token_id_t lex_read_number(dk_lexer_t *lex) {
 	int c;
 	uint8_t num_dots = 0;
 	do {
@@ -211,18 +211,18 @@ dk_token_id lex_read_number(dk_lexer *lex) {
 				lex_read_char(lex);
 			}
 		}
-	} while ((isDigit(c) || c == '.') && c != -1);
+	} while ((lex_is_digit(c) || c == '.') && c != -1);
 	if (c != -1)
 		lex->_pos--;
 	return num_dots == 1 ? DK_TOKEN_FLOAT : DK_TOKEN_NUMBER;
 }
 
-dk_token_id lex_read_hex_number(dk_lexer *lex) {
+dk_token_id_t lex_read_hex_number(dk_lexer_t *lex) {
 	int c;
 	uint8_t pos = lex->_pos;
 	do {
 		c = lex_read_char(lex);
-	} while ((isDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) && c != -1);
+	} while ((lex_is_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) && c != -1);
 	if (lex->_pos == pos)
 		return DK_TOKEN_END;
 	if (c != -1)
@@ -230,12 +230,12 @@ dk_token_id lex_read_hex_number(dk_lexer *lex) {
 	return DK_TOKEN_HEX_NUMBER;
 }
 
-dk_token_id lex_read_identifier(dk_lexer *lex) {
+dk_token_id_t lex_read_identifier(dk_lexer_t *lex) {
 	int c;
 	uint8_t pos = lex->_pos;
 	do {
 		c = lex_read_char(lex);
-	} while ((isAlpha(c) || isDigit(c) || c == '_') && c != -1);
+	} while ((lex_is_alpha(c) || lex_is_digit(c) || c == '_') && c != -1);
 	if (lex->_pos == pos)
 		return DK_TOKEN_END;
 	if (c != -1)
@@ -243,7 +243,7 @@ dk_token_id lex_read_identifier(dk_lexer *lex) {
 	return DK_TOKEN_IDENTIFIER;
 }
 
-dk_token_id lex_read_token_id(dk_lexer *lex) {
+dk_token_id_t lex_read_token_id(dk_lexer_t *lex) {
 	int c = lex_read_char(lex);
 	if (c == -1) {
 		return DK_TOKEN_END;
@@ -344,7 +344,7 @@ dk_token_id lex_read_token_id(dk_lexer *lex) {
 		}
 		return DK_TOKEN_LESS;
 	case '-':
-		if (isDigit(lex_peek_char(lex))) {
+		if (lex_is_digit(lex_peek_char(lex))) {
 			return lex_read_number(lex);
 		}
 		if (lex_peek_char(lex) == '=') {
@@ -419,14 +419,14 @@ dk_token_id lex_read_token_id(dk_lexer *lex) {
 	case '@':
 		return DK_TOKEN_AT;
 	default:
-		if (isDigit(c)) {
+		if (lex_is_digit(c)) {
 			if (lex_peek_char(lex) == 'x' || lex_peek_char(lex) == 'X') {
 				lex_read_char(lex);
 				return lex_read_hex_number(lex);
 			}
 			return lex_read_number(lex);
 		}
-		if (isAlpha(c) || c == '_' || c == '$') {
+		if (lex_is_alpha(c) || c == '_' || c == '$') {
 			lex->_pos--;
 			return lex_read_identifier(lex);
 		}

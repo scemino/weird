@@ -86,10 +86,10 @@ extern void ng_rand_seed(size_t seed);
 extern size_t ng_hash_bytes(void *p, size_t len, size_t seed);
 extern size_t ng_hash_string(ng_string_t str, size_t seed);
 
-// this is a simple string arena allocator, initialize with e.g. 'ng_string_arena my_arena={0}'.
-typedef struct ng_string_arena ng_string_arena;
-extern char *ng_stralloc(ng_string_arena *a, char *str);
-extern void ng_strreset(ng_string_arena *a);
+// this is a simple string arena allocator, initialize with e.g. 'ng_string_arena_t my_arena={0}'.
+typedef struct ng_string_arena_t ng_string_arena_t;
+extern char *ng_stralloc(ng_string_arena_t *a, char *str);
+extern void ng_strreset(ng_string_arena_t *a);
 
 // have to #define NG_UNIT_TESTS to call this
 extern void ng_unit_tests(void);
@@ -139,7 +139,7 @@ extern void *ng_shmode_func(size_t elemsize, int mode);
 
 #define NG_OFFSETOF(var, field) ((char *)&(var)->field - (char *)(var))
 
-#define ng_header(t) ((ng_array_header *)(t) - 1)
+#define ng_header(t) ((ng_array_header_t *)(t) - 1)
 #define ng_temp(t) ng_header(t)->temp
 #define ng_temp_key(t) (*(ng_string_t *)ng_header(t)->hash_table)
 
@@ -269,15 +269,15 @@ typedef struct
 	size_t capacity;
 	void *hash_table;
 	ptrdiff_t temp;
-} ng_array_header;
+} ng_array_header_t;
 
-typedef struct ng_string_block {
-	struct ng_string_block *next;
+typedef struct ng_string_block_t {
+	struct ng_string_block_t *next;
 	char storage[8];
-} ng_string_block;
+} ng_string_block_t;
 
-struct ng_string_arena {
-	ng_string_block *storage;
+struct ng_string_arena_t {
+	ng_string_block_t *storage;
 	size_t remaining;
 	unsigned char block;
 	unsigned char mode; // this isn't used by the string arena itself
@@ -372,7 +372,7 @@ size_t ng_rehash_items;
 // int num_prev;
 
 void *ng_arrgrowf(void *a, size_t elemsize, size_t addlen, size_t min_cap) {
-	ng_array_header temp = {0}; // force debugging
+	ng_array_header_t temp = {0}; // force debugging
 	void *b;
 	size_t min_len = ng_arrlen(a) + addlen;
 	(void)sizeof(temp);
@@ -393,9 +393,9 @@ void *ng_arrgrowf(void *a, size_t elemsize, size_t addlen, size_t min_cap) {
 	// if (num_prev < 65536) if (a) prev_allocs[num_prev++] = (int *) ((char *) a+1);
 	// if (num_prev == 2201)
 	//   num_prev = num_prev;
-	b = NG_REALLOC(NULL, (a) ? ng_header(a) : 0, elemsize * min_cap + sizeof(ng_array_header));
+	b = NG_REALLOC(NULL, (a) ? ng_header(a) : 0, elemsize * min_cap + sizeof(ng_array_header_t));
 	// if (num_prev < 65536) prev_allocs[num_prev++] = (int *) (char *) b;
-	b = (char *)b + sizeof(ng_array_header);
+	b = (char *)b + sizeof(ng_array_header_t);
 	if (a == NULL) {
 		ng_header(b)->length = 0;
 		ng_header(b)->hash_table = 0;
@@ -432,7 +432,7 @@ typedef struct
 {
 	size_t hash[NG_BUCKET_LENGTH];
 	ptrdiff_t index[NG_BUCKET_LENGTH];
-} ng_hash_bucket; // in 32-bit, this is one 64-byte cache line; in 64-bit, each array is one 64-byte cache line
+} ng_hash_bucket_t; // in 32-bit, this is one 64-byte cache line; in 64-bit, each array is one 64-byte cache line
 
 typedef struct
 {
@@ -445,9 +445,9 @@ typedef struct
 	size_t tombstone_count_threshold;
 	size_t seed;
 	size_t slot_count_log2;
-	ng_string_arena string;
-	ng_hash_bucket *storage; // not a separate allocation, just 64-byte aligned storage after this struct
-} ng_hash_index;
+	ng_string_arena_t string;
+	ng_hash_bucket_t *storage; // not a separate allocation, just 64-byte aligned storage after this struct
+} ng_hash_index_t;
 
 #define NG_INDEX_EMPTY -1
 #define NG_INDEX_DELETED -2
@@ -488,10 +488,10 @@ static size_t ng_log2(size_t slot_count) {
 	return n;
 }
 
-static ng_hash_index *ng_make_hash_index(size_t slot_count, ng_hash_index *ot) {
-	ng_hash_index *t;
-	t = (ng_hash_index *)NG_REALLOC(NULL, 0, (slot_count >> NG_BUCKET_SHIFT) * sizeof(ng_hash_bucket) + sizeof(ng_hash_index) + NG_CACHE_LINE_SIZE - 1);
-	t->storage = (ng_hash_bucket *)NG_ALIGN_FWD((size_t)(t + 1), NG_CACHE_LINE_SIZE);
+static ng_hash_index_t *ng_make_hash_index(size_t slot_count, ng_hash_index_t *ot) {
+	ng_hash_index_t *t;
+	t = (ng_hash_index_t *)NG_REALLOC(NULL, 0, (slot_count >> NG_BUCKET_SHIFT) * sizeof(ng_hash_bucket_t) + sizeof(ng_hash_index_t) + NG_CACHE_LINE_SIZE - 1);
+	t->storage = (ng_hash_bucket_t *)NG_ALIGN_FWD((size_t)(t + 1), NG_CACHE_LINE_SIZE);
 	t->slot_count = slot_count;
 	t->slot_count_log2 = ng_log2(slot_count);
 	t->tombstone_count = 0;
@@ -559,7 +559,7 @@ static ng_hash_index *ng_make_hash_index(size_t slot_count, ng_hash_index *ot) {
 	{
 		size_t i, j;
 		for (i = 0; i < slot_count >> NG_BUCKET_SHIFT; ++i) {
-			ng_hash_bucket *b = &t->storage[i];
+			ng_hash_bucket_t *b = &t->storage[i];
 			for (j = 0; j < NG_BUCKET_LENGTH; ++j)
 				b->hash[j] = NG_HASH_EMPTY;
 			for (j = 0; j < NG_BUCKET_LENGTH; ++j)
@@ -572,7 +572,7 @@ static ng_hash_index *ng_make_hash_index(size_t slot_count, ng_hash_index *ot) {
 		size_t i, j;
 		t->used_count = ot->used_count;
 		for (i = 0; i < ot->slot_count >> NG_BUCKET_SHIFT; ++i) {
-			ng_hash_bucket *ob = &ot->storage[i];
+			ng_hash_bucket_t *ob = &ot->storage[i];
 			for (j = 0; j < NG_BUCKET_LENGTH; ++j) {
 				if (NG_INDEX_IN_USE(ob->index[j])) {
 					size_t hash = ob->hash[j];
@@ -581,7 +581,7 @@ static ng_hash_index *ng_make_hash_index(size_t slot_count, ng_hash_index *ot) {
 					NG_STATS(++ng_rehash_items);
 					for (;;) {
 						size_t limit, z;
-						ng_hash_bucket *bucket;
+						ng_hash_bucket_t *bucket;
 						bucket = &t->storage[pos >> NG_BUCKET_SHIFT];
 						NG_STATS(++ng_rehash_probes);
 
@@ -832,7 +832,7 @@ static int ng_is_key_equal(void *a, size_t elemsize, void *key, size_t keysize, 
 #define NG_HASH_TO_ARR(x, elemsize) ((char *)(x) - (elemsize))
 #define NG_ARR_TO_HASH(x, elemsize) ((char *)(x) + (elemsize))
 
-#define ng_hash_table(a) ((ng_hash_index *)ng_header(a)->hash_table)
+#define ng_hash_table(a) ((ng_hash_index_t *)ng_header(a)->hash_table)
 
 void ng_hmfree_func(void *a, size_t elemsize) {
 	if (a == NULL)
@@ -852,12 +852,12 @@ void ng_hmfree_func(void *a, size_t elemsize) {
 
 static ptrdiff_t ng_hm_find_slot(void *a, size_t elemsize, void *key, size_t keysize, size_t keyoffset, int mode) {
 	void *raw_a = NG_HASH_TO_ARR(a, elemsize);
-	ng_hash_index *table = ng_hash_table(raw_a);
+	ng_hash_index_t *table = ng_hash_table(raw_a);
 	size_t hash = mode >= NG_HM_STRING ? ng_hash_string(*(ng_string_t *)key, table->seed) : ng_hash_bytes(key, keysize, table->seed);
 	size_t step = NG_BUCKET_LENGTH;
 	size_t limit, i;
 	size_t pos;
-	ng_hash_bucket *bucket;
+	ng_hash_bucket_t *bucket;
 
 	if (hash < 2)
 		hash += 2; // stored hash values are forbidden from being 0, so we can detect empty slots
@@ -910,10 +910,10 @@ void *ng_hmget_key_ts(void *a, size_t elemsize, void *key, size_t keysize, ptrdi
 		// adjust a to point after the default element
 		return NG_ARR_TO_HASH(a, elemsize);
 	} else {
-		ng_hash_index *table;
+		ng_hash_index_t *table;
 		void *raw_a = NG_HASH_TO_ARR(a, elemsize);
 		// adjust a to point to the default element
-		table = (ng_hash_index *)ng_header(raw_a)->hash_table;
+		table = (ng_hash_index_t *)ng_header(raw_a)->hash_table;
 		if (table == 0) {
 			*temp = -1;
 		} else {
@@ -921,7 +921,7 @@ void *ng_hmget_key_ts(void *a, size_t elemsize, void *key, size_t keysize, ptrdi
 			if (slot < 0) {
 				*temp = NG_INDEX_EMPTY;
 			} else {
-				ng_hash_bucket *b = &table->storage[slot >> NG_BUCKET_SHIFT];
+				ng_hash_bucket_t *b = &table->storage[slot >> NG_BUCKET_SHIFT];
 				*temp = b->index[slot & NG_BUCKET_MASK];
 			}
 		}
@@ -953,7 +953,7 @@ void *ng_hmput_default(void *a, size_t elemsize) {
 void *ng_hmput_key(void *a, size_t elemsize, void *key, size_t keysize, int mode) {
 	size_t keyoffset = 0;
 	void *raw_a;
-	ng_hash_index *table;
+	ng_hash_index_t *table;
 
 	if (a == NULL) {
 		a = ng_arrgrowf(0, elemsize, 0, 1);
@@ -967,10 +967,10 @@ void *ng_hmput_key(void *a, size_t elemsize, void *key, size_t keysize, int mode
 	raw_a = a;
 	a = NG_HASH_TO_ARR(a, elemsize);
 
-	table = (ng_hash_index *)ng_header(a)->hash_table;
+	table = (ng_hash_index_t *)ng_header(a)->hash_table;
 
 	if (table == NULL || table->used_count >= table->used_count_threshold) {
-		ng_hash_index *nt;
+		ng_hash_index_t *nt;
 		size_t slot_count;
 
 		slot_count = (table == NULL) ? NG_BUCKET_LENGTH : table->slot_count * 2;
@@ -989,7 +989,7 @@ void *ng_hmput_key(void *a, size_t elemsize, void *key, size_t keysize, int mode
 		size_t step = NG_BUCKET_LENGTH;
 		size_t pos;
 		ptrdiff_t tombstone = -1;
-		ng_hash_bucket *bucket;
+		ng_hash_bucket_t *bucket;
 
 		// stored hash values are forbidden from being 0, so we can detect empty slots to early out quickly
 		if (hash < 2)
@@ -1084,10 +1084,10 @@ void *ng_hmput_key(void *a, size_t elemsize, void *key, size_t keysize, int mode
 
 void *ng_shmode_func(size_t elemsize, int mode) {
 	void *a = ng_arrgrowf(0, elemsize, 0, 1);
-	ng_hash_index *h;
+	ng_hash_index_t *h;
 	memset(a, 0, elemsize);
 	ng_header(a)->length = 1;
-	ng_header(a)->hash_table = h = (ng_hash_index *)ng_make_hash_index(NG_BUCKET_LENGTH, NULL);
+	ng_header(a)->hash_table = h = (ng_hash_index_t *)ng_make_hash_index(NG_BUCKET_LENGTH, NULL);
 	h->string.mode = (unsigned char)mode;
 	return NG_ARR_TO_HASH(a, elemsize);
 }
@@ -1096,9 +1096,9 @@ void *ng_hmdel_key(void *a, size_t elemsize, void *key, size_t keysize, size_t k
 	if (a == NULL) {
 		return 0;
 	} else {
-		ng_hash_index *table;
+		ng_hash_index_t *table;
 		void *raw_a = NG_HASH_TO_ARR(a, elemsize);
-		table = (ng_hash_index *)ng_header(raw_a)->hash_table;
+		table = (ng_hash_index_t *)ng_header(raw_a)->hash_table;
 		ng_temp(raw_a) = 0;
 		if (table == 0) {
 			return a;
@@ -1108,7 +1108,7 @@ void *ng_hmdel_key(void *a, size_t elemsize, void *key, size_t keysize, size_t k
 			if (slot < 0)
 				return a;
 			else {
-				ng_hash_bucket *b = &table->storage[slot >> NG_BUCKET_SHIFT];
+				ng_hash_bucket_t *b = &table->storage[slot >> NG_BUCKET_SHIFT];
 				int i = slot & NG_BUCKET_MASK;
 				ptrdiff_t old_index = b->index[i];
 				ptrdiff_t final_index = (ptrdiff_t)ng_arrlen(raw_a) - 1 - 1; // minus one for the raw_a vs a, and minus one for 'last'
@@ -1176,7 +1176,7 @@ void *ng_hmdel_key(void *a, size_t elemsize, void *key, size_t keysize, size_t k
 #define NG_STRING_ARENA_BLOCKSIZE_MAX (1u << 20)
 #endif
 
-char *ng_stralloc(ng_string_arena *a, char *str) {
+char *ng_stralloc(ng_string_arena_t *a, char *str) {
 	char *p;
 	size_t len = strlen(str) + 1;
 	if (len > a->remaining) {
@@ -1196,7 +1196,7 @@ char *ng_stralloc(ng_string_arena *a, char *str) {
 			// note that we still advance string_block so block size will continue
 			// increasing, so e.g. if somebody only calls this with 1000-long strings,
 			// eventually the arena will start doubling and handling those as well
-			ng_string_block *sb = (ng_string_block *)NG_REALLOC(NULL, 0, sizeof(*sb) - 8 + len);
+			ng_string_block_t *sb = (ng_string_block_t *)NG_REALLOC(NULL, 0, sizeof(*sb) - 8 + len);
 			memmove(sb->storage, str, len);
 			if (a->storage) {
 				// insert it after the first element, so that we don't waste the space there
@@ -1209,7 +1209,7 @@ char *ng_stralloc(ng_string_arena *a, char *str) {
 			}
 			return sb->storage;
 		} else {
-			ng_string_block *sb = (ng_string_block *)NG_REALLOC(NULL, 0, sizeof(*sb) - 8 + blocksize);
+			ng_string_block_t *sb = (ng_string_block_t *)NG_REALLOC(NULL, 0, sizeof(*sb) - 8 + blocksize);
 			sb->next = a->storage;
 			a->storage = sb;
 			a->remaining = blocksize;
@@ -1223,8 +1223,8 @@ char *ng_stralloc(ng_string_arena *a, char *str) {
 	return p;
 }
 
-void ng_strreset(ng_string_arena *a) {
-	ng_string_block *x, *y;
+void ng_strreset(ng_string_arena_t *a) {
+	ng_string_block_t *x, *y;
 	x = a->storage;
 	while (x) {
 		y = x->next;
@@ -1290,7 +1290,7 @@ void ng_unit_tests(void) {
 	} *map = NULL;
 	ng_struct *map2 = NULL;
 	ng_struct2 *map3 = NULL;
-	ng_string_arena sa = {0};
+	ng_string_arena_t sa = {0};
 	int key3[2] = {1, 2};
 	ptrdiff_t temp;
 

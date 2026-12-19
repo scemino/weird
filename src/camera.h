@@ -3,9 +3,9 @@
 #define CAM_OPT_TRANSLATE 0x20
 #define CAM_OPT_SHAKE 0x40
 
-static void adjust_camera_magnets(ng_room *self, entity_t *actor);
-static ng_point_t *obj_room_position(const entity_t *e, ng_point_t *out_point);
-static ng_point_t obj_camera_offset(entity_t *e);
+static void adjust_camera_magnets(ng_room_t *self, entity_t *actor);
+static ng_point_t *entity_room_position(const entity_t *e, ng_point_t *out_point);
+static ng_point_t entity_camera_offset(entity_t *e);
 static ng_point_t room_to_screen(ng_point_t pos, uint32_t options);
 static ng_point_t *scene_screen_size(ng_point_t *outSize, ng_layout_units_t units);
 static void camera_at(ng_point_t pos);
@@ -15,7 +15,7 @@ static void refresh_ui(uint8_t state) {
 	// fprintf(stderr, "TODO: refresh_ui\n");
 }
 
-static float mat_mult(const float *a, const float *m2, float *out) {
+static float camera_mat_mult(const float *a, const float *m2, float *out) {
 	const float *b = m2;
 	float *c = out;
 
@@ -201,7 +201,7 @@ static float *camera_matrix(float *out_matrix, int32_t options) {
 			0.0f, 0.0f, 0.0f, 1.0f};
 
 		float tempMatrix[16];
-		mat_mult(current_matrix, rot_matrix, tempMatrix);
+		camera_mat_mult(current_matrix, rot_matrix, tempMatrix);
 		for (int i = 0; i < 16; i++)
 			current_matrix[i] = tempMatrix[i];
 	}
@@ -219,7 +219,7 @@ static float *camera_matrix(float *out_matrix, int32_t options) {
 			-camTrans.x, -camTrans.y, 0.0f, 1.0f};
 
 		float tempMatrix[16];
-		mat_mult(current_matrix, trans_matrix, tempMatrix);
+		camera_mat_mult(current_matrix, trans_matrix, tempMatrix);
 		for (int i = 0; i < 16; i++)
 			current_matrix[i] = tempMatrix[i];
 	}
@@ -295,8 +295,8 @@ static void camera_update(float delta) {
 
 		// Compute the target camera position based on the actor's position
 		ng_point_t room_pos;
-		obj_room_position(state->scene.camera_following_actor, &room_pos);
-		ng_point_t offset = obj_camera_offset(state->scene.camera_following_actor);
+		entity_room_position(state->scene.camera_following_actor, &room_pos);
+		ng_point_t offset = entity_camera_offset(state->scene.camera_following_actor);
 
 		ng_point_t target_pos;
 		target_pos.x = room_pos.x + offset.x + state->scene.camera_follow_offset.x;
