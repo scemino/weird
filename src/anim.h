@@ -3,7 +3,7 @@ static ng_image_t *room_get_image(arena_t *arena, ng_string_t sheet, ng_string_t
 static ng_game_image_t *game_image_alloc(void) {
 	ng_game_image_t *image = state->gfx.free_images;
 	if (image)
-		state->gfx.free_images = image->parent;
+		state->gfx.free_images = image->free_next;
 	else
 		image = ARENA_ALLOC(state->arena, ng_game_image_t);
 	memset(image, 0, sizeof(*image));
@@ -16,8 +16,49 @@ static ng_game_image_t *scene_image_new(void) {
 	return image;
 }
 
+static void game_image_link_child(ng_game_image_t *parent, ng_game_image_t *child) {
+	NG_ASSERT(!child->parent && !child->next_sibling && !child->prev_sibling);
+	child->parent = parent;
+	if (!parent)
+		return;
+
+	ng_game_image_t *prev = 0;
+	ng_game_image_t *it = parent->first_child;
+	while (it && it->child_order <= child->child_order) {
+		prev = it;
+		it = it->next_sibling;
+	}
+	child->next_sibling = it;
+	child->prev_sibling = prev;
+	if (prev)
+		prev->next_sibling = child;
+	else
+		parent->first_child = child;
+	if (it)
+		it->prev_sibling = child;
+}
+
+static void game_image_unlink(ng_game_image_t *image) {
+	if (image->prev_sibling)
+		image->prev_sibling->next_sibling = image->next_sibling;
+	else if (image->parent)
+		image->parent->first_child = image->next_sibling;
+	if (image->next_sibling)
+		image->next_sibling->prev_sibling = image->prev_sibling;
+	image->next_sibling = 0;
+	image->prev_sibling = 0;
+	image->parent = 0;
+}
+
+static void game_image_unlink_tree(ng_game_image_t *image) {
+	while (image->first_child)
+		game_image_unlink_tree(image->first_child);
+	game_image_unlink(image);
+}
+
 static void game_image_release(ng_game_image_t *image) {
-	image->parent = state->gfx.free_images;
+	game_image_unlink_tree(image);
+	image->free_next = state->gfx.free_images;
 	state->gfx.free_images = image;
 }
 

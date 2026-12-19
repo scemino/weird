@@ -1245,6 +1245,10 @@ typedef struct ng_game_image_t {
 	ng_point_t origin;
 	float rotation;
 	struct ng_game_image_t *parent;
+	struct ng_game_image_t *first_child;
+	struct ng_game_image_t *next_sibling;
+	struct ng_game_image_t *prev_sibling;
+	struct ng_game_image_t *free_next;
 	uint32_t child_order;
 	ng_motor_t alpha_motor;
 	ng_motor_t pos_motor;
@@ -1737,7 +1741,8 @@ typedef struct app_state_t {
 
 	struct {
 		ng_game_images_t images;
-		struct ng_game_image_t *free_images; /// recycled images (linked by parent)
+		struct ng_game_image_t *free_images; /// recycled images (linked by free_next)
+		uint8_t images_dirty;
 	} gfx;
 
 	ng_user_prefs_t default_prefs;

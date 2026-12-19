@@ -56,14 +56,14 @@ static void scene_add(ng_game_image_t *image) {
 	NG_ASSERT(i < 1024);
 	image->sort = 1;
 	state->gfx.images.data[i] = image;
-	scene_sort_image();
+	state->gfx.images_dirty = 1;
 }
 
 static void scene_detach_image(ng_game_image_t *image) {
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
 		if (state->gfx.images.data[i] == image) {
-			state->gfx.images.data[i]->parent = 0;
-			state->gfx.images.data[i]->child_order = 0;
+			game_image_unlink(image);
+			image->child_order = 0;
 			return;
 		}
 	}
@@ -107,10 +107,8 @@ static void scene_delete_image(ng_game_image_t *image) {
 			// printf("Deleted image %p (%.*s)\n", state->gfx.images.data[i], (int)s.size, s.data);
 		}
 	}
-	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-		if (state->gfx.images.data[i]->parent == image) {
-			scene_delete_image(state->gfx.images.data[i]);
-		}
+	for (ng_game_image_t *child = image->first_child; child; child = child->next_sibling) {
+		scene_delete_image(child);
 	}
 	image->deleted = 1;
 }
@@ -239,6 +237,10 @@ static void scene_render_light_entities(void) {
 }
 
 static void scene_render_images(int sort) {
+	if (state->gfx.images_dirty) {
+		scene_sort_image();
+		state->gfx.images_dirty = 0;
+	}
 	backend_push_matrix();
 	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
 		ng_game_image_t *img = state->gfx.images.data[i];
@@ -346,6 +348,9 @@ static void scene_render(void) {
 	}
 }
 
+#define POSTPROCESS_COLUMNS 80
+#define POSTPROCESS_ROWS 45
+
 static void scene_render_postprocess(void) {
 	ng_point_t screen_size;
 	scene_screen_size(&screen_size, LAYOUT_POINTS);
@@ -367,13 +372,34 @@ static void scene_render_postprocess(void) {
 	backend_enable_texture();
 	backend_texture_bind(source);
 
-	const int columns = 80;
-	const int rows = 45;
+	const int columns = POSTPROCESS_COLUMNS;
+	const int rows = POSTPROCESS_ROWS;
 	const float center_x = state->scene.spyglass.iris_origin.x / screen_size.x;
 	const float center_y = 1.0f - state->scene.spyglass.iris_origin.y / screen_size.y;
 	const float iris_radius = state->scene.spyglass.iris_radius / screen_size.y;
 	const float radius = NG_MAX(iris_radius, 0.0001f);
+	const float pi = 3.14159265359f;
 
+	float wave_x[POSTPROCESS_COLUMNS + 1];
+	float wave_y[POSTPROCESS_ROWS + 1];
+	for (int column = 0; column <= columns; column++) {
+		float u = (float)column / (float)columns;
+		float clip_x = 2.0f * u - 1.0f;
+		wave_x[column] = state->scene.distortion.enabled
+							 ? state->scene.distortion.amplitude.x *
+								   sinf(pi * state->scene.distortion.frequency.x * clip_x + state->scene.distortion.time.x)
+							 : 0.0f;
+	}
+	for (int row = 0; row <= rows; row++) {
+		float v = 1.0f - (float)row / (float)rows;
+		float clip_y = 2.0f * v - 1.0f;
+		wave_y[row] = state->scene.distortion.enabled
+						  ? state->scene.distortion.amplitude.y *
+								sinf(pi * state->scene.distortion.frequency.y * clip_y + state->scene.distortion.time.y)
+						  : 0.0f;
+	}
+
+	backend_begin_quads();
 	for (int row = 0; row < rows; row++) {
 		float y0 = screen_size.y * (float)row / (float)rows;
 		float y1 = screen_size.y * (float)(row + 1) / (float)rows;
@@ -382,6 +408,8 @@ static void scene_render_postprocess(void) {
 			float x1 = screen_size.x * (float)(column + 1) / (float)columns;
 			float px[4] = {x0, x1, x1, x0};
 			float py[4] = {y0, y0, y1, y1};
+			float wx[4] = {wave_x[column], wave_x[column + 1], wave_x[column + 1], wave_x[column]};
+			float wy[4] = {wave_y[row], wave_y[row], wave_y[row + 1], wave_y[row + 1]};
 			float u[4], v[4], tint[4][3];
 
 			for (int i = 0; i < 4; i++) {
@@ -392,15 +420,8 @@ static void scene_render_postprocess(void) {
 				if (state->scene.distortion.enabled) {
 					// Same as the original shader: the sine wave is evaluated per vertex in clip space,
 					// and the resulting offset is scaled by `amount` pixels.
-					const float pi = 3.14159265359f;
-					float clip_x = 2.0f * u[i] - 1.0f;
-					float clip_y = 2.0f * v[i] - 1.0f;
-					float wave_x = state->scene.distortion.amplitude.x *
-								   sinf(pi * state->scene.distortion.frequency.x * clip_x + state->scene.distortion.time.x);
-					float wave_y = state->scene.distortion.amplitude.y *
-								   sinf(pi * state->scene.distortion.frequency.y * clip_y + state->scene.distortion.time.y);
-					u[i] += state->scene.distortion.amount * wave_x / screen_size.x;
-					v[i] += state->scene.distortion.amount * wave_y / screen_size.y;
+					u[i] += state->scene.distortion.amount * wx[i] / screen_size.x;
+					v[i] += state->scene.distortion.amount * wy[i] / screen_size.y;
 				}
 
 				if (state->scene.spyglass.enabled && iris_radius > 0.0f) {
@@ -435,13 +456,12 @@ static void scene_render_postprocess(void) {
 				v[i] = NG_CLAMP(v[i], 0.0f, 1.0f);
 			}
 
-			backend_begin_quads();
 			for (int i = 0; i < 4; i++)
 				backend_vertex2f_uv2f_color4f(px[i], py[i], u[i], v[i],
 											  tint[i][0], tint[i][1], tint[i][2], 1.0f);
-			backend_end();
 		}
 	}
+	backend_end();
 	backend_layer(0);
 }
 
@@ -1725,8 +1745,8 @@ static ng_game_image_t *image_node_new_with_images(ng_value_t images, ng_string_
 		child->type = IMG_IMAGE;
 		child->image = imgs[i];
 		child->color = (color_t){1.f, 1.f, 1.f, 1.f};
-		child->parent = node;
 		child->child_order = i + 1;
+		game_image_link_child(node, child);
 		scene_add(child);
 	}
 	return node;

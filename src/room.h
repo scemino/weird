@@ -934,6 +934,8 @@ static inline float clamp_c(float c) {
 
 static color_t room_actor_lighting(ng_room_t* this, entity_t* actor) {
     color_t out = this->ambient_light;
+    ng_point_t p;
+    entity_room_position(actor, &p);
 
     for (int i = 0; i < MAX_LIGHTS; i++) {
         ng_light_t *l = &this->lights[i];
@@ -948,8 +950,6 @@ static color_t room_actor_lighting(ng_room_t* this, entity_t* actor) {
             x2 = y2 =  r;
         }
 
-        ng_point_t p;
-		entity_room_position(actor, &p);
         float lx = l->pos.x, ly = l->pos.y;
 
         if (p.x < lx + x1 || p.x > lx + x2 ||
@@ -1005,7 +1005,7 @@ static uint8_t room_entity_body_render_enabled(entity_t *entity) {
 		return 0;
 	return 1;
 }
-static void room_render_layer(ng_room_t *room, sort_entity_t *entities, int32_t layer, ng_point_t camera_pos) {
+static void room_render_layer(ng_room_t *room, sort_entity_t *entities, uint32_t entity_count, int32_t layer, ng_point_t camera_pos) {
 	backend_push_matrix();
 
 	ng_point_t half_source_size = (ng_point_t){
@@ -1062,9 +1062,9 @@ static void room_render_layer(ng_room_t *room, sort_entity_t *entities, int32_t 
 
 	// draw objects of the layer
 	if (layer != 5) {
-		for (uint32_t entity_index = 0; entity_index < room->entities.count; entity_index++) {
+		for (uint32_t entity_index = 0; entity_index < entity_count; entity_index++) {
 			entity_t *entity = entities[entity_index].e;
-			if (entity->screen_space || (entity->layer + 5) != layer)
+			if (entity->screen_space)
 				continue;
 			if (!room_entity_render_enabled(entity))
 				continue;
@@ -1099,13 +1099,35 @@ static void room_render(ng_room_t *room, ng_point_t camera_pos) {
 	}
 	qsort(nodes, room->entities.count, sizeof(nodes[0]), sort_entity_compare);
 
+	uint32_t layer_counts[MAX_LAYERS] = {0};
+	for (uint32_t i = 0; i < room->entities.count; i++) {
+		int32_t layer = nodes[i].e->layer + 5;
+		if (layer < 0 || layer >= MAX_LAYERS)
+			continue;
+		layer_counts[layer]++;
+	}
+	sort_entity_t *layer_storage = ARENA_ALLOC_ARRAY(state->temp_arena, sort_entity_t, room->entities.count);
+	sort_entity_t *layer_nodes[MAX_LAYERS];
+	uint32_t layer_fill[MAX_LAYERS] = {0};
+	uint32_t layer_offset = 0;
+	for (int32_t layer = 0; layer < MAX_LAYERS; layer++) {
+		layer_nodes[layer] = layer_storage + layer_offset;
+		layer_offset += layer_counts[layer];
+	}
+	for (uint32_t i = 0; i < room->entities.count; i++) {
+		int32_t layer = nodes[i].e->layer + 5;
+		if (layer < 0 || layer >= MAX_LAYERS)
+			continue;
+		layer_nodes[layer][layer_fill[layer]++] = nodes[i];
+	}
+
 	// render background layers
 	for (int32_t layer = 10; layer >= 6; layer--) {
-		room_render_layer(room, nodes, layer, camera_pos);
+		room_render_layer(room, layer_nodes[layer], layer_counts[layer], layer, camera_pos);
 	}
 
 	// render the main layer with parallax and center offset
-	room_render_layer(room, nodes, 5, camera_pos);
+	room_render_layer(room, layer_nodes[5], layer_counts[5], 5, camera_pos);
 
 	backend_push_matrix();
 
@@ -1120,9 +1142,9 @@ static void room_render(ng_room_t *room, ng_point_t camera_pos) {
 	backend_translate(center_offset.x, center_offset.y, 0);
 
 	// draw objects of the layer
-	for (uint32_t entity_index = 0; entity_index < room->entities.count; entity_index++) {
-		entity_t *entity = nodes[entity_index].e;
-		if (entity->screen_space || entity->layer)
+	for (uint32_t entity_index = 0; entity_index < layer_counts[5]; entity_index++) {
+		entity_t *entity = layer_nodes[5][entity_index].e;
+		if (entity->screen_space)
 			continue;
 		if (!room_entity_render_enabled(entity))
 			continue;
@@ -1142,7 +1164,7 @@ static void room_render(ng_room_t *room, ng_point_t camera_pos) {
 
 	// render foreground layers
 	for (int32_t layer = 4; layer >= 0; layer--) {
-		room_render_layer(room, nodes, layer, camera_pos);
+		room_render_layer(room, layer_nodes[layer], layer_counts[layer], layer, camera_pos);
 	}
 
 	arena_restore(state->temp_arena, temp_pos);

@@ -160,11 +160,8 @@ static int32_t cmd_image_at(dink_thread_t *thread, uint32_t num_params) {
 
 static void image_set_color(ng_game_image_t *img, color_t color) {
 	img->color = color;
-	for (int i = 0; i < state->gfx.images.count; i++) {
-		ng_game_image_t *child = state->gfx.images.data[i];
-		if (child->parent == img) {
-			image_set_color(child, color);
-		}
+	for (ng_game_image_t *child = img->first_child; child; child = child->next_sibling) {
+		image_set_color(child, color);
 	}
 }
 
@@ -183,7 +180,7 @@ static int32_t cmd_image_sort(dink_thread_t *thread, uint32_t num_params) {
 	if (img) {
 		int sort = ng_int(vm_get(thread, 1));
 		img->sort = sort;
-		scene_sort_image();
+		state->gfx.images_dirty = 1;
 	}
 	return 0;
 }
@@ -260,7 +257,7 @@ static int32_t cmd_image_parent_child(dink_thread_t *thread, uint32_t num_params
 				return 0;
 			}
 		}
-		game_image2->parent = game_image1;
+		game_image_unlink(game_image2);
 		game_image2->child_order = 0;
 		if (game_image1) {
 			game_image2->child_order = 1;
@@ -272,6 +269,7 @@ static int32_t cmd_image_parent_child(dink_thread_t *thread, uint32_t num_params
 				}
 			}
 		}
+		game_image_link_child(game_image1, game_image2);
 	}
 	return 0;
 }

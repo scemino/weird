@@ -294,17 +294,10 @@ static void gfx_draw_image(ng_game_image_t* img, ng_point_t ro, uint8_t flip_x, 
 	}
 
 	uint32_t child_order = 0;
-	for (uint32_t child_index = 0; child_index < state->gfx.images.count; child_index++) {
-		ng_game_image_t *next_child = 0;
-		for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-			ng_game_image_t *img_child = state->gfx.images.data[i];
-			if (img_child->parent == img && img_child->child_order > child_order &&
-				(!next_child || img_child->child_order < next_child->child_order)) {
-				next_child = img_child;
-			}
-		}
-		if (!next_child)
-			break;
+	for (ng_game_image_t *next_child = img->first_child; next_child; next_child = next_child->next_sibling) {
+		// same rule as before: only the first child of each child_order is drawn
+		if (next_child->child_order <= child_order)
+			continue;
 		child_order = next_child->child_order;
 		gfx_draw_image(next_child, (ng_point_t){0, 0}, flip_x, parent_color);
 	}
@@ -428,9 +421,8 @@ static void img_bounds(ng_game_image_t *img, float r[4]) {
 	if (!img)
 		return;
 	float minx = r[0], miny = r[1], maxx = r[2], maxy = r[3];
-	for (uint32_t i = 0; i < state->gfx.images.count; i++) {
-		ng_game_image_t *c = state->gfx.images.data[i];
-		if (c->parent != img || c->deleted || c->untouchable || c->hidden)
+	for (ng_game_image_t *c = img->first_child; c; c = c->next_sibling) {
+		if (c->deleted || c->untouchable || c->hidden)
 			continue;
 		float cr[4];
 		img_bounds(c, cr);
