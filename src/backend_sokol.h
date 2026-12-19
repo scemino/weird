@@ -31,7 +31,7 @@ typedef struct backend_texture_t {
 #define backend_vertex2f_uv2f_color4b sgl_v2f_t2f_c4b
 
 static sg_sampler backend_sampler;
-static sgl_pipeline backend_blend_pipelines[3];
+static sgl_pipeline backend_blend_pipelines[4];
 
 // sokol-gl cannot use custom vertex shaders. Deformed geometry (Foliage, Writhing) is recorded as batches
 // drawn with sokol-gfx between sokol-gl layers: a logical layer is a list of segments, each one being
@@ -81,11 +81,13 @@ static struct {
 	backend_blend_t blend, blend_stack[32];
 	int blend_top;
 	sg_view view;
-	sg_pipeline pipelines[2][3];
+	sg_pipeline pipelines[2][4];
 	sg_buffer buffer;
 	float cur[BACKEND_DEFORM_UNIFORM_FLOATS];
 	backend_deform_kind_t kind;
 } backend_sokol;
+
+static bool backend_light_pass_active;
 
 static backend_layer_t *backend_sokol_layer(int layer) {
 	int index = layer + BACKEND_LAYER_OFFSET;
@@ -97,7 +99,9 @@ static backend_layer_t *backend_sokol_layer(int layer) {
 	if (!result->count) {
 		result->segments = malloc(16 * sizeof(*result->segments));
 		result->capacity = 16;
-		result->segments[result->count++] = (backend_segment_t){.sgl_layer = layer, .batch = -1};
+		/* Light pass content must not append to the scene's sokol-gl layers. */
+		int sgl_layer_index = backend_light_pass_active ? backend_sokol.next_sublayer++ : layer;
+		result->segments[result->count++] = (backend_segment_t){.sgl_layer = sgl_layer_index, .batch = -1};
 	}
 	return result;
 }
@@ -272,7 +276,8 @@ static void backend_sokol_deform_init(void) {
 		};
 		if (kind == BACKEND_DEFORM_FOLIAGE)
 			desc.layout.attrs[ATTR_foliage_fx1] = (sg_vertex_attr_state){.format = SG_VERTEXFORMAT_FLOAT4, .offset = 16};
-		for (int blend = 0; blend < 3; blend++) {
+		for (int blend = 0; blend < 4; blend++) {
+			/* Only Add is special; Multiply and Screen keep normal alpha blending. */
 			desc.colors[0].blend = (sg_blend_state){
 				.enabled = true,
 				.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
@@ -299,6 +304,12 @@ static void backend_blend_init(void) {
 			.enabled = true,
 			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
 			.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA}});
+	/* Only Add is special; Multiply and Screen keep normal alpha blending. */
+	backend_blend_pipelines[BACKEND_BLEND_MULTIPLY] = sgl_make_pipeline(&(sg_pipeline_desc){
+		.colors[0].blend = {
+			.enabled = true,
+			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
+			.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA}});
 	backend_blend_pipelines[BACKEND_BLEND_ADD] = sgl_make_pipeline(&(sg_pipeline_desc){
 		.colors[0].blend = {
 			.enabled = true,
@@ -315,6 +326,9 @@ static void backend_set_blend(backend_blend_t blend) {
 	backend_sokol.blend = blend;
 	sgl_load_pipeline(backend_blend_pipelines[blend]);
 }
+
+/* Light-buffer content is drawn in recording order on Sokol, nothing to tag. */
+static void backend_mark_light_source(bool enabled) { (void)enabled; }
 
 static void backend_push_blend(void) {
 	backend_sokol.blend_stack[backend_sokol.blend_top++] = backend_sokol.blend;

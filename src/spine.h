@@ -1,4 +1,12 @@
 static backend_texture_t ng_load_ktx(ng_string_t entry);
+static uint8_t ps_rendering_light_pass(void);
+
+/* GGSpineDrawable classifies '#'-prefixed slot names: "#light" belongs to the Light render
+ * group and is only drawn while that group is enabled (the lighting pass). */
+static bool spine_slot_is_light_source(const spSlot *slot) {
+	return slot && slot->data && slot->data->name && slot->data->name[0] == '#' &&
+		   strcmp(slot->data->name + 1, "light") == 0;
+}
 
 void _spAtlasPage_createTexture(spAtlasPage *self, const char *path) {
 	// nothing to do here
@@ -336,8 +344,13 @@ static void spine_draw_layer(ng_spine_t *instance) {
 	backend_texture_t texture;
 	const bool deform_active = gfx_deform && gfx_deform->kind != DEFORM_NONE;
 	const float deform_bounds[4] = {sp_skel->data->x, sp_skel->data->y, sp_skel->data->width, sp_skel->data->height};
+	const bool light_pass = ps_rendering_light_pass() != 0;
 	for (int slot_index = 0; slot_index < sp_skel->slotsCount; ++slot_index) {
 		spSlot *slot = sp_skel->drawOrder[slot_index];
+		if (spine_slot_is_light_source(slot) != light_pass) {
+			spSkeletonClipping_clipEnd(sp_clip, slot);
+			continue;
+		}
 		if (!slot->attachment) {
 			spSkeletonClipping_clipEnd(sp_clip, slot);
 			continue;
@@ -375,10 +388,10 @@ static void spine_draw_layer(ng_spine_t *instance) {
 			indices_count = 6;
 			const spAtlasPage *sp_page = ((spAtlasRegion *)region->rendererObject)->page;
 			texture = spine_load_texture(sp_page);
+
 		} else if (slot->attachment->type == SP_ATTACHMENT_MESH) {
 			spMeshAttachment *mesh = (spMeshAttachment *)slot->attachment;
 			att_color = &mesh->color;
-
 			// Early out if the slot color is 0
 			if (att_color->a == 0) {
 				spSkeletonClipping_clipEnd(sp_clip, slot);
@@ -402,10 +415,22 @@ static void spine_draw_layer(ng_spine_t *instance) {
 			continue;
 		}
 
-		uint8_t r = (uint8_t)(sp_skel->color.r * slot->color.r * att_color->r * 255);
-		uint8_t g = (uint8_t)(sp_skel->color.g * slot->color.g * att_color->g * 255);
-		uint8_t b = (uint8_t)(sp_skel->color.b * slot->color.b * att_color->b * 255);
-		uint8_t a = (uint8_t)(sp_skel->color.a * slot->color.a * att_color->a * 255);
+		float rr = sp_skel->color.r * slot->color.r * att_color->r;
+		float gg = sp_skel->color.g * slot->color.g * att_color->g;
+		float bb = sp_skel->color.b * slot->color.b * att_color->b;
+		float aa = sp_skel->color.a * slot->color.a * att_color->a;
+		if (light_pass) {
+			/* Light buffer: white intensity mask. The falloff gradient lives in the
+			 * texture alpha; the room/actor tint must not color the light. */
+			rr = 1.0f;
+			gg = 1.0f;
+			bb = 1.0f;
+			aa = slot->color.a * att_color->a;
+		}
+		uint8_t r = (uint8_t)(rr * 255);
+		uint8_t g = (uint8_t)(gg * 255);
+		uint8_t b = (uint8_t)(bb * 255);
+		uint8_t a = (uint8_t)(aa * 255);
 
 		if (spSkeletonClipping_isClipping(sp_clip)) {
 			spSkeletonClipping_clipTriangles(sp_clip, vertices->items, vertices_count << 1, indices, indices_count, uvs, 2);
@@ -423,24 +448,29 @@ static void spine_draw_layer(ng_spine_t *instance) {
 		}
 
 		backend_push_blend();
-		switch (slot->data->blendMode) {
-		case SP_BLEND_MODE_NORMAL:
-			backend_set_blend(BACKEND_BLEND_NORMAL);
-			break;
-		case SP_BLEND_MODE_MULTIPLY:
-			backend_set_blend(BACKEND_BLEND_NORMAL);
-			break;
-		case SP_BLEND_MODE_ADDITIVE:
-			backend_set_blend(BACKEND_BLEND_ADD);
-			break;
-		case SP_BLEND_MODE_SCREEN:
-			backend_set_blend(BACKEND_BLEND_NORMAL);
-			break;
+
+		{
+			spBlendMode blend_mode = slot->data->blendMode;
+			switch (blend_mode) {
+			case SP_BLEND_MODE_NORMAL:
+				backend_set_blend(BACKEND_BLEND_NORMAL);
+				break;
+			case SP_BLEND_MODE_MULTIPLY:
+				backend_set_blend(BACKEND_BLEND_MULTIPLY);
+				break;
+			case SP_BLEND_MODE_ADDITIVE:
+				backend_set_blend(BACKEND_BLEND_ADD);
+				break;
+			case SP_BLEND_MODE_SCREEN:
+				backend_set_blend(BACKEND_BLEND_SCREEN);
+				break;
+			}
 		}
 
 		backend_color4b(r, g, b, a);
 		backend_enable_texture();
 		backend_texture_bind(texture);
+		backend_mark_light_source(light_pass);
 		if (deform_active) {
 			deform_begin(gfx_deform, deform_bounds);
 			for (int j = 0; j < (int)vertices_count; j++)
@@ -456,6 +486,7 @@ static void spine_draw_layer(ng_spine_t *instance) {
 			}
 			backend_end();
 		}
+		backend_mark_light_source(false);
 		backend_pop_blend();
 
 		spSkeletonClipping_clipEnd(sp_clip, slot);

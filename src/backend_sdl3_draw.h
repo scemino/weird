@@ -10,6 +10,22 @@ typedef struct backend_vertex_t {
 	float color[4];
 } backend_vertex_t;
 
+typedef struct backend_lighting_vertex_t {
+	float position[2];
+	float uv[2];
+} backend_lighting_vertex_t;
+
+typedef struct backend_lighting_uniforms_t {
+	float ambient_factor[4];
+	float dynamic_factor[4];
+	float shadow_color[4];
+	float midtone_color[4];
+	float highlight_color[4];
+	float highlight_intensity;
+	float highlight_power;
+	float _pad[2];
+} backend_lighting_uniforms_t;
+
 typedef struct backend_draw_command_t {
 	int layer;
 	Uint32 first, count;
@@ -20,6 +36,7 @@ typedef struct backend_draw_command_t {
 	SDL_GPUSampler *sampler;
 	backend_blend_t blend;
 	bool lines;
+	bool light_source;
 	int deform;
 	float deform_uniforms[BACKEND_DEFORM_UNIFORM_FLOATS];
 } backend_draw_command_t;
@@ -56,17 +73,29 @@ static struct {
 	backend_blend_t blend, blend_stack[32];
 	int blend_top, layer;
 	bool texturing, in_begin;
+	bool light_source_draw; /* current draw is a spine "#light" slot */
+	int light_draw_filter;  /* light pass ordering: 0 all, 1 room content, 2 light sources */
 	backend_primitive_t primitive;
 	SDL_GPUBuffer *vertex_buffer;
 	SDL_GPUTransferBuffer *transfer;
 	Uint32 buffer_capacity;
-	SDL_GPUGraphicsPipeline *pipelines[3][2];
-	SDL_GPUGraphicsPipeline *deform_pipelines[2][3];
+	SDL_GPUGraphicsPipeline *pipelines[4][2];
+	SDL_GPUGraphicsPipeline *deform_pipelines[2][4];
+	SDL_GPUGraphicsPipeline *light_pipelines[4][2];
+	SDL_GPUGraphicsPipeline *light_deform_pipelines[2][4];
+	bool light_pass_draw;
+	SDL_GPUGraphicsPipeline *lighting_pipeline;
+	SDL_GPUSampler *postprocess_sampler;
+	SDL_GPUBuffer *lighting_vertex_buffer;
+	bool lighting_enabled;
+	backend_lighting_uniforms_t lighting_uniforms;
 	int deform;
 	float deform_uniforms[BACKEND_DEFORM_UNIFORM_FLOATS];
 	SDL_GPUTexture *white;
 } backend_draw;
 static SDL_GPUTextureFormat backend_render_format;
+static SDL_GPUTextureFormat backend_light_format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+static bool backend_light_format_supported;
 static SDL_GPUSampleCount backend_sample_count;
 
 static void *backend_grow(void *data, size_t *capacity, size_t count, size_t element_size) {
@@ -114,9 +143,15 @@ static void backend_mult_matrix(const float *right) {
 	memcpy(left, result, sizeof(result));
 }
 
-static void backend_defaults(void) {
+static void backend_draw_reset_commands(void) {
 	backend_draw.vertex_count = backend_draw.pending_count = backend_draw.command_count = 0;
 	backend_draw.index_count = backend_draw.pending_index_count = 0;
+	backend_draw.in_begin = false;
+	backend_draw.deform = 0;
+}
+
+static void backend_defaults(void) {
+	backend_draw_reset_commands();
 	backend_draw.viewport_count = 0;
 	backend_draw.matrix_mode = 0;
 	backend_draw.matrix_top[0] = backend_draw.matrix_top[1] = 0;
@@ -127,8 +162,11 @@ static void backend_defaults(void) {
 	backend_draw.blend_top = 0;
 	backend_draw.layer = 0;
 	backend_draw.texturing = false;
-	backend_draw.in_begin = false;
-	backend_draw.deform = 0;
+	backend_draw.lighting_enabled = false;
+	backend_draw.light_pass_draw = false;
+	backend_draw.light_source_draw = false;
+	backend_draw.light_draw_filter = 0;
+	memset(&backend_draw.lighting_uniforms, 0, sizeof(backend_draw.lighting_uniforms));
 }
 
 static void backend_layer(int layer) {
@@ -225,6 +263,9 @@ static void backend_ortho(float left, float right, float bottom, float top, floa
 }
 
 static void backend_set_blend(backend_blend_t blend) { backend_draw.blend = blend; }
+
+/* Tags the current draw as light-buffer content (drawn last, accumulated). */
+static void backend_mark_light_source(bool enabled) { backend_draw.light_source_draw = enabled; }
 static void backend_push_blend(void) {
 	if (backend_draw.blend_top == 32) {
 		fprintf(stderr, "Backend blend stack overflow\n");
@@ -373,6 +414,7 @@ static void backend_end(void) {
 		if (previous->layer == backend_draw.layer && previous->first + previous->count == first &&
 			previous->texture == texture && previous->sampler == sampler &&
 			previous->blend == backend_draw.blend && previous->lines == lines && !previous->deform &&
+			previous->light_source == backend_draw.light_source_draw &&
 			previous->viewport.x == viewport.x && previous->viewport.y == viewport.y &&
 			previous->viewport.w == viewport.w && previous->viewport.h == viewport.h) {
 			previous->count += (Uint32)count;
@@ -385,7 +427,8 @@ static void backend_end(void) {
 		.layer = backend_draw.layer, .first = (Uint32)first, .count = (Uint32)count,
 		.index_first = (Uint32)index_first, .indexed = indexed,
 		.viewport = viewport, .texture = texture, .sampler = sampler,
-		.blend = backend_draw.blend, .lines = lines, .deform = backend_draw.deform,
+		.blend = backend_draw.blend, .lines = lines, .light_source = backend_draw.light_source_draw,
+		.deform = backend_draw.deform,
 	};
 	if (backend_draw.deform)
 		memcpy(backend_draw.commands[backend_draw.command_count - 1].deform_uniforms,
@@ -443,6 +486,8 @@ static SDL_GPUShader *backend_sdl3_make_shader_code(bool vertex, int kind) {
 #define BACKEND_SHADER_CHOICE(kind_, suffix) \
 	(kind_ == 1 ? (code = backend_foliage_vert_##suffix.data, size = sizeof(backend_foliage_vert_##suffix.data)) : \
 	 kind_ == 2 ? (code = backend_writhing_vert_##suffix.data, size = sizeof(backend_writhing_vert_##suffix.data)) : \
+	 kind_ == 3 ? (code = backend_lighting_vert_##suffix.data, size = sizeof(backend_lighting_vert_##suffix.data)) : \
+	 kind_ == 4 ? (code = backend_lighting_frag_##suffix.data, size = sizeof(backend_lighting_frag_##suffix.data)) : \
 	 vertex ? (code = backend_vert_##suffix.data, size = sizeof(backend_vert_##suffix.data)) : \
 			  (code = backend_frag_##suffix.data, size = sizeof(backend_frag_##suffix.data)))
 	if (supported & SDL_GPU_SHADERFORMAT_MSL) {
@@ -463,8 +508,8 @@ static SDL_GPUShader *backend_sdl3_make_shader_code(bool vertex, int kind) {
 	SDL_GPUShader *shader = SDL_CreateGPUShader(backend_device, &(SDL_GPUShaderCreateInfo){
 		.code = code, .code_size = size, .entrypoint = entrypoint, .format = format,
 		.stage = vertex ? SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPU_SHADERSTAGE_FRAGMENT,
-		.num_samplers = vertex ? 0 : 1,
-		.num_uniform_buffers = kind ? 1 : 0,
+		.num_samplers = (kind == 4) ? 2 : (vertex ? 0 : 1),
+		.num_uniform_buffers = (kind == 3 || kind == 4 || kind == 1 || kind == 2) ? 1 : 0,
 	});
 	if (!shader)
 		backend_sdl_fail("Failed to create SDL GPU shader", NULL);
@@ -473,6 +518,31 @@ static SDL_GPUShader *backend_sdl3_make_shader_code(bool vertex, int kind) {
 
 static SDL_GPUShader *backend_sdl3_make_shader(bool vertex) {
 	return backend_sdl3_make_shader_code(vertex, 0);
+}
+
+static SDL_GPUColorTargetBlendState backend_make_blend_state(backend_blend_t blend) {
+	/* Only Add is special: Multiply and Screen use normal alpha blending, matching
+	 * the established rendering behavior of the game. */
+	if (blend == BACKEND_BLEND_ADD) {
+		return (SDL_GPUColorTargetBlendState){
+			.enable_blend = true,
+			.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA,
+			.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+			.color_blend_op = SDL_GPU_BLENDOP_ADD,
+			.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+			.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO,
+			.alpha_blend_op = SDL_GPU_BLENDOP_ADD,
+		};
+	}
+	return (SDL_GPUColorTargetBlendState){
+		.enable_blend = true,
+		.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA,
+		.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+		.color_blend_op = SDL_GPU_BLENDOP_ADD,
+		.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+		.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO,
+		.alpha_blend_op = SDL_GPU_BLENDOP_ADD,
+	};
 }
 
 static void backend_blend_init(void) {
@@ -486,18 +556,10 @@ static void backend_blend_init(void) {
 		{.location = 1, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, .offset = offsetof(backend_vertex_t, uv)},
 		{.location = 2, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, .offset = offsetof(backend_vertex_t, color)},
 	};
-	for (int blend = 0; blend < 3; blend++) {
+	for (int blend = 0; blend < 4; blend++) {
 		SDL_GPUColorTargetDescription target = {
 			.format = backend_render_format,
-			.blend_state = {
-				.enable_blend = true,
-				.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA,
-				.dst_color_blendfactor = blend == BACKEND_BLEND_ADD ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
-				.color_blend_op = SDL_GPU_BLENDOP_ADD,
-				.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
-				.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO,
-				.alpha_blend_op = SDL_GPU_BLENDOP_ADD,
-			},
+			.blend_state = backend_make_blend_state((backend_blend_t)blend),
 		};
 		for (int lines = 0; lines < 2; lines++) {
 			SDL_GPUGraphicsPipelineCreateInfo info = {
@@ -532,6 +594,118 @@ static void backend_blend_init(void) {
 				backend_sdl_fail("Failed to create SDL GPU deform pipeline", NULL);
 		}
 	}
+
+	if (backend_light_format_supported) {
+		/* Light pass renders into the (HDR) light target: pipelines must match its format. */
+		for (int blend = 0; blend < 4; blend++) {
+			SDL_GPUColorTargetDescription target = {
+				.format = backend_light_format,
+				.blend_state = backend_make_blend_state((backend_blend_t)blend),
+			};
+			for (int lines = 0; lines < 2; lines++) {
+				backend_draw.light_pipelines[blend][lines] = SDL_CreateGPUGraphicsPipeline(backend_device, &(SDL_GPUGraphicsPipelineCreateInfo){
+					.vertex_shader = vertex, .fragment_shader = fragment,
+					.vertex_input_state = {.vertex_buffer_descriptions = &buffer, .num_vertex_buffers = 1,
+										   .vertex_attributes = attributes, .num_vertex_attributes = 3},
+					.primitive_type = lines ? SDL_GPU_PRIMITIVETYPE_LINELIST : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+					.rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL, .cull_mode = SDL_GPU_CULLMODE_NONE,
+										 .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE, .enable_depth_clip = true},
+					.multisample_state = {.sample_count = SDL_GPU_SAMPLECOUNT_1},
+					.target_info = {.color_target_descriptions = &target, .num_color_targets = 1},
+				});
+				if (!backend_draw.light_pipelines[blend][lines])
+					backend_sdl_fail("Failed to create SDL GPU light pipeline", NULL);
+			}
+			for (int deform = 0; deform < 2; deform++) {
+				SDL_GPUShader *deform_vertex = backend_sdl3_make_shader_code(true, 1 + deform);
+				backend_draw.light_deform_pipelines[deform][blend] = SDL_CreateGPUGraphicsPipeline(backend_device, &(SDL_GPUGraphicsPipelineCreateInfo){
+					.vertex_shader = deform_vertex, .fragment_shader = fragment,
+					.vertex_input_state = {.vertex_buffer_descriptions = &buffer, .num_vertex_buffers = 1,
+										   .vertex_attributes = attributes, .num_vertex_attributes = 3},
+					.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+					.rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL, .cull_mode = SDL_GPU_CULLMODE_NONE,
+										 .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE, .enable_depth_clip = true},
+					.multisample_state = {.sample_count = SDL_GPU_SAMPLECOUNT_1},
+					.target_info = {.color_target_descriptions = &target, .num_color_targets = 1},
+				});
+				SDL_ReleaseGPUShader(backend_device, deform_vertex);
+				if (!backend_draw.light_deform_pipelines[deform][blend])
+					backend_sdl_fail("Failed to create SDL GPU light deform pipeline", NULL);
+			}
+		}
+	}
+
+	/* Post-process lighting pipeline (fullscreen quad, 2 textures, no blending). */
+	SDL_GPUShader *lighting_vert = backend_sdl3_make_shader_code(true, 3);
+	SDL_GPUShader *lighting_frag = backend_sdl3_make_shader_code(false, 4);
+	SDL_GPUVertexBufferDescription lighting_buffer = {
+		.slot = 0, .pitch = sizeof(backend_lighting_vertex_t), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
+	};
+	SDL_GPUVertexAttribute lighting_attributes[] = {
+		{.location = 0, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, .offset = offsetof(backend_lighting_vertex_t, position)},
+		{.location = 1, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, .offset = offsetof(backend_lighting_vertex_t, uv)},
+	};
+	SDL_GPUColorTargetDescription lighting_target = {.format = backend_render_format};
+	backend_draw.lighting_pipeline = SDL_CreateGPUGraphicsPipeline(backend_device, &(SDL_GPUGraphicsPipelineCreateInfo){
+		.vertex_shader = lighting_vert,
+		.fragment_shader = lighting_frag,
+		.vertex_input_state = {.vertex_buffer_descriptions = &lighting_buffer, .num_vertex_buffers = 1,
+							   .vertex_attributes = lighting_attributes, .num_vertex_attributes = 2},
+		.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+		.rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL, .cull_mode = SDL_GPU_CULLMODE_NONE,
+							 .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE, .enable_depth_clip = true},
+		.multisample_state = {.sample_count = SDL_GPU_SAMPLECOUNT_1},
+		.target_info = {.color_target_descriptions = &lighting_target, .num_color_targets = 1},
+	});
+	SDL_ReleaseGPUShader(backend_device, lighting_vert);
+	SDL_ReleaseGPUShader(backend_device, lighting_frag);
+	if (!backend_draw.lighting_pipeline)
+		backend_sdl_fail("Failed to create SDL GPU lighting pipeline", NULL);
+	backend_draw.postprocess_sampler = SDL_CreateGPUSampler(backend_device, &(SDL_GPUSamplerCreateInfo){
+		.min_filter = SDL_GPU_FILTER_LINEAR, .mag_filter = SDL_GPU_FILTER_LINEAR,
+		.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR,
+		.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+		.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+		.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+	});
+	if (!backend_draw.postprocess_sampler)
+		backend_sdl_fail("Failed to create SDL GPU postprocess sampler", NULL);
+
+	/* Static fullscreen quad for postprocess lighting (avoid copy pass during active render pass). */
+	{
+		backend_lighting_vertex_t vertices[6] = {
+			{{-1.0f, -1.0f}, {0.0f, 1.0f}},
+			{{ 1.0f, -1.0f}, {1.0f, 1.0f}},
+			{{ 1.0f,  1.0f}, {1.0f, 0.0f}},
+			{{-1.0f, -1.0f}, {0.0f, 1.0f}},
+			{{ 1.0f,  1.0f}, {1.0f, 0.0f}},
+			{{-1.0f,  1.0f}, {0.0f, 0.0f}},
+		};
+		SDL_GPUTransferBuffer *transfer = SDL_CreateGPUTransferBuffer(backend_device, &(SDL_GPUTransferBufferCreateInfo){
+			.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = (Uint32)sizeof(vertices),
+		});
+		backend_draw.lighting_vertex_buffer = SDL_CreateGPUBuffer(backend_device, &(SDL_GPUBufferCreateInfo){
+			.usage = SDL_GPU_BUFFERUSAGE_VERTEX, .size = (Uint32)sizeof(vertices),
+		});
+		if (!transfer || !backend_draw.lighting_vertex_buffer)
+			backend_sdl_fail("Failed to create SDL GPU lighting quad buffer", NULL);
+		void *mapped = SDL_MapGPUTransferBuffer(backend_device, transfer, false);
+		if (!mapped)
+			backend_sdl_fail("Failed to map SDL GPU lighting quad buffer", NULL);
+		memcpy(mapped, vertices, sizeof(vertices));
+		SDL_UnmapGPUTransferBuffer(backend_device, transfer);
+		SDL_GPUCommandBuffer *commands = SDL_AcquireGPUCommandBuffer(backend_device);
+		SDL_GPUCopyPass *copy = commands ? SDL_BeginGPUCopyPass(commands) : NULL;
+		if (!commands || !copy)
+			backend_sdl_fail("Failed to upload SDL GPU lighting quad", NULL);
+		SDL_UploadToGPUBuffer(copy, &(SDL_GPUTransferBufferLocation){.transfer_buffer = transfer},
+							  &(SDL_GPUBufferRegion){.buffer = backend_draw.lighting_vertex_buffer, .size = (Uint32)sizeof(vertices)}, false);
+		SDL_EndGPUCopyPass(copy);
+		if (!SDL_SubmitGPUCommandBuffer(commands))
+			backend_sdl_fail("Failed to submit SDL GPU lighting quad upload", NULL);
+		SDL_ReleaseGPUTransferBuffer(backend_device, transfer);
+	}
+
 	SDL_ReleaseGPUShader(backend_device, vertex);
 	SDL_ReleaseGPUShader(backend_device, fragment);
 	uint8_t white[] = {255, 255, 255, 255};
@@ -596,16 +770,32 @@ static void backend_sdl3_draw_layer(SDL_GPUCommandBuffer *commands, SDL_GPURende
 	if (!backend_draw.vertex_count)
 		return;
 	SDL_BindGPUVertexBuffers(pass, 0, &(SDL_GPUBufferBinding){.buffer = backend_draw.vertex_buffer}, 1);
+	const bool light_pass = backend_draw.light_pass_draw && backend_draw.light_pipelines[0][0];
 	for (size_t i = 0; i < backend_draw.command_count; i++) {
 		const backend_draw_command_t *command = &backend_draw.commands[i];
 		if (command->layer != layer)
 			continue;
+		if (light_pass) {
+			/* Draw room light content first, then spine "#light" sources on top. */
+			if (backend_draw.light_draw_filter == 1 && command->light_source)
+				continue;
+			if (backend_draw.light_draw_filter == 2 && !command->light_source)
+				continue;
+		}
 		SDL_SetGPUViewport(pass, &command->viewport);
+		/* Light sources accumulate additively over the room light content. */
+		backend_blend_t blend = (light_pass && command->light_source) ? BACKEND_BLEND_ADD : command->blend;
 		if (command->deform) {
-			SDL_BindGPUGraphicsPipeline(pass, backend_draw.deform_pipelines[command->deform - 1][command->blend]);
+			SDL_GPUGraphicsPipeline *pipeline = light_pass
+				? backend_draw.light_deform_pipelines[command->deform - 1][blend]
+				: backend_draw.deform_pipelines[command->deform - 1][blend];
+			SDL_BindGPUGraphicsPipeline(pass, pipeline);
 			SDL_PushGPUVertexUniformData(commands, 0, command->deform_uniforms, sizeof(command->deform_uniforms));
 		} else {
-			SDL_BindGPUGraphicsPipeline(pass, backend_draw.pipelines[command->blend][command->lines ? 1 : 0]);
+			SDL_GPUGraphicsPipeline *pipeline = light_pass
+				? backend_draw.light_pipelines[blend][command->lines ? 1 : 0]
+				: backend_draw.pipelines[blend][command->lines ? 1 : 0];
+			SDL_BindGPUGraphicsPipeline(pass, pipeline);
 		}
 		SDL_BindGPUFragmentSamplers(pass, 0, &(SDL_GPUTextureSamplerBinding){
 			.texture = command->texture, .sampler = command->sampler,
@@ -617,6 +807,28 @@ static void backend_sdl3_draw_layer(SDL_GPUCommandBuffer *commands, SDL_GPURende
 			SDL_DrawGPUPrimitives(pass, command->count, 1, command->first, 0);
 		}
 	}
+}
+
+static void backend_sdl3_draw_lighting(SDL_GPUCommandBuffer *commands, SDL_GPURenderPass *pass,
+									   SDL_GPUTexture *color_map, SDL_GPUTexture *light_map,
+									   const backend_lighting_uniforms_t *uniforms,
+									   const SDL_GPUViewport *viewport) {
+	if (!backend_draw.lighting_pipeline || !color_map || !backend_draw.lighting_vertex_buffer)
+		return;
+	if (!light_map)
+		light_map = backend_draw.white;
+
+	float mvp[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+	SDL_SetGPUViewport(pass, viewport);
+	SDL_BindGPUGraphicsPipeline(pass, backend_draw.lighting_pipeline);
+	SDL_PushGPUVertexUniformData(commands, 0, mvp, sizeof(mvp));
+	SDL_PushGPUFragmentUniformData(commands, 0, uniforms, sizeof(*uniforms));
+	SDL_BindGPUVertexBuffers(pass, 0, &(SDL_GPUBufferBinding){.buffer = backend_draw.lighting_vertex_buffer}, 1);
+	SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[]){
+		{.texture = color_map, .sampler = backend_draw.postprocess_sampler},
+		{.texture = light_map, .sampler = backend_draw.postprocess_sampler},
+	}, 2);
+	SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
 }
 
 static void backend_sdl3_retire_texture(SDL_GPUTexture *texture) {
@@ -634,15 +846,25 @@ static void backend_sdl3_release_retired_textures(void) {
 }
 
 static void backend_sdl3_draw_shutdown(void) {
-	for (int blend = 0; blend < 3; blend++)
-		for (int lines = 0; lines < 2; lines++)
+	for (int blend = 0; blend < 4; blend++) {
+		for (int lines = 0; lines < 2; lines++) {
 			if (backend_draw.pipelines[blend][lines])
 				SDL_ReleaseGPUGraphicsPipeline(backend_device, backend_draw.pipelines[blend][lines]);
+			if (backend_draw.light_pipelines[blend][lines])
+				SDL_ReleaseGPUGraphicsPipeline(backend_device, backend_draw.light_pipelines[blend][lines]);
+		}
+		for (int deform = 0; deform < 2; deform++)
+			if (backend_draw.light_deform_pipelines[deform][blend])
+				SDL_ReleaseGPUGraphicsPipeline(backend_device, backend_draw.light_deform_pipelines[deform][blend]);
+	}
 	if (backend_draw.white) SDL_ReleaseGPUTexture(backend_device, backend_draw.white);
 	if (backend_draw.vertex_buffer) SDL_ReleaseGPUBuffer(backend_device, backend_draw.vertex_buffer);
 	if (backend_draw.transfer) SDL_ReleaseGPUTransferBuffer(backend_device, backend_draw.transfer);
 	if (backend_draw.index_buffer) SDL_ReleaseGPUBuffer(backend_device, backend_draw.index_buffer);
 	if (backend_draw.index_transfer) SDL_ReleaseGPUTransferBuffer(backend_device, backend_draw.index_transfer);
+	if (backend_draw.lighting_vertex_buffer) SDL_ReleaseGPUBuffer(backend_device, backend_draw.lighting_vertex_buffer);
+	if (backend_draw.postprocess_sampler) SDL_ReleaseGPUSampler(backend_device, backend_draw.postprocess_sampler);
+	if (backend_draw.lighting_pipeline) SDL_ReleaseGPUGraphicsPipeline(backend_device, backend_draw.lighting_pipeline);
 	free(backend_draw.indices);
 	free(backend_draw.pending_indices);
 	free(backend_draw.vertices);
@@ -650,7 +872,7 @@ static void backend_sdl3_draw_shutdown(void) {
 	free(backend_draw.commands);
 	free(backend_draw.viewports);
 	for (int deform = 0; deform < 2; deform++)
-		for (int blend = 0; blend < 3; blend++)
+		for (int blend = 0; blend < 4; blend++)
 			if (backend_draw.deform_pipelines[deform][blend])
 				SDL_ReleaseGPUGraphicsPipeline(backend_device, backend_draw.deform_pipelines[deform][blend]);
 	backend_sdl3_release_retired_textures();

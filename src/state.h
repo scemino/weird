@@ -1810,6 +1810,16 @@ typedef struct app_state_t {
 			color_t overlay_color;
 			float distortion;
 		} spyglass;
+		struct {
+			uint8_t enabled;
+			float ambient_factor[4];
+			float dynamic_factor[4];
+			float shadow_color[4];
+			float midtone_color[4];
+			float highlight_color[4];
+			float highlight_intensity;
+			float highlight_power;
+		} lighting;
 		uint8_t skip_render;
 		uint8_t entered_room;
 		ng_motor master_fade_color_motor;

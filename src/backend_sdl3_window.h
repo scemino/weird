@@ -1,7 +1,8 @@
 #include "backend_sdl3_imgui.h"
+#define MAX_LAYERS (11)
 
 static SDL_Window *backend_window;
-static SDL_GPUTexture *backend_target, *backend_scene_target, *backend_msaa, *backend_swapchain;
+static SDL_GPUTexture *backend_target, *backend_scene_target, *backend_light_target, *backend_msaa, *backend_swapchain;
 static SDL_GPUCommandBuffer *backend_commands;
 static SDL_GPURenderPass *backend_pass;
 static SDL_GPUTransferBuffer *backend_capture;
@@ -50,6 +51,11 @@ static void backend_renderer_setup(void) {
 		backend_sdl_fail("Failed to get swapchain format", NULL);
 	backend_sample_count = SDL_GPUTextureSupportsSampleCount(backend_device, backend_render_format, SDL_GPU_SAMPLECOUNT_4)
 							   ? SDL_GPU_SAMPLECOUNT_4 : SDL_GPU_SAMPLECOUNT_1;
+	backend_light_format_supported = SDL_GPUTextureSupportsFormat(backend_device, backend_light_format,
+																  SDL_GPU_TEXTURETYPE_2D,
+																  SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
+	if (!backend_light_format_supported)
+		fprintf(stderr, "[lighting] R16G16B16A16_FLOAT unsupported, using swapchain format for light target\n");
 }
 
 static void backend_imgui_setup(void) {
@@ -67,6 +73,7 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 		return;
 	if (backend_target) SDL_ReleaseGPUTexture(backend_device, backend_target);
 	if (backend_scene_target) SDL_ReleaseGPUTexture(backend_device, backend_scene_target);
+	if (backend_light_target) SDL_ReleaseGPUTexture(backend_device, backend_light_target);
 	if (backend_msaa) SDL_ReleaseGPUTexture(backend_device, backend_msaa);
 	backend_target = SDL_CreateGPUTexture(backend_device, &(SDL_GPUTextureCreateInfo){
 		.type = SDL_GPU_TEXTURETYPE_2D, .format = backend_render_format,
@@ -80,6 +87,13 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 		.width = width, .height = height, .layer_count_or_depth = 1, .num_levels = 1,
 		.sample_count = SDL_GPU_SAMPLECOUNT_1,
 	});
+	backend_light_target = SDL_CreateGPUTexture(backend_device, &(SDL_GPUTextureCreateInfo){
+		.type = SDL_GPU_TEXTURETYPE_2D,
+		.format = backend_light_format_supported ? backend_light_format : backend_render_format,
+		.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
+		.width = width, .height = height, .layer_count_or_depth = 1, .num_levels = 1,
+		.sample_count = SDL_GPU_SAMPLECOUNT_1,
+	});
 	backend_msaa = NULL;
 	if (backend_sample_count != SDL_GPU_SAMPLECOUNT_1) {
 		backend_msaa = SDL_CreateGPUTexture(backend_device, &(SDL_GPUTextureCreateInfo){
@@ -89,7 +103,7 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 			.sample_count = backend_sample_count,
 		});
 	}
-	if (!backend_target || !backend_scene_target ||
+	if (!backend_target || !backend_scene_target || !backend_light_target ||
 		(backend_sample_count != SDL_GPU_SAMPLECOUNT_1 && !backend_msaa))
 		backend_sdl_fail("Failed to create SDL GPU render target", NULL);
 	backend_target_width = width;
@@ -166,11 +180,129 @@ static void backend_render_layer(int layer) {
 		backend_sdl3_draw_layer(backend_commands, backend_pass, layer);
 }
 
-static void backend_render_effect(void) {
-	if (!backend_pass || !backend_postprocess_active)
+typedef struct backend_draw_capture_t {
+	backend_vertex_t *vertices, *pending;
+	size_t vertex_count, vertex_capacity, pending_count, pending_capacity;
+	Uint32 *indices, *pending_indices;
+	size_t index_count, index_capacity, pending_index_count, pending_index_capacity;
+	backend_draw_command_t *commands;
+	size_t command_count, command_capacity;
+} backend_draw_capture_t;
+
+static backend_draw_capture_t backend_light_capture;
+
+static void backend_render_light_target_begin(void) {
+	if (!backend_postprocess_active)
 		return;
-	SDL_EndGPURenderPass(backend_pass);
-	backend_pass = NULL;
+	if (backend_pass) {
+		SDL_EndGPURenderPass(backend_pass);
+		backend_pass = NULL;
+	}
+	/* Preserve scene draw commands (incl. layer -1) while recording light-only commands. */
+	backend_light_capture = (backend_draw_capture_t){
+		.vertices = backend_draw.vertices, .pending = backend_draw.pending,
+		.vertex_count = backend_draw.vertex_count, .vertex_capacity = backend_draw.vertex_capacity,
+		.pending_count = backend_draw.pending_count, .pending_capacity = backend_draw.pending_capacity,
+		.indices = backend_draw.indices, .pending_indices = backend_draw.pending_indices,
+		.index_count = backend_draw.index_count, .index_capacity = backend_draw.index_capacity,
+		.pending_index_count = backend_draw.pending_index_count, .pending_index_capacity = backend_draw.pending_index_capacity,
+		.commands = backend_draw.commands, .command_count = backend_draw.command_count, .command_capacity = backend_draw.command_capacity,
+	};
+	backend_draw.vertices = NULL; backend_draw.pending = NULL;
+	backend_draw.indices = NULL; backend_draw.pending_indices = NULL;
+	backend_draw.commands = NULL;
+	backend_draw.vertex_count = backend_draw.vertex_capacity = 0;
+	backend_draw.pending_count = backend_draw.pending_capacity = 0;
+	backend_draw.index_count = backend_draw.index_capacity = 0;
+	backend_draw.pending_index_count = backend_draw.pending_index_capacity = 0;
+	backend_draw.command_count = backend_draw.command_capacity = 0;
+	backend_draw.in_begin = false;
+	backend_draw.deform = 0;
+}
+
+static void backend_render_light_target_end(void) {
+	if (backend_commands && backend_light_target) {
+		backend_sdl3_upload(backend_commands);
+		SDL_GPUColorTargetInfo target = {
+			.texture = backend_light_target,
+			.load_op = SDL_GPU_LOADOP_CLEAR,
+			.store_op = SDL_GPU_STOREOP_STORE,
+			/* Light buffer: black = no light contribution. Light sprites draw into it. */
+			.clear_color = {0, 0, 0, 0},
+		};
+		SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(backend_commands, &target, 1, NULL);
+		if (!pass)
+			backend_sdl_fail("Failed to begin SDL GPU light pass", NULL);
+		backend_draw.light_pass_draw = true;
+		/* Room light content first, then spine "#light" sources accumulated on top. */
+		backend_draw.light_draw_filter = 1;
+		for (int32_t layer = MAX_LAYERS; layer >= 0; layer--)
+			backend_sdl3_draw_layer(backend_commands, pass, layer);
+		backend_draw.light_draw_filter = 2;
+		for (int32_t layer = MAX_LAYERS; layer >= 0; layer--)
+			backend_sdl3_draw_layer(backend_commands, pass, layer);
+		backend_draw.light_draw_filter = 0;
+		backend_draw.light_pass_draw = false;
+		SDL_EndGPURenderPass(pass);
+	}
+
+	/* Restore scene draw commands. */
+	free(backend_draw.vertices); free(backend_draw.pending);
+	free(backend_draw.indices); free(backend_draw.pending_indices);
+	free(backend_draw.commands);
+	backend_draw.vertices = backend_light_capture.vertices;
+	backend_draw.pending = backend_light_capture.pending;
+	backend_draw.vertex_count = backend_light_capture.vertex_count;
+	backend_draw.vertex_capacity = backend_light_capture.vertex_capacity;
+	backend_draw.pending_count = backend_light_capture.pending_count;
+	backend_draw.pending_capacity = backend_light_capture.pending_capacity;
+	backend_draw.indices = backend_light_capture.indices;
+	backend_draw.pending_indices = backend_light_capture.pending_indices;
+	backend_draw.index_count = backend_light_capture.index_count;
+	backend_draw.index_capacity = backend_light_capture.index_capacity;
+	backend_draw.pending_index_count = backend_light_capture.pending_index_count;
+	backend_draw.pending_index_capacity = backend_light_capture.pending_index_capacity;
+	backend_draw.commands = backend_light_capture.commands;
+	backend_draw.command_count = backend_light_capture.command_count;
+	backend_draw.command_capacity = backend_light_capture.command_capacity;
+	memset(&backend_light_capture, 0, sizeof(backend_light_capture));
+
+	/* Re-upload restored scene geometry for layer -1 / subsequent draws. */
+	backend_sdl3_upload(backend_commands);
+}
+
+/* Lighting contract used by the game loop. */
+static void backend_lighting_configure(bool enabled, const backend_lighting_params_t *params) {
+	backend_draw.lighting_enabled = enabled;
+	if (!enabled)
+		return;
+	memcpy(backend_draw.lighting_uniforms.ambient_factor, params->ambient, sizeof(params->ambient));
+	memcpy(backend_draw.lighting_uniforms.dynamic_factor, params->dynamic, sizeof(params->dynamic));
+	memcpy(backend_draw.lighting_uniforms.shadow_color, params->shadow, sizeof(params->shadow));
+	memcpy(backend_draw.lighting_uniforms.midtone_color, params->midtone, sizeof(params->midtone));
+	memcpy(backend_draw.lighting_uniforms.highlight_color, params->highlight, sizeof(params->highlight));
+	backend_draw.lighting_uniforms.highlight_intensity = params->highlight_intensity;
+	backend_draw.lighting_uniforms.highlight_power = params->highlight_power;
+}
+
+static bool backend_lighting_begin(void) {
+	if (!backend_draw.lighting_enabled || !backend_postprocess_active)
+		return false;
+	backend_render_light_target_begin();
+	return true;
+}
+
+static void backend_lighting_end(void) {
+	backend_render_light_target_end();
+}
+
+static void backend_render_effect(void) {
+	if (!backend_postprocess_active)
+		return;
+	if (backend_pass) {
+		SDL_EndGPURenderPass(backend_pass);
+		backend_pass = NULL;
+	}
 	SDL_GPUColorTargetInfo target = {
 		.texture = backend_target,
 		.load_op = SDL_GPU_LOADOP_CLEAR,
@@ -180,7 +312,14 @@ static void backend_render_effect(void) {
 	backend_pass = SDL_BeginGPURenderPass(backend_commands, &target, 1, NULL);
 	if (!backend_pass)
 		backend_sdl_fail("Failed to begin SDL GPU postprocess output pass", NULL);
-	backend_sdl3_draw_layer(backend_commands, backend_pass, -2);
+
+	if (backend_draw.lighting_enabled) {
+		SDL_GPUViewport viewport = {0, 0, (float)backend_target_width, (float)backend_target_height, 0, 1};
+		backend_sdl3_draw_lighting(backend_commands, backend_pass, backend_scene_target, backend_light_target,
+								   &backend_draw.lighting_uniforms, &viewport);
+	} else {
+		backend_sdl3_draw_layer(backend_commands, backend_pass, -2);
+	}
 }
 
 static void backend_imgui_render(void) {
@@ -213,8 +352,9 @@ static void backend_render_end(void) {
 			SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(backend_commands);
 			if (!copy)
 				backend_sdl_fail("Failed to begin screenshot download", NULL);
+			SDL_GPUTexture *capture_texture = backend_target;
 			SDL_DownloadFromGPUTexture(copy, &(SDL_GPUTextureRegion){
-				.texture = backend_target, .w = backend_target_width, .h = backend_target_height, .d = 1,
+				.texture = capture_texture, .w = backend_target_width, .h = backend_target_height, .d = 1,
 			}, &(SDL_GPUTextureTransferInfo){.transfer_buffer = backend_capture});
 			SDL_EndGPUCopyPass(copy);
 			backend_capture_width = backend_target_width;

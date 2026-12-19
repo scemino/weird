@@ -72,6 +72,13 @@ static void app_state_init(void) {
 	state->wb_edge_sliding_margin = 10.0f;
 	state->wb_edge_sliding_deadzone = 5.0f;
 
+	state->scene.lighting.midtone_color[0] = 1.0f;
+	state->scene.lighting.midtone_color[1] = 1.0f;
+	state->scene.lighting.midtone_color[2] = 1.0f;
+	state->scene.lighting.midtone_color[3] = 1.0f;
+	state->scene.lighting.highlight_intensity = 1.0f;
+	state->scene.lighting.highlight_power = 4.0f;
+
 	state->cached_render_quality = -1;
 	state->default_prefs.name = NG_STRING("Prefs.json");
 	state->private_prefs.name = NG_STRING("Save.dat");
@@ -938,10 +945,29 @@ static void app_frame(void) {
 	PHASE("font_flush", font_flush());
 
 	// render
-	uint8_t postprocess = state->scene.distortion.enabled || state->scene.spyglass.enabled;
+	uint8_t postprocess = state->scene.distortion.enabled || state->scene.spyglass.enabled || state->scene.lighting.enabled;
+	bool lighting_active = state->scene.lighting.enabled && !state->scene.distortion.enabled && !state->scene.spyglass.enabled;
+	backend_lighting_params_t lighting_params = {0};
+	if (lighting_active) {
+		memcpy(lighting_params.ambient, state->scene.lighting.ambient_factor, sizeof(lighting_params.ambient));
+		memcpy(lighting_params.dynamic, state->scene.lighting.dynamic_factor, sizeof(lighting_params.dynamic));
+		memcpy(lighting_params.shadow, state->scene.lighting.shadow_color, sizeof(lighting_params.shadow));
+		memcpy(lighting_params.midtone, state->scene.lighting.midtone_color, sizeof(lighting_params.midtone));
+		memcpy(lighting_params.highlight, state->scene.lighting.highlight_color, sizeof(lighting_params.highlight));
+		lighting_params.highlight_intensity = state->scene.lighting.highlight_intensity;
+		lighting_params.highlight_power = state->scene.lighting.highlight_power;
+	}
+	backend_lighting_configure(lighting_active, &lighting_params);
 	if (postprocess) {
 		backend_render_begin_postprocess();
-		scene_render_postprocess();
+		if (state->scene.distortion.enabled || state->scene.spyglass.enabled)
+			scene_render_postprocess();
+		/* Run light pass first so light-only attachments are discovered and can be excluded
+		 * from the color pass (separate target, order does not affect compositing). */
+		if (backend_lighting_begin()) {
+			scene_render_light_entities();
+			backend_lighting_end();
+		}
 		backend_render_prepare();
 		for (int32_t layer = MAX_LAYERS; layer >= 0; layer--)
 			backend_render_layer(layer);
@@ -957,6 +983,7 @@ static void app_frame(void) {
 	if (state->save.pending == 1)
 		backend_request_screenshot();
 	backend_render_end();
+
 
 	if(state->save.pending == 1) {
 		state->save.pending = 0;

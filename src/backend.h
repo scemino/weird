@@ -12,6 +12,7 @@ typedef struct backend_mip_t {
 
 typedef enum backend_blend_t {
 	BACKEND_BLEND_NORMAL,
+	BACKEND_BLEND_MULTIPLY,
 	BACKEND_BLEND_ADD,
 	BACKEND_BLEND_SCREEN,
 } backend_blend_t;
@@ -20,6 +21,17 @@ typedef enum backend_deform_kind_t {
 	BACKEND_DEFORM_FOLIAGE,
 	BACKEND_DEFORM_WRITHING,
 } backend_deform_kind_t;
+
+/* Post-process lighting parameters (PostProcessLighting uniforms). */
+typedef struct backend_lighting_params_t {
+	float ambient[4];
+	float dynamic[4];
+	float shadow[4];
+	float midtone[4];
+	float highlight[4];
+	float highlight_intensity;
+	float highlight_power;
+} backend_lighting_params_t;
 
 // Constants of the original FoliageVertex / WrithingVertex shaders that follow color (20 floats):
 // Foliage: time[0..3], speed[4..7], weight[8..11], offset[12..15], sway[16], shear[17]

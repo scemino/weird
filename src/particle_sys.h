@@ -957,6 +957,28 @@ static uint8_t ps_render_group_is_enabled(uint32_t group) {
 	return id < kGGMaxRenderGroups && ps_render_group_state[id] > 0;
 }
 
+static void ps_render_group_enable(uint32_t group, int enabled) {
+	uint32_t id = group & kGGRenderGroupID;
+	if (id < kGGMaxRenderGroups)
+		ps_render_group_state[id] = enabled ? 1 : 0;
+}
+
+static void ps_render_group_enable_only(uint32_t group) {
+	for (uint32_t i = 0; i < kGGMaxRenderGroups; i++)
+		ps_render_group_state[i] = 0;
+	ps_render_group_enable(group, 1);
+}
+
+static void ps_render_group_restore_default(void) {
+	for (uint32_t i = 0; i < kGGMaxRenderGroups; i++)
+		ps_render_group_state[i] = 0;
+	ps_render_group_state[kGGRenderGroupDefault] = 1;
+}
+
+static uint8_t ps_rendering_light_pass(void) {
+	return ps_render_group_state[kGGRenderGroupLight] > 0 && ps_render_group_state[kGGRenderGroupDefault] == 0;
+}
+
 static void particle_emitter_render_self(particle_emitter_t *self) {
 	emitter_template_t *tmpl = self->emitter_template;
 	if (self->particle_count == 0 || self->hidden || !tmpl) {
@@ -967,6 +989,12 @@ static void particle_emitter_render_self(particle_emitter_t *self) {
 		return;
 	}
 
+	/* Light pass should only render light-group particles into the light buffer. */
+	if (ps_rendering_light_pass()) {
+		uint32_t id = self->render_group & kGGRenderGroupID;
+		if (id != kGGRenderGroupLight && !(self->render_group & kGGMultipleRenderGroups))
+			return;
+	}
 	if (!ps_render_group_is_enabled(self->render_group)) {
 		return;
 	}
@@ -977,6 +1005,8 @@ static void particle_emitter_render_self(particle_emitter_t *self) {
 		blend = BACKEND_BLEND_ADD;
 	} else if (sd.size >= 6 && memcmp(sd.data, "Screen", 6) == 0) {
 		blend = BACKEND_BLEND_SCREEN;
+	} else {
+		fprintf(stderr, "Unknown blend mode in shader descriptor: %.*s\n", (int)sd.size, sd.data);
 	}
 	backend_set_blend(blend);
 	backend_enable_texture();

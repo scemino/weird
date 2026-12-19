@@ -11,10 +11,13 @@ with tempfile.TemporaryDirectory() as directory:
     shaders = {}
     for name, stage, profile in (("backend_sdl3", "vert", "vs_6_0"), ("backend_sdl3", "frag", "ps_6_0"),
                                  ("backend_sdl3_foliage", "vert", "vs_6_0"),
-                                 ("backend_sdl3_writhing", "vert", "vs_6_0")):
+                                 ("backend_sdl3_writhing", "vert", "vs_6_0"),
+                                 ("backend_sdl3_lighting", "vert", "vs_6_0"),
+                                 ("backend_sdl3_lighting", "frag", "ps_6_0")):
         source = root / f"{name}.{stage}.glsl"
         prefix = {"backend_sdl3": "backend", "backend_sdl3_foliage": "backend_foliage",
-                  "backend_sdl3_writhing": "backend_writhing"}[name]
+                  "backend_sdl3_writhing": "backend_writhing",
+                  "backend_sdl3_lighting": "backend_lighting"}[name]
         spirv = temp / f"{name}.{stage}.spv"
         msl = temp / f"{name}.{stage}.msl"
         hlsl = temp / f"{name}.{stage}.hlsl"

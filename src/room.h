@@ -47,12 +47,13 @@ static backend_texture_t ng_load_ktx_data(ng_pack_data data, ng_string_t label) 
 		0x31, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A};
 	int size = 0;
 	char *ptr = (char *)(data.data);
+	char *decoded_ptr = NULL; /* only the zlib decoder allocates; pack data lives in an arena */
 	if (memcmp(ktx1Identifier, ptr, 12)) {
 		ptr = stbi_zlib_decode_noheader_malloc(ptr + 2, (int)(data.size), &size);
+		decoded_ptr = ptr;
 	} else {
 		size = (int)data.size;
 	}
-	char *original_ptr = ptr;
 	KTXTextureHeader *header = (KTXTextureHeader *)ptr;
 	ptr = (char *)ptr + sizeof(KTXTextureHeader);
 	bool isKTX1 = memcmp(ktx1Identifier, header->identifier, 12) == 0;
@@ -62,10 +63,12 @@ static backend_texture_t ng_load_ktx_data(ng_pack_data data, ng_string_t label) 
 		while (kvBytesRead < header->bytesOfKeyValueData) {
 			uint32_t kvCount = *(uint32_t *)ptr;
 			ptr += 4;
-			// Align to 4 bytes boundary.
-			if (kvCount & 0x03)
-				kvCount = (kvCount + 0x04) & (uint8_t)~0x03;
 			ptr += kvCount;
+			kvBytesRead += 4 + kvCount;
+			// Align to 4 bytes boundary.
+			uint32_t pad = (uint32_t)((4 - (kvCount & 3)) & 3);
+			ptr += pad;
+			kvBytesRead += pad;
 		}
 
 		backend_mip_t mips[BACKEND_MAX_MIP_LEVELS] = {0};
@@ -79,11 +82,10 @@ static backend_texture_t ng_load_ktx_data(ng_pack_data data, ng_string_t label) 
 			uint32_t levelSizeInBytes = *(uint32_t *)ptr;
 			ptr += 4;
 			// But this size must also align to a four byte boundary.
-			if (levelSizeInBytes & 0x03)
-				levelSizeInBytes = (levelSizeInBytes + 0x04) & 0x03;
+			uint32_t alignedSizeInBytes = (levelSizeInBytes + 3u) & ~3u;
 
 			mips[mip_index] = (backend_mip_t){.data = ptr, .size = (size_t)(levelSizeInBytes)};
-			ptr += levelSizeInBytes;
+			ptr += alignedSizeInBytes;
 		}
 
 		char c_label[256];
@@ -91,7 +93,8 @@ static backend_texture_t ng_load_ktx_data(ng_pack_data data, ng_string_t label) 
 		backend_texture_t texture = backend_texture_create((int)header->pixelWidth, (int)header->pixelHeight,
 														   (int)header->numberOfMipmapLevels,
 														   BACKEND_PIXELFORMAT_BC7, mips, c_label);
-		free(original_ptr);
+		if (decoded_ptr)
+			free(decoded_ptr);
 		return texture;
 	}
 	fprintf(stderr, "Invalid KTX image: %.*s\n", (int)label.size, label.data);
@@ -151,6 +154,7 @@ static backend_texture_t ng_load_ktx(ng_string_t name) {
 	if (!entry) {
 		uint64_t temp_arena_pos = arena_pos(state->temp_arena);
 		ng_pack_data data = ng_packs_read(state->temp_arena, name);
+
 		texture = ng_load_ktx_data(data, name);
 		arena_restore(state->temp_arena, temp_arena_pos);
 		ng_image_entry_value value = (ng_image_entry_value){texture, state->game.game_time};
@@ -526,7 +530,7 @@ static void room_create_objects(arena_t *arena, ng_room *room) {
 		obj->alpha_motor.float_value = ng_dict_float_or(ng_dict(j_entt), NG_STRING("alpha"), 1.0f);
 		obj->hidden = 0;
 		obj->use_lighting = ng_dict_int_or(ng_dict(j_entt), NG_STRING("lighting"), 0);
-		// TODO: obj->render_group = ng_dict_int_or(ng_dict(j_entt), NG_STRING("renderGroup"), 0);
+		obj->render_group = (uint8_t)ng_dict_int_or(ng_dict(j_entt), NG_STRING("renderGroup"), 0);
 
 		if (obj->type == ENTITY_TYPE_SPOT) {
 			ng_point_t use_pos = ng_use_pos(obj);
@@ -1084,6 +1088,34 @@ static color_t room_actor_lighting(ng_room* this, entity_t* actor) {
     return out;
 }
 
+
+/* Defined in particle_sys.h, included later; the render-group state tells which pass we are in. */
+static uint8_t ps_rendering_light_pass(void);
+
+static uint8_t room_entity_render_enabled(entity_t *entity) {
+	(void)entity;
+	/* Traverse all entities in both passes; body/attachment filtering decides what draws. */
+	return 1;
+}
+
+static uint8_t room_entity_body_render_enabled(entity_t *entity) {
+	uint32_t group = entity ? entity->render_group : 0;
+	uint32_t id = group & kGGRenderGroupID;
+	if (ps_rendering_light_pass()) {
+		/* Only the Light render group is active in the original light pass. Actor skeletons are
+		 * traversed so their light slots (named "#light") can be drawn into the light buffer. */
+		if (id == kGGRenderGroupLight)
+			return 1;
+		if (entity && entity->type == ENTITY_TYPE_ACTOR && entity->spine)
+			return 1;
+		return 0;
+	}
+	/* During the lighting postprocess, explicit Light-group bodies render only into the light buffer. */
+	if (state && state->scene.lighting.enabled && !state->scene.distortion.enabled && !state->scene.spyglass.enabled &&
+		id == kGGRenderGroupLight)
+		return 0;
+	return 1;
+}
 static void room_render_layer(ng_room *room, sort_entity_t *entities, int32_t layer, ng_point_t camera_pos) {
 	backend_push_matrix();
 
@@ -1131,7 +1163,7 @@ static void room_render_layer(ng_room *room, sort_entity_t *entities, int32_t la
 
 	// draw layer background
 	backend_layer(layer);
-	if (!room->layer_hidden[layer]) {
+	if (!ps_rendering_light_pass() && !room->layer_hidden[layer]) {
 		for (ng_image *img = layer_image; img; img = img->next) {
 			gfx_draw_sprite(img, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
 		}
@@ -1145,14 +1177,17 @@ static void room_render_layer(ng_room *room, sort_entity_t *entities, int32_t la
 			entity_t *entity = entities[obj_index].e;
 			if (entity->screen_space || (entity->layer + 5) != layer)
 				continue;
+			if (!room_entity_render_enabled(entity))
+				continue;
 
 			color_t color = entity->color;
-			if(entity->use_lighting) {
+			if (!ps_rendering_light_pass() && entity->use_lighting) {
 				color = room_actor_lighting(room, entity);
 			}
 
 			obj_render_attachments(entity, 0x8000, color);
-			obj_render(entity, color);
+			if (room_entity_body_render_enabled(entity))
+				obj_render(entity, color);
 			obj_render_attachments(entity, 0x1000, color);
 		}
 	}
@@ -1200,14 +1235,17 @@ static void room_render(ng_room *room, ng_point_t camera_pos) {
 		entity_t *entity = nodes[obj_index].e;
 		if (entity->screen_space || entity->layer)
 			continue;
+		if (!room_entity_render_enabled(entity))
+			continue;
 
 		color_t color = entity->color;
-		if(entity->use_lighting) {
+		if (!ps_rendering_light_pass() && entity->use_lighting) {
 			color = room_actor_lighting(room, entity);
 		}
 			
 		obj_render_attachments(entity, 0x8000, color);
-		obj_render(entity, color);
+		if (room_entity_body_render_enabled(entity))
+			obj_render(entity, color);
 		obj_render_attachments(entity, 0x1000, color);
 	}
 

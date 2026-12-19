@@ -374,9 +374,46 @@ static int32_t cmdJoystickVibrate(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
+static inline float ng_color_channel_u32(uint32_t c, int shift) {
+	return ((c >> shift) & 0xFF) / 255.0f;
+}
+
+static void ng_color4_from_u32_arg(ng_value_t arg, float out[4], const float def[4]) {
+	if (arg.type == NGNull) {
+		memcpy(out, def, sizeof(float) * 4);
+		return;
+	}
+	uint32_t c = (uint32_t)to_int(arg);
+	out[0] = ng_color_channel_u32(c, 16);
+	out[1] = ng_color_channel_u32(c, 8);
+	out[2] = ng_color_channel_u32(c, 0);
+	out[3] = ng_color_channel_u32(c, 24);
+}
+
 static int32_t cmdLightingFilter(dink_thread_t *thread, uint32_t num_params) {
-	fprintf(stderr, "TODO: lightingFilter\n");
-	vm_dump_callstack(thread);
+	if (num_params == 1) {
+		state->scene.lighting.enabled = to_int(vm_get(thread, 0)) != 0;
+		return 0;
+	}
+	if (num_params == 3) {
+		state->scene.lighting.enabled = to_int(vm_get(thread, 0)) != 0;
+		ng_color4_from_u32_arg(vm_get(thread, 1), state->scene.lighting.ambient_factor, state->scene.lighting.ambient_factor);
+		ng_color4_from_u32_arg(vm_get(thread, 2), state->scene.lighting.dynamic_factor, state->scene.lighting.dynamic_factor);
+		return 0;
+	}
+	if (num_params != 8) {
+		// erreur / aide comme dans l'original
+		return -1;
+	}
+
+	state->scene.lighting.enabled = to_int(vm_get(thread, 0)) != 0;
+	ng_color4_from_u32_arg(vm_get(thread, 1), state->scene.lighting.ambient_factor, state->scene.lighting.ambient_factor);
+	ng_color4_from_u32_arg(vm_get(thread, 2), state->scene.lighting.dynamic_factor, state->scene.lighting.dynamic_factor);
+	ng_color4_from_u32_arg(vm_get(thread, 3), state->scene.lighting.shadow_color, state->scene.lighting.shadow_color);
+	ng_color4_from_u32_arg(vm_get(thread, 4), state->scene.lighting.midtone_color, state->scene.lighting.midtone_color);
+	ng_color4_from_u32_arg(vm_get(thread, 5), state->scene.lighting.highlight_color, state->scene.lighting.highlight_color);
+	state->scene.lighting.highlight_intensity = to_float(vm_get(thread, 6));
+	state->scene.lighting.highlight_power = to_float(vm_get(thread, 7));
 	return 0;
 }
 

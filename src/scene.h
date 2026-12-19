@@ -152,6 +152,37 @@ static void scene_render_saylines(void) {
 	backend_pop_matrix();
 }
 
+static void ps_render_group_enable(uint32_t group, int enabled);
+static void ps_render_group_enable_only(uint32_t group);
+static void ps_render_group_restore_default(void);
+static uint8_t ps_rendering_light_pass(void);
+
+static uint8_t scene_entity_light_render_enabled(entity_t *entity) {
+	(void)entity;
+	/* Traverse all entities so light-group emitters attached to normal entities can render. */
+	return 1;
+}
+
+static uint8_t scene_entity_body_render_enabled(entity_t *entity) {
+	if (!entity) return 0;
+	uint32_t group = entity->render_group;
+	uint32_t id = group & kGGRenderGroupID;
+	if (ps_rendering_light_pass()) {
+		/* Only the Light render group is active in the original light pass. Actor skeletons are
+		 * traversed so their light slots (named "#light") can be drawn into the light buffer. */
+		if (id == kGGRenderGroupLight)
+			return 1;
+		if (entity->type == ENTITY_TYPE_ACTOR && entity->spine)
+			return 1;
+		return 0;
+	}
+	/* During the lighting postprocess, explicit Light-group bodies render only into the light buffer. */
+	if (state && state->scene.lighting.enabled && !state->scene.distortion.enabled && !state->scene.spyglass.enabled &&
+		id == kGGRenderGroupLight)
+		return 0;
+	return 1;
+}
+
 static void scene_render_screen_entities(void) {
 	if (state->scene.screen_entities_count == 0)
 		return;
@@ -162,9 +193,12 @@ static void scene_render_screen_entities(void) {
 		entity_t *entity = state->scene.screen_entities[i];
 		if (!entity)
 			continue;
+		if (!scene_entity_light_render_enabled(entity))
+			continue;
 
 		obj_render_attachments(entity, 0x8000, default_color);
-		obj_render(entity, default_color);
+		if (scene_entity_body_render_enabled(entity))
+			obj_render(entity, default_color);
 		obj_render_attachments(entity, 0x1000, default_color);
 	}
 }
@@ -188,6 +222,23 @@ static void scene_render_room(void) {
 
 	room_render(state->scene.room, camera_pos);
 	backend_pop_matrix();
+}
+
+static void scene_render_light_entities(void) {
+	/* Mirrors original: enable light render group, renderRoom + renderScreenEntities. */
+	ng_point_t screen_size;
+	scene_screen_size(&screen_size, LAYOUT_POINTS);
+
+	backend_projection();
+	backend_identity();
+	backend_ortho(0.0f, screen_size.x, 0.0f, screen_size.y, -1.0f, 1.0f);
+	backend_modelview();
+	backend_identity();
+
+	ps_render_group_enable_only(kGGRenderGroupLight);
+	scene_render_room();
+	scene_render_screen_entities();
+	ps_render_group_restore_default();
 }
 
 static void scene_render_images(int sort) {

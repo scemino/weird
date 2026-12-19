@@ -49,6 +49,7 @@ static void ps_render_group(particle_system_t *self, uint32_t render_group);
 static void ps_particle_system_color(particle_system_t *self, color_t color);
 static void particle_emitter_setup_arrays(particle_emitter_t *e);
 static void ps_particle_system_render(particle_system_t *self, ng_point_t pos);
+static uint8_t ps_rendering_light_pass(void);
 static int32_t ps_emitter_type(particle_system_t *self, int32_t type);
 static float room_wind_rotation(const ng_room *self, const ng_point_t *factor);
 static void ps_particle_system_position(particle_system_t *self, ng_point_t pos, ng_point_t scale, float angle);
@@ -1379,7 +1380,9 @@ static void obj_create_emitter(entity_t *e, uint32_t slot) {
 	particle_system_t *particle_system = ps_new_with_name(e->emitter_data.name, 0);
 	e->attached_emitters[slot].emitter = particle_system;
 
-	ps_render_group(particle_system, e->render_group);
+	/* Preserve emitter template renderGroup unless the entity overrides it. */
+	if (e->render_group)
+		ps_render_group(particle_system, e->render_group);
 	ps_emitter_type(particle_system, e->emitter_data.type);
 
 	uint32_t emitter_count = ng_arrlenu(particle_system->emitters);
@@ -1636,40 +1639,43 @@ static void obj_render_attachments(entity_t *e, uint32_t type, color_t room_colo
 	// -------------------------------------------------------------------------
 	// Render Attached UI / Speech Images (GameImage)
 	// -------------------------------------------------------------------------
-	ng_point_t scr_size;
-	scene_screen_size(&scr_size, LAYOUT_POINTS);
+	if (!ps_rendering_light_pass()) {
+		ng_point_t scr_size;
+		scene_screen_size(&scr_size, LAYOUT_POINTS);
 
-	for (int i = 0; i < MAX_ATTACHED_IMAGES; ++i) {
-		attached_image_t *att = &e->attached_images[i];
-		if (att->image && (att->flags & type)) {
-			// Calculate image world position
-			ng_point_t img_pos;
-			img_pos.x = e->offset.x + e->pos.x + e->render_offset.x + att->offset.x;
-			img_pos.y = e->offset.y + e->pos.y + e->render_offset.y + (att->offset.y * e->scale.y);
+		for (int i = 0; i < MAX_ATTACHED_IMAGES; ++i) {
+			attached_image_t *att = &e->attached_images[i];
+			if (att->image && (att->flags & type)) {
+				// Calculate image world position
+				ng_point_t img_pos;
+				img_pos.x = e->offset.x + e->pos.x + e->render_offset.x + att->offset.x;
+				img_pos.y = e->offset.y + e->pos.y + e->render_offset.y + (att->offset.y * e->scale.y);
 
-			// Project to screen space
-			ng_point_t screen_pos = room_to_screen(img_pos, CAM_OPT_TRANSLATE);
+				// Project to screen space
+				ng_point_t screen_pos = room_to_screen(img_pos, CAM_OPT_TRANSLATE);
 
-			// Clamp position inside safe sayline margins if flag 0x100000 is active
-			if (!(att->flags & FLAG_CLAMP_SAYLINE_MARGIN)) {
-				float half_w = att->image_size.x * 0.5f;
-				float half_h = att->image_size.y * 0.5f;
+				// Clamp position inside safe sayline margins if flag 0x100000 is active
+				if (!(att->flags & FLAG_CLAMP_SAYLINE_MARGIN)) {
+					float half_w = att->image_size.x * 0.5f;
+					float half_h = att->image_size.y * 0.5f;
 
-				float min_x = state->settings.SAFE_SAYLINE_MARGIN.x;
-				float max_x = scr_size.x - state->settings.SAFE_SAYLINE_MARGIN.x;
-				screen_pos.x = NG_CLAMP(screen_pos.x, min_x + half_w, max_x - half_w);
+					float min_x = state->settings.SAFE_SAYLINE_MARGIN.x;
+					float max_x = scr_size.x - state->settings.SAFE_SAYLINE_MARGIN.x;
+					screen_pos.x = NG_CLAMP(screen_pos.x, min_x + half_w, max_x - half_w);
 
-				float min_y = state->settings.SAFE_SAYLINE_MARGIN.y;
-				float max_y = scr_size.y - state->settings.SAFE_SAYLINE_MARGIN.y;
-				screen_pos.y = NG_CLAMP(screen_pos.y, min_y + half_h, max_y - half_h);
+					float min_y = state->settings.SAFE_SAYLINE_MARGIN.y;
+					float max_y = scr_size.y - state->settings.SAFE_SAYLINE_MARGIN.y;
+					screen_pos.y = NG_CLAMP(screen_pos.y, min_y + half_h, max_y - half_h);
+				}
+
+				// Set matrix to screen space translation & render
+				backend_push_matrix();
+				backend_identity();
+				backend_translate(screen_pos.x, screen_pos.y, 0.0f);
+				color_t img_color = ps_rendering_light_pass() ? (color_t){1.0f, 1.0f, 1.0f, 1.0f} : e->color;
+				gfx_draw_image(att->image, (ng_point_t){0, 0}, e->entity_flipped_x, img_color);
+				backend_pop_matrix();
 			}
-
-			// Set matrix to screen space translation & render
-			backend_push_matrix();
-			backend_identity();
-			backend_translate(screen_pos.x, screen_pos.y, 0.0f);
-			gfx_draw_image(att->image, (ng_point_t){0, 0}, e->entity_flipped_x, e->color);
-			backend_pop_matrix();
 		}
 	}
 
@@ -1864,13 +1870,19 @@ static void obj_render(entity_t *entity, color_t room_color) {
 	backend_rotate(backend_radians(entity->rotate_motor.float_value + entity->room_rotation), 0, 0, 1);
 	gfx_skew(entity->skew.x, entity->skew.y);
 
-	if (entity->color.r != 1.0f) {
-		room_color.r = entity->color.r;
-		room_color.g = entity->color.g;
-		room_color.b = entity->color.b;
+	uint32_t _rgid = entity->render_group & kGGRenderGroupID;
+	uint8_t _is_light_entity = (_rgid == kGGRenderGroupLight);
+	if (ps_rendering_light_pass() || _is_light_entity) {
+		/* Light sprites use authored entity color; do not modulate by room/actor ambient tint. */
+		room_color = entity->color;
+	} else {
+		if (entity->color.r != 1.0f) {
+			room_color.r = entity->color.r;
+			room_color.g = entity->color.g;
+			room_color.b = entity->color.b;
+		}
+		room_color.a = entity->color.a;
 	}
-
-	room_color.a = entity->color.a;
 
     if(!entity->hidden && !entity->deleted && entity->sprite) {
         if (!entity->deform_resolved)
@@ -3090,7 +3102,7 @@ static entity_t *obj_new_with_dict(ng_string_t key, ng_dictionary_t *d, ng_strin
 	e->alpha_motor.float_value = e->color.a;
 	e->hidden = false;
 	e->use_lighting = (uint8_t)ng_dict_int_or(d, NG_STRING("lighting"), 0);
-	e->render_group = ng_dict_int_or(d, NG_STRING("renderGroup"), 0);
+	e->render_group = (uint8_t)ng_dict_int_or(d, NG_STRING("renderGroup"), 0);
 	e->spine = ng_dict_int_or(d, NG_STRING("spine"), 0);
 
 	e->type = ENTITY_TYPE_OBJECT; // 2
