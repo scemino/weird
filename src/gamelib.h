@@ -553,8 +553,13 @@ static int32_t cmd_overlay_lightning(dink_thread_t *thread, uint32_t num_params)
 }
 
 static int32_t cmd_font_prop(dink_thread_t *thread, uint32_t num_params) {
-	fprintf(stderr, "TODO: fontProp\n");
-	vm_dump_callstack(thread);
+	(void)num_params;
+	ng_font_t *font = ng_ptr(vm_get(thread, 0));
+	ng_string_t prop = ng_str(vm_get(thread, 1));
+	if(str_cequals(prop, "height")) {
+		vm_push(thread, ng_integer(font->line_spacing));
+		return 1;
+	}
 	return 0;
 }
 
