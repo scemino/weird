@@ -364,7 +364,7 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 * [ ] imageName
 * [ ] imageTextOutline
 * [ ] imageAlign
-* [ ] buttonAdjust
+* [x] buttonAdjust
 * [x] imageOffsetNoise
 * [x] findButtonAt
 * [x] createImage

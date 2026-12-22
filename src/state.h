@@ -355,6 +355,7 @@ typedef struct ng_button_t {
 	uint8_t is_pressed;
 	uint8_t deleted;
 	int zsort;
+	ng_rect_t hit_adjust;
 } ng_button_t;
 
 typedef enum entity_type_t {

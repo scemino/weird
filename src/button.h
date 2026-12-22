@@ -22,13 +22,17 @@ static void btn_bounds(ng_button_t *button, float *bounds) {
 	bounds[3] = parent_y + (button->img->pos.y + local[3]) * outer_scale;
 }
 
-static uint8_t button_hit_test(ng_button_t *button, ng_point_t cursor_pos) {
+static uint8_t button_hit_test(ng_button_t *button, ng_point_t cursor_pos, float epsilon) {
 	if (!button->img)
 		return 0;
 	float bounds[4] = {0.f};
 	btn_bounds(button, bounds);
-	if (cursor_pos.x >= (bounds[0]) && cursor_pos.x <= (bounds[2]) &&
-		cursor_pos.y >= (bounds[1]) && cursor_pos.y <= (bounds[3])) {
+	float min_x = bounds[0] + button->hit_adjust.x1 - epsilon;
+	float min_y = bounds[1] + button->hit_adjust.y1 - epsilon;
+	float max_x = bounds[2] + button->hit_adjust.x2 + epsilon;
+	float max_y = bounds[3] + button->hit_adjust.y2 + epsilon;
+	if (cursor_pos.x >= min_x && cursor_pos.x <= max_x &&
+		cursor_pos.y >= min_y && cursor_pos.y <= max_y) {
 		return 1;
 	}
 	return 0;

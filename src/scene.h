@@ -653,14 +653,23 @@ static bool btn_active(ng_button_t *b) {
 	return true;
 }
 
-static ng_button_t *scene_find_button_at(ng_point_t pos) {
+static ng_button_t *scene_find_button_with_uid(ng_value_t id) {
+	for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
+		ng_button_t *btn = state->scene.buttons.data[i];
+		if (!btn->deleted && ng_equals(btn->id, id))
+			return btn;
+	}
+	return 0;
+}
+
+static ng_button_t *scene_find_button_at(ng_point_t pos, float epsilon) {
 	int zsort = INT_MIN;
 	ng_button_t *hover_button = 0;
 	for (uint32_t i = 0; i < state->scene.buttons.count; i++) {
 		ng_button_t *btn = state->scene.buttons.data[i];
 		if (btn->deleted || !btn_active(btn))
 			continue;
-		uint8_t is_hover = button_hit_test(btn, pos);
+		uint8_t is_hover = button_hit_test(btn, pos, epsilon);
 		if (is_hover && btn->zsort >= zsort) {
 			hover_button = btn;
 			zsort = btn->zsort;

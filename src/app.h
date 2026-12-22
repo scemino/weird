@@ -117,7 +117,7 @@ static void app_button_event(ng_button_t *btn, int event, ng_point_t pos) {
 
 static int app_update_button_hover(void) {
 	ng_point_t pos = state->cursor.pos;
-	ng_button_t *hb = scene_find_button_at(pos);
+	ng_button_t *hb = scene_find_button_at(pos, 0.0f);
 	ng_button_t *last = state->hover_button;
 	if (last && last->deleted)
 		last = NULL;
@@ -829,7 +829,7 @@ static void app_event(const backend_event_t *event) {
 		}
 
 		if (state->game.input_state & NG_INPUT_BUTTONS) {
-			ng_button_t *b = scene_find_button_at(state->cursor.pos);
+			ng_button_t *b = scene_find_button_at(state->cursor.pos, 0.0f);
 
 			if (b) {
 				if (is_down) {

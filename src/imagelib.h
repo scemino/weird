@@ -413,9 +413,28 @@ static int32_t cmd_image_touchable(dink_thread_t *thread, uint32_t num_params) {
 	return 0;
 }
 
+static ng_button_t *to_button(ng_value_t value) {
+	if (value.type == NGNatPtr)
+		return (ng_button_t *)ng_ptr(value);
+	return scene_find_button_with_uid(value);
+}
+
 static int32_t cmd_button_adjust(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmd_button_adjust
-	fprintf(stderr, "TODO: cmd_button_adjust\n");
+	ng_value_t id = vm_get(thread, 0);
+	ng_button_t *button = to_button(id);
+	if (!button) {
+		fprintf(stderr, "Unknown button in buttonAdjust\n");
+		return 0;
+	}
+
+	if (num_params == 2) {
+		ng_point_t p = vm_get_point(thread, 1);
+		button->hit_adjust = (ng_rect_t){-p.x, -p.y, p.x, p.y};
+	} else if (num_params == 3) {
+		ng_point_t p1 = vm_get_point(thread, 1);
+		ng_point_t p2 = vm_get_point(thread, 2);
+		button->hit_adjust = (ng_rect_t){-p1.x, -p1.y, p2.x, p2.y};
+	}
 	return 0;
 }
 
@@ -443,7 +462,7 @@ static int32_t cmd_image_clamp_to_screen(dink_thread_t *thread, uint32_t num_par
 
 static int32_t cmd_find_button_at(dink_thread_t *thread, uint32_t num_params) {
 	ng_point_t p = vm_get_point(thread, 0);
-	ng_button_t *btn = scene_find_button_at(p);
+	ng_button_t *btn = scene_find_button_at(p, 0.0f);
 	if (!btn) {
 		vm_push_null(thread);
 		return 1;
