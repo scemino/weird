@@ -391,9 +391,11 @@ static int32_t cmd_image_move_from_to(dink_thread_t *thread, uint32_t num_params
 }
 
 static int32_t cmd_image_align(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmd_image_align
-	fprintf(stderr, "TODO: cmd_image_align\n");
-	vm_dump_callstack(thread);
+	ng_game_image_t *img = to_image(vm_get(thread, 0));
+	int32_t align = ng_int(vm_get(thread, 1));
+	if (img) {
+		image_align(img, align);
+	}
 	return 0;
 }
 

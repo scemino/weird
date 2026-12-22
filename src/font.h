@@ -629,6 +629,12 @@ static void font_update_text(arena_t *arena, ng_text_t *text, ng_string_t str) {
 	fprintf(stderr, "Font atlas is too small to lay out text\n");
 }
 
+static void font_align_text(ng_text_t *text, uint32_t align) {
+	const uint32_t mask = 0x70000000 | 0x0F000000;
+	text->flags = (text->flags & ~mask) | (align & mask);
+	font_update_text(text->arena, text, text->text);
+}
+
 static ng_text_t *font_text(arena_t *arena, ng_font_t *font, ng_string_t str, uint32_t flags) {
 	ng_text_t *result = (ng_text_t *)gc_alloc(GC_SCAN, sizeof(ng_text_t));
 	result->arena = arena;

@@ -2,6 +2,7 @@
 #define SCREEN_HEIGHT (960.f)
 
 static void img_absolute_bounds(ng_game_image_t *img, float *bounds);
+static ng_point_t img_align_offset(ng_game_image_t *img);
 static backend_texture_t gfx_load_image(ng_image_t *sprite);
 
 static void _draw_rect(float x, float y, float w, float h) {
@@ -239,6 +240,9 @@ static void gfx_draw_image(ng_game_image_t* img, ng_point_t ro, uint8_t flip_x, 
 		if (img->rotation != 0.f)
 			backend_rotate(backend_radians(-img->rotation), 0, 0, 1);
 		backend_scale(sx, sy, 1.f);
+		ng_point_t align_offset = img_align_offset(img);
+		if (align_offset.x != 0.f || align_offset.y != 0.f)
+			backend_translate(align_offset.x, align_offset.y, 0);
 	}
 
 	color_t color = color_mix(parent_color, img->color);
@@ -416,6 +420,40 @@ static void img_bounds_only(ng_game_image_t *img, float bounds[4]) {
 	}
 }
 
+static ng_point_t img_align_offset(ng_game_image_t *img) {
+	ng_point_t offset = {0, 0};
+	if (!img || (!img->align_h && !img->align_v))
+		return offset;
+	float bounds[4];
+	img_bounds_only(img, bounds);
+	if (img->align_h == 1)
+		offset.x = -bounds[0];
+	else if (img->align_h == 2)
+		offset.x = -bounds[2];
+	if (img->align_v == 1)
+		offset.y = -bounds[1];
+	else if (img->align_v == 2)
+		offset.y = -bounds[3];
+	return offset;
+}
+
+static void image_align(ng_game_image_t *img, int32_t align) {
+	if (img->type == IMG_TEXT && img->text) {
+		font_align_text(img->text, (uint32_t)align);
+		return;
+	}
+	if (align < 0) { // ALIGN_TOP
+		img->align_v = 1;
+	}
+	if (align & ALIGN_RIGHT) {
+		img->align_h = 2;
+	}
+	if (align & ALIGN_CENTER) {
+		img->align_h = 0;
+		img->align_v = 0;
+	}
+}
+
 static void img_bounds(ng_game_image_t *img, float r[4]) {
 	img_bounds_only(img, r);
 	if (!img)
@@ -431,6 +469,11 @@ static void img_bounds(ng_game_image_t *img, float r[4]) {
 		minx = fminf(minx, c->pos.x + cr[0]);
 		miny = fminf(miny, c->pos.y + cr[1]);
 	}
+	ng_point_t align_offset = img_align_offset(img);
+	minx += align_offset.x;
+	maxx += align_offset.x;
+	miny += align_offset.y;
+	maxy += align_offset.y;
 	r[0] = minx * (img->scale.x == 0.f ? 1.f : img->scale.x);
 	r[1] = miny * (img->scale.y == 0.f ? 1.f : img->scale.y);
 	r[2] = maxx * (img->scale.x == 0.f ? 1.f : img->scale.x);

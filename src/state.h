@@ -1264,6 +1264,8 @@ typedef struct ng_game_image_t {
 	uint8_t untouchable;
 	uint8_t clamp_to_screen;
 	uint8_t detached;
+	uint8_t align_h;
+	uint8_t align_v;
 	float noise_value;
 	float noise_speed;
 	float noise_offset;
