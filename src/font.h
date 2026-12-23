@@ -3,10 +3,14 @@
 #define VT_ICON_MAX        128
 #define VT_GLYPH_MAX       (FONS_VERTEX_COUNT / 6 + VT_ICON_MAX)
 
+// The original engine draws the outline in a matrix scaled by the text scale
+// (which includes the font quality supersampling), while the port works in
+// glyph pixels. This factor tunes the outline weight to match the original.
+#define FONT_OUTLINE_SCALE 2.5f
+
 typedef struct {
 	ng_text_icon_t icon;
 	FONSquad q;
-	FONSquad outline_q;
 	uint32_t color;
 	uint8_t is_icon;
 	uint8_t force;
@@ -164,9 +168,22 @@ static int _font_to_align(uint32_t flags) {
 	return align;
 }
 
+static void font_render_glyphs(ng_text_t *text, color_t color, uint8_t glyph_colors, float dx, float dy) {
+	backend_begin_triangles();
+	for (int i = 0; i < text->char_count * 6; i++) {
+		color_t c = glyph_colors ? color_mix(color, color_from_rgb(text->colors[i / 6])) : color;
+		backend_vertex2f_uv2f_color4f(
+			text->verts[2 * i + 0] + dx,
+			text->verts[2 * i + 1] + dy,
+			text->tcoords[2 * i + 0],
+			text->tcoords[2 * i + 1],
+			c.r, c.g, c.b, c.a);
+	}
+	backend_end();
+}
+
 static void font_render_text(ng_text_t *render_text, color_t color) {
 	if (render_text && (render_text->atlas_gen != state->font.atlas_gen ||
-						render_text->outline_width != render_text->font->outline_width ||
 						render_text->font_props_gen != render_text->font->props_gen)) {
 		font_update_text(render_text->arena, render_text, render_text->text);
 	}
@@ -174,29 +191,21 @@ static void font_render_text(ng_text_t *render_text, color_t color) {
 		backend_enable_texture();
 		if (render_text->char_count) {
 			backend_font_begin(state->font.fons);
-			if (render_text->outline_verts) {
-				color_t outline = color_from_argb(render_text->font->outline_color);
+			if (render_text->outline_dist > 0 && (render_text->outline_color >> 24)) {
+				// Same as the original engine: the text is drawn 8 times around
+				// each glyph (3x3 grid without the center) with the outline color.
+				// The offsets are in glyph pixels, not scaled by the dpi factor.
+				color_t outline = color_from_argb(render_text->outline_color);
 				outline.a *= color.a;
-				backend_begin_triangles();
-				for (int i = 0; i < render_text->char_count * 6; i++) {
-					backend_vertex2f_uv2f_color4f(
-						render_text->outline_verts[2 * i], render_text->outline_verts[2 * i + 1],
-						render_text->outline_tcoords[2 * i], render_text->outline_tcoords[2 * i + 1],
-						outline.r, outline.g, outline.b, outline.a);
+				float dist = render_text->outline_dist * state->font.dpi_scale * render_text->outline_scale;
+				for (int oy = -1; oy <= 1; oy++) {
+					for (int ox = -1; ox <= 1; ox++) {
+						if (ox == 0 && oy == 0) continue;
+						font_render_glyphs(render_text, outline, 0, (float)ox * dist, (float)oy * dist);
+					}
 				}
-				backend_end();
 			}
-			backend_begin_triangles();
-			for (int i = 0; i < render_text->char_count * 6; i++) {
-				color_t c = color_mix(color, color_from_rgb(render_text->colors[i / 6]));
-				backend_vertex2f_uv2f_color4f(
-					render_text->verts[2 * i + 0],
-					render_text->verts[2 * i + 1],
-					render_text->tcoords[2 * i + 0],
-					render_text->tcoords[2 * i + 1],
-					c.r, c.g, c.b, c.a);
-			}
-			backend_end();
+			font_render_glyphs(render_text, color, 1, 0, 0);
 			backend_font_end();
 		}
 
@@ -275,8 +284,6 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 
 	static float verts_buf[FONS_VERTEX_COUNT * 2];
 	static float tcoords_buf[FONS_VERTEX_COUNT * 2];
-	static float outline_verts_buf[FONS_VERTEX_COUNT * 2];
-	static float outline_tcoords_buf[FONS_VERTEX_COUNT * 2];
 	static uint32_t colors_buf[FONS_VERTEX_COUNT];
 	static ng_text_icon_t icons_buf[VT_ICON_MAX];
 	static vt_glyph_t glyphs[VT_GLYPH_MAX];
@@ -304,7 +311,6 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 
 	short isize = (short)(fons_state->size * 10.0f);
 	short iblur = (short)fons_state->blur;
-	short ioutline = (short)roundf(text->font->outline_width * state->font.dpi_scale * 10.0f);
 	float scale = fons__tt_getPixelHeightScale(&fons_font->font, (float)isize / 10.0f);
 
 	uint32_t glyph_count = 0;
@@ -398,7 +404,6 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 			ng_font_image_entry_t *entry = ng_hmgetp_null(text->font->images, cp);
 			FONSglyph *glyph = NULL;
 			FONSquad q;
-			FONSquad outline_q;
 			memset(&q, 0, sizeof q);
 			bool draw = true;
 			float nx = x;
@@ -420,17 +425,6 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 				glyph = fons__getGlyph(fs, fons_font, gcp, isize, iblur);
 				if (glyph) {
 					fons__getQuad(fs, fons_font, prev_glyph_index, glyph, scale, fons_state->spacing, &nx, &y, &q);
-					if (ioutline > 0) {
-						FONSglyph *outline_glyph = fons__getGlyphOutline(fs, fons_font, gcp, isize, iblur, ioutline);
-						if (outline_glyph) {
-							float outline_x = x, outline_y = y;
-							fons__getQuad(fs, fons_font, prev_glyph_index, outline_glyph, scale, fons_state->spacing, &outline_x, &outline_y, &outline_q);
-						} else {
-							outline_q = q;
-						}
-						// Allocating the outline glyph may move the font's glyph array.
-						glyph = fons__getGlyph(fs, fons_font, gcp, isize, iblur);
-					}
 				}
 			}
 
@@ -453,7 +447,6 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 					} else {
 						g->is_icon = 0;
 						g->q = q;
-						if (ioutline > 0) g->outline_q = outline_q;
 					}
 				}
 				x = nx;
@@ -542,17 +535,6 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 				t[o + 11] = q.t1;
 
 				c[char_count] = g->color | 0xFF000000;
-				if (ioutline > 0) {
-					FONSquad oq = g->outline_q;
-					oq.x0 += dx;
-					oq.x1 += dx;
-					float ov[12] = {oq.x0, oq.y0, oq.x1, oq.y0, oq.x1, oq.y1,
-									oq.x0, oq.y0, oq.x1, oq.y1, oq.x0, oq.y1};
-					float ot[12] = {oq.s0, oq.t0, oq.s1, oq.t0, oq.s1, oq.t1,
-									oq.s0, oq.t0, oq.s1, oq.t1, oq.s0, oq.t1};
-					memcpy(outline_verts_buf + o, ov, sizeof ov);
-					memcpy(outline_tcoords_buf + o, ot, sizeof ot);
-				}
 				char_count++;
 			}
 		}
@@ -562,8 +544,6 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 	if (text->flags & 0x02000000) {
 		float dy = block_h * 0.5f - asc;
 		for (uint32_t i = 0; i < char_count * 6; i++) verts_buf[i * 2 + 1] += dy;
-		if (ioutline > 0)
-			for (uint32_t i = 0; i < char_count * 6; i++) outline_verts_buf[i * 2 + 1] += dy;
 		for (uint32_t i = 0; i < icon_count; i++) icons_buf[i].pos.y += dy;
 	}
 
@@ -573,7 +553,6 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 	// re-layout of an existing text: reuse buffers when sizes match
 	bool same_quads = text->verts && text->char_count == char_count;
 	bool same_icons = text->icons && text->icon_count == icon_count;
-	bool same_outline = text->outline_verts && text->char_count == char_count;
 	text->char_count = char_count;
 	text->icon_count = icon_count;
 	text->bounds_w = bounds_w;
@@ -587,18 +566,6 @@ static void font_update_text_once(arena_t *arena, ng_text_t *text, ng_string_t s
 	if (!same_icons) {
 		text->icons = (ng_text_icon_t *)gc_alloc(GC_SCAN, sizeof(ng_text_icon_t) * icon_count);
 	}
-	if (ioutline > 0) {
-		if (!same_outline) {
-			text->outline_verts = (float *)gc_alloc(GC_ATOMIC, sizeof(float) * char_count * 6 * 2);
-			text->outline_tcoords = (float *)gc_alloc(GC_ATOMIC, sizeof(float) * char_count * 6 * 2);
-		}
-		memcpy(text->outline_verts, outline_verts_buf, char_count * 6 * 2 * sizeof(float));
-		memcpy(text->outline_tcoords, outline_tcoords_buf, char_count * 6 * 2 * sizeof(float));
-	} else {
-		text->outline_verts = NULL;
-		text->outline_tcoords = NULL;
-	}
-	text->outline_width = text->font->outline_width;
 	text->font_props_gen = text->font->props_gen;
 	memcpy(text->verts, verts_buf, char_count * 6 * 2 * sizeof(float));
 	memcpy(text->tcoords, tcoords_buf, char_count * 6 * 2 * sizeof(float));
@@ -635,6 +602,12 @@ static void font_align_text(ng_text_t *text, uint32_t align) {
 	font_update_text(text->arena, text, text->text);
 }
 
+static void font_outline_text(ng_text_t *text, uint32_t color, float dist) {
+	text->outline_color = color;
+	text->outline_dist = (color >> 24) ? dist : 0.f;
+	text->outline_scale = FONT_OUTLINE_SCALE;
+}
+
 static ng_text_t *font_text(arena_t *arena, ng_font_t *font, ng_string_t str, uint32_t flags) {
 	ng_text_t *result = (ng_text_t *)gc_alloc(GC_SCAN, sizeof(ng_text_t));
 	result->arena = arena;
@@ -647,8 +620,9 @@ static ng_text_t *font_text(arena_t *arena, ng_font_t *font, ng_string_t str, ui
 	result->font = font;
 	result->verts = NULL;
 	result->tcoords = NULL;
-	result->outline_verts = NULL;
-	result->outline_tcoords = NULL;
+	result->outline_dist = font->outline_width;
+	result->outline_color = font->outline_color;
+	result->outline_scale = 1.f;
 	result->colors = NULL;
 	result->icons = NULL;
 	result->char_count = 0;

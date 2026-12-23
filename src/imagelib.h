@@ -474,15 +474,22 @@ static int32_t cmd_find_button_at(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
+static void image_outline(ng_game_image_t *img, uint32_t color, float dist) {
+	if (img->type == IMG_TEXT && img->text) {
+		font_outline_text(img->text, color, dist);
+	}
+	for (ng_game_image_t *child = img->first_child; child; child = child->next_sibling) {
+		image_outline(child, color, dist);
+	}
+}
+
 static int32_t cmd_image_text_outline(dink_thread_t *thread, uint32_t num_params) {
-	// ng_game_image_t* game_image = to_image(vm_get(thread, 0));
-	// color_t color = color_from_value(vm_get(thread, 1));
-	int outline_thickness = num_params == 3 ? to_int(vm_get(thread, 2)) : 1;
-	// TODO:
-	fprintf(stderr, "TODO: cmd_image_text_outline %d\n", outline_thickness);
-	// if(game_image) {
-	//   game_image->text->outline = outline;
-	// }
+	ng_game_image_t *game_image = to_image(vm_get(thread, 0));
+	uint32_t color = (uint32_t)to_int(vm_get(thread, 1));
+	float dist = num_params == 3 ? to_float(vm_get(thread, 2)) : 1.f;
+	if (game_image) {
+		image_outline(game_image, color, dist);
+	}
 	return 0;
 }
 

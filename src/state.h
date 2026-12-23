@@ -1122,8 +1122,6 @@ typedef struct ng_text_t {
 	ng_string_t text;
 	float *verts;
 	float *tcoords;
-	float *outline_verts;
-	float *outline_tcoords;
 	ng_text_icon_t *icons;
 	uint32_t icon_count;
 	uint32_t *colors;
@@ -1131,7 +1129,9 @@ typedef struct ng_text_t {
 	float bounds_w;
 	float bounds_h;
 	float ascender;
-	float outline_width;
+	float outline_dist;
+	uint32_t outline_color;
+	float outline_scale;
 	uint32_t font_props_gen;
 	uint32_t flags;
 	uint16_t atlas_gen;
