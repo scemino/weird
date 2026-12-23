@@ -924,6 +924,8 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 	// GGRelease(state->scene.camera_offset_motor);
 	state->scene.camera_offset_motor.enabled = false;
 
+	state->scene.ship_motion = 0;
+
 	state->scene.camera_rotate_offset_value.x = 0.0f;
 	state->scene.camera_rotate_offset_value.y = 0.0f;
 	state->scene.camera_offset_value.x = 0.0f;
