@@ -1350,7 +1350,7 @@ static void scene_end_yack(void) {
 	state->dialog.yack_started = 0;
 	state->dialog.deleted = 1;
 	state->dialog.pause_yack = 0;
-	vm_call_root_func(NG_STRING("_receiveEndYack"));
+	vm_call_root_func_a(NG_STRING("_receiveEndYack"), 1, 0, 0);
 }
 
 #if 0

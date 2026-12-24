@@ -893,7 +893,7 @@ static ng_value_t *vm_find_raw_value(ng_value_t table, ng_string_t key) {
 static void vm_thread_ended(uint32_t tid) {
 	if (tid == state->game.cutscene_id) {
 		state->game.cutscene_id = 0;
-		vm_call_root_func(NG_STRING("_endCutscene"));
+		vm_call_root_func_a(NG_STRING("_endCutscene"), 1, 0, 0);
 	}
 }
 

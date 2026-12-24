@@ -491,7 +491,7 @@ static void dlg_end_choices(void) {
 	}
 
 	state->dialog.choice_count = 0;
-	vm_call_root_func(NG_STRING("_receiveEndYackChoices"));
+	vm_call_root_func_a(NG_STRING("_receiveEndYackChoices"), 1, 0, 0);
 	state->dialog.showing_choices = 0;
 
 	for (int i = 0; i < 50; ++i) {
