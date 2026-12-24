@@ -1,6 +1,8 @@
 /// @file str.h
 /// @brief String parsing utilities.
 
+#include <ctype.h>
+
 #define NG_STR_EMPTY() (ng_string_t){0, 0}
 #define NG_STRING(str) \
 	(ng_string_t) { (uint8_t *)str, (uint32_t)strlen(str) }

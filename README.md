@@ -39,7 +39,7 @@ For SDL3, install SDL3 >= 3.2 and `pkg-config`; the executable is
 ### Linux
 
 Install Clang, a C++ compiler, `ar`, and the development packages for X11,
-XInput, Xcursor, OpenGL and ALSA. Provide the FMOD Linux SDK libraries for the
+XInput, Xcursor, Xrandr, OpenGL and ALSA. Provide the FMOD Linux SDK libraries for the
 target architecture as:
 
 ```text

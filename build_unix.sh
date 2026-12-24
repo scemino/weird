@@ -49,7 +49,7 @@ if [ "$platform" = linux ]; then
     extension=so
     main=src/main.c
     platform_flags=(-DSOKOL_GLCORE)
-    platform_libs=(-lX11 -lXi -lXcursor -lGL -lasound -ldl -lm -pthread '-Wl,-rpath,$ORIGIN')
+    platform_libs=(-lX11 -lXi -lXcursor -lXrandr -lGL -lasound -ldl -lm -pthread '-Wl,-rpath,$ORIGIN')
 else
     hashcmd=(shasum -a 256)
     core_lib=libs/fmod/core/lib

@@ -1,3 +1,5 @@
+#include <ctype.h>
+
 static ng_value_t _default_func = {0};
 
 static int32_t cmd_is_string(dink_thread_t *thread, uint32_t num_params) {
