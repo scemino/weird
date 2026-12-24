@@ -581,7 +581,7 @@ static SDL_GPUColorTargetBlendState backend_make_blend_state(backend_blend_t ble
 			.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
 			.color_blend_op = SDL_GPU_BLENDOP_ADD,
 			.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
-			.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO,
+			.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
 			.alpha_blend_op = SDL_GPU_BLENDOP_ADD,
 		};
 	}
@@ -591,7 +591,7 @@ static SDL_GPUColorTargetBlendState backend_make_blend_state(backend_blend_t ble
 		.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
 		.color_blend_op = SDL_GPU_BLENDOP_ADD,
 		.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
-		.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO,
+		.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
 		.alpha_blend_op = SDL_GPU_BLENDOP_ADD,
 	};
 }

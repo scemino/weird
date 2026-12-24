@@ -370,7 +370,9 @@ static void backend_sokol_deform_init(void) {
 			desc.colors[0].blend = (sg_blend_state){
 				.enabled = true,
 				.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
-				.dst_factor_rgb = blend == BACKEND_BLEND_ADD ? SG_BLENDFACTOR_ONE : SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA};
+				.dst_factor_rgb = blend == BACKEND_BLEND_ADD ? SG_BLENDFACTOR_ONE : SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+				.src_factor_alpha = SG_BLENDFACTOR_ONE,
+				.dst_factor_alpha = SG_BLENDFACTOR_ONE};
 			backend_sokol.pipelines[kind][blend] = sg_make_pipeline(&desc);
 		}
 	}
@@ -388,7 +390,9 @@ static void backend_sokol_deform_init(void) {
 		desc.colors[0].blend = (sg_blend_state){
 			.enabled = true,
 			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
-			.dst_factor_rgb = blend == BACKEND_BLEND_ADD ? SG_BLENDFACTOR_ONE : SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA};
+			.dst_factor_rgb = blend == BACKEND_BLEND_ADD ? SG_BLENDFACTOR_ONE : SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+			.src_factor_alpha = SG_BLENDFACTOR_ONE,
+			.dst_factor_alpha = SG_BLENDFACTOR_ONE};
 		backend_sokol.stan_pipelines[blend] = sg_make_pipeline(&desc);
 	}
 
@@ -410,23 +414,31 @@ static void backend_blend_init(void) {
 		.colors[0].blend = {
 			.enabled = true,
 			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
-			.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA}});
+			.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+			.src_factor_alpha = SG_BLENDFACTOR_ONE,
+			.dst_factor_alpha = SG_BLENDFACTOR_ONE}});
 	/* Only Add is special; Multiply and Screen keep normal alpha blending. */
 	backend_blend_pipelines[BACKEND_BLEND_MULTIPLY] = sgl_make_pipeline(&(sg_pipeline_desc){
 		.colors[0].blend = {
 			.enabled = true,
 			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
-			.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA}});
+			.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+			.src_factor_alpha = SG_BLENDFACTOR_ONE,
+			.dst_factor_alpha = SG_BLENDFACTOR_ONE}});
 	backend_blend_pipelines[BACKEND_BLEND_ADD] = sgl_make_pipeline(&(sg_pipeline_desc){
 		.colors[0].blend = {
 			.enabled = true,
 			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
-			.dst_factor_rgb = SG_BLENDFACTOR_ONE}});
+			.dst_factor_rgb = SG_BLENDFACTOR_ONE,
+			.src_factor_alpha = SG_BLENDFACTOR_ONE,
+			.dst_factor_alpha = SG_BLENDFACTOR_ONE}});
 	backend_blend_pipelines[BACKEND_BLEND_SCREEN] = sgl_make_pipeline(&(sg_pipeline_desc){
 		.colors[0].blend = {
 			.enabled = true,
 			.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
-			.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA}});
+			.dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+			.src_factor_alpha = SG_BLENDFACTOR_ONE,
+			.dst_factor_alpha = SG_BLENDFACTOR_ONE}});
 }
 
 static void backend_set_blend(backend_blend_t blend) {
