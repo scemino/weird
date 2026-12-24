@@ -1,13 +1,13 @@
 ## TODO
 
 * [ ] clean code
-* [ ] shaders
 * [ ] improve savegame screenshot when filters will be applied
-* [ ] be more consistent in naming types, functions
 * [ ] inputs
   * [ ] gamepad
   * [ ] touch
   * [x] keyboards
+* [x] be more consistent in naming types, functions
+* [x] shaders
 * [x] achievements
 * [x] font with outlining
 * [x] fix arena usage
@@ -160,7 +160,6 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 
 ### [ ] VMlib
 
-* [ ] addconsolebutton
 * [ ] gameprop
 * [x] _restartgame
 * [x] threadpause
@@ -517,12 +516,12 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 
 ### Callbacks
 
-* [ ] _receiveClickedBlocked
 * [ ] _receiveClickedDragAt
 * [ ] _receiveTouchCanceled
 * [ ] _receiveAnimatonViewer
 * [ ] _receiveControllerPos
 * [ ] _receiveSwipe
+* [x] _receiveClickedBlocked
 * [x] _receiveMouseMoved
 * [x] _receiveMouseWheel
 * [x] receivePreSaveGame

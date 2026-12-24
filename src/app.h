@@ -828,6 +828,11 @@ static void app_event(const backend_event_t *event) {
 			}
 		}
 
+		if (!is_down && (state->scene.input_on_delay || !(state->game.input_state & (NG_INPUT_MOUSE | NG_INPUT_BUTTONS)))) {
+			vm_call_root_func_a(NG_STRING("_receiveClickedBlocked"), 0, 0, 0);
+			break;
+		}
+
 		if (state->game.input_state & NG_INPUT_BUTTONS) {
 			ng_button_t *b = scene_find_button_at(state->cursor.pos, 0.0f);
 
