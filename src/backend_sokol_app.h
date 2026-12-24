@@ -3,6 +3,15 @@
 static void backend_sokol_event(const sapp_event *event) {
 	if (simgui_handle_event(event))
 		return;
+	if (event->type == SAPP_EVENTTYPE_TOUCHES_BEGAN || event->type == SAPP_EVENTTYPE_TOUCHES_MOVED ||
+		event->type == SAPP_EVENTTYPE_TOUCHES_ENDED || event->type == SAPP_EVENTTYPE_TOUCHES_CANCELLED) {
+		for (int i = 0; i < event->num_touches; i++) {
+			backend_event_t translated;
+			if (backend_sokol_translate_touch(event, &event->touches[i], &translated))
+				app_event(&translated);
+		}
+		return;
+	}
 	backend_event_t translated;
 	if (backend_sokol_translate_event(event, &translated))
 		app_event(&translated);

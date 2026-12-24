@@ -1353,21 +1353,17 @@ static void scene_end_yack(void) {
 	vm_call_root_func_a(NG_STRING("_receiveEndYack"), 1, 0, 0);
 }
 
-#if 0
 static uint8_t scene_is_hover_active(void) {
-    if (state->scene.room /* && !state->scene.drag_button_id */ 
-        && !state->scene.input_on_delay
-        && (state->game.input_state & 0x800001)) {
-        int32_t mode = state->scene.input_mode;
-        if (mode & 1)
-            return 1;
+	if (state->scene.room && !state->scene.drag_button_id && !state->scene.input_on_delay
+		&& (state->game.input_state & 0x800001)) {
+		if (state->scene.input_mode & 1)
+			return 1;
 
-        if (((mode >> 0x17) & 1) /* && state->scene.touch_scanning */)
-            return 1;
-    }
-    return 0;
+		if (((state->scene.input_mode >> 0x17) & 1) && state->scene.touch_scanning)
+			return 1;
+	}
+	return 0;
 }
-#endif
 
 static void scene_camera_move_to(int32_t type, float time, ng_point_t to) {
 	if (!state->scene.camera_zoom_motor.enabled) {

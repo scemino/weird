@@ -751,7 +751,16 @@ static void app_event(const backend_event_t *event) {
 		scene_pause_game(focus_state ^ 1, 0x100);
 		break;
 	}
+	case BACKEND_EVENT_TOUCH_MOVED: {
+		uint32_t move_touch_id = event->touch_id ? event->touch_id : 1;
+		if (state->settings.FORCE_CONTROLLER || move_touch_id != state->scene.active_touch_id)
+			break;
+		state->scene.input_mode |= (1u << 23);
+		/* fall through: the active finger drives the cursor like the mouse */
+	}
 	case BACKEND_EVENT_MOUSE_MOVE: {
+		if (event->type == BACKEND_EVENT_MOUSE_MOVE)
+			state->scene.input_mode &= ~(1u << 23);
 		if (state->pan_button_enabled) {
 			ng_point_t delta = (ng_point_t){state->pan_pos.x - event->mouse_x,
 											event->mouse_y - state->pan_pos.y};
@@ -770,7 +779,8 @@ static void app_event(const backend_event_t *event) {
 			int hit = (state->game.input_state & NG_INPUT_BUTTONS) ? app_update_button_hover() : 0;
 			if (hit) {
 				vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(ip.x, ip.y));
-			} else if (state->game.input_state & 0x11) {
+			} else if ((state->game.input_state & 0x11)
+					   || (event->type == BACKEND_EVENT_TOUCH_MOVED && scene_is_hover_active())) {
 				vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(ip.x, ip.y));
 				PHASE("app_update_hover", app_update_hover());
 			}
@@ -780,6 +790,8 @@ static void app_event(const backend_event_t *event) {
 			float dx = state->cursor.pos.x - state->touchbegan_pos.x;
 			float dy = state->cursor.pos.y - state->touchbegan_pos.y;
 			if (sqrtf(dx * dx + dy * dy) > (state->settings.TOUCH_MOVED_SLOP)) {
+				if (event->type == BACKEND_EVENT_TOUCH_MOVED && !state->touchmoved)
+					printf("touchMoved: %u {%g,%g}\n", event->touch_id ? event->touch_id : 1, event->mouse_x, event->mouse_y);
 				state->touchmoved = true;
 			}
 		}
@@ -796,12 +808,16 @@ static void app_event(const backend_event_t *event) {
 				if (state->game.input_state & 4) {
 					_update_button_drag(state->cursor.pos);
 				}
-			} else if (state->scene.touchbegan_time != 0
-					   && !state->scene.input_on_delay
-					   && (state->game.input_state & NG_INPUT_MOUSE)
-					   && !(state->game.game_running_state & 0x11)
-					   && !(state->game.game_running_state & 0x780)) {
-				vm_call_root_func(NG_STRING("_receiveClickedDragAt"), ng_point((float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y));
+			} else {
+				if (event->type == BACKEND_EVENT_TOUCH_MOVED)
+					state->scene.touch_scanning = 1;
+				if (state->scene.touchbegan_time != 0
+					&& !state->scene.input_on_delay
+					&& (state->game.input_state & NG_INPUT_MOUSE)
+					&& !(state->game.game_running_state & 0x11)
+					&& !(state->game.game_running_state & 0x780)) {
+					vm_call_root_func(NG_STRING("_receiveClickedDragAt"), ng_point((float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y));
+				}
 			}
 		}
 		break;
@@ -810,10 +826,167 @@ static void app_event(const backend_event_t *event) {
 		vm_call_root_func(NG_STRING("_receiveMouseWheel"), ng_point(event->scroll_x * state->settings.WHEEL_SPEED, event->scroll_y * state->settings.WHEEL_SPEED));
 		break;
 	}
+	case BACKEND_EVENT_TOUCH_BEGAN:
+	case BACKEND_EVENT_TOUCH_ENDED:
+	case BACKEND_EVENT_TOUCH_CANCELED: {
+		uint32_t touch_id = event->touch_id ? event->touch_id : 1;
+		bool synthesize = false;
+		if (event->type == BACKEND_EVENT_TOUCH_BEGAN) {
+			if (!state->settings.FORCE_CONTROLLER && !(state->game.game_running_state & 0x780)) {
+				state->scene.input_mode |= (1u << 23);
+				float x = NG_CLAMP(event->mouse_x, state->scene.screen_frame.x1, state->scene.screen_frame.x2);
+				float y = NG_CLAMP(event->mouse_y, state->scene.screen_frame.y1, state->scene.screen_frame.y2);
+				ng_point_t pos = scene_translate_touch_location((ng_point_t){x, y});
+				if (state->scene.active_touch_id == 0) {
+					state->scene.multigesture_fingers = 1;
+					state->scene.finger_1_touch_id = touch_id;
+					state->scene.active_touch_id = touch_id;
+					state->cursor.pos = pos;
+					state->touchbegan_pos = pos;
+					state->scene.touchbegan_time = state->game.game_time;
+					printf("touchBegan: %u {%g,%g}\n", touch_id, pos.x, pos.y);
+					state->scene.touch_scanning = 0;
+					synthesize = true;
+				} else {
+					state->scene.multigesture_fingers++;
+					state->scene.active_touch_id = touch_id;
+					state->touchbegan_pos = pos;
+					state->scene.touchbegan_time = state->game.game_time;
+					printf("touchBegan: %u {%g,%g} (multigesture %u)\n", touch_id, pos.x, pos.y, state->scene.multigesture_fingers);
+					vm_call_root_func_a(NG_STRING("_receiveTouchCanceled"), 0, 0, 0);
+				}
+			}
+		} else {
+			state->scene.touch_scanning = 0;
+			bool consumed = false;
+			if (event->type == BACKEND_EVENT_TOUCH_CANCELED && !state->settings.FORCE_CONTROLLER) {
+				if (state->scene.multigesture_fingers >= 1
+					&& state->scene.touchbegan_time != 0
+					&& !state->touchmoved
+					&& state->game.game_time >= state->scene.touchbegan_time + state->settings.LONG_HOLD_TIME) {
+					printf("longHold (%u)\n", state->scene.multigesture_fingers);
+					vm_call_root_func(NG_STRING("_longHold"), ng_integer(0), ng_integer((int32_t)state->scene.multigesture_fingers));
+				}
+				state->scene.active_touch_id = 0;
+				state->down_button = NULL;
+				state->scene.touchbegan_time = 0;
+				state->touchmoved = false;
+				if (state->scene.drag_button_id)
+					scene_cancel_drag();
+			}
+			if (event->type == BACKEND_EVENT_TOUCH_ENDED
+				&& !state->settings.FORCE_CONTROLLER
+				&& state->scene.multigesture_fingers >= 1
+				&& state->scene.touchbegan_time != 0
+				&& !state->touchmoved
+				&& !(state->game.game_running_state & 0x11)
+				&& state->game.game_time >= state->scene.touchbegan_time + state->settings.LONG_HOLD_TIME) {
+				printf("longHold (%u)\n", state->scene.multigesture_fingers);
+				vm_call_root_func(NG_STRING("_longHold"), ng_integer(0), ng_integer((int32_t)state->scene.multigesture_fingers));
+				state->scene.multigesture_fingers = 0;
+				state->scene.active_touch_id = 0;
+				state->scene.finger_1_touch_id = 0;
+				state->scene.touchbegan_time = 0;
+				consumed = true;
+			}
+			bool swiped = false;
+			if (!consumed && event->type == BACKEND_EVENT_TOUCH_ENDED
+				&& !state->settings.FORCE_CONTROLLER
+				&& state->scene.multigesture_fingers >= 1
+				&& state->scene.touchbegan_time != 0
+				&& !(state->game.game_running_state & 0x11)
+				&& state->game.game_time < state->scene.touchbegan_time + state->settings.SWIPE_TIME) {
+				float ex = NG_CLAMP(event->mouse_x, state->scene.screen_frame.x1, state->scene.screen_frame.x2);
+				float ey = NG_CLAMP(event->mouse_y, state->scene.screen_frame.y1, state->scene.screen_frame.y2);
+				ng_point_t pos = scene_translate_touch_location((ng_point_t){ex, ey});
+				float dx = state->touchbegan_pos.x - pos.x;
+				float dy = state->touchbegan_pos.y - pos.y;
+				float absx = fabsf(dx);
+				float absy = fabsf(dy);
+				float min_dist = (float)state->settings.TOUCH_SWIPE_DISTANCE;
+				uint32_t fingers = state->scene.multigesture_fingers;
+				uint32_t fallback_key = 0;
+				bool call_swipe = false;
+				if (absy <= absx || absy <= min_dist) {
+					if (absx > absy && absx > min_dist) {
+						call_swipe = true;
+						swiped = true;
+						if (dx >= 0) {
+							printf("Swipe left\n");
+							fallback_key = kNGKeyRightArrow;
+						} else {
+							printf("Swipe right\n");
+							fallback_key = kNGKeyLeftArrow;
+						}
+					}
+				} else if (dy <= 0) { /* swipe up */
+					printf("Swipe up (%u)\n", fingers);
+					swiped = true;
+					if (fingers == 1) {
+						call_swipe = true;
+						fallback_key = kNGKeyDownArrow;
+					} else if (fingers == 2 || fingers == 3) {
+						call_swipe = true;
+						fallback_key = kNGKeyEscape;
+					}
+				} else { /* swipe down */
+					printf("Swipe down (%u)\n", fingers);
+					swiped = true;
+					if (fingers == 1) {
+						call_swipe = true;
+						fallback_key = kNGKeyUpArrow;
+					} else if (fingers == 2) {
+						call_swipe = true;
+						fallback_key = kNGKeyPeriod;
+					} else if (fingers == 3) {
+						call_swipe = true;
+					}
+				}
+				if (swiped) {
+					bool handled = false;
+					if (call_swipe) {
+						ng_value_t ret = vm_call_root_func(NG_STRING("_receiveSwipe"),
+														   ng_point((float)(int32_t)dx, (float)(int32_t)dy),
+														   ng_integer((int32_t)fingers));
+						handled = to_int(ret) == 1;
+					}
+					if (!handled && fallback_key)
+						scene_key_down(fallback_key, 0);
+					state->scene.multigesture_fingers = 0;
+					state->scene.active_touch_id = 0;
+					state->scene.finger_1_touch_id = 0;
+					state->scene.touchbegan_time = 0;
+				}
+			}
+			if (!swiped && !consumed) {
+				if (event->type == BACKEND_EVENT_TOUCH_ENDED && state->scene.multigesture_fingers == 1) {
+					float ex = NG_CLAMP(event->mouse_x, state->scene.screen_frame.x1, state->scene.screen_frame.x2);
+					float ey = NG_CLAMP(event->mouse_y, state->scene.screen_frame.y1, state->scene.screen_frame.y2);
+					state->cursor.pos = scene_translate_touch_location((ng_point_t){ex, ey});
+					synthesize = true;
+				}
+				if (state->scene.multigesture_fingers > 0)
+					state->scene.multigesture_fingers--;
+				if (touch_id == state->scene.finger_1_touch_id)
+					state->scene.finger_1_touch_id = 0;
+				if (touch_id == state->scene.active_touch_id)
+					state->scene.active_touch_id = state->scene.finger_1_touch_id;
+				if (state->scene.multigesture_fingers == 0) {
+					state->scene.active_touch_id = 0;
+					state->scene.finger_1_touch_id = 0;
+					state->scene.touchbegan_time = 0;
+				}
+			}
+		}
+		if (!synthesize)
+			break;
+	}
 	case BACKEND_EVENT_MOUSE_DOWN:
 	case BACKEND_EVENT_MOUSE_UP: {
-		int flags = to_mouse_button(event->mouse_button);
-		const bool is_down = (event->type == BACKEND_EVENT_MOUSE_DOWN);
+		if (event->type == BACKEND_EVENT_MOUSE_DOWN || event->type == BACKEND_EVENT_MOUSE_UP)
+			state->scene.input_mode &= ~(1u << 23);
+		int flags = (event->type == BACKEND_EVENT_TOUCH_BEGAN || event->type == BACKEND_EVENT_TOUCH_ENDED) ? BUTTON_MOUSE_LEFT : to_mouse_button(event->mouse_button);
+		const bool is_down = (event->type == BACKEND_EVENT_MOUSE_DOWN || event->type == BACKEND_EVENT_TOUCH_BEGAN);
 
 		if (is_down) {
 			state->touchmoved = false;

@@ -68,6 +68,10 @@ typedef enum backend_event_type_t {
 	BACKEND_EVENT_MOUSE_SCROLL,
 	BACKEND_EVENT_MOUSE_DOWN,
 	BACKEND_EVENT_MOUSE_UP,
+	BACKEND_EVENT_TOUCH_BEGAN,
+	BACKEND_EVENT_TOUCH_MOVED,
+	BACKEND_EVENT_TOUCH_ENDED,
+	BACKEND_EVENT_TOUCH_CANCELED,
 	BACKEND_EVENT_KEY_DOWN,
 	BACKEND_EVENT_KEY_UP,
 	BACKEND_EVENT_RESIZED,
@@ -84,6 +88,7 @@ typedef struct backend_event_t {
 	backend_event_type_t type;
 	backend_mouse_button_t mouse_button;
 	float mouse_x, mouse_y;
+	uint32_t touch_id;
 	float scroll_x, scroll_y;
 	int window_width, window_height;
 	uint32_t key_code, modifiers;

@@ -1856,6 +1856,10 @@ typedef struct app_state_t {
 		uint32_t input_mode;
 		float last_click_time;
 		float touchbegan_time;
+		uint32_t active_touch_id;
+		uint32_t finger_1_touch_id;
+		uint32_t multigesture_fingers;
+		uint8_t touch_scanning;
 		float hd_scale;
 		ng_point_t half_source;
 		ng_point_t screen_size;

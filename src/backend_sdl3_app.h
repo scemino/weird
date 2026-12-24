@@ -3,6 +3,7 @@
 static void backend_run(int argc, char **argv) {
 	(void)argc;
 	(void)argv;
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
 		backend_sdl_fail("Failed to initialise SDL3", NULL);
 	backend_window = SDL_CreateWindow("Weird", 978, 664, SDL_WINDOW_RESIZABLE);

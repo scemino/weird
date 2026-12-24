@@ -24,6 +24,18 @@ static bool backend_sdl3_translate_event(const SDL_Event *event, float scale_x, 
 		default: break;
 		}
 		break;
+	case SDL_EVENT_FINGER_DOWN:
+	case SDL_EVENT_FINGER_UP:
+	case SDL_EVENT_FINGER_MOTION:
+	case SDL_EVENT_FINGER_CANCELED:
+		translated->type = event->type == SDL_EVENT_FINGER_DOWN	 ? BACKEND_EVENT_TOUCH_BEGAN
+			: event->type == SDL_EVENT_FINGER_UP					 ? BACKEND_EVENT_TOUCH_ENDED
+			: event->type == SDL_EVENT_FINGER_MOTION				 ? BACKEND_EVENT_TOUCH_MOVED
+																 : BACKEND_EVENT_TOUCH_CANCELED;
+		translated->mouse_x = event->tfinger.x * window_width * scale_x;
+		translated->mouse_y = event->tfinger.y * window_height * scale_y;
+		translated->touch_id = (uint32_t)event->tfinger.fingerID;
+		break;
 	case SDL_EVENT_KEY_DOWN:
 	case SDL_EVENT_KEY_UP:
 		translated->type = event->type == SDL_EVENT_KEY_DOWN ? BACKEND_EVENT_KEY_DOWN : BACKEND_EVENT_KEY_UP;

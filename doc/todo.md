@@ -4,7 +4,7 @@
 * [ ] improve savegame screenshot when filters will be applied
 * [ ] inputs
   * [ ] gamepad
-  * [ ] touch
+  * [x] touch
   * [x] keyboards
 * [x] be more consistent in naming types, functions
 * [x] shaders
@@ -516,10 +516,10 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 
 ### Callbacks
 
-* [ ] _receiveTouchCanceled
 * [ ] _receiveAnimatonViewer
 * [ ] _receiveControllerPos
-* [ ] _receiveSwipe
+* [x] _receiveSwipe
+* [x] _receiveTouchCanceled
 * [x] _receiveClickedDragAt
 * [x] _receiveClickedBlocked
 * [x] _receiveMouseMoved

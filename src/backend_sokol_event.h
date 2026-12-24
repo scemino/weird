@@ -1,3 +1,18 @@
+static bool backend_sokol_translate_touch(const sapp_event *event, const sapp_touchpoint *touch, backend_event_t *translated) {
+	*translated = (backend_event_t){0};
+	switch (event->type) {
+	case SAPP_EVENTTYPE_TOUCHES_BEGAN: translated->type = BACKEND_EVENT_TOUCH_BEGAN; break;
+	case SAPP_EVENTTYPE_TOUCHES_MOVED: translated->type = BACKEND_EVENT_TOUCH_MOVED; break;
+	case SAPP_EVENTTYPE_TOUCHES_ENDED: translated->type = BACKEND_EVENT_TOUCH_ENDED; break;
+	case SAPP_EVENTTYPE_TOUCHES_CANCELLED: translated->type = BACKEND_EVENT_TOUCH_CANCELED; break;
+	default: return false;
+	}
+	translated->mouse_x = touch->pos_x;
+	translated->mouse_y = touch->pos_y;
+	translated->touch_id = (uint32_t)touch->identifier;
+	return true;
+}
+
 static bool backend_sokol_translate_event(const sapp_event *event, backend_event_t *translated) {
 	*translated = (backend_event_t){
 		.mouse_x = event->mouse_x,
