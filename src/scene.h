@@ -172,8 +172,7 @@ static uint8_t scene_entity_body_render_enabled(entity_t *entity) {
 		return 0;
 	}
 	/* During the lighting postprocess, explicit Light-group bodies render only into the light buffer. */
-	if (state && state->scene.lighting.enabled && !state->scene.distortion.enabled && !state->scene.spyglass.enabled &&
-		id == kNGRenderGroupLight)
+	if (state && state->scene.lighting.enabled && id == kNGRenderGroupLight)
 		return 0;
 	return 1;
 }
@@ -374,10 +373,6 @@ static void scene_render_postprocess(void) {
 
 	const int columns = POSTPROCESS_COLUMNS;
 	const int rows = POSTPROCESS_ROWS;
-	const float center_x = state->scene.spyglass.iris_origin.x / screen_size.x;
-	const float center_y = 1.0f - state->scene.spyglass.iris_origin.y / screen_size.y;
-	const float iris_radius = state->scene.spyglass.iris_radius / screen_size.y;
-	const float radius = NG_MAX(iris_radius, 0.0001f);
 	const float pi = 3.14159265359f;
 
 	float wave_x[POSTPROCESS_COLUMNS + 1];
@@ -410,12 +405,11 @@ static void scene_render_postprocess(void) {
 			float py[4] = {y0, y0, y1, y1};
 			float wx[4] = {wave_x[column], wave_x[column + 1], wave_x[column + 1], wave_x[column]};
 			float wy[4] = {wave_y[row], wave_y[row], wave_y[row + 1], wave_y[row + 1]};
-			float u[4], v[4], tint[4][3];
+			float u[4], v[4];
 
 			for (int i = 0; i < 4; i++) {
 				u[i] = px[i] / screen_size.x;
 				v[i] = 1.0f - py[i] / screen_size.y;
-				tint[i][0] = tint[i][1] = tint[i][2] = 1.0f;
 
 				if (state->scene.distortion.enabled) {
 					// Same as the original shader: the sine wave is evaluated per vertex in clip space,
@@ -423,42 +417,12 @@ static void scene_render_postprocess(void) {
 					u[i] += state->scene.distortion.amount * wx[i] / screen_size.x;
 					v[i] += state->scene.distortion.amount * wy[i] / screen_size.y;
 				}
-
-				if (state->scene.spyglass.enabled && iris_radius > 0.0f) {
-					float dx = (u[i] - center_x) * screen_size.x;
-					float dy = (v[i] - center_y) * screen_size.y;
-					float distance = sqrtf(dx * dx + dy * dy) / (radius * screen_size.y);
-					float lens = 1.0f - NG_CLAMP((distance - 0.55f) / 0.45f, 0.0f, 1.0f);
-					lens = lens * lens * (3.0f - 2.0f * lens);
-					float zoom = 1.0f - 0.35f * lens;
-					u[i] = center_x + (u[i] - center_x) * zoom;
-					v[i] = center_y + (v[i] - center_y) * zoom;
-
-					float ripple = sinf(distance * 28.0f) * state->scene.spyglass.distortion * 0.001f * lens;
-					u[i] += ripple;
-					v[i] -= ripple;
-
-					float edge = NG_CLAMP((distance - 0.78f) / 0.22f, 0.0f, 1.0f);
-					edge = edge * edge * (3.0f - 2.0f * edge);
-					float overlay = state->scene.spyglass.overlay_color.a * edge;
-					float iris = state->scene.spyglass.iris_color.a * (1.0f - edge);
-					for (int channel = 0; channel < 3; channel++) {
-						float overlay_color = channel == 0 ? state->scene.spyglass.overlay_color.r
-												 : channel == 1 ? state->scene.spyglass.overlay_color.g
-																: state->scene.spyglass.overlay_color.b;
-						float iris_color = channel == 0 ? state->scene.spyglass.iris_color.r
-												: channel == 1 ? state->scene.spyglass.iris_color.g
-															   : state->scene.spyglass.iris_color.b;
-						tint[i][channel] = (1.0f + (overlay_color - 1.0f) * overlay) * (1.0f + (iris_color - 1.0f) * iris);
-					}
-				}
 				u[i] = NG_CLAMP(u[i], 0.0f, 1.0f);
 				v[i] = NG_CLAMP(v[i], 0.0f, 1.0f);
 			}
 
 			for (int i = 0; i < 4; i++)
-				backend_vertex2f_uv2f_color4f(px[i], py[i], u[i], v[i],
-											  tint[i][0], tint[i][1], tint[i][2], 1.0f);
+				backend_vertex2f_uv2f_color4f(px[i], py[i], u[i], v[i], 1.0f, 1.0f, 1.0f, 1.0f);
 		}
 	}
 	backend_end();

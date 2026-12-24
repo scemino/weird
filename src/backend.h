@@ -46,6 +46,15 @@ typedef struct backend_lighting_params_t {
 	float highlight_power;
 } backend_lighting_params_t;
 
+typedef struct backend_spyglass_params_t {
+	float iris_origin[2];
+	float iris_radius;
+	float distortion;
+	float iris_color[4];
+	float overlay_color[4];
+	float viewport[4];
+} backend_spyglass_params_t;
+
 // Constants of the original FoliageVertex / WrithingVertex shaders that follow color (20 floats):
 // Foliage: time[0..3], speed[4..7], weight[8..11], offset[12..15], sway[16], shear[17]
 // Writhing: time[0..3], timeOffset[4..7], warpTransform[8..11], frequency[12..13], amplitude[14..15], speed[16..17]

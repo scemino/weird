@@ -972,7 +972,7 @@ static void app_frame(void) {
 
 	// render
 	uint8_t postprocess = state->scene.distortion.enabled || state->scene.spyglass.enabled || state->scene.lighting.enabled;
-	bool lighting_active = state->scene.lighting.enabled && !state->scene.distortion.enabled && !state->scene.spyglass.enabled;
+	bool lighting_active = state->scene.lighting.enabled;
 	backend_lighting_params_t lighting_params = {0};
 	if (lighting_active) {
 		memcpy(lighting_params.ambient, state->scene.lighting.ambient_factor, sizeof(lighting_params.ambient));
@@ -984,9 +984,47 @@ static void app_frame(void) {
 		lighting_params.highlight_power = state->scene.lighting.highlight_power;
 	}
 	backend_lighting_configure(lighting_active, &lighting_params);
+
+	bool spyglass_active = state->scene.spyglass.enabled &&
+		ng_packs_has_entry(NG_STRING("SpyglassNormal.ktxbz")) &&
+		ng_packs_has_entry(NG_STRING("SpyglassOverlay.ktxbz"));
+	backend_spyglass_params_t spyglass_params = {0};
+	backend_texture_t spyglass_normal = {0}, spyglass_overlay = {0};
+	if (spyglass_active) {
+		spyglass_normal = gfx_load_ktx(NG_STRING("SpyglassNormal.ktxbz"));
+		spyglass_overlay = gfx_load_ktx(NG_STRING("SpyglassOverlay.ktxbz"));
+		ng_point_t screen_size;
+		scene_screen_size(&screen_size, LAYOUT_POINTS);
+		spyglass_params.iris_origin[0] = screen_size.x > 0.0f
+										? state->scene.spyglass.iris_origin.x / screen_size.x * 2.0f - 1.0f
+										: 0.0f;
+		spyglass_params.iris_origin[1] = screen_size.y > 0.0f
+										? state->scene.spyglass.iris_origin.y / screen_size.y * 2.0f - 1.0f
+										: 0.0f;
+		spyglass_params.iris_radius = state->scene.spyglass.iris_radius;
+		spyglass_params.distortion = state->scene.spyglass.distortion;
+		color_t iris_color = state->scene.spyglass.iris_color;
+		color_t overlay_color = state->scene.spyglass.overlay_color;
+		spyglass_params.iris_color[0] = iris_color.r;
+		spyglass_params.iris_color[1] = iris_color.g;
+		spyglass_params.iris_color[2] = iris_color.b;
+		spyglass_params.iris_color[3] = iris_color.a;
+		spyglass_params.overlay_color[0] = overlay_color.r;
+		spyglass_params.overlay_color[1] = overlay_color.g;
+		spyglass_params.overlay_color[2] = overlay_color.b;
+		spyglass_params.overlay_color[3] = overlay_color.a;
+		ng_rect_t frame;
+		scene_screen_frame(&frame, LAYOUT_PIXELS);
+		spyglass_params.viewport[0] = frame.x1;
+		spyglass_params.viewport[1] = frame.y1;
+		spyglass_params.viewport[2] = rect_width(frame);
+		spyglass_params.viewport[3] = rect_height(frame);
+	}
+	backend_spyglass_configure(spyglass_active, &spyglass_params, spyglass_normal, spyglass_overlay);
+
 	if (postprocess) {
 		backend_render_begin_postprocess();
-		if (state->scene.distortion.enabled || state->scene.spyglass.enabled)
+		if (state->scene.distortion.enabled)
 			scene_render_postprocess();
 		/* Run light pass first so light-only attachments are discovered and can be excluded
 		 * from the color pass (separate target, order does not affect compositing). */

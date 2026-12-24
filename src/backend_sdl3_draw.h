@@ -26,6 +26,21 @@ typedef struct backend_lighting_uniforms_t {
 	float _pad[2];
 } backend_lighting_uniforms_t;
 
+typedef struct backend_spyglass_vertex_uniforms_t {
+	float model_view_proj[16];
+	float aspect_ratio[2];
+	float iris_origin[2];
+	float iris_radius[2];
+	float _pad[2];
+} backend_spyglass_vertex_uniforms_t;
+
+typedef struct backend_spyglass_fragment_uniforms_t {
+	float distortion;
+	float _pad[3];
+	float iris_color[4];
+	float overlay_color[4];
+} backend_spyglass_fragment_uniforms_t;
+
 typedef struct backend_draw_command_t {
 	int layer;
 	Uint32 first, count;
@@ -89,9 +104,15 @@ static struct {
 	bool light_pass_draw;
 	SDL_GPUGraphicsPipeline *lighting_pipeline;
 	SDL_GPUSampler *postprocess_sampler;
+	SDL_GPUSampler *spyglass_sampler;
 	SDL_GPUBuffer *lighting_vertex_buffer;
 	bool lighting_enabled;
 	backend_lighting_uniforms_t lighting_uniforms;
+	SDL_GPUGraphicsPipeline *spyglass_pipeline;
+	bool spyglass_enabled;
+	backend_spyglass_params_t spyglass_params;
+	SDL_GPUTexture *spyglass_normal;
+	SDL_GPUTexture *spyglass_overlay;
 	int deform;
 	float deform_uniforms[BACKEND_DEFORM_UNIFORM_FLOATS];
 	bool stan;
@@ -171,6 +192,7 @@ static void backend_defaults(void) {
 	backend_draw.layer = 0;
 	backend_draw.texturing = false;
 	backend_draw.lighting_enabled = false;
+	backend_draw.spyglass_enabled = false;
 	backend_draw.light_pass_draw = false;
 	backend_draw.light_source_draw = false;
 	backend_draw.light_draw_filter = 0;
@@ -539,6 +561,8 @@ static SDL_GPUShader *backend_sdl3_make_shader_code(bool vertex, int kind) {
 	 kind_ == 4 ? (code = backend_lighting_frag_##suffix.data, size = sizeof(backend_lighting_frag_##suffix.data)) : \
 	 kind_ == 5 ? (code = backend_stan_vert_##suffix.data, size = sizeof(backend_stan_vert_##suffix.data)) : \
 	 kind_ == 6 ? (code = backend_stan_frag_##suffix.data, size = sizeof(backend_stan_frag_##suffix.data)) : \
+	 kind_ == 7 ? (code = backend_spyglass_vert_##suffix.data, size = sizeof(backend_spyglass_vert_##suffix.data)) : \
+	 kind_ == 8 ? (code = backend_spyglass_frag_##suffix.data, size = sizeof(backend_spyglass_frag_##suffix.data)) : \
 	 vertex ? (code = backend_vert_##suffix.data, size = sizeof(backend_vert_##suffix.data)) : \
 			  (code = backend_frag_##suffix.data, size = sizeof(backend_frag_##suffix.data)))
 	if (supported & SDL_GPU_SHADERFORMAT_MSL) {
@@ -559,8 +583,9 @@ static SDL_GPUShader *backend_sdl3_make_shader_code(bool vertex, int kind) {
 	SDL_GPUShader *shader = SDL_CreateGPUShader(backend_device, &(SDL_GPUShaderCreateInfo){
 		.code = code, .code_size = size, .entrypoint = entrypoint, .format = format,
 		.stage = vertex ? SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPU_SHADERSTAGE_FRAGMENT,
-		.num_samplers = (kind == 4 || kind == 6) ? 2 : (vertex ? 0 : 1),
-		.num_uniform_buffers = (kind == 3 || kind == 4 || kind == 1 || kind == 2 || kind == 5) ? 1 : 0,
+		.num_samplers = kind == 8 ? 3 : (kind == 4 || kind == 6) ? 2 : (vertex ? 0 : 1),
+		.num_uniform_buffers = (kind == 3 || kind == 4 || kind == 1 || kind == 2 || kind == 5 ||
+							    kind == 7 || kind == 8) ? 1 : 0,
 	});
 	if (!shader)
 		backend_sdl_fail("Failed to create SDL GPU shader", NULL);
@@ -730,6 +755,24 @@ static void backend_blend_init(void) {
 	SDL_ReleaseGPUShader(backend_device, lighting_frag);
 	if (!backend_draw.lighting_pipeline)
 		backend_sdl_fail("Failed to create SDL GPU lighting pipeline", NULL);
+
+	SDL_GPUShader *spyglass_vert = backend_sdl3_make_shader_code(true, 7);
+	SDL_GPUShader *spyglass_frag = backend_sdl3_make_shader_code(false, 8);
+	backend_draw.spyglass_pipeline = SDL_CreateGPUGraphicsPipeline(backend_device, &(SDL_GPUGraphicsPipelineCreateInfo){
+		.vertex_shader = spyglass_vert,
+		.fragment_shader = spyglass_frag,
+		.vertex_input_state = {.vertex_buffer_descriptions = &lighting_buffer, .num_vertex_buffers = 1,
+							   .vertex_attributes = lighting_attributes, .num_vertex_attributes = 2},
+		.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+		.rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL, .cull_mode = SDL_GPU_CULLMODE_NONE,
+							 .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE, .enable_depth_clip = true},
+		.multisample_state = {.sample_count = SDL_GPU_SAMPLECOUNT_1},
+		.target_info = {.color_target_descriptions = &lighting_target, .num_color_targets = 1},
+	});
+	SDL_ReleaseGPUShader(backend_device, spyglass_vert);
+	SDL_ReleaseGPUShader(backend_device, spyglass_frag);
+	if (!backend_draw.spyglass_pipeline)
+		backend_sdl_fail("Failed to create SDL GPU spyglass pipeline", NULL);
 	backend_draw.postprocess_sampler = SDL_CreateGPUSampler(backend_device, &(SDL_GPUSamplerCreateInfo){
 		.min_filter = SDL_GPU_FILTER_LINEAR, .mag_filter = SDL_GPU_FILTER_LINEAR,
 		.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR,
@@ -739,6 +782,15 @@ static void backend_blend_init(void) {
 	});
 	if (!backend_draw.postprocess_sampler)
 		backend_sdl_fail("Failed to create SDL GPU postprocess sampler", NULL);
+	backend_draw.spyglass_sampler = SDL_CreateGPUSampler(backend_device, &(SDL_GPUSamplerCreateInfo){
+		.min_filter = SDL_GPU_FILTER_LINEAR, .mag_filter = SDL_GPU_FILTER_LINEAR,
+		.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR,
+		.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+		.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+		.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+	});
+	if (!backend_draw.spyglass_sampler)
+		backend_sdl_fail("Failed to create SDL GPU spyglass sampler", NULL);
 
 	/* Static fullscreen quad for postprocess lighting (avoid copy pass during active render pass). */
 	{
@@ -889,6 +941,48 @@ static void backend_sdl3_draw_layer(SDL_GPUCommandBuffer *commands, SDL_GPURende
 	}
 }
 
+static void backend_sdl3_draw_spyglass(SDL_GPUCommandBuffer *commands, SDL_GPURenderPass *pass,
+									   SDL_GPUTexture *color_map,
+									   const backend_spyglass_params_t *params,
+									   SDL_GPUTexture *normal_map, SDL_GPUTexture *overlay_map,
+									   const SDL_GPUViewport *viewport) {
+	if (!backend_draw.spyglass_pipeline || !color_map || !backend_draw.lighting_vertex_buffer)
+		return;
+	if (!normal_map)
+		normal_map = backend_draw.white;
+	if (!overlay_map)
+		overlay_map = backend_draw.white;
+
+	backend_spyglass_vertex_uniforms_t vertex = {0};
+	vertex.model_view_proj[0] = vertex.model_view_proj[5] =
+		vertex.model_view_proj[10] = vertex.model_view_proj[15] = 1.0f;
+	vertex.aspect_ratio[0] = 16.0f / 9.0f;
+	vertex.aspect_ratio[1] = 9.0f / 16.0f;
+	vertex.iris_origin[0] = params->iris_origin[0];
+	vertex.iris_origin[1] = params->iris_origin[1];
+	float radius = params->iris_radius > 0.0f ? params->iris_radius : 0.0001f;
+	vertex.iris_radius[0] = radius;
+	vertex.iris_radius[1] = 1.0f / radius;
+	backend_spyglass_fragment_uniforms_t fragment = {0};
+	fragment.distortion = params->distortion;
+	memcpy(fragment.iris_color, params->iris_color, sizeof(fragment.iris_color));
+	memcpy(fragment.overlay_color, params->overlay_color, sizeof(fragment.overlay_color));
+
+	SDL_SetGPUViewport(pass, viewport);
+	SDL_BindGPUGraphicsPipeline(pass, backend_draw.spyglass_pipeline);
+	SDL_PushGPUVertexUniformData(commands, 0, &vertex, sizeof(vertex));
+	SDL_PushGPUFragmentUniformData(commands, 0, &fragment, sizeof(fragment));
+	SDL_BindGPUVertexBuffers(pass, 0, &(SDL_GPUBufferBinding){.buffer = backend_draw.lighting_vertex_buffer}, 1);
+	/* Slot order follows the shader bindings (normalMap, colorMap, overlayMap);
+	 * see backend_sdl3_spyglass.frag.glsl. */
+	SDL_BindGPUFragmentSamplers(pass, 0, (SDL_GPUTextureSamplerBinding[]){
+		{.texture = normal_map, .sampler = backend_draw.spyglass_sampler},
+		{.texture = color_map, .sampler = backend_draw.postprocess_sampler},
+		{.texture = overlay_map, .sampler = backend_draw.spyglass_sampler},
+	}, 3);
+	SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
+}
+
 static void backend_sdl3_draw_lighting(SDL_GPUCommandBuffer *commands, SDL_GPURenderPass *pass,
 									   SDL_GPUTexture *color_map, SDL_GPUTexture *light_map,
 									   const backend_lighting_uniforms_t *uniforms,
@@ -946,7 +1040,9 @@ static void backend_sdl3_draw_shutdown(void) {
 	if (backend_draw.index_transfer) SDL_ReleaseGPUTransferBuffer(backend_device, backend_draw.index_transfer);
 	if (backend_draw.lighting_vertex_buffer) SDL_ReleaseGPUBuffer(backend_device, backend_draw.lighting_vertex_buffer);
 	if (backend_draw.postprocess_sampler) SDL_ReleaseGPUSampler(backend_device, backend_draw.postprocess_sampler);
+	if (backend_draw.spyglass_sampler) SDL_ReleaseGPUSampler(backend_device, backend_draw.spyglass_sampler);
 	if (backend_draw.lighting_pipeline) SDL_ReleaseGPUGraphicsPipeline(backend_device, backend_draw.lighting_pipeline);
+	if (backend_draw.spyglass_pipeline) SDL_ReleaseGPUGraphicsPipeline(backend_device, backend_draw.spyglass_pipeline);
 	free(backend_draw.indices);
 	free(backend_draw.pending_indices);
 	free(backend_draw.vertices);

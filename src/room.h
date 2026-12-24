@@ -1000,8 +1000,7 @@ static uint8_t room_entity_body_render_enabled(entity_t *entity) {
 		return 0;
 	}
 	/* During the lighting postprocess, explicit Light-group bodies render only into the light buffer. */
-	if (state && state->scene.lighting.enabled && !state->scene.distortion.enabled && !state->scene.spyglass.enabled &&
-		id == kNGRenderGroupLight)
+	if (state && state->scene.lighting.enabled && id == kNGRenderGroupLight)
 		return 0;
 	return 1;
 }

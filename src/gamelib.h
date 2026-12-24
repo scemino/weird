@@ -525,7 +525,7 @@ static int32_t cmd_spyglass_filter(dink_thread_t *thread, uint32_t num_params) {
 	}
 	state->scene.spyglass.iris_color = ng_dict_has_key(dict, NG_STRING("color"))
 										  ? color_from_argb(to_int(ng_dict_get(dict, NG_STRING("color"))))
-										  : (color_t){1.0f, 1.0f, 1.0f, 1.0f};
+										  : (color_t){0.0f, 0.0f, 0.0f, 1.0f};
 	state->scene.spyglass.distortion = ng_dict_has_key(dict, NG_STRING("distortion"))
 										  ? to_float(ng_dict_get(dict, NG_STRING("distortion")))
 										  : 0.05f;

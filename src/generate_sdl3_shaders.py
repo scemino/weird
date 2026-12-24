@@ -14,12 +14,15 @@ with tempfile.TemporaryDirectory() as directory:
                                  ("backend_sdl3_writhing", "vert", "vs_6_0"),
                                  ("backend_sdl3_lighting", "vert", "vs_6_0"),
                                  ("backend_sdl3_lighting", "frag", "ps_6_0"),
+                                 ("backend_sdl3_spyglass", "vert", "vs_6_0"),
+                                 ("backend_sdl3_spyglass", "frag", "ps_6_0"),
                                  ("backend_sdl3_stan", "vert", "vs_6_0"),
                                  ("backend_sdl3_stan", "frag", "ps_6_0")):
         source = root / f"{name}.{stage}.glsl"
         prefix = {"backend_sdl3": "backend", "backend_sdl3_foliage": "backend_foliage",
                   "backend_sdl3_writhing": "backend_writhing",
                   "backend_sdl3_lighting": "backend_lighting",
+                  "backend_sdl3_spyglass": "backend_spyglass",
                   "backend_sdl3_stan": "backend_stan"}[name]
         spirv = temp / f"{name}.{stage}.spv"
         msl = temp / f"{name}.{stage}.msl"

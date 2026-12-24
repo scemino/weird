@@ -2,7 +2,7 @@
 #define MAX_LAYERS (11)
 
 static SDL_Window *backend_window;
-static SDL_GPUTexture *backend_target, *backend_scene_target, *backend_light_target, *backend_msaa, *backend_swapchain;
+static SDL_GPUTexture *backend_target, *backend_scene_target, *backend_light_target, *backend_effect_targets[2], *backend_msaa, *backend_swapchain;
 static SDL_GPUCommandBuffer *backend_commands;
 static SDL_GPURenderPass *backend_pass;
 static SDL_GPUTransferBuffer *backend_capture;
@@ -75,6 +75,11 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 	if (backend_scene_target) SDL_ReleaseGPUTexture(backend_device, backend_scene_target);
 	if (backend_light_target) SDL_ReleaseGPUTexture(backend_device, backend_light_target);
 	if (backend_msaa) SDL_ReleaseGPUTexture(backend_device, backend_msaa);
+	for (int i = 0; i < 2; i++) {
+		if (backend_effect_targets[i])
+			SDL_ReleaseGPUTexture(backend_device, backend_effect_targets[i]);
+		backend_effect_targets[i] = NULL;
+	}
 	backend_target = SDL_CreateGPUTexture(backend_device, &(SDL_GPUTextureCreateInfo){
 		.type = SDL_GPU_TEXTURETYPE_2D, .format = backend_render_format,
 		.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
@@ -94,6 +99,14 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 		.width = width, .height = height, .layer_count_or_depth = 1, .num_levels = 1,
 		.sample_count = SDL_GPU_SAMPLECOUNT_1,
 	});
+	for (int i = 0; i < 2; i++) {
+		backend_effect_targets[i] = SDL_CreateGPUTexture(backend_device, &(SDL_GPUTextureCreateInfo){
+			.type = SDL_GPU_TEXTURETYPE_2D, .format = backend_render_format,
+			.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
+			.width = width, .height = height, .layer_count_or_depth = 1, .num_levels = 1,
+			.sample_count = SDL_GPU_SAMPLECOUNT_1,
+		});
+	}
 	backend_msaa = NULL;
 	if (backend_sample_count != SDL_GPU_SAMPLECOUNT_1) {
 		backend_msaa = SDL_CreateGPUTexture(backend_device, &(SDL_GPUTextureCreateInfo){
@@ -104,6 +117,7 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 		});
 	}
 	if (!backend_target || !backend_scene_target || !backend_light_target ||
+		!backend_effect_targets[0] || !backend_effect_targets[1] ||
 		(backend_sample_count != SDL_GPU_SAMPLECOUNT_1 && !backend_msaa))
 		backend_sdl_fail("Failed to create SDL GPU render target", NULL);
 	backend_target_width = width;
@@ -296,6 +310,33 @@ static void backend_lighting_end(void) {
 	backend_render_light_target_end();
 }
 
+static void backend_spyglass_configure(bool enabled, const backend_spyglass_params_t *params,
+									   backend_texture_t normal_map, backend_texture_t overlay_map) {
+	backend_draw.spyglass_enabled = enabled;
+	if (!enabled) {
+		backend_draw.spyglass_normal = NULL;
+		backend_draw.spyglass_overlay = NULL;
+		return;
+	}
+	if (params)
+		backend_draw.spyglass_params = *params;
+	backend_draw.spyglass_normal = normal_map.texture;
+	backend_draw.spyglass_overlay = overlay_map.texture;
+}
+
+static SDL_GPURenderPass *backend_sdl3_begin_effect_pass(SDL_GPUTexture *texture, const char *label) {
+	SDL_GPUColorTargetInfo target = {
+		.texture = texture,
+		.load_op = SDL_GPU_LOADOP_CLEAR,
+		.store_op = SDL_GPU_STOREOP_STORE,
+		.clear_color = {0, 0, 0, 1},
+	};
+	SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(backend_commands, &target, 1, NULL);
+	if (!pass)
+		backend_sdl_fail(label, NULL);
+	return pass;
+}
+
 static void backend_render_effect(void) {
 	if (!backend_postprocess_active)
 		return;
@@ -303,22 +344,59 @@ static void backend_render_effect(void) {
 		SDL_EndGPURenderPass(backend_pass);
 		backend_pass = NULL;
 	}
-	SDL_GPUColorTargetInfo target = {
-		.texture = backend_target,
-		.load_op = SDL_GPU_LOADOP_CLEAR,
-		.store_op = SDL_GPU_STOREOP_STORE,
-		.clear_color = {0, 0, 0, 1},
-	};
-	backend_pass = SDL_BeginGPURenderPass(backend_commands, &target, 1, NULL);
-	if (!backend_pass)
-		backend_sdl_fail("Failed to begin SDL GPU postprocess output pass", NULL);
-
-	if (backend_draw.lighting_enabled) {
-		SDL_GPUViewport viewport = {0, 0, (float)backend_target_width, (float)backend_target_height, 0, 1};
-		backend_sdl3_draw_lighting(backend_commands, backend_pass, backend_scene_target, backend_light_target,
-								   &backend_draw.lighting_uniforms, &viewport);
-	} else {
+	bool distortion = false;
+	for (size_t i = 0; i < backend_draw.command_count; i++) {
+		if (backend_draw.commands[i].layer == -2) {
+			distortion = true;
+			break;
+		}
+	}
+	bool spyglass = backend_draw.spyglass_enabled && backend_draw.spyglass_pipeline;
+	bool lighting = backend_draw.lighting_enabled;
+	bool stages[3] = {distortion, spyglass, lighting};
+	int remaining = (int)distortion + (int)spyglass + (int)lighting;
+	int total = remaining;
+	SDL_GPUTexture *source = backend_scene_target;
+	int effect_index = 0;
+	SDL_GPUViewport full_viewport = {0, 0, (float)backend_target_width, (float)backend_target_height, 0, 1};
+	if (total == 0) {
+		backend_pass = backend_sdl3_begin_effect_pass(backend_target, "Failed to begin SDL GPU postprocess output pass");
 		backend_sdl3_draw_layer(backend_commands, backend_pass, -2);
+		return;
+	}
+	for (int stage = 0; stage < 3; stage++) {
+		if (!stages[stage])
+			continue;
+		remaining--;
+		bool last = remaining == 0;
+		if (last)
+			backend_pass = backend_sdl3_begin_effect_pass(backend_target, "Failed to begin SDL GPU postprocess output pass");
+		else
+			backend_pass = backend_sdl3_begin_effect_pass(backend_effect_targets[effect_index],
+														  "Failed to begin SDL GPU postprocess effect pass");
+		if (stage == 0) {
+			backend_sdl3_draw_layer(backend_commands, backend_pass, -2);
+		} else if (stage == 1) {
+			SDL_GPUViewport viewport = full_viewport;
+			const backend_spyglass_params_t *params = &backend_draw.spyglass_params;
+			if (params->viewport[2] > 0.0f && params->viewport[3] > 0.0f) {
+				viewport.x = params->viewport[0];
+				viewport.y = params->viewport[1];
+				viewport.w = params->viewport[2];
+				viewport.h = params->viewport[3];
+			}
+			backend_sdl3_draw_spyglass(backend_commands, backend_pass, source, params,
+									   backend_draw.spyglass_normal, backend_draw.spyglass_overlay, &viewport);
+		} else {
+			backend_sdl3_draw_lighting(backend_commands, backend_pass, source, backend_light_target,
+									   &backend_draw.lighting_uniforms, &full_viewport);
+		}
+		if (!last) {
+			source = backend_effect_targets[effect_index];
+			effect_index ^= 1;
+			SDL_EndGPURenderPass(backend_pass);
+			backend_pass = NULL;
+		}
 	}
 }
 

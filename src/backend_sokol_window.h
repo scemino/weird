@@ -11,6 +11,7 @@
 #define backend_show_mouse sapp_show_mouse
 
 #include "backend_sokol_lighting.glsl.h"
+#include "backend_sokol_spyglass.glsl.h"
 #if !defined(MAX_LAYERS)
 #define MAX_LAYERS (11)
 #endif
@@ -39,6 +40,19 @@ static sg_pipeline backend_lighting_pipeline;
 static sg_buffer backend_lighting_quad;
 static bool backend_sokol_lighting_enabled;
 
+/* Post-process spyglass and the intermediate targets used to chain
+ * distortion -> spyglass -> lighting passes. */
+static sg_pipeline backend_spyglass_pipeline;
+static sg_sampler backend_spyglass_sampler;
+static bool backend_sokol_spyglass_enabled;
+static backend_spyglass_params_t backend_sokol_spyglass_params;
+static backend_texture_t backend_sokol_spyglass_normal;
+static backend_texture_t backend_sokol_spyglass_overlay;
+static sg_image backend_effect_image[2];
+static sg_view backend_effect_attachment[2];
+static backend_texture_t backend_effect_texture[2];
+static int backend_effect_width, backend_effect_height;
+
 static void backend_sokol_lighting_init(void) {
 	backend_lighting_pipeline = sg_make_pipeline(&(sg_pipeline_desc){
 		.shader = sg_make_shader(lighting_shader_desc(sg_query_backend())),
@@ -65,6 +79,28 @@ static void backend_sokol_lighting_init(void) {
 	}
 }
 
+static void backend_sokol_spyglass_init(void) {
+	backend_spyglass_pipeline = sg_make_pipeline(&(sg_pipeline_desc){
+		.shader = sg_make_shader(spyglass_shader_desc(sg_query_backend())),
+		.layout.buffers[0].stride = 4 * sizeof(float),
+		.layout.attrs[ATTR_spyglass_position] = {.format = SG_VERTEXFORMAT_FLOAT2, .offset = 0},
+		.layout.attrs[ATTR_spyglass_texcoord] = {.format = SG_VERTEXFORMAT_FLOAT2, .offset = 8},
+		.label = "spyglass",
+	});
+	backend_spyglass_sampler = sg_make_sampler(&(sg_sampler_desc){
+		.min_filter = SG_FILTER_LINEAR,
+		.mag_filter = SG_FILTER_LINEAR,
+		.mipmap_filter = SG_FILTER_LINEAR,
+		.wrap_u = SG_WRAP_REPEAT,
+		.wrap_v = SG_WRAP_REPEAT,
+		.label = "spyglass-sampler",
+	});
+	if (!backend_spyglass_pipeline.id || !backend_spyglass_sampler.id) {
+		fprintf(stderr, "Failed to create spyglass composite resources\n");
+		exit(1);
+	}
+}
+
 static void backend_renderer_setup(void) {
 	sg_setup(&(sg_desc){
 		.environment = sglue_environment(),
@@ -75,6 +111,7 @@ static void backend_renderer_setup(void) {
 	});
 	sgl_setup(&(sgl_desc_t){.logger.func = slog_func});
 	backend_sokol_lighting_init();
+	backend_sokol_spyglass_init();
 }
 
 static void backend_imgui_setup(void) {
@@ -113,6 +150,16 @@ static void backend_sokol_resize_postprocess(int width, int height) {
 		sg_destroy_image(backend_postprocess_color_image);
 	if (backend_postprocess_texture.image.id)
 		sg_destroy_image(backend_postprocess_texture.image);
+	for (int i = 0; i < 2; i++) {
+		if (backend_effect_attachment[i].id)
+			sg_destroy_view(backend_effect_attachment[i]);
+		if (backend_effect_texture[i].view.id)
+			sg_destroy_view(backend_effect_texture[i].view);
+		if (backend_effect_texture[i].image.id)
+			sg_destroy_image(backend_effect_texture[i].image);
+		backend_effect_attachment[i] = (sg_view){0};
+		backend_effect_texture[i] = (backend_texture_t){0};
+	}
 
 	sg_desc defaults = sg_query_desc();
 	int sample_count = defaults.environment.defaults.sample_count;
@@ -176,8 +223,34 @@ static void backend_sokol_resize_postprocess(int width, int height) {
 		fprintf(stderr, "Failed to create postprocess render target\n");
 		exit(1);
 	}
+	for (int i = 0; i < 2; i++) {
+		backend_effect_texture[i].image = sg_make_image(&(sg_image_desc){
+			.width = width,
+			.height = height,
+			.pixel_format = defaults.environment.defaults.color_format,
+			.sample_count = 1,
+			.usage.color_attachment = true,
+			.label = "postprocess-effect",
+		});
+		backend_effect_texture[i].view = sg_make_view(&(sg_view_desc){
+			.texture.image = backend_effect_texture[i].image,
+			.label = "postprocess-effect-sampler",
+		});
+		backend_effect_attachment[i] = sg_make_view(&(sg_view_desc){
+			.color_attachment.image = backend_effect_texture[i].image,
+			.label = "postprocess-effect-attachment",
+		});
+		if (sg_query_image_state(backend_effect_texture[i].image) != SG_RESOURCESTATE_VALID ||
+			sg_query_view_state(backend_effect_texture[i].view) != SG_RESOURCESTATE_VALID ||
+			sg_query_view_state(backend_effect_attachment[i]) != SG_RESOURCESTATE_VALID) {
+			fprintf(stderr, "Failed to create postprocess effect target\n");
+			exit(1);
+		}
+	}
 	backend_postprocess_width = width;
 	backend_postprocess_height = height;
+	backend_effect_width = width;
+	backend_effect_height = height;
 }
 
 static void backend_render_begin(void) {
@@ -440,12 +513,13 @@ static void backend_lighting_end(void) {
 	backend_render_light_target_end();
 }
 
-static void backend_sokol_draw_lighting(void) {
-	if (!backend_lighting_pipeline.id || !backend_lighting_quad.id || !backend_light_texture.view.id)
+static void backend_sokol_draw_lighting(sg_view color_view) {
+	if (!backend_lighting_pipeline.id || !backend_lighting_quad.id || !backend_light_texture.view.id ||
+		!color_view.id)
 		return;
 	sg_apply_pipeline(backend_lighting_pipeline);
 	sg_bindings bindings = {.vertex_buffers[0] = backend_lighting_quad};
-	bindings.views[VIEW_colorMap] = backend_postprocess_texture.view;
+	bindings.views[VIEW_colorMap] = color_view;
 	bindings.samplers[SMP_colorSmp] = backend_sampler;
 	bindings.views[VIEW_lightMap] = backend_light_texture.view;
 	bindings.samplers[SMP_lightSmp] = backend_sampler;
@@ -454,22 +528,116 @@ static void backend_sokol_draw_lighting(void) {
 	sg_draw(0, 6, 1);
 }
 
+static void backend_spyglass_configure(bool enabled, const backend_spyglass_params_t *params,
+									   backend_texture_t normal_map, backend_texture_t overlay_map) {
+	backend_sokol_spyglass_enabled = enabled;
+	backend_sokol_spyglass_normal = enabled ? normal_map : (backend_texture_t){0};
+	backend_sokol_spyglass_overlay = enabled ? overlay_map : (backend_texture_t){0};
+	if (enabled && params)
+		backend_sokol_spyglass_params = *params;
+}
+
+static void backend_sokol_draw_spyglass(sg_view color_view) {
+	if (!backend_spyglass_pipeline.id || !backend_lighting_quad.id || !color_view.id ||
+		!backend_sokol_spyglass_normal.view.id || !backend_sokol_spyglass_overlay.view.id)
+		return;
+	const backend_spyglass_params_t *params = &backend_sokol_spyglass_params;
+	spyglass_vertex_params_t vertex = {0};
+	vertex.modelViewProj[0] = vertex.modelViewProj[5] = vertex.modelViewProj[10] = vertex.modelViewProj[15] = 1.0f;
+	vertex.aspectRatio[0] = 16.0f / 9.0f;
+	vertex.aspectRatio[1] = 9.0f / 16.0f;
+	vertex.irisOrigin[0] = params->iris_origin[0];
+	vertex.irisOrigin[1] = params->iris_origin[1];
+	float radius = params->iris_radius > 0.0f ? params->iris_radius : 0.0001f;
+	vertex.irisRadius[0] = radius;
+	vertex.irisRadius[1] = 1.0f / radius;
+	spyglass_fragment_params_t fragment = {0};
+	fragment.distortion = params->distortion;
+	memcpy(fragment.irisColor, params->iris_color, sizeof(fragment.irisColor));
+	memcpy(fragment.overlayColor, params->overlay_color, sizeof(fragment.overlayColor));
+
+	if (params->viewport[2] > 0.0f && params->viewport[3] > 0.0f)
+		sg_apply_viewportf(params->viewport[0], params->viewport[1], params->viewport[2],
+						   params->viewport[3], true);
+	else
+		sg_apply_viewportf(0, 0, backend_window_widthf(), backend_window_heightf(), true);
+	sg_apply_pipeline(backend_spyglass_pipeline);
+	sg_bindings bindings = {.vertex_buffers[0] = backend_lighting_quad};
+	bindings.views[VIEW_colorMap] = color_view;
+	bindings.samplers[SMP_colorSmp] = backend_spyglass_sampler;
+	bindings.views[VIEW_normalMap] = backend_sokol_spyglass_normal.view;
+	bindings.samplers[SMP_normalSmp] = backend_spyglass_sampler;
+	bindings.views[VIEW_glassOverlayMap] = backend_sokol_spyglass_overlay.view;
+	bindings.samplers[SMP_glassOverlaySmp] = backend_spyglass_sampler;
+	sg_apply_bindings(&bindings);
+	sg_apply_uniforms(UB_spyglass_vertex_params, &(sg_range){&vertex, sizeof(vertex)});
+	sg_apply_uniforms(UB_spyglass_fragment_params, &(sg_range){&fragment, sizeof(fragment)});
+	sg_draw(0, 6, 1);
+}
+
+static void backend_sokol_begin_effect_pass(sg_view attachment) {
+	sg_begin_pass(&(sg_pass){
+		.action.colors[0] = {
+			.load_action = SG_LOADACTION_CLEAR,
+			.store_action = SG_STOREACTION_STORE,
+			.clear_value = {0.0f, 0.0f, 0.0f, 1.0f},
+		},
+		.attachments.colors[0] = attachment,
+	});
+}
+
 static void backend_render_effect(void) {
 	if (!backend_postprocess_active)
 		return;
 	sg_end_pass();
-	sg_begin_pass(&(sg_pass){
-		.action.colors[0] = {
-			.load_action = SG_LOADACTION_CLEAR,
-			.clear_value = {0.0f, 0.0f, 0.0f, 1.0f},
-		},
-		.swapchain = sglue_swapchain(),
-	});
-	if (backend_sokol_lighting_enabled) {
-		sg_apply_viewportf(0, 0, backend_window_widthf(), backend_window_heightf(), true);
-		backend_sokol_draw_lighting();
-	} else {
-		backend_render_layer(-2);
+	bool distortion = backend_sokol.layers[-2 + BACKEND_LAYER_OFFSET].count != 0;
+	bool spyglass = backend_sokol_spyglass_enabled && backend_spyglass_pipeline.id &&
+		backend_sokol_spyglass_normal.view.id && backend_sokol_spyglass_overlay.view.id;
+	bool lighting = backend_sokol_lighting_enabled;
+	bool stages[3] = {distortion, spyglass, lighting};
+	int remaining = (int)distortion + (int)spyglass + (int)lighting;
+	int total = remaining;
+	sg_view source = backend_postprocess_texture.view;
+	int effect_index = 0;
+	if (total == 0) {
+		sg_begin_pass(&(sg_pass){
+			.action.colors[0] = {
+				.load_action = SG_LOADACTION_CLEAR,
+				.clear_value = {0.0f, 0.0f, 0.0f, 1.0f},
+			},
+			.swapchain = sglue_swapchain(),
+		});
+		return;
+	}
+	for (int stage = 0; stage < 3; stage++) {
+		if (!stages[stage])
+			continue;
+		remaining--;
+		bool last = remaining == 0;
+		if (last) {
+			sg_begin_pass(&(sg_pass){
+				.action.colors[0] = {
+					.load_action = SG_LOADACTION_CLEAR,
+					.clear_value = {0.0f, 0.0f, 0.0f, 1.0f},
+				},
+				.swapchain = sglue_swapchain(),
+			});
+		} else {
+			backend_sokol_begin_effect_pass(backend_effect_attachment[effect_index]);
+		}
+		if (stage == 0)
+			backend_render_layer(-2);
+		else if (stage == 1)
+			backend_sokol_draw_spyglass(source);
+		else {
+			sg_apply_viewportf(0, 0, backend_window_widthf(), backend_window_heightf(), true);
+			backend_sokol_draw_lighting(source);
+		}
+		if (!last) {
+			source = backend_effect_texture[effect_index].view;
+			effect_index ^= 1;
+			sg_end_pass();
+		}
 	}
 }
 
