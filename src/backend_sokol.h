@@ -551,7 +551,13 @@ static int backend_max_display_resolution(int *out_w, int *out_h) {
 
 #elif defined(__linux__)
 #include <X11/Xlib.h>
+#ifndef Status
+/* imgui.h #undefs the Status macro defined by Xlib.h, which
+   Xrandr.h (via Xrender.h) needs; restore it for this include. */
+#define Status int
+#endif
 #include <X11/extensions/Xrandr.h>
+#undef Status
 #include <stdio.h>
 
 static int backend_max_display_resolution(int *out_w, int *out_h) {
