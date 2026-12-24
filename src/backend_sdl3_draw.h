@@ -280,15 +280,15 @@ static void backend_rotate(float angle, float x, float y, float z) {
 
 static float backend_radians(float degrees) { return degrees * (3.14159265358979323846f / 180.0f); }
 
-static void backend_ortho(float left, float right, float bottom, float top, float near, float far) {
+static void backend_ortho(float left, float right, float bottom, float top, float near_plane, float far_plane) {
 	float matrix[16];
 	backend_matrix_identity(matrix);
 	matrix[0] = 2.0f / (right - left);
 	matrix[5] = 2.0f / (top - bottom);
-	matrix[10] = -2.0f / (far - near);
+	matrix[10] = -2.0f / (far_plane - near_plane);
 	matrix[12] = -(right + left) / (right - left);
 	matrix[13] = -(top + bottom) / (top - bottom);
-	matrix[14] = -(far + near) / (far - near);
+	matrix[14] = -(far_plane + near_plane) / (far_plane - near_plane);
 	backend_mult_matrix(matrix);
 }
 

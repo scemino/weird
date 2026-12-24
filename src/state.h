@@ -66,7 +66,7 @@ struct ng_image_t;
 struct ng_spritesheet_image_t;
 struct dink_thread_t;
 
-typedef enum ng_packfile_scale_t : uint32_t {
+typedef enum ng_packfile_scale_t {
     kNGPackfileScale720p = 0x0,
     kNGPackfileScale1080p = 0x1,
     kNGPackfileScale4K = 0x2,
