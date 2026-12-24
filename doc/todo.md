@@ -516,11 +516,11 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 
 ### Callbacks
 
-* [ ] _receiveClickedDragAt
 * [ ] _receiveTouchCanceled
 * [ ] _receiveAnimatonViewer
 * [ ] _receiveControllerPos
 * [ ] _receiveSwipe
+* [x] _receiveClickedDragAt
 * [x] _receiveClickedBlocked
 * [x] _receiveMouseMoved
 * [x] _receiveMouseWheel

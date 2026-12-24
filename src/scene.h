@@ -475,6 +475,12 @@ static void scene_update(float elapsed_s) {
 		}
 	}
 
+	if (!state->scene.drag_button_id
+		&& state->scene.touchbegan_time != 0
+		&& state->game.game_time > state->scene.touchbegan_time + 0.5f) {
+		vm_call_root_func(NG_STRING("_receiveClickedDragAt"), ng_point((float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y));
+	}
+
 	if (state->dialog.yack_started && !state->dialog.pause_yack) {
 		if (!state->dialog.is_done)
 			dlg_update();

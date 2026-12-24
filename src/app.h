@@ -796,8 +796,13 @@ static void app_event(const backend_event_t *event) {
 				if (state->game.input_state & 4) {
 					_update_button_drag(state->cursor.pos);
 				}
+			} else if (state->scene.touchbegan_time != 0
+					   && !state->scene.input_on_delay
+					   && (state->game.input_state & NG_INPUT_MOUSE)
+					   && !(state->game.game_running_state & 0x11)
+					   && !(state->game.game_running_state & 0x780)) {
+				vm_call_root_func(NG_STRING("_receiveClickedDragAt"), ng_point((float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y));
 			}
-			// TODO: without drag_button_id,  the original call _receiveClickedDragAt (@14005d9e1)
 		}
 		break;
 	}
@@ -813,6 +818,7 @@ static void app_event(const backend_event_t *event) {
 		if (is_down) {
 			state->touchmoved = false;
 			state->touchbegan_pos = state->cursor.pos;
+			state->scene.touchbegan_time = state->game.game_time;
 			state->down_button = NULL;
 			if ((state->game.game_time - state->scene.last_click_time) < state->settings.DOUBLE_CLICK_TIME) {
 				flags |= 0x80;
@@ -820,6 +826,7 @@ static void app_event(const backend_event_t *event) {
 			state->scene.last_click_time = state->game.game_time;
 		} else {
 			state->down_button = NULL;
+			state->scene.touchbegan_time = 0;
 			if (state->scene.drag_button_id) {
 				ng_button_t *d = state->scene.drag_button_id;
 				button_callback(&d->code, &d->id, BUTTON_EVENT_DROP, state->cursor.pos, flags);

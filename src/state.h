@@ -1855,6 +1855,7 @@ typedef struct app_state_t {
 		uint8_t game_on_start_screen;
 		uint32_t input_mode;
 		float last_click_time;
+		float touchbegan_time;
 		float hd_scale;
 		ng_point_t half_source;
 		ng_point_t screen_size;
