@@ -1,0 +1,176 @@
+name: Build
+
+# Builds the game for macOS, Windows and Linux with both backends
+# (sokol and sdl3) and uploads the binaries as workflow artifacts.
+# Pushes and pull requests build in release mode; run the workflow
+# manually to pick debug instead.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Build mode
+        required: true
+        default: release
+        type: choice
+        options:
+          - release
+          - debug
+
+permissions:
+  contents: read
+
+env:
+  # Pinned SDL3 release (>= 3.2, required by the sdl3 backend).
+  SDL3_VERSION: "3.2.24"
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.backend }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      MODE: ${{ inputs.mode || 'release' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macos-latest is Apple Silicon (arm64).
+          - os: macos-latest
+            platform: macos
+            arch: arm64
+          - os: windows-latest
+            platform: windows
+            arch: x64
+          - os: ubuntu-latest
+            platform: linux
+            arch: x64
+        backend: [sokol, sdl3]
+
+    steps:
+      # libs/dcimgui is a submodule (see .gitmodules) pinned to a specific
+      # commit; it must be checked out for the build.
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      # The Linux FMOD libraries are not downloaded by CI: they must be
+      # committed to the repository, like the macOS/Windows ones already
+      # are (FMOD 2.03.14 Linux SDK, matching the headers in libs/fmod).
+      - name: Check Linux FMOD libraries
+        if: runner.os == 'Linux'
+        run: |
+          if [ ! -f "libs/fmod/core/lib/linux/$ARCH/libfmod.so" ] ||
+             [ ! -f "libs/fmod/studio/lib/linux/$ARCH/libfmodstudio.so" ]; then
+            echo "::error::Missing FMOD Linux libraries for $ARCH. Add libfmod.so* to libs/fmod/core/lib/linux/$ARCH/ and libfmodstudio.so* to libs/fmod/studio/lib/linux/$ARCH/ (keeping FMOD's symlinks), then re-run. See the Linux build section in README.md."
+            exit 1
+          fi
+        env:
+          ARCH: ${{ matrix.arch }}
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang pkg-config \
+            libx11-dev libxi-dev libxcursor-dev libgl1-mesa-dev libasound2-dev
+
+      # SDL3 is built from source (and cached) by SDL's official action.
+      - name: Setup SDL3
+        if: matrix.backend == 'sdl3'
+        id: sdl
+        uses: libsdl-org/setup-sdl@v1
+        with:
+          version: ${{ env.SDL3_VERSION }}
+          build-type: Release
+          install-linux-dependencies: ${{ runner.os == 'Linux' }}
+
+      # build_unix.sh locates SDL3 with pkg-config on macOS/Linux.
+      - name: Install pkg-config (macOS)
+        if: matrix.backend == 'sdl3' && runner.os == 'macOS'
+        run: brew list pkg-config >/dev/null 2>&1 || brew install pkg-config
+
+      - name: Expose SDL3 to pkg-config
+        if: matrix.backend == 'sdl3' && runner.os != 'Windows'
+        run: |
+          echo "PKG_CONFIG_PATH=${{ steps.sdl.outputs.prefix }}/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          pkg-config --atleast-version=3.2.0 sdl3
+          echo "SDL3 $(pkg-config --modversion sdl3) from ${{ steps.sdl.outputs.prefix }}"
+
+      # build_windows.bat expects the SDL3-devel layout
+      # ($SDL3_DIR/lib/<arch>/SDL3.{lib,dll}); a CMake install puts them
+      # in lib/ and bin/ instead, so mirror them into lib/x64.
+      - name: Expose SDL3 to build_windows.bat
+        if: matrix.backend == 'sdl3' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $prefix = "${{ steps.sdl.outputs.prefix }}"
+          New-Item -ItemType Directory -Force "$prefix/lib/x64" | Out-Null
+          Copy-Item "$prefix/lib/SDL3.lib" "$prefix/lib/x64/SDL3.lib" -Force
+          Copy-Item "$prefix/bin/SDL3.dll" "$prefix/lib/x64/SDL3.dll" -Force
+          "SDL3_DIR=$prefix" >> $env:GITHUB_ENV
+
+      - name: Setup MSVC developer environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+
+      - name: Build (macOS/Linux)
+        if: runner.os != 'Windows'
+        run: ./build_unix.sh ${{ matrix.platform }} "$MODE" ${{ matrix.backend }}
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: build_windows.bat %MODE% ${{ matrix.backend }}
+
+      # The build scripts already copy the FMOD libraries beside the
+      # executable; for SDL3 the shared library is copied next to it as
+      # well (both build scripts use an @loader_path/$ORIGIN rpath).
+      - name: Package (macOS/Linux)
+        if: runner.os != 'Windows'
+        run: |
+          src="obj/${{ matrix.platform }}/${{ matrix.arch }}/$MODE"
+          if [ "${{ matrix.backend }}" = sdl3 ]; then src="$src/sdl3"; fi
+          dest="dist/weird-${{ matrix.platform }}-${{ matrix.arch }}-$MODE-${{ matrix.backend }}"
+          mkdir -p "$dest"
+          cp "$src/weird" "$dest/"
+          cp -P "$src"/libfmod* "$dest/"
+          if [ "${{ matrix.backend }}" = sdl3 ]; then
+            # Copy the real SDL3 library (dereferencing symlinks, which
+            # may point outside the lib dir) and relink the dev name.
+            sdl_libdir="$(pkg-config --variable=libdir sdl3)"
+            if [ "$(uname -s)" = Darwin ]; then
+              cp -L "$sdl_libdir/libSDL3.0.dylib" "$dest/"
+              ln -sf libSDL3.0.dylib "$dest/libSDL3.dylib"
+            else
+              cp -L "$sdl_libdir/libSDL3.so.0" "$dest/"
+              ln -sf libSDL3.so.0 "$dest/libSDL3.so"
+            fi
+          fi
+          ls -l "$dest"
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $src = "obj/windows/${{ matrix.arch }}/$MODE"
+          if ("${{ matrix.backend }}" -eq "sdl3") { $src = "$src/sdl3" }
+          $dest = "dist/weird-windows-${{ matrix.arch }}-$MODE-${{ matrix.backend }}"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Copy-Item "$src/weird.exe" "$dest/weird.exe"
+          Copy-Item "$src/fmod.dll" "$dest/fmod.dll"
+          Copy-Item "$src/fmodstudio.dll" "$dest/fmodstudio.dll"
+          if ("${{ matrix.backend }}" -eq "sdl3") { Copy-Item "$src/SDL3.dll" "$dest/SDL3.dll" }
+          Get-ChildItem $dest
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: weird-${{ matrix.platform }}-${{ matrix.arch }}-${{ inputs.mode || 'release' }}-${{ matrix.backend }}
+          path: dist/weird-${{ matrix.platform }}-${{ matrix.arch }}-${{ inputs.mode || 'release' }}-${{ matrix.backend }}
+          if-no-files-found: error
+          retention-days: 30
