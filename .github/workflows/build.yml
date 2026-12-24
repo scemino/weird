@@ -29,24 +29,44 @@ jobs:
   build:
     name: ${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.backend }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       MODE: ${{ inputs.mode || 'release' }}
     strategy:
       fail-fast: false
+      # NOTE: enumerate every combination in include. Mixing an
+      # include-only axis (os/platform/arch) with a separate backend
+      # axis does not cross-product: each include entry merges into
+      # the backend combinations and later entries overwrite the
+      # values added by earlier ones, which would collapse the
+      # matrix to the last entry only.
       matrix:
         include:
           # macos-latest is Apple Silicon (arm64).
           - os: macos-latest
             platform: macos
             arch: arm64
+            backend: sokol
+          - os: macos-latest
+            platform: macos
+            arch: arm64
+            backend: sdl3
           - os: windows-latest
             platform: windows
             arch: x64
+            backend: sokol
+          - os: windows-latest
+            platform: windows
+            arch: x64
+            backend: sdl3
           - os: ubuntu-latest
             platform: linux
             arch: x64
-        backend: [sokol, sdl3]
+            backend: sokol
+          - os: ubuntu-latest
+            platform: linux
+            arch: x64
+            backend: sdl3
 
     steps:
       # libs/dcimgui is a submodule (see .gitmodules) pinned to a specific
