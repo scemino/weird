@@ -56,9 +56,7 @@
 #define DLEXT ".so"
 #define DLEXT2 ".dll"
 #else
-#if defined(__MINGW32__) || _MSC_VER >= 1600
 #define HAVE_STDINT_H 1
-#endif
 #if defined(__MINGW32__) || _MSC_VER >= 1800
 #define HAVE_INTTYPES_H 1
 #endif
