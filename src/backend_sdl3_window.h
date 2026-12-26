@@ -2,7 +2,7 @@
 #define MAX_LAYERS (11)
 
 static SDL_Window *backend_window;
-static SDL_GPUTexture *backend_target, *backend_scene_target, *backend_light_target, *backend_effect_targets[2], *backend_msaa, *backend_swapchain;
+static SDL_GPUTexture *backend_target, *backend_scene_target, *backend_light_target, *backend_overlay_target, *backend_effect_targets[2], *backend_msaa, *backend_swapchain;
 static SDL_GPUCommandBuffer *backend_commands;
 static SDL_GPURenderPass *backend_pass;
 static SDL_GPUTransferBuffer *backend_capture;
@@ -74,6 +74,7 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 	if (backend_target) SDL_ReleaseGPUTexture(backend_device, backend_target);
 	if (backend_scene_target) SDL_ReleaseGPUTexture(backend_device, backend_scene_target);
 	if (backend_light_target) SDL_ReleaseGPUTexture(backend_device, backend_light_target);
+	if (backend_overlay_target) SDL_ReleaseGPUTexture(backend_device, backend_overlay_target);
 	if (backend_msaa) SDL_ReleaseGPUTexture(backend_device, backend_msaa);
 	for (int i = 0; i < 2; i++) {
 		if (backend_effect_targets[i])
@@ -99,6 +100,12 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 		.width = width, .height = height, .layer_count_or_depth = 1, .num_levels = 1,
 		.sample_count = SDL_GPU_SAMPLECOUNT_1,
 	});
+	backend_overlay_target = SDL_CreateGPUTexture(backend_device, &(SDL_GPUTextureCreateInfo){
+		.type = SDL_GPU_TEXTURETYPE_2D, .format = backend_render_format,
+		.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER,
+		.width = width, .height = height, .layer_count_or_depth = 1, .num_levels = 1,
+		.sample_count = SDL_GPU_SAMPLECOUNT_1,
+	});
 	for (int i = 0; i < 2; i++) {
 		backend_effect_targets[i] = SDL_CreateGPUTexture(backend_device, &(SDL_GPUTextureCreateInfo){
 			.type = SDL_GPU_TEXTURETYPE_2D, .format = backend_render_format,
@@ -116,7 +123,7 @@ static void backend_sdl3_resize_target(Uint32 width, Uint32 height) {
 			.sample_count = backend_sample_count,
 		});
 	}
-	if (!backend_target || !backend_scene_target || !backend_light_target ||
+	if (!backend_target || !backend_scene_target || !backend_light_target || !backend_overlay_target ||
 		!backend_effect_targets[0] || !backend_effect_targets[1] ||
 		(backend_sample_count != SDL_GPU_SAMPLECOUNT_1 && !backend_msaa))
 		backend_sdl_fail("Failed to create SDL GPU render target", NULL);
@@ -205,7 +212,7 @@ typedef struct backend_draw_capture_t {
 
 static backend_draw_capture_t backend_light_capture;
 
-static void backend_render_light_target_begin(void) {
+static void backend_render_capture_begin(void) {
 	if (!backend_postprocess_active)
 		return;
 	if (backend_pass) {
@@ -234,6 +241,30 @@ static void backend_render_light_target_begin(void) {
 	backend_draw.deform = 0;
 }
 
+static void backend_render_capture_restore(void) {
+	free(backend_draw.vertices); free(backend_draw.pending);
+	free(backend_draw.indices); free(backend_draw.pending_indices);
+	free(backend_draw.commands);
+	backend_draw.vertices = backend_light_capture.vertices;
+	backend_draw.pending = backend_light_capture.pending;
+	backend_draw.vertex_count = backend_light_capture.vertex_count;
+	backend_draw.vertex_capacity = backend_light_capture.vertex_capacity;
+	backend_draw.pending_count = backend_light_capture.pending_count;
+	backend_draw.pending_capacity = backend_light_capture.pending_capacity;
+	backend_draw.indices = backend_light_capture.indices;
+	backend_draw.pending_indices = backend_light_capture.pending_indices;
+	backend_draw.index_count = backend_light_capture.index_count;
+	backend_draw.index_capacity = backend_light_capture.index_capacity;
+	backend_draw.pending_index_count = backend_light_capture.pending_index_count;
+	backend_draw.pending_index_capacity = backend_light_capture.pending_index_capacity;
+	backend_draw.commands = backend_light_capture.commands;
+	backend_draw.command_count = backend_light_capture.command_count;
+	backend_draw.command_capacity = backend_light_capture.command_capacity;
+	memset(&backend_light_capture, 0, sizeof(backend_light_capture));
+
+	backend_sdl3_upload(backend_commands);
+}
+
 static void backend_render_light_target_end(void) {
 	if (backend_commands && backend_light_target) {
 		backend_sdl3_upload(backend_commands);
@@ -260,29 +291,7 @@ static void backend_render_light_target_end(void) {
 		SDL_EndGPURenderPass(pass);
 	}
 
-	/* Restore scene draw commands. */
-	free(backend_draw.vertices); free(backend_draw.pending);
-	free(backend_draw.indices); free(backend_draw.pending_indices);
-	free(backend_draw.commands);
-	backend_draw.vertices = backend_light_capture.vertices;
-	backend_draw.pending = backend_light_capture.pending;
-	backend_draw.vertex_count = backend_light_capture.vertex_count;
-	backend_draw.vertex_capacity = backend_light_capture.vertex_capacity;
-	backend_draw.pending_count = backend_light_capture.pending_count;
-	backend_draw.pending_capacity = backend_light_capture.pending_capacity;
-	backend_draw.indices = backend_light_capture.indices;
-	backend_draw.pending_indices = backend_light_capture.pending_indices;
-	backend_draw.index_count = backend_light_capture.index_count;
-	backend_draw.index_capacity = backend_light_capture.index_capacity;
-	backend_draw.pending_index_count = backend_light_capture.pending_index_count;
-	backend_draw.pending_index_capacity = backend_light_capture.pending_index_capacity;
-	backend_draw.commands = backend_light_capture.commands;
-	backend_draw.command_count = backend_light_capture.command_count;
-	backend_draw.command_capacity = backend_light_capture.command_capacity;
-	memset(&backend_light_capture, 0, sizeof(backend_light_capture));
-
-	/* Re-upload restored scene geometry for layer -1 / subsequent draws. */
-	backend_sdl3_upload(backend_commands);
+	backend_render_capture_restore();
 }
 
 /* Lighting contract used by the game loop. */
@@ -302,12 +311,45 @@ static void backend_lighting_configure(bool enabled, const backend_lighting_para
 static bool backend_lighting_begin(void) {
 	if (!backend_draw.lighting_enabled || !backend_postprocess_active)
 		return false;
-	backend_render_light_target_begin();
+	backend_render_capture_begin();
 	return true;
 }
 
 static void backend_lighting_end(void) {
 	backend_render_light_target_end();
+}
+
+static void backend_render_side_passes(void) {}
+
+static void backend_overlay_configure(bool enabled) {
+	backend_draw.overlay_enabled = enabled;
+}
+
+static bool backend_overlay_begin(void) {
+	if (!backend_draw.overlay_enabled || !backend_postprocess_active)
+		return false;
+	backend_render_capture_begin();
+	return true;
+}
+
+static void backend_overlay_end(void) {
+	if (backend_commands && backend_overlay_target) {
+		backend_sdl3_upload(backend_commands);
+		SDL_GPUColorTargetInfo target = {
+			.texture = backend_overlay_target,
+			.load_op = SDL_GPU_LOADOP_CLEAR,
+			.store_op = SDL_GPU_STOREOP_STORE,
+			.clear_color = {0.5f, 0.5f, 0.5f, 0.5f},
+		};
+		SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(backend_commands, &target, 1, NULL);
+		if (!pass)
+			backend_sdl_fail("Failed to begin SDL GPU overlay pass", NULL);
+		for (int32_t layer = MAX_LAYERS; layer >= 0; layer--)
+			backend_sdl3_draw_layer(backend_commands, pass, layer);
+		SDL_EndGPURenderPass(pass);
+	}
+
+	backend_render_capture_restore();
 }
 
 static void backend_spyglass_configure(bool enabled, const backend_spyglass_params_t *params,
@@ -353,18 +395,21 @@ static void backend_render_effect(void) {
 	}
 	bool spyglass = backend_draw.spyglass_enabled && backend_draw.spyglass_pipeline;
 	bool lighting = backend_draw.lighting_enabled;
-	bool stages[3] = {distortion, spyglass, lighting};
-	int remaining = (int)distortion + (int)spyglass + (int)lighting;
+	bool overlay = backend_draw.overlay_enabled && backend_draw.overlay_pipeline && backend_overlay_target;
+	bool stages[4] = {distortion, spyglass, lighting, overlay};
+	int remaining = (int)distortion + (int)spyglass + (int)lighting + (int)overlay;
 	int total = remaining;
 	SDL_GPUTexture *source = backend_scene_target;
 	int effect_index = 0;
 	SDL_GPUViewport full_viewport = {0, 0, (float)backend_target_width, (float)backend_target_height, 0, 1};
 	if (total == 0) {
 		backend_pass = backend_sdl3_begin_effect_pass(backend_target, "Failed to begin SDL GPU postprocess output pass");
+		backend_draw.single_sample_draw = true;
 		backend_sdl3_draw_layer(backend_commands, backend_pass, -2);
+		backend_draw.single_sample_draw = false;
 		return;
 	}
-	for (int stage = 0; stage < 3; stage++) {
+	for (int stage = 0; stage < 4; stage++) {
 		if (!stages[stage])
 			continue;
 		remaining--;
@@ -375,7 +420,9 @@ static void backend_render_effect(void) {
 			backend_pass = backend_sdl3_begin_effect_pass(backend_effect_targets[effect_index],
 														  "Failed to begin SDL GPU postprocess effect pass");
 		if (stage == 0) {
+			backend_draw.single_sample_draw = true;
 			backend_sdl3_draw_layer(backend_commands, backend_pass, -2);
+			backend_draw.single_sample_draw = false;
 		} else if (stage == 1) {
 			SDL_GPUViewport viewport = full_viewport;
 			const backend_spyglass_params_t *params = &backend_draw.spyglass_params;
@@ -387,9 +434,12 @@ static void backend_render_effect(void) {
 			}
 			backend_sdl3_draw_spyglass(backend_commands, backend_pass, source, params,
 									   backend_draw.spyglass_normal, backend_draw.spyglass_overlay, &viewport);
-		} else {
+		} else if (stage == 2) {
 			backend_sdl3_draw_lighting(backend_commands, backend_pass, source, backend_light_target,
 									   &backend_draw.lighting_uniforms, &full_viewport);
+		} else {
+			backend_sdl3_draw_overlay(backend_commands, backend_pass, source, backend_overlay_target,
+									  &full_viewport);
 		}
 		if (!last) {
 			source = backend_effect_targets[effect_index];

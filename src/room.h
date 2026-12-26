@@ -980,6 +980,7 @@ static color_t room_actor_lighting(ng_room_t* this, entity_t* actor) {
 
 /* Defined in particle_sys.h, included later; the render-group state tells which pass we are in. */
 static uint8_t ps_rendering_light_pass(void);
+static uint8_t ps_rendering_overlay_pass(void);
 
 static uint8_t room_entity_render_enabled(entity_t *entity) {
 	(void)entity;
@@ -999,8 +1000,15 @@ static uint8_t room_entity_body_render_enabled(entity_t *entity) {
 			return 1;
 		return 0;
 	}
+	if (ps_rendering_overlay_pass()) {
+		/* Overlay pass: only Overlay-group bodies (tint layers) render into the overlay buffer. */
+		return id == kNGRenderGroupOverlay;
+	}
 	/* During the lighting postprocess, explicit Light-group bodies render only into the light buffer. */
 	if (state && state->scene.lighting.enabled && id == kNGRenderGroupLight)
+		return 0;
+	/* Overlay-group bodies render only into the overlay buffer, never the color pass. */
+	if (id == kNGRenderGroupOverlay)
 		return 0;
 	return 1;
 }
@@ -1051,7 +1059,7 @@ static void room_render_layer(ng_room_t *room, sort_entity_t *entities, uint32_t
 
 	// draw layer background
 	backend_layer(layer);
-	if (!ps_rendering_light_pass() && !room->layer_hidden[layer]) {
+	if (!ps_rendering_light_pass() && !ps_rendering_overlay_pass() && !room->layer_hidden[layer]) {
 		for (ng_image_t *img = layer_image; img; img = img->next) {
 			gfx_draw_sprite(img, (color_t){1.0f, 1.0f, 1.0f, 1.0f});
 		}

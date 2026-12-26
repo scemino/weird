@@ -40,9 +40,9 @@
 
 ## Known Bugs
 
-* [ ] crash in _receiveAchievement with fontProp not implemented
 * [ ] SecretAltar wheel doesn't work
 * [ ] Stan is in front of the table at the camp
+* [x] crash in _receiveAchievement with fontProp not implemented
 * [x] mouse cursor should not go outside the scene
 * [x] system cursor should be invisible
 * [x] Savegame images are not updated

@@ -151,6 +151,7 @@ static void ps_render_group_enable(uint32_t group, int enabled);
 static void ps_render_group_enable_only(uint32_t group);
 static void ps_render_group_restore_default(void);
 static uint8_t ps_rendering_light_pass(void);
+static uint8_t ps_rendering_overlay_pass(void);
 static void scene_update_lightning(float elapsed_s);
 static void scene_render_lightning(void);
 
@@ -173,8 +174,15 @@ static uint8_t scene_entity_body_render_enabled(entity_t *entity) {
 			return 1;
 		return 0;
 	}
+	if (ps_rendering_overlay_pass()) {
+		/* Overlay pass: only Overlay-group bodies (tint layers) render into the overlay buffer. */
+		return id == kNGRenderGroupOverlay;
+	}
 	/* During the lighting postprocess, explicit Light-group bodies render only into the light buffer. */
 	if (state && state->scene.lighting.enabled && id == kNGRenderGroupLight)
+		return 0;
+	/* Overlay-group bodies render only into the overlay buffer, never the color pass. */
+	if (id == kNGRenderGroupOverlay)
 		return 0;
 	return 1;
 }
@@ -235,6 +243,39 @@ static void scene_render_light_entities(void) {
 	scene_render_room();
 	scene_render_screen_entities();
 	ps_render_group_restore_default();
+}
+
+static void scene_render_overlay_entities(void) {
+	ng_point_t screen_size;
+	scene_screen_size(&screen_size, LAYOUT_POINTS);
+
+	backend_projection();
+	backend_identity();
+	backend_ortho(0.0f, screen_size.x, 0.0f, screen_size.y, -1.0f, 1.0f);
+	backend_modelview();
+	backend_identity();
+
+	ps_render_group_enable_only(kNGRenderGroupOverlay);
+	scene_render_room();
+	scene_render_screen_entities();
+	ps_render_group_restore_default();
+}
+
+static bool scene_has_overlay_entities(void) {
+	if (state->scene.room) {
+		ng_room_t *room = state->scene.room;
+		for (uint32_t i = 0; i < room->entities.count; i++) {
+			entity_t *e = room->entities.data[i];
+			if (e && !e->hidden && !e->deleted && (e->render_group & kNGRenderGroupID) == kNGRenderGroupOverlay)
+				return true;
+		}
+	}
+	for (uint32_t i = 0; i < state->scene.screen_entities_count; i++) {
+		entity_t *e = state->scene.screen_entities[i];
+		if (e && !e->hidden && !e->deleted && (e->render_group & kNGRenderGroupID) == kNGRenderGroupOverlay)
+			return true;
+	}
+	return false;
 }
 
 static void scene_render_images(int sort) {

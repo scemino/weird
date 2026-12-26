@@ -50,6 +50,7 @@ static void ps_particle_system_color(particle_system_t *self, color_t color);
 static void ps_emitter_setup_arrays(particle_emitter_t *e);
 static void ps_particle_system_render(particle_system_t *self, ng_point_t pos);
 static uint8_t ps_rendering_light_pass(void);
+static uint8_t ps_rendering_overlay_pass(void);
 static int32_t ps_emitter_type(particle_system_t *self, int32_t type);
 static float room_wind_rotation(const ng_room_t *self, const ng_point_t *factor);
 static void ps_particle_system_position(particle_system_t *self, ng_point_t pos, ng_point_t scale, float angle);
@@ -1648,7 +1649,8 @@ static void entity_render_attachments(entity_t *e, uint32_t type, color_t room_c
 	// -------------------------------------------------------------------------
 	// Render Attached UI / Speech Images (GameImage)
 	// -------------------------------------------------------------------------
-	if (!ps_rendering_light_pass()) {
+	if (!ps_rendering_light_pass() &&
+		!(ps_rendering_overlay_pass() && (e->render_group & kNGRenderGroupID) != kNGRenderGroupOverlay)) {
 		ng_point_t scr_size;
 		scene_screen_size(&scr_size, LAYOUT_POINTS);
 

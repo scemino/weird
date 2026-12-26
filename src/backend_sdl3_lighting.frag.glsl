@@ -17,9 +17,9 @@ layout(location = 0) out vec4 out_color;
 void main() {
     vec4 color = texture(colorMap, in_texcoord);
     vec4 light = texture(lightMap, in_texcoord);
-    vec3 lightFactor = constants.ambientFactor.rgb + constants.dynamicFactor.rgb * light.rgb;
+    vec3 lightFactor = clamp(constants.ambientFactor.rgb + constants.dynamicFactor.rgb * light.rgb, vec3(0.0), vec3(1.0));
     float lightLuma = dot(light.rgb, vec3(0.299, 0.587, 0.114));
-    float lightScalar = constants.ambientFactor.a + constants.dynamicFactor.a * lightLuma;
+    float lightScalar = clamp(constants.ambientFactor.a + constants.dynamicFactor.a * lightLuma, 0.0, 1.0);
     float luma = dot(color.rgb, vec3(0.299, 0.587, 0.114));
     vec3 shadowTerm = mix(vec3(luma), color.rgb, constants.shadowColor.a) * constants.shadowColor.rgb;
     vec3 midtoneTerm = mix(vec3(luma), color.rgb, constants.midtoneColor.a) * constants.midtoneColor.rgb;

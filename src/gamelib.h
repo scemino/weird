@@ -400,10 +400,6 @@ static int32_t cmd_lighting_filter(dink_thread_t *thread, uint32_t num_params) {
 		ng_color4_from_u32_arg(vm_get(thread, 2), state->scene.lighting.dynamic_factor, state->scene.lighting.dynamic_factor);
 		return 0;
 	}
-	if (num_params != 8) {
-		// erreur / aide comme dans l'original
-		return -1;
-	}
 
 	state->scene.lighting.enabled = to_int(vm_get(thread, 0)) != 0;
 	ng_color4_from_u32_arg(vm_get(thread, 1), state->scene.lighting.ambient_factor, state->scene.lighting.ambient_factor);

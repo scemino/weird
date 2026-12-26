@@ -81,51 +81,6 @@ On macOS and Linux, set `ASAN=1` to enable AddressSanitizer for all compiled
 code, for example `ASAN=1 ./build.sh debug`. Set `CC` and `CXX` to override
 the default `clang` and `clang++`.
 
-### Backend tests
-
-On macOS or Linux, the backend tests can be run with:
-
-```sh
-mkdir -p obj/backend-tests
-clang -std=c99 -Wno-unused-function tests/backend_texture_test.c -lm -o obj/backend-tests/sokol-texture
-clang -std=c99 -Wno-unused-function tests/backend_sokol_event_test.c -o obj/backend-tests/sokol-event
-obj/backend-tests/sokol-texture
-obj/backend-tests/sokol-event
-```
-
-The SDL3 GPU texture test also requires SDL3 development files and `pkg-config`:
-
-```sh
-clang -std=c99 tests/backend_sdl3_texture_test.c $(pkg-config --cflags --libs sdl3) -lm -o obj/backend-tests/sdl3-texture
-clang -std=c99 tests/backend_sdl3_draw_test.c $(pkg-config --cflags --libs sdl3) -lm -o obj/backend-tests/sdl3-draw
-obj/backend-tests/sdl3-texture
-obj/backend-tests/sdl3-draw
-```
-
-These verify RGBA and, when supported, BC7 uploads and mipmaps, plus rendering
-and layer order. `tests/backend_sdl3_integration_test.c` exercises a window,
-ImGui, events, a font atlas, resizing and screenshot readback. The SDL3 backend
-has been tested on macOS/Metal, but not yet with a game pack.
-
-For example, after `./build.sh debug sdl3`, run the integration test on Apple
-Silicon macOS with:
-
-```sh
-out=obj/macos/arm64/debug
-clang -std=c99 -Wno-unused-function -c tests/backend_sdl3_integration_test.c \
-  $(pkg-config --cflags sdl3) -Ilibs/fmod/core/inc -Ilibs/fmod/studio/inc \
-  -Ilibs/stb -Ilibs/spine-c/spine-c/include -Ilibs/fontstash -o "$out/sdl3/integration.o"
-clang++ "$out/sdl3/integration.o" "$out/clipper.o" "$out/clipper_c.o" \
-  "$out/sdl3/libimgui_sdl3.a" "$out/libonig.a" "$out/libdcimgui.a" "$out/libspine.a" \
-  -Llibs/fmod/core/lib -Llibs/fmod/studio/lib -lfmod -lfmodstudio \
-  $(pkg-config --libs sdl3) -Wl,-rpath,@loader_path -o "$out/sdl3/integration-test"
-"$out/sdl3/integration-test"
-```
-
-To regenerate the engine's embedded SDL GPU shaders after editing the GLSL
-sources, run `python3 src/generate_sdl3_shaders.py` with `glslangValidator`,
-`spirv-cross` and `dxc` installed.
-
 ## Dependencies
 
 * clipper (https://sourceforge.net/projects/polyclipping/)

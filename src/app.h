@@ -76,6 +76,10 @@ static void app_state_init(void) {
 	state->scene.lighting.midtone_color[1] = 1.0f;
 	state->scene.lighting.midtone_color[2] = 1.0f;
 	state->scene.lighting.midtone_color[3] = 1.0f;
+	state->scene.lighting.dynamic_factor[0] = 1.0f;
+	state->scene.lighting.dynamic_factor[1] = 1.0f;
+	state->scene.lighting.dynamic_factor[2] = 1.0f;
+	state->scene.lighting.dynamic_factor[3] = 1.0f;
 	state->scene.lighting.highlight_intensity = 1.0f;
 	state->scene.lighting.highlight_power = 4.0f;
 
@@ -1168,7 +1172,9 @@ static void app_frame(void) {
 	PHASE("font_flush", font_flush());
 
 	// render
-	uint8_t postprocess = state->scene.distortion.enabled || state->scene.spyglass.enabled || state->scene.lighting.enabled;
+	bool overlay_active = scene_has_overlay_entities();
+	backend_overlay_configure(overlay_active);
+	uint8_t postprocess = state->scene.distortion.enabled || state->scene.spyglass.enabled || state->scene.lighting.enabled || overlay_active;
 	bool lighting_active = state->scene.lighting.enabled;
 	backend_lighting_params_t lighting_params = {0};
 	if (lighting_active) {
@@ -1223,12 +1229,15 @@ static void app_frame(void) {
 		backend_render_begin_postprocess();
 		if (state->scene.distortion.enabled)
 			scene_render_postprocess();
-		/* Run light pass first so light-only attachments are discovered and can be excluded
-		 * from the color pass (separate target, order does not affect compositing). */
 		if (backend_lighting_begin()) {
 			scene_render_light_entities();
 			backend_lighting_end();
 		}
+		if (backend_overlay_begin()) {
+			scene_render_overlay_entities();
+			backend_overlay_end();
+		}
+		backend_render_side_passes();
 		backend_render_prepare();
 		for (int32_t layer = MAX_LAYERS; layer >= 0; layer--)
 			backend_render_layer(layer);

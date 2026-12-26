@@ -978,6 +978,11 @@ static uint8_t ps_rendering_light_pass(void) {
 	return ps_render_group_state[kNGRenderGroupLight] > 0 && ps_render_group_state[kNGRenderGroupDefault] == 0;
 }
 
+static uint8_t ps_rendering_overlay_pass(void) {
+	return ps_render_group_state[kNGRenderGroupOverlay] > 0 && ps_render_group_state[kNGRenderGroupDefault] == 0 &&
+		   ps_render_group_state[kNGRenderGroupLight] == 0;
+}
+
 static void ps_emitter_render_self(particle_emitter_t *self) {
 	emitter_template_t *tmpl = self->emitter_template;
 	if (self->particle_count == 0 || self->hidden || !tmpl) {

@@ -34,9 +34,9 @@ out vec4 frag_color;
 void main() {
     vec4 color = texture(sampler2D(colorMap, colorSmp), uv);
     vec4 light = texture(sampler2D(lightMap, lightSmp), uv);
-    vec3 lightFactor = ambientFactor.rgb + dynamicFactor.rgb * light.rgb;
+    vec3 lightFactor = clamp(ambientFactor.rgb + dynamicFactor.rgb * light.rgb, vec3(0.0), vec3(1.0));
     float lightLuma = dot(light.rgb, vec3(0.299, 0.587, 0.114));
-    float lightScalar = ambientFactor.a + dynamicFactor.a * lightLuma;
+    float lightScalar = clamp(ambientFactor.a + dynamicFactor.a * lightLuma, 0.0, 1.0);
     float luma = dot(color.rgb, vec3(0.299, 0.587, 0.114));
     vec3 shadowTerm = mix(vec3(luma), color.rgb, shadowColor.a) * shadowColor.rgb;
     vec3 midtoneTerm = mix(vec3(luma), color.rgb, midtoneColor.a) * midtoneColor.rgb;

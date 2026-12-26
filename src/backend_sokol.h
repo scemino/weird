@@ -446,8 +446,10 @@ static void backend_set_blend(backend_blend_t blend) {
 	sgl_load_pipeline(backend_blend_pipelines[blend]);
 }
 
-/* Light-buffer content is drawn in recording order on Sokol, nothing to tag. */
-static void backend_mark_light_source(bool enabled) { (void)enabled; }
+static void backend_mark_light_source(bool enabled) {
+	if (enabled && backend_light_pass_active)
+		backend_set_blend(BACKEND_BLEND_ADD);
+}
 
 static void backend_push_blend(void) {
 	backend_sokol.blend_stack[backend_sokol.blend_top++] = backend_sokol.blend;
