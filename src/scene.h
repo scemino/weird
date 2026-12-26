@@ -8,6 +8,8 @@ static void sayline_done(int32_t id);
 static void app_quit_now(void);
 static void scene_input_state(uint32_t new_state);
 static void button_callback(ng_value_t *code, ng_value_t *button_id, int event, ng_point_t pos, int flags);
+static int app_update_button_hover(void);
+static void app_update_hover(void);
 
 static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect) {
 	float win_aspect = dw / dh;
@@ -449,6 +451,51 @@ static void scene_update_images(void) {
 			continue;
 		}
 		i++;
+	}
+}
+
+static void scene_poll_controller(ng_point_t left_stick, ng_point_t right_stick) {
+	/* Original: skip when input_mode bit 26 is set. */
+	if ((state->scene.input_mode >> 26) & 1)
+		return;
+
+	bool left_nonzero = (left_stick.x != 0.0f || left_stick.y != 0.0f);
+	bool right_nonzero = (right_stick.x != 0.0f || right_stick.y != 0.0f);
+	bool controller_ui = ((state->scene.input_mode >> 24) & 1) != 0;
+
+	if (left_nonzero || (controller_ui && state->input.controller_left_nonzero)) {
+		if (!controller_ui) {
+			state->cursor.pos.x += left_stick.x * state->settings.CONTROLLER_SPEED.x;
+			state->cursor.pos.y += left_stick.y * state->settings.CONTROLLER_SPEED.y;
+			ng_point_t screen_size;
+			scene_screen_size(&screen_size, LAYOUT_POINTS);
+			state->cursor.pos.x = NG_CLAMP(state->cursor.pos.x, 0.0f, screen_size.x);
+			state->cursor.pos.y = NG_CLAMP(state->cursor.pos.y, 0.0f, screen_size.y);
+			/* Equivalent of the original vtable[0x57] cursor refresh. */
+			ng_point_t ip = {(float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y};
+			int hit = (state->game.input_state & NG_INPUT_BUTTONS) ? app_update_button_hover() : 0;
+			if (hit || (state->game.input_state & 0x11))
+				vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(ip.x, ip.y));
+			if (!hit)
+				app_update_hover();
+		} else {
+			vm_call_root_func(NG_STRING("_receiveControllerPos"),
+							  ng_integer(1), ng_point(left_stick.x, left_stick.y));
+		}
+		state->input.controller_left_nonzero = 1;
+	} else if (controller_ui && state->input.controller_left_nonzero) {
+		vm_call_root_func(NG_STRING("_receiveControllerPos"), ng_integer(1), ng_point(0.0f, 0.0f));
+		state->input.controller_left_nonzero = 0;
+	}
+
+	if (right_nonzero || (controller_ui && state->input.controller_right_nonzero)) {
+		if (controller_ui)
+			vm_call_root_func(NG_STRING("_receiveControllerPos"),
+							  ng_integer(2), ng_point(right_stick.x, right_stick.y));
+		state->input.controller_right_nonzero = 1;
+	} else if (controller_ui && state->input.controller_right_nonzero) {
+		vm_call_root_func(NG_STRING("_receiveControllerPos"), ng_integer(2), ng_point(0.0f, 0.0f));
+		state->input.controller_right_nonzero = 0;
 	}
 }
 

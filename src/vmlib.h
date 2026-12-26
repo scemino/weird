@@ -93,8 +93,7 @@ static int32_t cmd_game_prop(dink_thread_t *thread, uint32_t num_params) {
 		return 1;
 	}
 	if (str_cequals(key, "is_controller_active")) {
-		// TODO:
-		vm_push(thread, ng_integer(0));
+		vm_push(thread, ng_integer((state->scene.input_mode >> 24) & 1));
 		return 1;
 	}
 	if (str_cequals(key, "sayline_mode")) {

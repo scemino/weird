@@ -756,11 +756,16 @@ static void app_event(const backend_event_t *event) {
 		if (state->settings.FORCE_CONTROLLER || move_touch_id != state->scene.active_touch_id)
 			break;
 		state->scene.input_mode |= (1u << 23);
+		if (!state->settings.FORCE_CONTROLLER)
+			state->scene.input_mode &= ~(1u << 24);
 		/* fall through: the active finger drives the cursor like the mouse */
 	}
 	case BACKEND_EVENT_MOUSE_MOVE: {
-		if (event->type == BACKEND_EVENT_MOUSE_MOVE)
+		if (event->type == BACKEND_EVENT_MOUSE_MOVE) {
 			state->scene.input_mode &= ~(1u << 23);
+			if (!state->settings.FORCE_CONTROLLER)
+				state->scene.input_mode &= ~(1u << 24);
+		}
 		if (state->pan_button_enabled) {
 			ng_point_t delta = (ng_point_t){state->pan_pos.x - event->mouse_x,
 											event->mouse_y - state->pan_pos.y};
@@ -834,6 +839,7 @@ static void app_event(const backend_event_t *event) {
 		if (event->type == BACKEND_EVENT_TOUCH_BEGAN) {
 			if (!state->settings.FORCE_CONTROLLER && !(state->game.game_running_state & 0x780)) {
 				state->scene.input_mode |= (1u << 23);
+				state->scene.input_mode &= ~(1u << 24);
 				float x = NG_CLAMP(event->mouse_x, state->scene.screen_frame.x1, state->scene.screen_frame.x2);
 				float y = NG_CLAMP(event->mouse_y, state->scene.screen_frame.y1, state->scene.screen_frame.y2);
 				ng_point_t pos = scene_translate_touch_location((ng_point_t){x, y});
@@ -983,8 +989,11 @@ static void app_event(const backend_event_t *event) {
 	}
 	case BACKEND_EVENT_MOUSE_DOWN:
 	case BACKEND_EVENT_MOUSE_UP: {
-		if (event->type == BACKEND_EVENT_MOUSE_DOWN || event->type == BACKEND_EVENT_MOUSE_UP)
+		if (event->type == BACKEND_EVENT_MOUSE_DOWN || event->type == BACKEND_EVENT_MOUSE_UP) {
 			state->scene.input_mode &= ~(1u << 23);
+			if (!state->settings.FORCE_CONTROLLER)
+				state->scene.input_mode &= ~(1u << 24);
+		}
 		int flags = (event->type == BACKEND_EVENT_TOUCH_BEGAN || event->type == BACKEND_EVENT_TOUCH_ENDED) ? BUTTON_MOUSE_LEFT : to_mouse_button(event->mouse_button);
 		const bool is_down = (event->type == BACKEND_EVENT_MOUSE_DOWN || event->type == BACKEND_EVENT_TOUCH_BEGAN);
 
@@ -1122,10 +1131,13 @@ static void app_frame(void) {
 		PHASE("room_update", room_update(room, frame_time_s));
 		PHASE("scene_update", scene_update(frame_time_s));
 		PHASE("vm_run_threads", vm_run_threads(frame_time_s));
+		PHASE("backend_poll_controller", backend_poll_controller());
 		PHASE("sayline_update", sayline_update(frame_time_s));
 		if(!state->scene.input_on_delay && state->game.input_state & 1) {
 			app_update_hover();
 		}
+	} else if (state->game.game_running_state & 8) {
+		backend_poll_controller();
 	}
 
 	float dw = backend_window_widthf();
@@ -1255,6 +1267,7 @@ static void app_cleanup(void) {
 
 static void app_joystick_vibrate_pause(uint8_t state) {
 	// TODO: Implement joystick vibration pause
+	(void)state;
 }
 
 static uint8_t app_is_fullscreen(void) {

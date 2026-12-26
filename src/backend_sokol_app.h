@@ -17,6 +17,12 @@ static void backend_sokol_event(const sapp_event *event) {
 		app_event(&translated);
 }
 
+static void backend_poll_controller(void) {
+	// Sokol does not expose gamepad input; report neutral sticks.
+	ng_point_t neutral = {0.0f, 0.0f};
+	scene_poll_controller(neutral, neutral);
+}
+
 static void backend_run(int argc, char **argv) {
 	sokol_main(argc, argv);
 	sapp_desc desc = {

@@ -94,6 +94,8 @@ typedef struct backend_event_t {
 	uint32_t key_code, modifiers;
 } backend_event_t;
 
+static void backend_poll_controller(void);
+
 #if defined(WEIRD_BACKEND_SDL3)
 #include "backend_sdl3.h"
 #else

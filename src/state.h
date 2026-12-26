@@ -1959,6 +1959,10 @@ typedef struct app_state_t {
 		ng_modifier_keymap_t modifier_keys[0xc];
 		ng_key_bindings_t key_bindings;
 		uint8_t keys_down[356];
+		void *gamepad;
+		uint32_t gamepad_id;
+		uint8_t controller_left_nonzero;
+		uint8_t controller_right_nonzero;
 	} input;
 
 	ng_animation_t animations[MAX_ANIMATIONS];
