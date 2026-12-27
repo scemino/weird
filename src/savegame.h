@@ -53,6 +53,76 @@ static uint8_t savegame_does_load_game_exist(ng_string_t save_name, int32_t slot
 	return savegame_file_exists(savegame_filename_for_slot(save_name, slot, NULL));
 }
 
+static uint8_t savegame_copy_file(ng_string_t from_path, ng_string_t to_path) {
+	char from_c_path[256];
+	char to_c_path[256];
+	snprintf(from_c_path, sizeof(from_c_path), "%.*s", (int)from_path.size, from_path.data);
+	snprintf(to_c_path, sizeof(to_c_path), "%.*s", (int)to_path.size, to_path.data);
+
+	FILE *from = fopen(from_c_path, "rb");
+	if (!from) {
+		return 0;
+	}
+	FILE *to = fopen(to_c_path, "wb");
+	if (!to) {
+		fclose(from);
+		return 0;
+	}
+
+	uint8_t buffer[8192];
+	size_t count = 0;
+	while ((count = fread(buffer, 1, sizeof(buffer), from)) > 0) {
+		if (fwrite(buffer, 1, count, to) != count) {
+			fclose(from);
+			fclose(to);
+			return 0;
+		}
+	}
+	uint8_t success = !ferror(from);
+	fclose(from);
+	if (fclose(to) != 0) {
+		success = 0;
+	}
+	return success;
+}
+
+static ng_string_t savegame_copy_game(int32_t from_slot, int32_t to_slot) {
+	if ((uint32_t)to_slot > 9) {
+		return str_format(state->arena, "SaveLoad: Slot %d is outside range 0-%d", to_slot, 10);
+	}
+
+	saveload_cache_entry_t *entry = &state->save_load_cache[to_slot];
+	free(entry->image.data);
+	entry->dict = ng_null();
+	entry->image = (ng_pack_data_t){0};
+	entry->valid = false;
+
+	if (from_slot == to_slot) {
+		return NG_STR_EMPTY();
+	}
+
+	ng_string_t from_png_filename = NG_STR_EMPTY();
+	ng_string_t to_png_filename = NG_STR_EMPTY();
+	ng_string_t from_filename = savegame_filename_for_slot(NG_STRING("Savegame"), from_slot, &from_png_filename);
+	ng_string_t to_filename = savegame_filename_for_slot(NG_STRING("Savegame"), to_slot, &to_png_filename);
+
+	if (!savegame_copy_file(from_filename, to_filename)) {
+		return str_format(state->arena, "SaveLoad: Failed to copy game from slot %d to slot %d", from_slot, to_slot);
+	}
+
+	if (savegame_file_exists(from_png_filename)) {
+		if (!savegame_copy_file(from_png_filename, to_png_filename)) {
+			return str_format(state->arena, "SaveLoad: Failed to copy game from slot %d to slot %d", from_slot, to_slot);
+		}
+	} else {
+		char to_png_c_path[256];
+		snprintf(to_png_c_path, sizeof(to_png_c_path), "%.*s", (int)to_png_filename.size, to_png_filename.data);
+		remove(to_png_c_path);
+	}
+
+	return NG_STR_EMPTY();
+}
+
 static ng_value_t _savegame_load_game_from_file_with_png(ng_string_t save_name, int32_t slot, ng_pack_data_t *imageData) {
 	ng_string_t png_filepath = (ng_string_t){0};
 	// j_GGSaveGameWaitUntilIdle(&png_filepath);

@@ -340,6 +340,27 @@ static int32_t cmd_load_game(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
+static int32_t cmd_copy_game(dink_thread_t *thread, uint32_t num_params) {
+	int32_t from_slot = to_int(vm_get(thread, 0));
+	int32_t to_slot = to_int(vm_get(thread, 1));
+
+	if (from_slot < 0 || to_slot < 0) {
+		ng_string_t str = NG_STRING("Slot out of range.");
+		vm_push(thread, ng_string(state->arena, str.data, str.size));
+		return 1;
+	}
+
+	ng_string_t error = savegame_copy_game(from_slot, to_slot);
+	if (error.size) {
+		fprintf(stderr, "%.*s\n", (int)error.size, error.data);
+		vm_push(thread, ng_string(state->arena, error.data, error.size));
+		return 1;
+	}
+
+	vm_push_null(thread);
+	return 1;
+}
+
 static int32_t cmd_room_for_id(dink_thread_t *thread, uint32_t num_params) {
 	int32_t id = to_int(vm_get(thread, 0));
 	ng_room_t *room = room_by_id(id);
@@ -595,6 +616,7 @@ static void gamelib_init(void) {
 	vm_add_native_func("isSavegame", 1, 1, cmd_is_savegame);
 	vm_add_native_func("saveGame", 1, 1, cmd_save_game);
 	vm_add_native_func("loadGame", 1, 1, cmd_load_game);
+	vm_add_native_func("copyGame", 2, 2, cmd_copy_game);
 	vm_add_native_func("quickMessage", 1, 2, cmd_quick_message);
 	vm_add_native_func("iskeydown", 1, 1, cmd_is_key_down);
 	vm_add_native_func("send_key", 1, 1, cmd_send_key);
