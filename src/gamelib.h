@@ -285,11 +285,9 @@ static int32_t cmd_is_savegame(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmd_quick_message(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmd_quick_message
-	if (num_params == 2) {
-		// ng_string_t s = ng_str(vm_get(thread, 0));
-		fprintf(stderr, "TODO: quickMessage\n");
-	}
+	ng_string_t text = num_params >= 1 ? ng_str(vm_get(thread, 0)) : (ng_string_t){0, 0};
+	float time = num_params == 2 ? to_float(vm_get(thread, 1)) : 1.0f;
+	scene_debug_quick_message(text, time);
 	return 0;
 }
 

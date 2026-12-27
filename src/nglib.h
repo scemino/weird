@@ -207,6 +207,7 @@ static ng_value_t vm_call_table_func_a(ng_value_t table, ng_string_t name, const
 #include "motor.h"
 #include "camera.h"
 #include "color.h"
+#include "courier_prime_ttf.h"
 #include "font.h"
 #include "stream.h"
 #include "ngdink.h"

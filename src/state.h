@@ -1870,6 +1870,12 @@ typedef struct app_state_t {
 		uint32_t sound_listener;
 		ng_motor_t overlay_flash_color_motor;
 		ng_motor_t overlay_lightning_motor;
+		ng_motor_t debug_quick_message_m1;
+		ng_motor_t debug_quick_message_m2;
+		ng_font_t *debug_quick_font;
+		ng_game_image_t *debug_quick_message;
+		float debug_quick_message_time;
+		uint8_t debug_quick_message_fading;
 		ng_image_t *stan_overlay_image;
 		ng_point_t stan_overlay_scale;
 		ng_motor_t motor;

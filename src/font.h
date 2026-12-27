@@ -73,7 +73,7 @@ static void font_validate_outline(float width) {
 			  pixels <= (SHRT_MAX - 5) / 10.0f && pixels <= (NG_MIN(w, h) - 4) / 2.0f);
 }
 
-static ng_font_t *font_create(ng_string_t name, float size, float outline_width) {
+static ng_font_t *font_create_mem(ng_string_t name, const void *data, int data_size, float size, float outline_width) {
 	font_validate_outline(outline_width);
 	NG_ASSERT(name.size < 64);
 	char name_buf[64];
@@ -82,8 +82,12 @@ static ng_font_t *font_create(ng_string_t name, float size, float outline_width)
 	// one FONSfont per TTF (each one owns its own glyph cache in the atlas)
 	int font_normal = fonsGetFontByName(state->font.fons, name_buf);
 	if (font_normal == FONS_INVALID) {
-		ng_pack_data_t font_data = ng_packs_read(state->arena, name);
-		font_normal = fonsAddFontMem(state->font.fons, name_buf, (void *)font_data.data, (int)font_data.size, 0);
+		if (data) {
+			font_normal = fonsAddFontMem(state->font.fons, name_buf, (void *)data, data_size, 0);
+		} else {
+			ng_pack_data_t font_data = ng_packs_read(state->arena, name);
+			font_normal = fonsAddFontMem(state->font.fons, name_buf, (void *)font_data.data, (int)font_data.size, 0);
+		}
 	}
 	// one ng_font_t per (font, size, outline width)
 	for (int i = 0; i < state->fonts.count; i++) {
@@ -106,6 +110,10 @@ static ng_font_t *font_create(ng_string_t name, float size, float outline_width)
 	font->props_gen = 0;
 	font->name = name;
 	return font;
+}
+
+static ng_font_t *font_create(ng_string_t name, float size, float outline_width) {
+	return font_create_mem(name, NULL, 0, size, outline_width);
 }
 
 static void font_add_image(arena_t *arena, ng_font_t *font, ng_string_t code, ng_string_t img_name, ng_point_t offset, int advance) {

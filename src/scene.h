@@ -154,6 +154,7 @@ static uint8_t ps_rendering_light_pass(void);
 static uint8_t ps_rendering_overlay_pass(void);
 static void scene_update_lightning(float elapsed_s);
 static void scene_render_lightning(void);
+static void scene_update_quick_message(float elapsed_s);
 
 static uint8_t scene_entity_light_render_enabled(entity_t *entity) {
 	(void)entity;
@@ -546,6 +547,7 @@ static void scene_update(float elapsed_s) {
 	ng_motor_update(&state->scene.master_fade_color_motor, elapsed_s);
 	ng_motor_update(&state->scene.overlay_flash_color_motor, elapsed_s);
 	scene_update_lightning(elapsed_s);
+	scene_update_quick_message(elapsed_s);
 	ng_motor_update(&state->scene.motor, elapsed_s);
 	deform_update_time(elapsed_s);
 	state->scene.distortion.time.x += state->scene.distortion.speed.x * elapsed_s;
@@ -1077,6 +1079,10 @@ static void scene_preload(void) {
 			game_image_release(state->gfx.images.data[i]);
 	}
 	state->gfx.images.count = 0;
+	state->scene.debug_quick_message = NULL;
+	state->scene.debug_quick_message_m1.enabled = 0;
+	state->scene.debug_quick_message_m2.enabled = 0;
+	state->scene.debug_quick_message_fading = 0;
 	scene_remove_all_screen_entities();
 	color_t to_color = {0};
 	scene_fade_color_to(to_color, 0);
@@ -1669,6 +1675,67 @@ static void img_offset_noise(ng_game_image_t *this, float v) {
 	double offset = (double)rand() / 32767.0;
 	offset *= 1000.0;
 	this->noise_offset = (float)offset;
+}
+
+static void scene_debug_quick_message(ng_string_t text, float time) {
+	if (state->scene.debug_quick_message) {
+		scene_delete_image(state->scene.debug_quick_message);
+		state->scene.debug_quick_message = NULL;
+	}
+	state->scene.debug_quick_message_m1.enabled = 0;
+	state->scene.debug_quick_message_m2.enabled = 0;
+	state->scene.debug_quick_message_fading = 0;
+
+	if (!text.size)
+		return;
+
+	if (!state->scene.debug_quick_font) {
+		ng_font_t *font = font_create_mem(NG_STRING("CourierPrime-Regular.ttf"),
+										  courier_prime_regular_ttf, (int)sizeof(courier_prime_regular_ttf),
+										  48.0f, 1.0f);
+		font->spacing = -1.0f;
+		state->scene.debug_quick_font = font;
+	}
+
+	ng_game_image_t *game_image = scene_image_new();
+	game_image->type = IMG_TEXT;
+	game_image->text = font_text(state->arena, state->scene.debug_quick_font, text, ALIGN_CENTER);
+	game_image->color = (color_t){1.0f, 0.0f, 1.0f, 0.0f};
+	game_image->origin = (ng_point_t){game_image->text->bounds_w * 0.5f, game_image->text->bounds_h * 0.5f};
+	ng_point_t screen_size;
+	scene_screen_size(&screen_size, LAYOUT_POINTS);
+	game_image->pos = (ng_point_t){screen_size.x * 0.5f, screen_size.y * 0.5f};
+	scene_add(game_image);
+	state->scene.debug_quick_message = game_image;
+
+	state->scene.debug_quick_message_time = time;
+	ng_motor_from_to_float(&state->scene.debug_quick_message_m1, 0.0f, 1.0f, 0.1f, NG_MOTOR_EASING_OUT);
+}
+
+static void scene_update_quick_message(float elapsed_s) {
+	ng_game_image_t *image = state->scene.debug_quick_message;
+	if (!image)
+		return;
+
+	if (state->scene.debug_quick_message_m1.enabled) {
+		ng_motor_update(&state->scene.debug_quick_message_m1, elapsed_s);
+		image->color.a = state->scene.debug_quick_message_m1.float_value;
+	}
+
+	if (!state->scene.debug_quick_message_fading) {
+		state->scene.debug_quick_message_time -= elapsed_s;
+		if (state->scene.debug_quick_message_time <= 0.0f) {
+			state->scene.debug_quick_message_fading = 1;
+			ng_motor_from_to_float(&state->scene.debug_quick_message_m2, 1.0f, 0.0f, 0.5f, NG_MOTOR_EASING_OUT);
+		}
+	} else {
+		ng_motor_update(&state->scene.debug_quick_message_m2, elapsed_s);
+		image->color.a = state->scene.debug_quick_message_m2.float_value;
+		if (!state->scene.debug_quick_message_m2.enabled) {
+			scene_delete_image(image);
+			state->scene.debug_quick_message = NULL;
+		}
+	}
 }
 
 static void scene_overlay_flash_color(color_t color, float time) {
