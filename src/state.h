@@ -1595,6 +1595,17 @@ typedef struct ng_settings_t {
 	int32_t SHOW_FPS;
 	int32_t SHOW_TEXTURES;
 	int32_t SHOW_SOUNDS;
+	int32_t DEBUGGER;
+	int32_t DEBUG_HIDE_UI;
+	int32_t DEBUG_HIDE_ACTORS;
+	int32_t DEBUG_HIDE_SPINE;
+	int32_t DEBUG_SHOW_OBJECTS;
+	int32_t DEBUG_SHOW_TRIGGERS;
+	int32_t DEBUG_SHOW_WALKBOXES;
+	int32_t DEBUG_SHOW_ACTOR_POSITIONS;
+	int32_t DEBUG_SHOW_LOADS;
+	uint32_t DEBUG_TRANSLATION_TEXT;
+	ng_string_t DEBUG_FLAGS;
 	int32_t TOUCH_MOVED_SLOP;
 	int32_t TOUCH_SWIPE_DISTANCE;
 	int32_t TOUCH_SWIPE_LATERAL_LIMIT;
@@ -1869,6 +1880,7 @@ typedef struct app_state_t {
 		uint8_t ignore_key_up;
 		float turbo;
 		float turbo_silent;
+		int32_t trace_yack;
 		uint32_t sound_listener;
 		ng_motor_t overlay_flash_color_motor;
 		ng_motor_t overlay_lightning_motor;

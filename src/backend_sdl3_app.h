@@ -51,6 +51,13 @@ static void backend_joystick_vibrate(int32_t channels, float duration, const flo
 		SDL_RumbleGamepadTriggers(pad, backend_rumble_amplitude(amp[2]), backend_rumble_amplitude(amp[3]), duration_ms);
 }
 
+static const char *backend_controller_name(void) {
+	SDL_Gamepad *pad = (SDL_Gamepad *)state->input.gamepad;
+	if (!pad || state->settings.DISABLE_CONTROLLER)
+		return NULL;
+	return SDL_GetGamepadName(pad);
+}
+
 static void backend_poll_controller(void) {
 	ng_point_t left = backend_joystick_position(1);
 	ng_point_t right = backend_joystick_position(2);

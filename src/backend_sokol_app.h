@@ -32,6 +32,10 @@ static void backend_joystick_vibrate(int32_t channels, float duration, const flo
 	(void)count;
 }
 
+static const char *backend_controller_name(void) {
+	return NULL;
+}
+
 static void backend_poll_controller(void) {
 	scene_poll_controller(backend_joystick_position(1), backend_joystick_position(2));
 }

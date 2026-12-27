@@ -1540,8 +1540,10 @@ static void scene_set_language(ng_string_t language) {
 }
 
 static void scene_press_to_continue(uint8_t active) {
-	// TODO: Implement press to continue functionality
-	fprintf(stderr, "TODO: scene_press_to_continue: %d\n", active);
+	if (active)
+		state->game.game_running_state |= (1u << 10);
+	else
+		state->game.game_running_state &= ~(1u << 10);
 }
 
 static uint8_t scene_is_app_quit_ok(void) {

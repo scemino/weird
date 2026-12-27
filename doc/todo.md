@@ -160,7 +160,7 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 
 ### [ ] VMlib
 
-* [ ] gameprop
+* [x] gameprop
 * [x] _restartgame
 * [x] threadpause
 * [x] threadpauselocal
