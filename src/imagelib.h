@@ -448,8 +448,13 @@ static int32_t cmd_image_replace_text(dink_thread_t *thread, uint32_t num_params
 }
 
 static int32_t cmd_image_name(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmd_image_name
-	fprintf(stderr, "TODO: cmd_image_name\n");
+	if (!thread)
+		return 0;
+	ng_game_image_t *img = to_image(vm_get(thread, 0));
+	if (img) {
+		ng_string_t name = ng_str(vm_get(thread, 1));
+		img->name = name.size ? str_copy(state->arena, name) : (ng_string_t){0, 0};
+	}
 	return 0;
 }
 

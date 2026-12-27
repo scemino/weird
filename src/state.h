@@ -1270,6 +1270,7 @@ typedef struct ng_game_image_t {
 	float noise_speed;
 	float noise_offset;
 	float noise_time;
+	ng_string_t name;
 } ng_game_image_t;
 
 typedef struct ng_dict_iter_t {

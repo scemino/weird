@@ -84,7 +84,9 @@ static uint8_t scene_is_image_valid(ng_game_image_t *image) {
 
 static ng_string_t scene_image_name(ng_game_image_t *image) {
 	ng_string_t s = {0, 0};
-	if (image->type == IMG_IMAGE && image->image && image->image->ss_img) {
+	if (image->name.size) {
+		s = image->name;
+	} else if (image->type == IMG_IMAGE && image->image && image->image->ss_img) {
 		s = image->image->ss_img->name;
 	} else if (image->type == IMG_TEXT) {
 		s = image->text->text;

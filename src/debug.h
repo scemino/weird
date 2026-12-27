@@ -614,7 +614,9 @@ static const char *_dbg_img_type_name(ng_game_image_type_t type) {
 
 static ng_string_t dbg_img_name(ng_game_image_t *image) {
 	ng_string_t s = {0, 0};
-	if (image->type == IMG_IMAGE && image->image && image->image->ss_img) {
+	if (image->name.size) {
+		s = image->name;
+	} else if (image->type == IMG_IMAGE && image->image && image->image->ss_img) {
 		s = image->image->ss_img->name;
 	} else if (image->type == IMG_TEXT) {
 		s = image->text->text;
@@ -625,12 +627,7 @@ static ng_string_t dbg_img_name(ng_game_image_t *image) {
 static void _dbg_img_node(ng_game_image_t *image) {
 	if (!image || image->deleted)
 		return;
-	ng_string_t s = {0, 0};
-	if (image->type == IMG_IMAGE && image->image && image->image->ss_img) {
-		s = image->image->ss_img->name;
-	} else if (image->type == IMG_TEXT) {
-		s = image->text->text;
-	}
+	ng_string_t s = dbg_img_name(image);
 
 	igPushIDPtr(image);
 	char buf[256];
