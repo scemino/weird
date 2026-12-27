@@ -560,6 +560,8 @@ static void app_init(void) {
 		prefs_read(&state->default_prefs);
 	});
 	settings_init_once();
+	state->scene.safe_area_size = state->settings.SAFE_AREA_SIZE;
+	state->scene.safe_area_offset = state->settings.SAFE_AREA_OFFSET;
 	prefs_read(&state->private_prefs);
 	PHASE("set language", {
 		scene_set_language(ng_dict_str_or(ng_dict(state->default_prefs.dict), NG_STRING("language"), NG_STRING("en")));

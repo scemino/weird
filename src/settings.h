@@ -21,7 +21,7 @@ static void settings_init_once(void) {
 	this->ADHOCALYTICS = ng_dict_float_or(defaultPrefs, NG_STRING("adhocalytics"), 5.0f);
 	this->FORCE_TOUCH = ng_dict_int_or(defaultPrefs, NG_STRING("forceTouch"), false);
 	this->FORCE_CONTROLLER = ng_dict_int_or(defaultPrefs, NG_STRING("forceController"), false);
-	this->DISABLE_CONTROLLER = !ng_dict_int_or(defaultPrefs, NG_STRING("disableController"), false);
+	this->DISABLE_CONTROLLER = ng_dict_int_or(defaultPrefs, NG_STRING("disableController"), false);
 
 	this->TOUCH_MOVED_SLOP = ng_dict_int_or(defaultPrefs, NG_STRING("touchMovedSlop"), 10);
 	this->TOUCH_SWIPE_DISTANCE = ng_dict_int_or(defaultPrefs, NG_STRING("touchSwipeDistance"), 24);
@@ -51,7 +51,7 @@ static void settings_init_once(void) {
 	this->CURSOR_IN_SCREENSHOT = ng_dict_int_or(defaultPrefs, NG_STRING("cursorInScreenShot"), false);
 	this->NO_ACHIEVEMENTS = ng_dict_int_or(defaultPrefs, NG_STRING("achievements"), false);
 	this->SAYLINE_SKIP_DELAY = ng_dict_float_or(defaultPrefs, NG_STRING("sayLineSkipDelay"), 0.5f);
-	this->SAFE_AREA_SIZE = ng_dict_float_or(defaultPrefs, NG_STRING("safeAreaSize"), 0.0f);
+	this->SAFE_AREA_SIZE = ng_dict_float_or(defaultPrefs, NG_STRING("safeAreaSize"), 1.0f);
 	this->SAFE_AREA_OFFSET = ng_dict_point_or(defaultPrefs, NG_STRING("safeAreaOffset"), (ng_point_t){0.0f, 0.0f});
 
 	// Validate dialogue rendering mode bounds (allowed values: 1, 2, or 3)
