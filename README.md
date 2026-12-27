@@ -4,6 +4,18 @@
 
 **Weird** is an adventure game engine, a rewrite of the *Return to Monkey Island* game engine.
 
+> [!IMPORTANT]
+> `Weird` does not include the original game or its assets. To use this engine, you must own a purchased copy of *Return to Monkey Island*.
+
+## Original game
+
+*Return to Monkey Island* was developed by **Terrible Toybox** and published by **Devolver Digital** in collaboration with **Lucasfilm Games**. It was created by **Ron Gilbert**, co-written by **Dave Grossman**, with art direction by **Rex Crowle** and music by **Peter McConnell**, **Michael Land** and **Clint Bajakian**.
+
+You can buy it from:
+
+- [Steam](https://store.steampowered.com/app/2060130/Return_to_Monkey_Island/)
+- [GOG.com](https://www.gog.com/en/game/return_to_monkey_island)
+
 ## Quick start
 
 ### macOS
