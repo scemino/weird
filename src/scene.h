@@ -485,19 +485,7 @@ static void scene_img_push_pop_frozen(int32_t delta) {
 }
 
 static void scene_update_images(void) {
-	for (uint32_t i = 0; i < ng_shlenu(state->cache.images);) {
-		ng_image_entry_t *entry = &state->cache.images[i];
-		ng_string_t name = entry->key;
-		float age = state->game.game_time - entry->value.access_time;
-		if (age > 6) {
-			backend_texture_destroy(entry->value.texture);
-			state->cache.texture_gen++;
-			ng_shdel(state->cache.images, name);
-			free(name.data);
-			continue;
-		}
-		i++;
-	}
+	gfx_cache_expire(0, 6.0f);
 }
 
 static void scene_poll_controller(ng_point_t left_stick, ng_point_t right_stick) {
@@ -1005,6 +993,7 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 	camera_at(initial_cam_pos);
 
 	int32_t initial_set_camera_id = state->scene.set_camera;
+	state->cache.generation++;
 	room_enter(state->arena, target_room);
 
 	entity_t *focus_object = vm_get_entity_by_id(object_id);
@@ -1030,14 +1019,11 @@ static void scene_enter_room(uint32_t room_id, uint32_t object_id) {
 	}
 
 	// TODO: int32_t expired_actor_count = entity_expire_actors();
-	// static int CACHE_KEEP_GENERATIONS = 3;
-	// int32_t keep_generations = state->settings.CACHE_KEEP_GENERATIONS;
-	// float keep_time = state->settings.CACHE_KEEP_TIME;
-
-	// TODO:
-	// if (keep_generations > 0 || (keep_time > (float)expired_actor_count)) {
-	//     GGCache_expire(cache, keep_generations, (double)keep_time * 60.0);
-	// }
+	int32_t keep_generations = state->settings.CACHE_KEEP_GENERATIONS;
+	float keep_time = state->settings.CACHE_KEEP_TIME;
+	if (keep_generations > 0 || keep_time > 0.0f) {
+		gfx_cache_expire(keep_generations, keep_time * 60.0f);
+	}
 
 	state->scene.skip_render = true;
 	state->scene.entered_room = true;

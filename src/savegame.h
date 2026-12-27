@@ -1,6 +1,16 @@
+static uint8_t savegame_path_to_c(ng_string_t path, char *out, size_t out_size) {
+	if (path.size >= out_size) {
+		return 0;
+	}
+	int written = snprintf(out, out_size, "%.*s", (int)path.size, path.data);
+	return written >= 0 && (size_t)written < out_size;
+}
+
 static uint8_t savegame_file_exists(ng_string_t path) {
 	char c_path[256];
-	snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
+	if (!savegame_path_to_c(path, c_path, sizeof(c_path))) {
+		return 0;
+	}
 #ifdef WIN32
 	return PathFileExists(c_path);
 #else
@@ -10,19 +20,36 @@ static uint8_t savegame_file_exists(ng_string_t path) {
 
 static ng_pack_data_t savegame_load_file_data(ng_string_t path) {
 	char c_path[256];
-	snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
+	if (!savegame_path_to_c(path, c_path, sizeof(c_path))) {
+		fprintf(stderr, "Savegame path too long\n");
+		return (ng_pack_data_t){0};
+	}
 	FILE *file = fopen(c_path, "rb");
 	if (!file) {
 		fprintf(stderr, "Failed to open file: %.*s\n", (int)path.size, path.data);
 		return (ng_pack_data_t){0};
 	}
-	fseek(file, 0, SEEK_END);
-	size_t size = ftell(file);
-	fseek(file, 0, SEEK_SET);
-	uint8_t *data = malloc(size);
-	fread(data, 1, size, file);
+	if (fseek(file, 0, SEEK_END) != 0) {
+		fclose(file);
+		return (ng_pack_data_t){0};
+	}
+	long file_size = ftell(file);
+	if (file_size <= 0 || (uint64_t)file_size > UINT32_MAX || fseek(file, 0, SEEK_SET) != 0) {
+		fclose(file);
+		return (ng_pack_data_t){0};
+	}
+	uint8_t *data = malloc((size_t)file_size);
+	if (!data) {
+		fclose(file);
+		return (ng_pack_data_t){0};
+	}
+	size_t read_size = fread(data, 1, (size_t)file_size, file);
 	fclose(file);
-	return (ng_pack_data_t){.data = data, .size = size};
+	if (read_size != (size_t)file_size) {
+		free(data);
+		return (ng_pack_data_t){0};
+	}
+	return (ng_pack_data_t){.data = data, .size = (uint32_t)file_size};
 }
 
 static ng_string_t savegame_filename_for_slot(ng_string_t save_name, int32_t slot, ng_string_t *png_filename) {
@@ -56,8 +83,10 @@ static uint8_t savegame_does_load_game_exist(ng_string_t save_name, int32_t slot
 static uint8_t savegame_copy_file(ng_string_t from_path, ng_string_t to_path) {
 	char from_c_path[256];
 	char to_c_path[256];
-	snprintf(from_c_path, sizeof(from_c_path), "%.*s", (int)from_path.size, from_path.data);
-	snprintf(to_c_path, sizeof(to_c_path), "%.*s", (int)to_path.size, to_path.data);
+	if (!savegame_path_to_c(from_path, from_c_path, sizeof(from_c_path)) ||
+		!savegame_path_to_c(to_path, to_c_path, sizeof(to_c_path))) {
+		return 0;
+	}
 
 	FILE *from = fopen(from_c_path, "rb");
 	if (!from) {
@@ -116,8 +145,9 @@ static ng_string_t savegame_copy_game(int32_t from_slot, int32_t to_slot) {
 		}
 	} else {
 		char to_png_c_path[256];
-		snprintf(to_png_c_path, sizeof(to_png_c_path), "%.*s", (int)to_png_filename.size, to_png_filename.data);
-		remove(to_png_c_path);
+		if (savegame_path_to_c(to_png_filename, to_png_c_path, sizeof(to_png_c_path))) {
+			remove(to_png_c_path);
+		}
 	}
 
 	return NG_STR_EMPTY();
@@ -135,6 +165,9 @@ static ng_value_t _savegame_load_game_from_file_with_png(ng_string_t save_name, 
 	}
 
 	ng_pack_data_t save_data = savegame_load_file_data(save_filepath);
+	if (!save_data.data || save_data.size == 0) {
+		return ng_null();
+	}
 	ng_decrypt_savefile_data(save_data.data, save_data.size);
 	ng_value_t save_dict = ng_pack_read_dict_from_data(save_data);
 
@@ -150,6 +183,9 @@ static ng_value_t _savegame_load_game_from_file_with_png(ng_string_t save_name, 
 }
 
 static ng_game_image_t *savegame_image_with_data(ng_pack_data_t imageData, ng_string_t imageName) {
+	if (!imageData.data || imageData.size == 0) {
+		return NULL;
+	}
 	ng_image_t *img = (ng_image_t *)gc_alloc(GC_SCAN, sizeof(ng_image_t));
 	img->next = NULL;
 	img->ss_img = NULL;
@@ -157,7 +193,7 @@ static ng_game_image_t *savegame_image_with_data(ng_pack_data_t imageData, ng_st
 	img->image_name = imageName;
 	backend_texture_t texture = gfx_load_png_data(imageData, imageName);
 	ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time,
-		(uint64_t)backend_texture_width(texture) * backend_texture_height(texture) * 4};
+		(uint64_t)backend_texture_width(texture) * backend_texture_height(texture) * 4, state->cache.generation};
 	gfx_image_cache_put(imageName, value);
 
 	ng_game_image_t *game_image = scene_image_new();
@@ -199,7 +235,10 @@ static ng_value_t savegame_load_game_from_file_with_png(ng_string_t save_name, i
 			entry->image = savegame_load_file_data(imageName);
 			entry->valid = false;
 
-			ng_game_image_t *img = savegame_image_with_data(entry->image, imageName);
+			ng_game_image_t *img = NULL;
+			if (entry->image.data && entry->image.size) {
+				img = savegame_image_with_data(entry->image, imageName);
+			}
 			// the texture is uploaded: the PNG bytes are no longer needed
 			free(entry->image.data);
 			entry->image = (ng_pack_data_t){0};

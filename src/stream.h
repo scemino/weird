@@ -14,27 +14,47 @@ typedef struct ng_mem_stream_t {
 
 static void ng_file_close(ng_stream_writer_t *stream) {
 	FILE *file = (FILE *)stream->context;
-	fclose(file);
+	if (file) {
+		fclose(file);
+	}
+	stream->context = NULL;
 }
 
 static void ng_file_write(ng_stream_writer_t *stream, const uint8_t *data, size_t size) {
 	FILE *file = (FILE *)stream->context;
-	fwrite(data, 1, size, file);
+	if (!file) {
+		return;
+	}
+	if (size > 0 && fwrite(data, 1, size, file) != size) {
+		fprintf(stderr, "Failed to write %zu bytes to stream\n", size);
+	}
 }
 
 static uint64_t ng_file_get_pos(ng_stream_writer_t *stream) {
 	FILE *file = (FILE *)stream->context;
-	return ftell(file);
+	if (!file) {
+		return 0;
+	}
+	long pos = ftell(file);
+	return pos < 0 ? 0 : (uint64_t)pos;
 }
 
 static void ng_file_set_pos(ng_stream_writer_t *stream, uint64_t pos) {
 	FILE *file = (FILE *)stream->context;
-	fseek(file, pos, SEEK_SET);
+	if (!file) {
+		return;
+	}
+	if (fseek(file, (long)pos, SEEK_SET) != 0) {
+		fprintf(stderr, "Failed to seek stream to %llu\n", (unsigned long long)pos);
+	}
 }
 
 ng_stream_writer_t ng_file_stream(arena_t *arena, const char *path) {
 	ng_stream_writer_t stream;
 	stream.context = fopen(path, "wb");
+	if (!stream.context) {
+		fprintf(stderr, "Failed to open file for writing: %s\n", path);
+	}
 	stream.write = ng_file_write;
 	stream.close = ng_file_close;
 	stream.get_pos = ng_file_get_pos;

@@ -199,7 +199,7 @@ dk_token_id_t lex_read_number(dk_lexer_t *lex) {
 	do {
 		c = lex_read_char(lex);
 		if (c == '.') {
-			if (lex->_data.data[lex->_pos - 2] == '.') {
+			if (lex->_pos >= 2 && lex->_data.data[lex->_pos - 2] == '.') {
 				num_dots = 0;
 				lex->_pos -= 1;
 				break;
@@ -219,7 +219,7 @@ dk_token_id_t lex_read_number(dk_lexer_t *lex) {
 
 dk_token_id_t lex_read_hex_number(dk_lexer_t *lex) {
 	int c;
-	uint8_t pos = lex->_pos;
+	uint32_t pos = lex->_pos;
 	do {
 		c = lex_read_char(lex);
 	} while ((lex_is_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) && c != -1);
@@ -232,7 +232,7 @@ dk_token_id_t lex_read_hex_number(dk_lexer_t *lex) {
 
 dk_token_id_t lex_read_identifier(dk_lexer_t *lex) {
 	int c;
-	uint8_t pos = lex->_pos;
+	uint32_t pos = lex->_pos;
 	do {
 		c = lex_read_char(lex);
 	} while ((lex_is_alpha(c) || lex_is_digit(c) || c == '_') && c != -1);

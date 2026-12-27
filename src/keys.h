@@ -5636,7 +5636,7 @@ static void ng_pack_xor(uint8_t *data, size_t length) {
 
 static void ng_pack_xor_yack(uint8_t *data, size_t length, ng_string_t filename) {
 	ng_pack_xor(data, length);
-	size_t offset = filename.size - 5;
+	size_t offset = filename.size >= 5 ? filename.size - 5 : 0;
 	for (size_t i = 0; i < length; i++) {
 		data[i] ^= ng_xor_key3[(offset + i) & 0x3ff];
 	}

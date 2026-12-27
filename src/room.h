@@ -59,7 +59,7 @@ static ng_image_t *room_image(arena_t *arena, ng_string_t name) {
 	uint8_t has_entry = 0;
 
 	if(str_ends_with(name, NG_STRING(".png"))) {
-		ss_image_name = name;
+		ss_image_name = str_copy(state->arena, name);
 		if(ng_packs_has_entry(name)) {
 			has_entry = 1;
 			texture = gfx_load_png(name);
@@ -92,7 +92,7 @@ static ng_image_t *room_image(arena_t *arena, ng_string_t name) {
 	ng_image_t *image = (ng_image_t *)gc_alloc(GC_SCAN, sizeof(ng_image_t));
 	image->ss_img = img;
 	image->image_name = ss_image_name;
-	image->type = NG_IMAGE_TYPE_KTX;
+	image->type = has_entry ? NG_IMAGE_TYPE_PNG : NG_IMAGE_TYPE_KTX;
 	return image;
 }
 
@@ -123,21 +123,22 @@ static ng_string_t best_scaled_filename(ng_string_t filename, float *return_scal
 
 	ng_string_t ext = ng_path_ext(filename);
 	for (int i = 0; i < NG_ARRAY_SIZE(kNGPackfileScaleSuffixesAnyNames); i++) {
-		if (str_find_str(filename, NG_STRING(kNGPackfileScaleSuffixesAnyNames[i])).found && ng_packs_has_entry(filename)) {
+		if (!names[i]) {
+			continue;
+		}
+		if (str_find_str(filename, NG_STRING(names[i])).found && ng_packs_has_entry(filename)) {
 			if (return_scale) {
-				*return_scale = kNGPackfileScaleSuffixesAnyScales[i];
+				*return_scale = scales[i];
 			}
 			return filename;
 		}
 
-		if(names[i]) {
-			ng_string_t scaled_filename = str_format(state->temp_arena, "%.*s-%s%.*s", (int)filename.size-ext.size, filename.data, names[i], (int)ext.size, ext.data);
-			if (str_find_str(scaled_filename, NG_STRING(names[i])).found && ng_packs_has_entry(scaled_filename)) {
-				if (return_scale) {
-					*return_scale = scales[i];
-				}
-				return scaled_filename;
+		ng_string_t scaled_filename = str_format(state->temp_arena, "%.*s-%s%.*s", (int)filename.size-ext.size, filename.data, names[i], (int)ext.size, ext.data);
+		if (str_find_str(scaled_filename, NG_STRING(names[i])).found && ng_packs_has_entry(scaled_filename)) {
+			if (return_scale) {
+				*return_scale = scales[i];
 			}
+			return scaled_filename;
 		}
 	}
 

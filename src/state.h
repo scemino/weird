@@ -260,6 +260,7 @@ typedef struct ng_image_entry_value_t {
 	backend_texture_t texture;
 	float access_time;
 	uint64_t bytes; /// GPU memory of the texture (base mip level)
+	uint32_t generation; /// cache generation when the texture was last used
 } ng_image_entry_value_t;
 
 typedef struct ng_image_entry_t {
@@ -1747,6 +1748,7 @@ typedef struct app_state_t {
 		ng_dictionary_t spritesheets;
 		ng_image_entry_t *images;
 		uint32_t texture_gen; /// bumped when a cached texture is evicted or replaced
+		uint32_t generation; /// bumped on room transitions for texture cache generations
 		uint32_t touch_frame; /// monotonic frame counter, refreshed every app_frame
 	} cache;
 

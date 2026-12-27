@@ -63,20 +63,7 @@ static int32_t cmd_break_time(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static void gameprop_expire_textures(int32_t generations, float keep_seconds) {
-	(void)generations;
-	for (uint32_t i = 0; i < ng_shlenu(state->cache.images);) {
-		ng_image_entry_t *entry = &state->cache.images[i];
-		ng_string_t name = entry->key;
-		float age = state->game.game_time - entry->value.access_time;
-		if (keep_seconds > 0.0f && age <= keep_seconds) {
-			i++;
-			continue;
-		}
-		backend_texture_destroy(entry->value.texture);
-		state->cache.texture_gen++;
-		ng_shdel(state->cache.images, name);
-		free(name.data);
-	}
+	gfx_cache_expire(generations, keep_seconds);
 }
 
 static void gameprop_apply_safe_area(void) {

@@ -617,6 +617,8 @@ static backend_texture_t gfx_load_png_data(ng_pack_data_t data, ng_string_t labe
 
 // The map keeps its key by reference: cached images own a copy, freed when the entry is evicted.
 static void gfx_image_cache_put(ng_string_t name, ng_image_entry_value_t value) {
+	value.access_time = state->game.game_time;
+	value.generation = state->cache.generation;
 	ng_image_entry_t *existing = ng_shgetp_null(state->cache.images, name);
 	if (existing) {
 		backend_texture_destroy(existing->value.texture);
@@ -631,6 +633,26 @@ static void gfx_image_cache_put(ng_string_t name, ng_image_entry_value_t value) 
 	ng_shput(state->cache.images, name, value);
 }
 
+static void gfx_cache_expire(int32_t keep_generations, float keep_seconds) {
+	uint32_t current_gen = state->cache.generation;
+	for (uint32_t i = 0; i < ng_shlenu(state->cache.images);) {
+		ng_image_entry_t *entry = &state->cache.images[i];
+		ng_string_t name = entry->key;
+		float age = state->game.game_time - entry->value.access_time;
+		uint8_t keep_by_generation = keep_generations > 0 &&
+			(uint32_t)(current_gen - entry->value.generation) < (uint32_t)keep_generations;
+		uint8_t keep_by_time = keep_seconds > 0.0f && age <= keep_seconds;
+		if (keep_by_generation || keep_by_time) {
+			i++;
+			continue;
+		}
+		backend_texture_destroy(entry->value.texture);
+		state->cache.texture_gen++;
+		ng_shdel(state->cache.images, name);
+		free(name.data);
+	}
+}
+
 static backend_texture_t gfx_load_png(ng_string_t name) {
 	ng_image_entry_t *entry = ng_shgetp_null(state->cache.images, name);
 	backend_texture_t texture;
@@ -640,11 +662,12 @@ static backend_texture_t gfx_load_png(ng_string_t name) {
 		texture = gfx_load_png_data(data, name);
 		arena_restore(state->temp_arena, temp_arena_pos);
 		uint64_t bytes = (uint64_t)backend_texture_width(texture) * backend_texture_height(texture) * 4; // RGBA8
-		ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time, bytes};
+		ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time, bytes, state->cache.generation};
 		gfx_image_cache_put(name, value);
 	} else {
 		texture = entry->value.texture;
 		entry->value.access_time = state->game.game_time;
+		entry->value.generation = state->cache.generation;
 	}
 	return texture;
 }
@@ -659,11 +682,12 @@ static backend_texture_t gfx_load_ktx(ng_string_t name) {
 		texture = gfx_load_ktx_data(data, name);
 		arena_restore(state->temp_arena, temp_arena_pos);
 		uint64_t bytes = (uint64_t)backend_texture_width(texture) * backend_texture_height(texture); // BC7: one byte per pixel
-		ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time, bytes};
+		ng_image_entry_value_t value = (ng_image_entry_value_t){texture, state->game.game_time, bytes, state->cache.generation};
 		gfx_image_cache_put(name, value);
 	} else {
 		texture = entry->value.texture;
 		entry->value.access_time = state->game.game_time;
+		entry->value.generation = state->cache.generation;
 	}
 	return texture;
 }
@@ -671,6 +695,11 @@ static backend_texture_t gfx_load_ktx(ng_string_t name) {
 static backend_texture_t gfx_load_texture_cached(ng_string_t name, ng_image_type_t type, gfx_texture_cache_t *cache) {
 	if (cache->gen == state->cache.texture_gen && cache->frame == state->cache.touch_frame &&
 		backend_texture_valid(cache->texture)) {
+		ng_image_entry_t *entry = ng_shgetp_null(state->cache.images, name);
+		if (entry) {
+			entry->value.access_time = state->game.game_time;
+			entry->value.generation = state->cache.generation;
+		}
 		return cache->texture;
 	}
 	backend_texture_t texture = type == NG_IMAGE_TYPE_KTX ? gfx_load_ktx(name) : gfx_load_png(name);
