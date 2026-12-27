@@ -319,9 +319,9 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 
 ### [ ] RoomLib
 
-* [ ] clampInWalkbox
 * [ ] preloadRoom
 * [ ] preloadSheet
+* [x] clampInWalkbox
 * [x] cameraShipMotion
 * [x] cameraStopShipMotion
 * [x] roomLayer

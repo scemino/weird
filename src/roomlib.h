@@ -231,6 +231,37 @@ static int32_t cmd_walkbox_hidden(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
+static int32_t cmd_clamp_in_walkbox(dink_thread_t *thread, uint32_t num_params) {
+	if (num_params != 1 && num_params != 2) {
+		NG_ASSERT(0 && "Invalid number of parameters for clampInWalkbox");
+	}
+
+	ng_room_t *room = state->scene.room;
+	if (!room) {
+		vm_push(thread, ng_point(0, 0));
+		return 1;
+	}
+
+	if (num_params == 1) {
+		ng_point_t pos = {0, 0};
+		vm_get_point_ex(thread, 0, &pos, 0, 0);
+		ng_point_t clamped = room_find_walk_point(room, 0, pos);
+		vm_push(thread, ng_point(clamped.x, clamped.y));
+		return 1;
+	}
+
+	ng_point_t start = {0, 0};
+	ng_point_t end = {0, 0};
+	vm_get_point_ex(thread, 0, &start, 0, 0);
+	vm_get_point_ex(thread, 1, &end, 0, 0);
+
+	ng_polygon_t path = {0};
+	room_find_walk_path(&path, room, 0, start, end, 0);
+	ng_point_t p = path.count ? path.points[path.count - 1] : WB_INVALID_POINT;
+	vm_push(thread, ng_point(p.x, p.y));
+	return 1;
+}
+
 static int32_t cmd_camera_at(dink_thread_t *thread, uint32_t num_params) {
 	if (num_params == 0) {
 		vm_push(thread, ng_point(state->scene.camera_position.x, state->scene.camera_position.y));
@@ -578,6 +609,7 @@ static void roomlib_init(void) {
 	vm_add_native_func("cameraZoomFromTo", 3, 4, cmd_camera_zoom);
 	vm_add_native_func("cameraShake", 1, 2, cmd_camera_shake);
 	vm_add_native_func("walkboxHidden", 2, 2, cmd_walkbox_hidden);
+	vm_add_native_func("clampInWalkbox", 1, 2, cmd_clamp_in_walkbox);
 	vm_add_native_func("cameraAt", 0, 1, cmd_camera_at);
 	vm_add_native_func("roomprop", 1, 2, cmd_room_prop);
 	vm_add_native_func("addTrigger", 1, 2, cmd_add_trigger);
