@@ -188,7 +188,7 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 
 ### [] Stdlib
 
-* [ ] appendfile
+* [x] appendfile
 * [x] motor
 * [x] arrayfilter
 * [x] arrayrsort
@@ -515,7 +515,6 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 
 ### Callbacks
 
-* [ ] _receiveAnimatonViewer
 * [x] _receiveControllerPos
 * [x] _receiveSwipe
 * [x] _receiveTouchCanceled

@@ -771,10 +771,35 @@ static int32_t cmd_str_time(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
+static uint8_t _append_file_bytes(ng_string_t path, const char *data, uint32_t length) {
+	if (!path.data || !data)
+		return 0;
+	char c_path[256];
+	snprintf(c_path, sizeof(c_path), "%.*s", (int)path.size, path.data);
+	FILE *file = fopen(c_path, "ab");
+	if (!file)
+		return 0;
+	uint8_t result = fwrite(data, 1, length, file) == length;
+	fclose(file);
+	return result;
+}
+
 static int32_t cmd_append_file(dink_thread_t *thread, uint32_t num_params) {
-	ng_value_t v1 = vm_get(thread, 0);
-	ng_value_t v2 = vm_get(thread, 1);
-	ng_log("cmd_append_file: %.*s, %.*s\n", (int)ng_str(v1).size, ng_str(v1).data, (int)ng_str(v2).size, ng_str(v2).data);
+	if (!thread)
+		return 0;
+	ng_value_t v_path = vm_get(thread, 0);
+	ng_value_t v_str = vm_get(thread, 1);
+	if (v_path.type != NGString || v_str.type != NGString)
+		return 0;
+	uint64_t temp_arena_pos = arena_pos(state->temp_arena);
+	ng_string_t path = ng_str(v_path);
+	if (str_find(path, '%').found) {
+		// No library path in this port yet (see savegame_filename_for_slot): %PREFS% maps to ".".
+		path = str_replace_all(state->temp_arena, path, NG_STRING("%PREFS%"), NG_STRING("."));
+	}
+	ng_string_t str = str_append(state->temp_arena, ng_str(v_str), NG_STRING("\r\n"));
+	_append_file_bytes(path, (const char *)str.data, str.size);
+	arena_restore(state->temp_arena, temp_arena_pos);
 	return 0;
 }
 
