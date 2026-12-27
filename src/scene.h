@@ -1589,7 +1589,8 @@ static uint8_t scene_key_down(uint32_t key, uint32_t raw_flags) {
 					{
 						if (!((running_state & 0x11) && !((running_state >> 3) & 1)) &&
 							(!state->scene.input_on_delay && (state->game.input_state & 2))) {
-							state->input.keys_down[key] = 1;
+							if (key < NG_ARRAY_SIZE(state->input.keys_down))
+								state->input.keys_down[key] = 1;
 							ng_value_t ret_val = vm_call_root_func(NG_STRING("_receiveKeyDown"), ng_integer(combined_key));
 							int vm_handled = ng_int(ret_val);
 							if (vm_handled != 1) {
@@ -1622,7 +1623,8 @@ static uint8_t scene_key_up(int32_t key, int32_t raw_flags) {
 		!state->scene.input_on_delay &&
 		(state->game.input_state & 2)) {
 
-		state->input.keys_down[key] = 0;
+		if (key >= 0 && key < NG_ARRAY_SIZE(state->input.keys_down))
+			state->input.keys_down[key] = 0;
 		vm_call_root_func(NG_STRING("_receiveKeyUp"), ng_integer(key | raw_flags));
 	}
 

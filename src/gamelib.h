@@ -304,6 +304,14 @@ static int32_t cmd_is_key_down(dink_thread_t *thread, uint32_t num_params) {
 	return 1;
 }
 
+static int32_t cmd_send_key(dink_thread_t *thread, uint32_t num_params) {
+	(void)num_params;
+	uint32_t combined_key = (uint32_t)to_int(vm_get(thread, 0));
+	uint32_t modifiers = combined_key & (uint32_t)(kNGKeyModifierShift | kNGKeyModifierControl | kNGKeyModifierAlt | kNGKeyModifierCommand);
+	scene_key_down(combined_key & ~modifiers, modifiers);
+	return 0;
+}
+
 static int32_t cmd_cutscene_do_override(dink_thread_t *thread, uint32_t num_params) {
 	scene_skip_cutscene();
 	vm_push(thread, ng_integer(1));
@@ -589,6 +597,7 @@ static void gamelib_init(void) {
 	vm_add_native_func("loadGame", 1, 1, cmd_load_game);
 	vm_add_native_func("quickMessage", 1, 2, cmd_quick_message);
 	vm_add_native_func("iskeydown", 1, 1, cmd_is_key_down);
+	vm_add_native_func("send_key", 1, 1, cmd_send_key);
 	vm_add_native_func("cutsceneDoOverride", 0, 0, cmd_cutscene_do_override);
 	vm_add_native_func("roomForID", 1, 1, cmd_room_for_id);
 	vm_add_native_func("joystickPosition", 1, 1, cmd_joystick_position);

@@ -265,14 +265,13 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 
 ### [ ] GameLib
 
-* [ ] reloadLanguage (debug)
 * [ ] joystickPosition
 * [ ] joystickVibrate
-* [ ] send_key
 * [ ] refreshUI
 * [ ] quickMessage
 * [ ] copyGame
 * [ ] isPreloading
+* [x] send_key
 * [x] fontProp
 * [x] stanOverlayImage
 * [x] lightingFilter
