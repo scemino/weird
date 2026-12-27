@@ -28,8 +28,30 @@ if not "%arch%"=="x64" if not "%arch%"=="arm64" (
     exit /b 1
 )
 
-set "core=libs\fmod\core\lib\%arch%"
-set "studio=libs\fmod\studio\lib\%arch%"
+if not defined FMOD_DIR set "FMOD_DIR=libs\fmod"
+if "%FMOD_DIR%"=="" set "FMOD_DIR=libs\fmod"
+set "fmod_root=%FMOD_DIR%"
+if exist "%FMOD_DIR%\api\core\inc\fmod.h" set "fmod_root=%FMOD_DIR%\api"
+if exist "%fmod_root%\core\inc\fmod.h" if exist "%fmod_root%\studio\inc\fmod_studio.h" goto fmod_ok
+echo FMOD Studio API not found under "%fmod_root%". 1>&2
+echo The FMOD SDK is not distributed with Weird. Download the FMOD Studio API for Windows from https://www.fmod.com/download 1>&2
+echo and either set FMOD_DIR to the extracted SDK folder or copy its api\core and api\studio directories into libs\fmod\. 1>&2
+exit /b 1
+:fmod_ok
+
+if not defined SPINE_DIR set "SPINE_DIR=libs\spine-c"
+if "%SPINE_DIR%"=="" set "SPINE_DIR=libs\spine-c"
+set "spine_root=%SPINE_DIR%"
+if exist "%SPINE_DIR%\spine-c\include\spine\Skeleton.h" set "spine_root=%SPINE_DIR%\spine-c"
+if exist "%spine_root%\include\spine\Skeleton.h" if exist "%spine_root%\src\spine" goto spine_ok
+echo Spine Runtimes (spine-c) not found under "%spine_root%". 1>&2
+echo The Spine Runtimes are not distributed with Weird. Using them requires a valid Spine Editor license from https://esotericsoftware.com/. 1>&2
+echo Download the runtimes and either set SPINE_DIR to the spine-c directory (containing include\ and src\) or place them in libs\spine-c\. 1>&2
+exit /b 1
+:spine_ok
+
+set "core=%fmod_root%\core\lib\%arch%"
+set "studio=%fmod_root%\studio\lib\%arch%"
 for %%F in ("%core%\fmod_vc.lib" "%studio%\fmodstudio_vc.lib" "%core%\fmod.dll" "%studio%\fmodstudio.dll") do (
     if not exist "%%~F" (echo Missing FMOD file: %%~F 1>&2 & exit /b 1)
 )
@@ -48,7 +70,7 @@ if "%backend%"=="sdl3" (
     if not exist "!app_out!\imgui" mkdir "!app_out!\imgui" || exit /b 1
 )
 
-powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0build_cache.ps1" -OutputDirectory "%out%" -Options "%flags%" -Backend "%backend%" || exit /b 1
+powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0build_cache.ps1" -OutputDirectory "%out%" -Options "%flags%" -Backend "%backend%" -SpineDir "%spine_root%" || exit /b 1
 
 call :cache_check onig "%out%\libonig.lib"
 if errorlevel 2 exit /b 1
@@ -74,8 +96,8 @@ if errorlevel 1 (
         del "%out%\spine.key" || exit /b 1
     )
     set "objects="
-    for %%F in (libs\spine-c\spine-c\src\spine\*.c) do (
-        call :compile_c "%%F" "%out%\spine\%%~nF.obj" "/Ilibs\spine-c\spine-c\include" || exit /b 1
+    for %%F in ("%spine_root%\src\spine\*.c") do (
+        call :compile_c "%%~F" "%out%\spine\%%~nF.obj" "/I%spine_root%\include" || exit /b 1
         set "objects=!objects! "%out%\spine\%%~nF.obj""
     )
     lib /nologo /out:"%out%\libspine.lib" !objects! || exit /b 1
@@ -133,8 +155,8 @@ if "%backend%"=="sdl3" (
     set "backend_libs="%app_out%\libimgui_sdl3.lib" "%SDL3_DIR%\lib\%arch%\SDL3.lib" User32.lib Winmm.lib"
 )
 cl /c /nologo /std:c11 %flags% /DONIG_STATIC %backend_flags% ^
-    /Ilibs\fmod\core\inc /Ilibs\fmod\studio\inc /Ilibs\stb /Ilibs\sokol /Ilibs\sokol\util ^
-    /Ilibs\spine-c\spine-c\include /Ilibs\fontstash src\main.c /Fo"%app_out%\main.obj" /Fd"%app_out%\main.pdb" || exit /b 1
+    /I"%fmod_root%\core\inc" /I"%fmod_root%\studio\inc" /Ilibs\stb /Ilibs\sokol /Ilibs\sokol\util ^
+    /I"%spine_root%\include" /Ilibs\fontstash src\main.c /Fo"%app_out%\main.obj" /Fd"%app_out%\main.pdb" || exit /b 1
 
 set "linkflags="
 if "%mode%"=="debug" set "linkflags=/DEBUG"

@@ -1,0 +1,18 @@
+FMOD Studio by Firelight Technologies Pty Ltd
+
+Weird uses FMOD Engine for audio. FMOD is a proprietary product of Firelight
+Technologies Pty Ltd and is not covered by the MIT License of this project.
+
+The FMOD SDK (headers, import libraries and tools) is not distributed with
+this repository. The FMOD Engine runtime libraries (.dll, .so, .dylib) may be
+redistributed only as part of an application in accordance with the FMOD End
+User Licence Agreement: https://www.fmod.com/legal
+
+FMOD licensing information: https://www.fmod.com/licensing
+
+Required attribution: FMOD Studio by Firelight Technologies Pty Ltd.
+
+All Products using FMOD require an in-game credit line containing the words
+"FMOD Studio" and "Firelight Technologies Pty Ltd". Products may also need an
+appropriate FMOD licence (non-commercial, limited commercial or commercial)
+depending on how they are used and distributed.

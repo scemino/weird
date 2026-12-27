@@ -21,3 +21,7 @@ testdata/
 dinky
 Savegame*.*
 *.dylib
+
+# Third-party SDKs not redistributed with this repository (see README.md)
+libs/fmod/
+libs/spine-c/

@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [Parameter(Mandatory = $true)][string]$Options,
-    [string]$Backend = 'sokol'
+    [string]$Backend = 'sokol',
+    [string]$SpineDir = 'libs/spine-c'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,7 +22,7 @@ $common = @(
 
 $libraries = @{
     onig = @('libs/onig/src')
-    spine = @('libs/spine-c/spine-c/src/spine', 'libs/spine-c/spine-c/include')
+    spine = @((Join-Path $SpineDir 'src/spine'), (Join-Path $SpineDir 'include'))
     dcimgui = @('libs/dcimgui/src-docking')
     clipper = @('libs/clipper')
 }

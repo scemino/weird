@@ -23,6 +23,28 @@ case "$(uname -m)" in
     *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
 esac
 
+fmod_root=${FMOD_DIR:-libs/fmod}
+if [ -d "$fmod_root/api" ]; then
+    fmod_root="$fmod_root/api"
+fi
+spine_root=${SPINE_DIR:-libs/spine-c}
+if [ -d "$spine_root/spine-c/include/spine" ]; then
+    spine_root="$spine_root/spine-c"
+fi
+
+if [ ! -f "$fmod_root/core/inc/fmod.h" ] || [ ! -f "$fmod_root/studio/inc/fmod_studio.h" ]; then
+    echo "FMOD Studio API not found under '$fmod_root'." >&2
+    echo "The FMOD SDK is not distributed with Weird. Download the FMOD Studio API for your platform from https://www.fmod.com/download" >&2
+    echo "and either set FMOD_DIR to the extracted SDK folder or copy its api/core and api/studio directories into libs/fmod/." >&2
+    exit 1
+fi
+if [ ! -d "$spine_root/src/spine" ] || [ ! -f "$spine_root/include/spine/Skeleton.h" ]; then
+    echo "Spine Runtimes (spine-c) not found under '$spine_root'." >&2
+    echo "The Spine Runtimes are not distributed with Weird. Using them requires a valid Spine Editor license from https://esotericsoftware.com/." >&2
+    echo "Download the runtimes and either set SPINE_DIR to the spine-c directory (containing include/ and src/) or place them in libs/spine-c/." >&2
+    exit 1
+fi
+
 out="obj/$platform/$arch/$mode"
 mkdir -p "$out/onig" "$out/spine" "$out/imgui"
 
@@ -44,16 +66,16 @@ cxx=${CXX:-clang++}
 if [ "$platform" = linux ]; then
     hashcmd=(sha256sum)
     flags+=(-pthread -D_GNU_SOURCE)
-    core_lib="libs/fmod/core/lib/linux/$arch"
-    studio_lib="libs/fmod/studio/lib/linux/$arch"
+    core_lib="$fmod_root/core/lib/linux/$arch"
+    studio_lib="$fmod_root/studio/lib/linux/$arch"
     extension=so
     main=src/main.c
     platform_flags=(-DSOKOL_GLCORE)
     platform_libs=(-lX11 -lXi -lXcursor -lXrandr -lGL -lasound -ldl -lm -pthread '-Wl,-rpath,$ORIGIN')
 else
     hashcmd=(shasum -a 256)
-    core_lib=libs/fmod/core/lib
-    studio_lib=libs/fmod/studio/lib
+    core_lib="$fmod_root/core/lib"
+    studio_lib="$fmod_root/studio/lib"
     extension=dylib
     main=src/main.m
     platform_flags=()
@@ -86,7 +108,8 @@ fi
 
 for lib in "$core_lib/libfmod.$extension" "$studio_lib/libfmodstudio.$extension"; do
     if [ ! -f "$lib" ]; then
-        echo "Missing FMOD library: $lib" >&2
+        echo "Missing FMOD runtime library: $lib" >&2
+        echo "Make sure FMOD_DIR points to the FMOD Studio API package for this platform and architecture." >&2
         exit 1
     fi
 done
@@ -135,13 +158,13 @@ else
     echo "Using cached onig library"
 fi
 
-if library_needs_build spine libspine.a libs/spine-c/spine-c/src/spine libs/spine-c/spine-c/include; then
+if library_needs_build spine libspine.a "$spine_root/src/spine" "$spine_root/include"; then
     rm -f "$out/spine.key"
     spine_objects=()
-    for source in libs/spine-c/spine-c/src/spine/*.c; do
+    for source in "$spine_root"/src/spine/*.c; do
         name=${source##*/}
         object="$out/spine/${name%.c}.o"
-        "$cc" "${flags[@]}" -Ilibs/spine-c/spine-c/include -c "$source" -o "$object"
+        "$cc" "${flags[@]}" -I"$spine_root/include" -c "$source" -o "$object"
         spine_objects+=("$object")
     done
     rm -f "$out/libspine.a"
@@ -194,8 +217,8 @@ if [ "$backend" = sdl3 ]; then
     backend_libs=("$app_out/libimgui_sdl3.a")
 fi
 "$cc" "${flags[@]}" ${platform_flags[@]+"${platform_flags[@]}"} ${backend_flags[@]+"${backend_flags[@]}"} -std=c99 -c "$main" -o "$app_out/main.o" \
-    -Ilibs/fmod/core/inc -Ilibs/fmod/studio/inc -Ilibs/stb -Ilibs/sokol -Ilibs/sokol/util \
-    -Ilibs/spine-c/spine-c/include -Ilibs/fontstash
+    -I"$fmod_root/core/inc" -I"$fmod_root/studio/inc" -Ilibs/stb -Ilibs/sokol -Ilibs/sokol/util \
+    -I"$spine_root/include" -Ilibs/fontstash
 "$cxx" "${flags[@]}" "$app_out/main.o" "$out/clipper.o" "$out/clipper_c.o" \
     ${backend_libs[@]+"${backend_libs[@]}"} \
     "$out/libonig.a" "$out/libdcimgui.a" "$out/libspine.a" \

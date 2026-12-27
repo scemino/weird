@@ -1,12 +1,16 @@
 name: Build
 
-# Builds the game for macOS, Windows and Linux with both backends
-# (sokol and sdl3) and uploads the binaries as workflow artifacts.
-# Pushes and pull requests build in release mode; run the workflow
-# manually to pick debug instead.
+# Manual-only CI.
+#
+# Weird does not bundle the FMOD SDK or the Spine Runtimes: redistributing them
+# from the public repository is not allowed by their licenses. This workflow is
+# therefore disabled by default and must be started manually from a runner
+# where the required SDKs are already available (for example a self-hosted
+# runner with the repository variables FMOD_DIR and SPINE_DIR pointing to them,
+# or with the SDKs placed under libs/fmod and libs/spine-c on that runner).
+#
+# Normal local builds are documented in README.md.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
     inputs:
       mode:
@@ -32,6 +36,9 @@ jobs:
     timeout-minutes: 60
     env:
       MODE: ${{ inputs.mode || 'release' }}
+      # Optional paths on the runner, configured as repository variables.
+      FMOD_DIR: ${{ vars.FMOD_DIR }}
+      SPINE_DIR: ${{ vars.SPINE_DIR }}
     strategy:
       fail-fast: false
       # NOTE: enumerate every combination in include. Mixing an
@@ -75,19 +82,19 @@ jobs:
         with:
           submodules: true
 
-      # The Linux FMOD libraries are not downloaded by CI: they must be
-      # committed to the repository, like the macOS/Windows ones already
-      # are (FMOD 2.03.14 Linux SDK, matching the headers in libs/fmod).
-      - name: Check Linux FMOD libraries
-        if: runner.os == 'Linux'
+      - name: Verify third-party SDKs
+        shell: bash
         run: |
-          if [ ! -f "libs/fmod/core/lib/linux/$ARCH/libfmod.so" ] ||
-             [ ! -f "libs/fmod/studio/lib/linux/$ARCH/libfmodstudio.so" ]; then
-            echo "::error::Missing FMOD Linux libraries for $ARCH. Add libfmod.so* to libs/fmod/core/lib/linux/$ARCH/ and libfmodstudio.so* to libs/fmod/studio/lib/linux/$ARCH/ (keeping FMOD's symlinks), then re-run. See the Linux build section in README.md."
+          fmod_dir="${FMOD_DIR:-libs/fmod}"
+          if [ ! -f "$fmod_dir/core/inc/fmod.h" ] && [ ! -f "$fmod_dir/api/core/inc/fmod.h" ]; then
+            echo "::error::FMOD Studio API not found (checked FMOD_DIR='$fmod_dir'). This workflow requires the FMOD SDK on the runner; set the repository variable FMOD_DIR or place the SDK under libs/fmod. See README.md."
             exit 1
           fi
-        env:
-          ARCH: ${{ matrix.arch }}
+          spine_dir="${SPINE_DIR:-libs/spine-c}"
+          if [ ! -f "$spine_dir/include/spine/Skeleton.h" ] && [ ! -f "$spine_dir/spine-c/include/spine/Skeleton.h" ]; then
+            echo "::error::Spine Runtimes not found (checked SPINE_DIR='$spine_dir'). Building requires a licensed copy of the Spine Runtimes on the runner; set SPINE_DIR or place them under libs/spine-c. See README.md."
+            exit 1
+          fi
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -171,6 +178,8 @@ jobs:
               ln -sf libSDL3.so.0 "$dest/libSDL3.so"
             fi
           fi
+          cp LICENSE THIRD_PARTY_NOTICES.md "$dest/"
+          cp -R licenses "$dest/"
           ls -l "$dest"
 
       - name: Package (Windows)
@@ -185,6 +194,9 @@ jobs:
           Copy-Item "$src/fmod.dll" "$dest/fmod.dll"
           Copy-Item "$src/fmodstudio.dll" "$dest/fmodstudio.dll"
           if ("${{ matrix.backend }}" -eq "sdl3") { Copy-Item "$src/SDL3.dll" "$dest/SDL3.dll" }
+          Copy-Item LICENSE "$dest/LICENSE.txt"
+          Copy-Item THIRD_PARTY_NOTICES.md "$dest/THIRD_PARTY_NOTICES.md"
+          Copy-Item licenses "$dest/licenses" -Recurse
           Get-ChildItem $dest
 
       - name: Upload artifact
