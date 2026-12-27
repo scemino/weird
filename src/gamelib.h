@@ -1,5 +1,6 @@
 static uint8_t app_is_fullscreen(void);
 static void app_set_fullscreen(uint8_t fullscreen);
+static ng_point_t backend_joystick_position(int32_t stick);
 static ng_string_t best_scaled_filename(ng_string_t filename, float *return_scale);
 
 static int32_t cmd_in_cutscene(dink_thread_t *thread, uint32_t num_params) {
@@ -371,9 +372,10 @@ static int32_t cmd_room_for_id(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmd_joystick_position(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmd_joy_stick_position
-	fprintf(stderr, "TODO: joystickPosition\n");
-	vm_push(thread, ng_point(0, 0));
+	(void)num_params;
+	int32_t stick = to_int(vm_get(thread, 0));
+	ng_point_t p = backend_joystick_position(stick);
+	vm_push(thread, ng_point(p.x, p.y));
 	return 1;
 }
 
@@ -395,8 +397,20 @@ static int32_t cmd_yack_choice(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmd_joystick_vibrate(dink_thread_t *thread, uint32_t num_params) {
-	fprintf(stderr, "TODO: joystickVibrate\n");
-	vm_dump_callstack(thread);
+	if ((state->scene.input_mode >> 24) & 1) {
+		int32_t channels = to_int(vm_get(thread, 0));
+		float duration = to_float(vm_get(thread, 1));
+		float amplitudes[0x20];
+		uint32_t count = 0;
+		if (num_params >= 3) {
+			count = num_params - 2;
+			if (count > 0x20)
+				count = 0x20;
+			for (uint32_t i = 0; i < count; i++)
+				amplitudes[i] = to_float(vm_get(thread, 2 + i));
+		}
+		backend_joystick_vibrate(channels, duration, amplitudes, count);
+	}
 	return 0;
 }
 

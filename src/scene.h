@@ -1092,8 +1092,10 @@ static void scene_preload(void) {
 	state->scene.camera_trama = 0.0f;
 	state->scene.last_click_time = 0.0f;
 	scene_input_state(0xf);
-	// TODO: Implement joystick vibration
-	// joystickVibrate(0xf, 0, 0, 1);
+	{
+		float amplitudes[] = {0.0f, 1.0f};
+		backend_joystick_vibrate(0xf, 0.0f, amplitudes, 2);
+	}
 }
 
 static void scene_on_layout_changed(void) {

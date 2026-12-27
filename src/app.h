@@ -1275,8 +1275,10 @@ static void app_cleanup(void) {
 }
 
 static void app_joystick_vibrate_pause(uint8_t state) {
-	// TODO: Implement joystick vibration pause
-	(void)state;
+	if (state) {
+		float amplitudes[] = {0.0f, 1.0f};
+		backend_joystick_vibrate(0xf, 0.0f, amplitudes, 2);
+	}
 }
 
 static uint8_t app_is_fullscreen(void) {

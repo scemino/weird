@@ -17,10 +17,23 @@ static void backend_sokol_event(const sapp_event *event) {
 		app_event(&translated);
 }
 
-static void backend_poll_controller(void) {
+static ng_point_t backend_joystick_position(int32_t stick) {
 	// Sokol does not expose gamepad input; report neutral sticks.
+	(void)stick;
 	ng_point_t neutral = {0.0f, 0.0f};
-	scene_poll_controller(neutral, neutral);
+	return neutral;
+}
+
+static void backend_joystick_vibrate(int32_t channels, float duration, const float *amplitudes, uint32_t count) {
+	// Sokol does not expose gamepad output; vibration is a no-op.
+	(void)channels;
+	(void)duration;
+	(void)amplitudes;
+	(void)count;
+}
+
+static void backend_poll_controller(void) {
+	scene_poll_controller(backend_joystick_position(1), backend_joystick_position(2));
 }
 
 static void backend_run(int argc, char **argv) {

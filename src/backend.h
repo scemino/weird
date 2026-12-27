@@ -95,6 +95,7 @@ typedef struct backend_event_t {
 } backend_event_t;
 
 static void backend_poll_controller(void);
+static void backend_joystick_vibrate(int32_t channels, float duration, const float *amplitudes, uint32_t count);
 
 #if defined(WEIRD_BACKEND_SDL3)
 #include "backend_sdl3.h"

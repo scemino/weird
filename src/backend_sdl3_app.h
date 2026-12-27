@@ -1,20 +1,59 @@
 #include "backend_sdl3_event.h"
 
-static void backend_poll_controller(void) {
-	ng_point_t left = {0.0f, 0.0f};
-	ng_point_t right = {0.0f, 0.0f};
-	SDL_Gamepad *pad = (SDL_Gamepad *)state->input.gamepad;
-	if (pad && !state->settings.DISABLE_CONTROLLER) {
-		const int dead = 8000;
-		Sint16 lx = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX);
-		Sint16 ly = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
-		Sint16 rx = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX);
-		Sint16 ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY);
-		if (abs((int)lx) > dead) left.x = (float)lx / 32767.0f;
-		if (abs((int)ly) > dead) left.y = -(float)ly / 32767.0f;
-		if (abs((int)rx) > dead) right.x = (float)rx / 32767.0f;
-		if (abs((int)ry) > dead) right.y = -(float)ry / 32767.0f;
+/* Port of GGNativeApp::joystickPosition: stick 1 is the left stick, 2 is
+ * the right stick, anything else (the original's stick_1 = 0 default)
+ * reports a neutral position. */
+static ng_point_t backend_joystick_position(int32_t stick) {
+	ng_point_t point = {0.0f, 0.0f};
+	SDL_GamepadAxis axis_x, axis_y;
+	if (stick == 1) {
+		axis_x = SDL_GAMEPAD_AXIS_LEFTX;
+		axis_y = SDL_GAMEPAD_AXIS_LEFTY;
+	} else if (stick == 2) {
+		axis_x = SDL_GAMEPAD_AXIS_RIGHTX;
+		axis_y = SDL_GAMEPAD_AXIS_RIGHTY;
+	} else {
+		return point;
 	}
+	SDL_Gamepad *pad = (SDL_Gamepad *)state->input.gamepad;
+	if (!pad || state->settings.DISABLE_CONTROLLER)
+		return point;
+	const int dead = 8000;
+	Sint16 x = SDL_GetGamepadAxis(pad, axis_x);
+	Sint16 y = SDL_GetGamepadAxis(pad, axis_y);
+	if (abs((int)x) > dead) point.x = (float)x / 32767.0f;
+	if (abs((int)y) > dead) point.y = -(float)y / 32767.0f;
+	return point;
+}
+
+static Uint16 backend_rumble_amplitude(float amplitude) {
+	return (Uint16)(NG_CLAMP(amplitude, 0.0f, 1.0f) * 65535.0f + 0.5f);
+}
+
+static void backend_joystick_vibrate(int32_t channels, float duration, const float *amplitudes, uint32_t count) {
+	SDL_Gamepad *pad = (SDL_Gamepad *)state->input.gamepad;
+	if (!pad || state->settings.DISABLE_CONTROLLER)
+		return;
+	if (duration <= 0.0f || count == 0 || !amplitudes) {
+		SDL_RumbleGamepad(pad, 0, 0, 0);
+		SDL_RumbleGamepadTriggers(pad, 0, 0, 0);
+		return;
+	}
+	float amp[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+	for (uint32_t i = 0; i < 4; i++) {
+		if (!((channels >> i) & 1))
+			continue;
+		amp[i] = count == 1 ? amplitudes[0] : (i < count ? amplitudes[i] : 0.0f);
+	}
+	Uint32 duration_ms = (Uint32)(duration * 1000.0f);
+	SDL_RumbleGamepad(pad, backend_rumble_amplitude(amp[0]), backend_rumble_amplitude(amp[1]), duration_ms);
+	if (channels & 0xc)
+		SDL_RumbleGamepadTriggers(pad, backend_rumble_amplitude(amp[2]), backend_rumble_amplitude(amp[3]), duration_ms);
+}
+
+static void backend_poll_controller(void) {
+	ng_point_t left = backend_joystick_position(1);
+	ng_point_t right = backend_joystick_position(2);
 	if (left.x != 0.0f || left.y != 0.0f || right.x != 0.0f || right.y != 0.0f) {
 		state->scene.input_mode |= (1u << 24);
 		state->scene.input_mode &= ~(1u << 23);
