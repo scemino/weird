@@ -267,8 +267,8 @@ playAnimation(obj, [\"trap_retract\", \"idle_pretrap\"], LOOPING)
 
 * [ ] joystickPosition
 * [ ] joystickVibrate
-* [ ] refreshUI
 * [ ] isPreloading
+* [x] refreshUI
 * [x] quickMessage
 * [x] copyGame
 * [x] send_key

@@ -165,8 +165,8 @@ static int32_t cmd_font_add_image(dink_thread_t *thread, uint32_t num_params) {
 }
 
 static int32_t cmd_refresh_ui(dink_thread_t *thread, uint32_t num_params) {
-	// TODO: cmd_refresh_ui
-	fprintf(stderr, "TODO: refreshUI\n");
+	int32_t refresh_state = num_params >= 1 ? to_int(vm_get(thread, 0)) : 0;
+	scene_refresh_ui(refresh_state);
 	return 0;
 }
 

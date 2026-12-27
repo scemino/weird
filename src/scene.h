@@ -10,6 +10,8 @@ static void scene_input_state(uint32_t new_state);
 static void button_callback(ng_value_t *code, ng_value_t *button_id, int event, ng_point_t pos, int flags);
 static int app_update_button_hover(void);
 static void app_update_hover(void);
+static uint8_t _update_button_drag(ng_point_t pos);
+static void app_invalidate_button_hover(ng_point_t pos);
 
 static ng_point_t scene_aspect_size(float dw, float dh, float ref_w, float ref_h, float min_aspect, float max_aspect) {
 	float win_aspect = dw / dh;
@@ -1358,6 +1360,57 @@ static void scene_cancel_drag(void) {
 
 	// Reset active drag state
 	state->scene.drag_button_id = 0;
+}
+
+static void scene_refresh_ui(int32_t refresh_flags) {
+	uint8_t flags = (uint8_t)refresh_flags;
+
+	if (state->scene.doing_refresh || (state->game.game_running_state & 1)
+		|| (state->scene.input_mode & 0x5000000))
+		return;
+
+	state->scene.doing_refresh = 1;
+
+	if (flags & 2)
+		app_invalidate_button_hover(state->cursor.pos);
+
+	if ((flags & 1) && !state->scene.input_on_delay) {
+		if (state->game.input_state & NG_INPUT_MOUSE) {
+			state->hover_entity = NULL;
+			app_update_hover();
+		}
+
+		if (state->game.input_state & NG_INPUT_BUTTONS) {
+			ng_button_t *buttons[NG_ARRAY_SIZE(state->scene.buttons.data)];
+			uint32_t button_count = state->scene.buttons.count;
+			if (button_count > NG_ARRAY_SIZE(buttons))
+				button_count = NG_ARRAY_SIZE(buttons);
+			for (uint32_t i = 0; i < button_count; i++)
+				buttons[i] = state->scene.buttons.data[i];
+
+			ng_point_t leave_pos = {0.0f, 0.0f};
+			for (uint32_t i = 0; i < button_count; i++) {
+				ng_button_t *button = buttons[i];
+				if (button && !button->deleted)
+					button_callback(&button->code, &button->id, 0 /* BUTTON_EVENT_LEAVE */, leave_pos, 0);
+			}
+			state->hover_button = NULL;
+
+			app_update_button_hover();
+			_update_button_drag(state->cursor.pos);
+		}
+	}
+
+	if (flags & 4) {
+		ng_point_t ip = {(float)(int)state->cursor.pos.x, (float)(int)state->cursor.pos.y};
+		int hit = (state->game.input_state & NG_INPUT_BUTTONS) ? app_update_button_hover() : 0;
+		if (hit || (state->game.input_state & 0x11))
+			vm_call_root_func(NG_STRING("_receiveMouseMoved"), ng_point(ip.x, ip.y));
+		if (!hit)
+			app_update_hover();
+	}
+
+	state->scene.doing_refresh = 0;
 }
 
 static void scene_pause_game(uint8_t pause, uint32_t flag) {

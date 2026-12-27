@@ -1854,6 +1854,7 @@ typedef struct app_state_t {
 		uint32_t room_running_exit_code;
 		uint8_t game_on_start_screen;
 		uint32_t input_mode;
+		uint8_t doing_refresh;
 		float last_click_time;
 		float touchbegan_time;
 		uint32_t active_touch_id;
