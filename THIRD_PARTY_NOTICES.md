@@ -51,16 +51,32 @@ Users and distributors of builds are responsible for complying with the
 applicable FMOD licence terms (including attribution and any commercial
 licence requirements).
 
-## Not bundled: Spine Runtimes
+## Runtime dependency: Spine Runtimes
 
-Weird's source code uses the Spine Runtimes (`spine-c`) API for 2D animation,
-but the Spine Runtimes are **not** included in this repository or in release
-archives.
+Weird's source code uses the Spine Runtimes (`spine-c`) API for 2D animation.
+The Spine Runtimes source is **not** included in this repository. Compiled
+release archives may integrate the Spine Runtimes under Section 2 of the
+Spine Editor License Agreement when built by a maintainer holding a valid
+Spine Editor license.
 
 The Spine Runtimes are proprietary software of Esoteric Software LLC governed
-by the Spine Runtimes License Agreement (`licenses/spine-runtimes.txt`,
-https://esotericsoftware.com/spine-runtimes-license). Using or distributing
-the Spine Runtimes requires compliance with that agreement, which in general
-requires a valid Spine Editor license (or each user obtaining their own Spine
-Editor license). Obtain the runtimes directly from Esoteric Software and do
-not redistribute them unless you are entitled to do so.
+by the Spine Editor License Agreement
+(https://esotericsoftware.com/spine-editor-license) and the Spine Runtimes
+License Agreement (`licenses/spine-runtimes.txt`,
+https://esotericsoftware.com/spine-runtimes-license). No special open-source
+exemption applies:
+
+- A maintainer creating or modifying a release build that integrates the
+  Spine Runtimes must hold a valid Spine Editor license (Spine Professional is
+  sufficient while the revenue threshold of Section 1.1.1 is met).
+- End users of binaries distributed under Section 2 of the agreement do not
+  need their own Spine Editor licenses.
+- Anyone who builds Weird with the Spine Runtimes, or develops/modifies the
+  Spine integration, needs their own valid Spine Editor license beyond
+  evaluation, as required by Sections 2.3(a) and 2.4.
+- Every distribution that includes the Spine Runtimes must include the Spine
+  Runtimes License Agreement and copyright notice
+  (`licenses/spine-runtimes.txt`).
+
+Obtain the runtimes directly from Esoteric Software and do not redistribute
+them unless you are entitled to do so.

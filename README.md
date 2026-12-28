@@ -47,16 +47,29 @@ registration. Products using FMOD must credit
 ### Spine Runtimes
 
 Weird's animation system uses the Spine Runtimes (`spine-c`). They are **not**
-included in this repository or in release archives. Using the Spine Runtimes
-requires compliance with the
-[Spine Runtimes License Agreement](https://esotericsoftware.com/spine-runtimes-license),
-which normally requires a valid Spine Editor license from
-[Esoteric Software](https://esotericsoftware.com/).
+included in this source repository. Use of the Spine Runtimes is governed by
+the [Spine Editor License Agreement](https://esotericsoftware.com/spine-editor-license)
+and the [Spine Runtimes License Agreement](https://esotericsoftware.com/spine-runtimes-license);
+there is no special open-source exemption.
+
+- **Building Weird with the Spine Runtimes, or developing/modifying the Spine
+  integration**, requires your own valid Spine Editor license (evaluation is
+  the only exception). This applies to contributors as well (Sections 2.3(a)
+  and 2.4 of the Spine Editor License Agreement).
+- **Prebuilt release binaries** built by a maintainer who holds a valid Spine
+  Editor license are distributed under Section 2 of that agreement: end users
+  of those binaries do not need their own Spine Editor licenses.
+- The maintainer must hold a valid Spine Editor license whenever a build
+  integrating the Spine Runtimes is created or modified. Spine Professional is
+  sufficient while the revenue threshold of Section 1.1.1 is met.
+- Any distribution containing the Spine Runtimes must include the Spine
+  Runtimes License Agreement and copyright notice
+  (`licenses/spine-runtimes.txt`).
 
 To build locally, obtain the `spine-c` runtime from Esoteric Software's
-official distribution (requires the appropriate license) and either set
-`SPINE_DIR` to the `spine-c` directory (the one containing `include/` and
-`src/`), or place it under `libs/spine-c/`.
+official distribution (with your own license) and either set `SPINE_DIR` to
+the `spine-c` directory (the one containing `include/` and `src/`), or place
+it under `libs/spine-c/`.
 
 ## Quick start
 
@@ -155,6 +168,17 @@ variables pointing to those SDKs on the runner (for example a self-hosted
 runner), or place them under `libs/fmod` and `libs/spine-c` before running the
 workflow. Normal builds are done locally as described above.
 
+## Contributing
+
+Do not commit `libs/fmod/` or `libs/spine-c/`; both directories are ignored
+and must be obtained separately by each developer.
+
+Anyone building Weird with the Spine Runtimes, or developing or modifying the
+Spine integration, must hold their own valid Spine Editor license (beyond
+evaluation), as required by Sections 2.3(a) and 2.4 of the Spine Editor
+License Agreement. End users of release binaries distributed by the
+maintainer under Section 2 do not need their own Spine license.
+
 ## Credits
 
 Thanks to the authors of these projects, which help make this project possible:
@@ -168,7 +192,7 @@ Thanks to the authors of these projects, which help make this project possible:
 - [Oniguruma](https://github.com/kkos/oniguruma) — regular expressions
 - [sokol](https://github.com/floooh/sokol) — cross-platform graphics
 - [SDL3](https://github.com/libsdl-org/SDL) — optional backend
-- [Spine Runtimes](https://github.com/EsotericSoftware/spine-runtimes) — 2D animation (not bundled; see [License](#license))
+- [Spine Runtimes](https://github.com/EsotericSoftware/spine-runtimes) — 2D animation (source not bundled; see [License](#license))
 - [stb](https://github.com/nothings/stb) — `stb_image` and `stb_truetype`
 
 ## License
@@ -186,7 +210,11 @@ The MIT License does not cover:
   Pty Ltd and subject to the [FMOD EULA](https://www.fmod.com/legal). Binaries
   may only redistribute the FMOD runtime libraries as permitted by that EULA
   and must include the required credit line;
-- the Spine Runtimes, which are not included in this repository and are
-  subject to the [Spine Runtimes License Agreement](https://esotericsoftware.com/spine-runtimes-license).
-  Distributing builds that include the Spine Runtimes requires complying with
-  that agreement, including holding the required Spine Editor license.
+- the Spine Runtimes, whose source is not included in this repository and
+  which are subject to the [Spine Editor License Agreement](https://esotericsoftware.com/spine-editor-license)
+  and the [Spine Runtimes License Agreement](https://esotericsoftware.com/spine-runtimes-license).
+  Release binaries built by a licensed maintainer may include the Spine
+  Runtimes under Section 2 (end users do not need their own Spine licenses);
+  contributors who build Weird with the Spine Runtimes or modify the Spine
+  integration need their own Spine Editor license beyond evaluation, and
+  distributed binaries must include `licenses/spine-runtimes.txt`.
