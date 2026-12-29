@@ -12,6 +12,14 @@ Shown for illustration only; not covered by this project's license.*
 >
 > Weird also does not bundle the third-party SDKs required to build it and run audio/animation (the FMOD Studio API and the Spine Runtimes). See [Building requirements](#building-requirements) and [License](#license).
 
+## Download
+
+Prebuilt binaries for macOS (arm64), Windows (x64) and Linux (x64) are
+available in the [latest release](https://github.com/scemino/weird/releases/latest).
+Download the zip for your platform (`sokol` builds are the default; `sdl3`
+builds are an alternative backend), extract it, and run it with your own copy
+of the *Return to Monkey Island* game files.
+
 ## Original game
 
 *Return to Monkey Island* was developed by **Terrible Toybox** and published by **Devolver Digital** in collaboration with **Lucasfilm Games**. It was created by **Ron Gilbert**, co-written by **Dave Grossman**, with art direction by **Rex Crowle** and music by **Peter McConnell**, **Michael Land** and **Clint Bajakian**.
