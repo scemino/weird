@@ -163,10 +163,41 @@ corresponding output directory under `obj/`.
 
 The GitHub Actions workflow (`.github/workflows/build.yml`) is **manual-only**
 (`workflow_dispatch`) because the runner must have the FMOD SDK and the Spine
-Runtimes available. Configure `FMOD_DIR` and `SPINE_DIR` as repository
-variables pointing to those SDKs on the runner (for example a self-hosted
-runner), or place them under `libs/fmod` and `libs/spine-c` before running the
-workflow. Normal builds are done locally as described above.
+Runtimes available. Normal builds are done locally as described above.
+
+The build job can obtain the SDKs in three ways:
+
+1. **Private SDK repository (recommended for GitHub-hosted runners).**
+   Create a private repository, by default `<owner>/<repo>-sdk`
+   (`scemino/weird-sdk` here; override it with the `SDK_REPO` repository
+   variable), and add a `SDK_TOKEN` repository secret containing a fine-grained
+   personal access token with **Contents: Read-only** access to that private
+   repository. Optionally set the `SDK_REF` variable to pick a branch or tag
+   (default `main`). The private repository must contain the licensed files
+   and never be made public:
+
+   ```text
+   fmod/
+     macos/      # extracted FMOD Studio API for macOS (or containing api/)
+     windows/    # extracted FMOD Studio API for Windows (or containing api/)
+     linux/      # extracted FMOD Studio API for Linux (or containing api/)
+   spine-c/      # spine-c runtime (containing include/ and src/)
+   ```
+
+   A single merged `fmod/` directory is also accepted when the per-platform
+   subdirectories are not present. The workflow clones this repository on the
+   runner and exports `FMOD_DIR` and `SPINE_DIR`; the SDK files are never
+   committed to the public repository.
+
+2. **Self-hosted runner paths.** Set the `FMOD_DIR` and `SPINE_DIR` repository
+   variables to the SDK locations on the runner.
+
+3. **Self-hosted runner default locations.** Place the SDKs under
+   `libs/fmod` and `libs/spine-c` on the runner (both are ignored by Git).
+
+The build job fails with an explicit error if neither SDK can be found. The
+release job attaches `LICENSE`, `THIRD_PARTY_NOTICES.md` and `licenses/` to
+every archive.
 
 ## Contributing
 

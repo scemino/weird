@@ -4,10 +4,15 @@ name: Build
 #
 # Weird does not bundle the FMOD SDK or the Spine Runtimes: redistributing them
 # from the public repository is not allowed by their licenses. This workflow is
-# therefore disabled by default and must be started manually from a runner
-# where the required SDKs are already available (for example a self-hosted
-# runner with the repository variables FMOD_DIR and SPINE_DIR pointing to them,
-# or with the SDKs placed under libs/fmod and libs/spine-c on that runner).
+# therefore disabled by default and must be started manually.
+#
+# The build job obtains the SDKs in one of these ways:
+#   - checkout of a PRIVATE repository (default: <owner>/<repo>-sdk, override
+#     with the repository variable SDK_REPO) using the SDK_TOKEN secret; the
+#     expected layout is documented in README.md;
+#   - repository variables FMOD_DIR and SPINE_DIR pointing to SDKs already
+#     installed on a self-hosted runner;
+#   - SDKs placed under libs/fmod and libs/spine-c on a self-hosted runner.
 #
 # Normal local builds are documented in README.md.
 on:
@@ -36,9 +41,6 @@ jobs:
     timeout-minutes: 60
     env:
       MODE: ${{ inputs.mode || 'release' }}
-      # Optional paths on the runner, configured as repository variables.
-      FMOD_DIR: ${{ vars.FMOD_DIR }}
-      SPINE_DIR: ${{ vars.SPINE_DIR }}
     strategy:
       fail-fast: false
       # NOTE: enumerate every combination in include. Mixing an
@@ -82,17 +84,83 @@ jobs:
         with:
           submodules: true
 
+      # Fetches the licensed SDKs from a private repository so they never have
+      # to be committed to this public repository or baked into an image.
+      # Repository secrets/variables used:
+      #   SDK_TOKEN  (secret)  read-only PAT for the private SDK repository
+      #   SDK_REPO   (variable, default <owner>/<repo>-sdk)
+      #   SDK_REF    (variable, default main)
+      #   FMOD_DIR / SPINE_DIR (variables, optional: skip the checkout)
+      - name: Configure third-party SDKs
+        shell: bash
+        env:
+          CONFIG_FMOD_DIR: ${{ vars.FMOD_DIR }}
+          CONFIG_SPINE_DIR: ${{ vars.SPINE_DIR }}
+          SDK_REPO: ${{ vars.SDK_REPO }}
+          SDK_REF: ${{ vars.SDK_REF }}
+          SDK_TOKEN: ${{ secrets.SDK_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "$CONFIG_FMOD_DIR" ]; then
+            printf 'FMOD_DIR=%s\n' "$CONFIG_FMOD_DIR" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$CONFIG_SPINE_DIR" ]; then
+            printf 'SPINE_DIR=%s\n' "$CONFIG_SPINE_DIR" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$CONFIG_FMOD_DIR" ] && [ -n "$CONFIG_SPINE_DIR" ]; then
+            echo "Using configured FMOD_DIR and SPINE_DIR."
+            exit 0
+          fi
+
+          if [ -z "${SDK_TOKEN:-}" ]; then
+            echo "No SDK_TOKEN secret configured; expecting the SDKs on the runner (FMOD_DIR/SPINE_DIR or libs/fmod and libs/spine-c)."
+            exit 0
+          fi
+
+          SDK_REPO="${SDK_REPO:-${GITHUB_REPOSITORY}-sdk}"
+          SDK_REF="${SDK_REF:-main}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            sdk_root="$(cygpath -m "$RUNNER_TEMP")/weird-sdk"
+          else
+            sdk_root="$RUNNER_TEMP/weird-sdk"
+          fi
+          rm -rf "$sdk_root"
+          auth="$(printf 'x-access-token:%s' "$SDK_TOKEN" | base64 | tr -d '\r\n')"
+          git -c "http.extraheader=Authorization: basic $auth" clone --depth 1 --branch "$SDK_REF" "https://github.com/${SDK_REPO}.git" "$sdk_root"
+
+          if [ -z "$CONFIG_FMOD_DIR" ]; then
+            case "$RUNNER_OS" in
+              macOS) os_key=macos ;;
+              Windows) os_key=windows ;;
+              Linux) os_key=linux ;;
+              *) os_key="$(printf '%s' "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" ;;
+            esac
+            if [ -d "$sdk_root/fmod/$os_key" ]; then
+              printf 'FMOD_DIR=%s\n' "$sdk_root/fmod/$os_key" >> "$GITHUB_ENV"
+            elif [ -d "$sdk_root/fmod" ]; then
+              printf 'FMOD_DIR=%s\n' "$sdk_root/fmod" >> "$GITHUB_ENV"
+            fi
+          fi
+          if [ -z "$CONFIG_SPINE_DIR" ]; then
+            if [ -d "$sdk_root/spine-c" ]; then
+              printf 'SPINE_DIR=%s\n' "$sdk_root/spine-c" >> "$GITHUB_ENV"
+            elif [ -d "$sdk_root/spine-runtimes/spine-c" ]; then
+              printf 'SPINE_DIR=%s\n' "$sdk_root/spine-runtimes/spine-c" >> "$GITHUB_ENV"
+            fi
+          fi
+
       - name: Verify third-party SDKs
         shell: bash
         run: |
           fmod_dir="${FMOD_DIR:-libs/fmod}"
           if [ ! -f "$fmod_dir/core/inc/fmod.h" ] && [ ! -f "$fmod_dir/api/core/inc/fmod.h" ]; then
-            echo "::error::FMOD Studio API not found (checked FMOD_DIR='$fmod_dir'). This workflow requires the FMOD SDK on the runner; set the repository variable FMOD_DIR or place the SDK under libs/fmod. See README.md."
+            echo "::error::FMOD Studio API not found (checked FMOD_DIR='$fmod_dir'). Configure the private SDK repository (SDK_TOKEN) or the FMOD_DIR repository variable, or place the SDK under libs/fmod on a self-hosted runner. See README.md."
             exit 1
           fi
           spine_dir="${SPINE_DIR:-libs/spine-c}"
           if [ ! -f "$spine_dir/include/spine/Skeleton.h" ] && [ ! -f "$spine_dir/spine-c/include/spine/Skeleton.h" ]; then
-            echo "::error::Spine Runtimes not found (checked SPINE_DIR='$spine_dir'). Building requires a licensed copy of the Spine Runtimes on the runner; set SPINE_DIR or place them under libs/spine-c. See README.md."
+            echo "::error::Spine Runtimes not found (checked SPINE_DIR='$spine_dir'). Configure the private SDK repository (SDK_TOKEN) or the SPINE_DIR repository variable, or place a licensed copy under libs/spine-c on a self-hosted runner. See README.md."
             exit 1
           fi
 
